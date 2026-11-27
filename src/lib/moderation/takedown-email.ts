@@ -49,3 +49,21 @@ export function noticeDecisionEmail(decision: string, url: string, appealLink: s
     ].join("\n"),
   };
 }
+
+// Policy item 4: telling a sender their notice was clearly baseless. [DRAFT]
+export function baselessNoticeEmail(action: string, url: string, suspendedUntil: string | null): { subject: string; text: string } {
+  const lines = action === "suspension"
+    ? [
+        "[DRAFT] We found that another notice you sent us was clearly baseless.",
+        `Because you were warned before, we will not handle notices from you until ${(suspendedUntil ?? "").slice(0, 10)}.`,
+        "Urgent safety reports are still handled.",
+      ]
+    : [
+        "[DRAFT] We found that a notice you sent us was clearly baseless, so we did not act on it.",
+        "This is a warning. If you send clearly baseless notices again, we will stop handling your notices for a period.",
+      ];
+  return {
+    subject: "[DRAFT] About your copyright notice (AOEhub)",
+    text: [...lines, "", `Your notice concerned: ${url}`, "", `Questions: ${CONTACT_EMAIL ?? ""}`].join("\n"),
+  };
+}

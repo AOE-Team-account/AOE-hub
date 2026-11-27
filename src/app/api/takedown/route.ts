@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 import { turnstileRequired, verifyTurnstile } from "@/lib/turnstile-verify";
+import { banHash, banHashMethod, banHashSecretSet } from "@/lib/moderation/ban-hash";
 
 export const runtime = "nodejs";
 
@@ -53,7 +54,23 @@ export async function POST(request: Request) {
     if (!exists) { targetType = null; targetId = null; }
   }
 
+  // Policy item 4: a sender suspended for clearly baseless notices. Their notice is
+  // still stored (a complete US notice may still be acted on), but it is flagged and
+  // opens no report. Without BAN_HASH_SECRET the check is skipped (logged).
+  let senderSuspended = false;
+  if (banHashSecretSet()) {
+    const method = await banHashMethod(svc);
+    const hash = method ? banHash(email, method) : null;
+    if (hash) {
+      const { data: status } = await svc.rpc("notice_sender_status", { p_email_hash: hash, p_hash_method: method });
+      senderSuspended = (status as { suspended?: boolean } | null)?.suspended === true;
+    }
+  } else {
+    console.error("takedown: BAN_HASH_SECRET is not set; suspended notice senders are not recognised.");
+  }
+
   const { data: notice, error } = await svc.from("takedown_notices").insert({
+    sender_suspended: senderSuspended,
     claimant_name: name, claimant_email: email, claimant_address: address || null, rights_holder: rightsHolder || null,
     original_work: original, infringing_url: url, target_type: targetType, target_id: targetId,
     good_faith: true, accuracy_statement: true, signature,
@@ -63,7 +80,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not save the notice. Please try again." }, { status: 500 });
   }
 
-  if (targetType && targetId) {
+  if (targetType && targetId && !senderSuspended) {
     const { data: report } = await svc.from("reports").insert({
       target_type: targetType, target_id: targetId, reason: "copyright",
       details: `Formal copyright notice from ${name}. Original work: ${original.slice(0, 300)}`,
@@ -76,7 +93,11 @@ export async function POST(request: Request) {
   const { data: creators } = await svc.from("user_roles").select("user_id").eq("role", "creator");
   if (creators?.length) {
     await svc.from("notifications").insert(creators.map((c) => ({
-      user_id: c.user_id, body: "A formal copyright takedown notice arrived. Open the Creator panel to see it.", kind: "takedown-notice", data: { notice_id: notice.id },
+      user_id: c.user_id,
+      body: senderSuspended
+        ? "A takedown notice arrived from a sender whose notices are suspended. Act only if it is a complete US notice or urgent."
+        : "A formal copyright takedown notice arrived. Open the Creator panel to see it.",
+      kind: "takedown-notice", data: { notice_id: notice.id, sender_suspended: senderSuspended },
     })));
   }
   return NextResponse.json({ ok: true });

@@ -91,6 +91,13 @@ export async function POST(request: Request) {
     console.error("purge-trash: moderation archive purge failed:", moderationError.message);
     return NextResponse.json({ error: "Moderation archive purge failed.", removedFiles, ...(data as object) }, { status: 500 });
   }
+  // Policy item 4: baseless-notice records and notice senders' personal details,
+  // 1 year after our decision (hub settings, never under 365 days).
+  const { data: senders, error: senderError } = await supabase.rpc("purge_notice_sender_records");
+  if (senderError) {
+    console.error("purge-trash: notice-sender purge failed:", senderError.message);
+    return NextResponse.json({ error: "Notice-sender purge failed.", removedFiles, ...(data as object) }, { status: 500 });
+  }
   return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object),
-    takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object) });
+    takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object), ...(senders as object) });
 }

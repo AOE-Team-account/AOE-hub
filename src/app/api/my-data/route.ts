@@ -27,15 +27,18 @@ export async function GET() {
     .order("created_at");
   if (strikeError) return NextResponse.json({ error: "Could not put your data together. Please try again." }, { status: 500 });
   // Counter-notices, copyright appeals and item states (policy item 3): own rows only.
-  const [cn, ap, st] = await Promise.all([
+  const [cn, ap, st, nm] = await Promise.all([
     supabase.from("counter_notices").select("notice_id, target_type, target_id, full_name, postal_address, phone, email, material_description, explanation, signature, status, received_at, restore_earliest_at, restore_latest_at, sent_to_claimant_at, suit_reported_at, restored_at, ended_at, rejected_reason").order("received_at"),
     supabase.from("copyright_appeals").select("subject, notice_id, strike_id, message, status, created_at, window_ends_at, decided_at, decision_note").order("created_at"),
     supabase.from("content_state_events").select("target_type, target_id, notice_id, from_state, to_state, reason, at").order("at"),
+    // Policy item 4: own records as a notice sender, if any were linked to the account.
+    supabase.from("notifier_misuse_records").select("notice_id, reason, action, decided_at, suspended_until, lifted_at").order("decided_at"),
   ]);
-  if (cn.error || ap.error || st.error) return NextResponse.json({ error: "Could not put your data together. Please try again." }, { status: 500 });
+  if (cn.error || ap.error || st.error || nm.error) return NextResponse.json({ error: "Could not put your data together. Please try again." }, { status: 500 });
   const out = {
     ...(data as Record<string, unknown>), consent_records: consent ?? [], copyright_strikes: strikes ?? [],
     counter_notices: cn.data ?? [], copyright_appeals: ap.data ?? [], content_state_history: st.data ?? [],
+    notice_sender_records: nm.data ?? [],
   };
   const day = new Date().toISOString().slice(0, 10);
   return new NextResponse(JSON.stringify(out, null, 2), {
