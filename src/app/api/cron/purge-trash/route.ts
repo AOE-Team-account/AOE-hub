@@ -28,6 +28,11 @@ export async function POST(request: Request) {
   // Policy item 9: remind the Creator about Canadian notices not yet forwarded.
   const { data: canadianReminders, error: caRemindError } = await supabase.rpc("canadian_notice_reminders");
   if (caRemindError) console.error("purge-trash: Canadian notice reminders failed:", caRemindError.message);
+  // Decisions that stay with the Creator (strike limit, overdue counter-notice restore):
+  // a reminder every 7 days while they wait. Penalties and holds never need this job to
+  // end: every check compares its stored end time with now() (Carita, 27 Nov 5:04 PM).
+  const { data: decisionReminders, error: decisionError } = await supabase.rpc("policy_decision_reminders");
+  if (decisionError) console.error("purge-trash: decision reminders failed:", decisionError.message);
 
   // Items removed after a copyright notice stay while they may have to be put back
   // (the database also refuses to delete those rows); keep their stored bytes too.
@@ -118,5 +123,5 @@ export async function POST(request: Request) {
   return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object),
     erasure_tombstones_purged: tombstones ?? 0,
     takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object), ...(senders as object),
-    canadian_reminders: canadianReminders ?? null, canadian_notice_records_purged: canadian ?? 0 });
+    canadian_reminders: canadianReminders ?? null, decision_reminders: decisionReminders ?? null, canadian_notice_records_purged: canadian ?? 0 });
 }

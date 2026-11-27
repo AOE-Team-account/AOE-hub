@@ -1315,4 +1315,76 @@ begin
 end $$;
 rollback;
 
+-- 17. Every time-limited penalty or hold ends by itself (Carita 5:04 PM). Time is
+-- faked by writing past dates; nothing manual and no daily job runs before the checks.
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5db00000-0000-4000-8000-00000000000a', 'time-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5db00000-0000-4000-8000-00000000000b', 'time-b@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18}'),
+  ('5db00000-0000-4000-8000-00000000000c', 'time-c@example.com', '{"name":"C","accepted_terms":true,"age_attested_min":18}');
+insert into public.user_roles (user_id, role) values ('5db00000-0000-4000-8000-00000000000c', 'creator');
+do $$
+declare
+  a uuid := '5db00000-0000-4000-8000-00000000000a';
+  b uuid := '5db00000-0000-4000-8000-00000000000b';
+  h1 text := repeat('1', 64); h2 text := repeat('2', 64); h3 text := repeat('3', 64); h4 text := repeat('4', 64);
+  j jsonb; n integer;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  -- Baseless-notice suspension (90 days): ended yesterday -> not suspended; ends tomorrow -> suspended.
+  insert into public.notifier_misuse_records (sender_email_hash, hash_method, notice_id, reason, action, decided_at, suspended_until) values
+    (h1, 'hmac-sha256-v1', gen_random_uuid(), 'other', 'warning', now() - interval '200 days', null),
+    (h1, 'hmac-sha256-v1', gen_random_uuid(), 'other', 'suspension', now() - interval '91 days', now() - interval '1 day'),
+    (h2, 'hmac-sha256-v1', gen_random_uuid(), 'other', 'suspension', now() - interval '89 days', now() + interval '1 day');
+  if (public.notice_sender_status(h1, 'hmac-sha256-v1') ->> 'suspended')::boolean
+     or not (public.notice_sender_status(h2, 'hmac-sha256-v1') ->> 'suspended')::boolean then
+    raise exception 'a baseless-notice suspension did not end by itself';
+  end if;
+  -- Strikes: 3 strikes older than the 12-month window no longer count; 3 recent ones do.
+  insert into public.copyright_strikes (user_id, created_at) select a, now() - interval '400 days' from generate_series(1, 3);
+  insert into public.copyright_strikes (user_id, created_at) select b, now() - interval '10 days' from generate_series(1, 3);
+  if private.active_strike_count(a) <> 0 or private.active_strike_count(b) <> 3 then raise exception 'strikes did not expire by themselves'; end if;
+  -- Ban hash: no end date given -> ends 365 days after closing; an end date in the past -> ended.
+  insert into public.account_ban_hashes (email_hash, hash_method, reason, closed_at, ban_ends_at) values
+    (h1, 'hmac-sha256-v1', 'repeat_infringer', now() - interval '366 days', null),
+    (h2, 'hmac-sha256-v1', 'repeat_infringer', now() - interval '10 days', null),
+    (h3, 'hmac-sha256-v1', 'repeat_infringer', now() - interval '10 days', now() - interval '1 day'),
+    (h4, 'hmac-sha256-v1', 'repeat_infringer', now() - interval '10 days', now() + interval '1 day');
+  if public.is_email_banned(h1, 'hmac-sha256-v1') or not public.is_email_banned(h2, 'hmac-sha256-v1')
+     or public.is_email_banned(h3, 'hmac-sha256-v1') or not public.is_email_banned(h4, 'hmac-sha256-v1') then
+    raise exception 'a ban hash did not end by itself';
+  end if;
+  -- Restrictions (existing feature): end at ends_at.
+  insert into public.restrictions (user_id, started_at, ends_at) values (a, now() - interval '8 days', now() - interval '1 day');
+  insert into public.restrictions (user_id, started_at, ends_at) values (b, now() - interval '1 day', now() + interval '6 days');
+  if private.is_restricted(a) or not private.is_restricted(b) then raise exception 'a restriction did not end by itself'; end if;
+  -- Takedown hold (6-month appeal window): a removal 7 months ago is no longer held; 1 month ago is.
+  insert into public.content_states (target_type, target_id, state, author_id, changed_at) values
+    ('file', '5db00000-0000-4000-8000-0000000000e1', 'removed', a, now() - interval '7 months'),
+    ('file', '5db00000-0000-4000-8000-0000000000e2', 'removed', a, now() - interval '1 month');
+  if private.takedown_hold_active('file', '5db00000-0000-4000-8000-0000000000e1')
+     or not private.takedown_hold_active('file', '5db00000-0000-4000-8000-0000000000e2') then
+    raise exception 'the appeal-window hold did not end by itself';
+  end if;
+  if private.appeal_window_end(now() - interval '7 months') > now() then raise exception 'the appeal window did not close'; end if;
+  -- Decisions stay with the Creator, with automatic reminders: the strike limit and an overdue restore.
+  insert into public.counter_notices (notice_id, user_id, target_type, target_id, full_name, postal_address, phone, email,
+    material_description, good_faith_statement, jurisdiction_consent, accepts_service, signature, restore_earliest_at, restore_latest_at, status)
+  values (gen_random_uuid(), b, 'file', gen_random_uuid(), 'B Member', 'Addr 1', '5550101', 'time-b@example.com', 'A counter-notice for the timer test',
+    true, true, true, 'B Member', now() - interval '6 days', now() - interval '1 day', 'forwarded');
+  j := public.process_takedown_timers();
+  if (j ->> 'restore_open')::int < 1 or (j ->> 'restore_last_day')::int < 1 then raise exception 'restore reminders were not sent: %', j; end if;
+  j := public.policy_decision_reminders();
+  if (j ->> 'strike_limit_reminders')::int < 1 or (j ->> 'restore_overdue_reminders')::int < 1 then raise exception 'decision reminders were not sent: %', j; end if;
+  j := public.policy_decision_reminders();
+  if (j ->> 'strike_limit_reminders')::int <> 0 or (j ->> 'restore_overdue_reminders')::int <> 0 then raise exception 'reminders were sent twice in a week: %', j; end if;
+  if (select account_status from public.profiles where id = b) <> 'active'
+     or (select status from public.counter_notices where user_id = b) <> 'forwarded' then
+    raise exception 'a decision was taken automatically';
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'ok: suspensions, strikes, bans, restrictions and holds end by themselves; decisions only get reminders';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
