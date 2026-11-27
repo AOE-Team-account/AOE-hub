@@ -214,10 +214,13 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 2, later items: strikes are given by hand for now; item 6 (takedown flow) should call
   the same API when a notice is acted on, and item 3 adds the strike appeal (6 months) and
   the statement of reasons to the member.
-- Item 3, UI (Freebuff): task D DONE (9d5661b, 18:06): counter-notice form page. NEXT, alone
-  (C-I all edit the i18n JSON files): task E "Copyright" section with
-  timers on `/appeal`, task F Creator takedown card (C is committed, so F may follow; same
-  CreatorClient.tsx), task G notice sender's appeal page. Drafts: `freebuff-tasks/item3-*.md`.
+- Item 3, UI (Freebuff): task D DONE (9d5661b, 18:06): counter-notice form page. Task E DONE
+  (67209c6 as returned + 039c4e3 Coco fixes, 23:47): "Copyright" section with timers on
+  `/appeal`. NEXT, alone (C-I all edit the i18n JSON files): task F Creator takedown card,
+  then task G notice sender's appeal page.
+  Open: the card's "appeal until" date is the change date + 6 months (the hub minimum). If
+  `appeal_window_months` is ever set above 6, the card shows an earlier date than the server
+  allows; fix by exposing the setting (or a per-item window end) to members. Drafts: `freebuff-tasks/item3-*.md`.
 - Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
   sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
 - Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
