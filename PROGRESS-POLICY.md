@@ -31,6 +31,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Moderation records are kept 1 year after an account closes (16:34): migration 14.
 - Baseless-notice suspension: 90 days by default (17:03): `baseless_notice_suspension_days`, migration 16.
 - Every time-limited penalty or hold ends by itself in code, no manual undo (17:04): migration 20.
+- Canadian notice records: 12 months by default, keeping the forwarded-to email as proof (17:15): migration 18.
 
 ## Done
 
@@ -166,10 +167,10 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   and no demand for money or personal information (otherwise refused); the server emails the
   notice to the member, then tells the sender (forwarded, or why not); no fee; nothing removed.
   The identifying record (account id + the email the notice went to) is kept
-  `canadian_notice_retention_months` (6) from receipt, or `canadian_notice_suit_retention_months`
-  (12) from receipt if the sender reports a court action within the 6 months. Both are the legal
-  minimums (s.41.26), used as the defaults and as floors. Reminder after
-  `sla_canadian_forward_business_days` (2, item 3). API `POST /api/moderation/canadian-notices`.
+  `canadian_notice_retention_months` from receipt: 12 by default (Carita 17:15, kept as proof; the
+  email is approved), never under the legal 6; `canadian_notice_suit_retention_months` (12, never
+  under 12) if the sender reports a court action within 6 months of receipt.
+  Reminder after `sla_canadian_forward_business_days` (2, item 3). API `POST /api/moderation/canadian-notices`.
   Checks: section 15.
 - Item 10, erasure tombstones (migration `20261127_19_policy10_erasure_tombstones.sql`):
   `erasure_tombstones` holds the table, the row's id(s) and the time only (no personal data).
@@ -193,7 +194,8 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   | Takedown hold on removed items | `takedown_hold_active`: `changed_at` within the appeal window | no |
   | Counter-notice restore (10-14 business days) | Carita decides; reminders: open, last day (once), overdue every 7 d | YES (overdue reminder added) |
   | Account close at the strike limit | Carita decides; reminder every 7 d while waiting | YES (weekly reminder added) |
-  | 1-year record purges, Canadian records (6/12 months), tombstones (365 d) | daily job deletes rows past their stored time; nothing depends on the rows still existing | no |
+  | Canadian notice records + email (12 months from receipt) | `retain_until` stored; the daily purge deletes the row (with the email) once it has passed | yes (17:15: 12 by default) |
+  | 1-year record purges, tombstones (365 d) | daily job deletes rows past their stored time; nothing depends on the rows still existing | no |
   | Account suspension (Creator) | no end date: not time-limited, lifted by the Creator | no |
 
 ## Waiting

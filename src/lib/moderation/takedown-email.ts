@@ -102,7 +102,7 @@ export function canadianSenderToldEmail(url: string, forwarded: boolean, reason:
         ? "[DRAFT] We forwarded your notice electronically to the person who posted the material."
         : `[DRAFT] We could not forward your notice to the person who posted the material. Reason: ${reason ?? "-"}`,
       `Your notice concerned: ${url}`,
-      "We keep the records that identify that person for 6 months from the day we received your notice, or 1 year if you tell us within those 6 months that you have started a court action about it.",
+      "We keep the records that identify that person for 12 months from the day we received your notice, as the law requires when you tell us within 6 months that you have started a court action about it.",
       `To tell us about a court action, reply to ${CONTACT_EMAIL ?? "this email"}. We charge no fee.`,
     ].join("\n"),
   };

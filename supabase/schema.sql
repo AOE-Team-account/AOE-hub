@@ -7573,10 +7573,11 @@ revoke execute on function public.handle_new_user() from public, anon, authentic
 --    NOT required: the item stays as it is unless the Creator decides otherwise
 --    through the normal notice decision.
 --  * The identifying record (who the member was: account id and the email the notice
---    was sent to) is kept canadian_notice_retention_months (6) from receipt, or
---    canadian_notice_suit_retention_months (12) from receipt when the sender reports
---    a court action within the first period. These are the legal minimums, so the
---    database never uses less. The record has no link to the account: erasing the
+--    was sent to) is kept canadian_notice_retention_months from receipt: 12 by
+--    default (Carita, 27 Nov 2026 5:15 PM: kept as proof), never under the legal 6.
+--    If the sender reports a court action within 6 months of receipt (s.41.26), it is
+--    kept canadian_notice_suit_retention_months (12, never under 12) from receipt,
+--    or the normal period if that is longer. The record has no link to the account: erasing the
 --    account after 30 days does not erase it. purge_canadian_notice_records()
 --    (daily job) deletes it when its time is up.
 -- ============================================================================
@@ -7604,7 +7605,7 @@ create unique index if not exists canadian_notice_one_per_notice on public.canad
 create index if not exists canadian_notice_retain_idx on public.canadian_notice_records (retain_until);
 
 insert into public.hub_settings (key, value) values
-  ('canadian_notice_retention_months', '6'::jsonb),
+  ('canadian_notice_retention_months', '12'::jsonb),
   ('canadian_notice_suit_retention_months', '12'::jsonb)
 on conflict (key) do nothing;
 
@@ -7653,8 +7654,9 @@ stable
 set search_path = public
 as $$
   select p_received + make_interval(months => case when p_suit
-    then private.int_setting('canadian_notice_suit_retention_months', 12, 12, 36)
-    else private.int_setting('canadian_notice_retention_months', 6, 6, 24) end);
+    then greatest(private.int_setting('canadian_notice_suit_retention_months', 12, 12, 36),
+                  private.int_setting('canadian_notice_retention_months', 12, 6, 24))
+    else private.int_setting('canadian_notice_retention_months', 12, 6, 24) end);
 $$;
 
 -- Server only: the Creator starts Canadian forwarding for a notice.
@@ -7779,8 +7781,8 @@ begin
 end;
 $$;
 
--- Server only: the sender reports a court action about the notice. Inside the
--- first period this keeps the record to the longer period (from receipt).
+-- Server only: the sender reports a court action about the notice. Within 6 months
+-- of receipt (the legal window) this keeps the record to the court-action period.
 create or replace function public.report_canadian_notice_suit(p_staff uuid, p_record uuid)
 returns timestamptz
 language plpgsql
@@ -7797,8 +7799,8 @@ begin
   select * into v_r from public.canadian_notice_records where id = p_record for update;
   if not found then raise exception 'No such record.' using errcode = '22023'; end if;
   if v_r.suit_reported_at is not null then raise exception 'A court action was already recorded.' using errcode = '22023'; end if;
-  if now() > private.canadian_retain_until(v_r.received_at, false) then
-    raise exception 'The court action was reported after the first period, so the record is not kept longer (use a legal hold if a lawyer says so).' using errcode = '22023';
+  if now() > v_r.received_at + interval '6 months' then
+    raise exception 'The court action was reported more than 6 months after the notice, so the record is not kept longer (use a legal hold if a lawyer says so).' using errcode = '22023';
   end if;
   v_until := greatest(v_r.retain_until, private.canadian_retain_until(v_r.received_at, true));
   update public.canadian_notice_records

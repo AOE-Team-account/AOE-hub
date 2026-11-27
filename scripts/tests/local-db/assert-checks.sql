@@ -1115,7 +1115,7 @@ begin
   if has_table_privilege('anon', 'public.canadian_notice_records', 'select')
      or has_function_privilege('authenticated', 'public.start_canadian_forwarding(uuid, uuid, boolean, text)', 'execute')
      or has_function_privilege('authenticated', 'public.purge_canadian_notice_records()', 'execute')
-     or (select value from public.hub_settings where key = 'canadian_notice_retention_months') <> '6'::jsonb
+     or (select value from public.hub_settings where key = 'canadian_notice_retention_months') <> '12'::jsonb
      or (select value from public.hub_settings where key = 'canadian_notice_suit_retention_months') <> '12'::jsonb
      or exists (select 1 from pg_constraint where contype = 'f' and conrelid = 'public.canadian_notice_records'::regclass) then
     raise exception 'canadian notice rights, settings or foreign keys are wrong';
@@ -1132,7 +1132,9 @@ insert into public.file_posts (id, author_id, title, description, section, media
 insert into public.takedown_notices (id, created_at, claimant_name, claimant_email, original_work, infringing_url, target_type, target_id, good_faith, accuracy_statement, signature) values
   ('5d900000-0000-4000-8000-0000000000f1', now(), 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca1', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca'),
   ('5d900000-0000-4000-8000-0000000000f2', now() - interval '7 months', 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca2', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca'),
-  ('5d900000-0000-4000-8000-0000000000f3', now() - interval '13 months', 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca3', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca');
+  ('5d900000-0000-4000-8000-0000000000f3', now() - interval '13 months', 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca3', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca'),
+  ('5d900000-0000-4000-8000-0000000000f4', now() - interval '12 months' - interval '1 day', 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca4', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca'),
+  ('5d900000-0000-4000-8000-0000000000f5', now() - interval '12 months' + interval '1 day', 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca5', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca');
 do $$
 declare
   v_c uuid := '5d900000-0000-4000-8000-00000000000c';
@@ -1157,7 +1159,7 @@ begin
   end;
   if (select user_id from public.canadian_notice_records where id = v_r1) <> '5d900000-0000-4000-8000-00000000000a'
      or (select retain_until from public.canadian_notice_records where id = v_r1)
-        <> (select created_at + interval '6 months' from public.takedown_notices where id = '5d900000-0000-4000-8000-0000000000f1') then
+        <> (select created_at + interval '12 months' from public.takedown_notices where id = '5d900000-0000-4000-8000-0000000000f1') then
     raise exception 'the record has the wrong member or period';
   end if;
   j := public.canadian_notice_for_forwarding(v_c, v_r1);
@@ -1191,7 +1193,7 @@ begin
   -- Settings can't go under the legal minimum.
   update public.hub_settings set value = '1' where key = 'canadian_notice_retention_months';
   if private.canadian_retain_until(now(), false) < now() + interval '6 months' then raise exception 'the period can be set under 6 months'; end if;
-  update public.hub_settings set value = '6' where key = 'canadian_notice_retention_months';
+  update public.hub_settings set value = '12' where key = 'canadian_notice_retention_months';
   -- The record can't be edited back or deleted by hand.
   begin
     update public.canadian_notice_records set retain_until = now() where id = v_r1;
@@ -1204,6 +1206,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   v_r3 := public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f3', true, null);
+  -- Fake time: two notices forwarded (with the email kept as proof) just over and just under 12 months ago.
+  v_r1 := public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f4', true, null);
+  perform public.mark_canadian_notice_forwarded(v_c, v_r1, 'ca-member@example.com');
+  v_r1 := public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f5', true, null);
+  perform public.mark_canadian_notice_forwarded(v_c, v_r1, 'ca-member@example.com');
   perform set_config('request.jwt.claims', '', true);
 end $$;
 -- The member's account is erased: the identifying record stays.
@@ -1218,13 +1225,16 @@ begin
   end if;
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   n := public.purge_canadian_notice_records();
-  -- f2 (7 months old) and f3 (13 months old) are past 6 months; f1 has a court action.
-  if n <> 2 or exists (select 1 from public.canadian_notice_records where notice_id in ('5d900000-0000-4000-8000-0000000000f2', '5d900000-0000-4000-8000-0000000000f3'))
-     or not exists (select 1 from public.canadian_notice_records where notice_id = '5d900000-0000-4000-8000-0000000000f1') then
+  -- 12 months by default (Carita 5:15 PM): f3 (13 months) and f4 (12 months + 1 day) go, with
+  -- the email; f1 (court action), f2 (7 months) and f5 (1 day short of 12 months) stay.
+  if n <> 2 or exists (select 1 from public.canadian_notice_records where notice_id in ('5d900000-0000-4000-8000-0000000000f3', '5d900000-0000-4000-8000-0000000000f4'))
+     or (select count(*) from public.canadian_notice_records where notice_id in ('5d900000-0000-4000-8000-0000000000f1',
+           '5d900000-0000-4000-8000-0000000000f2', '5d900000-0000-4000-8000-0000000000f5')) <> 3
+     or (select count(*) from public.canadian_notice_records where uploader_email = 'ca-member@example.com') <> 2 then
     raise exception 'the Canadian purge removed the wrong records (%)', n;
   end if;
   perform set_config('request.jwt.claims', '', true);
-  raise notice 'ok: Canadian notices are forwarded, kept 6/12 months from receipt (survive the erase), then purged';
+  raise notice 'ok: Canadian notices are forwarded, kept 12 months from receipt (survive the erase), then purged with the email';
 end $$;
 rollback;
 
