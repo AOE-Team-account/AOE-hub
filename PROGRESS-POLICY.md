@@ -15,6 +15,12 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - The final policy texts wait for Leo's updated drafts. Use clear placeholders until then.
 - Freebuff gets small, low-risk UI and wording tasks only. Database, RLS, server write
   paths and erase jobs stay with Coco.
+- Freebuff hand-off (Carita, 27 Nov 4:14 PM): the branch is not pushed. Robin copies only
+  the files a task lists into an empty folder on Carita's Mac (no .env, keys, git or
+  node_modules). Freebuff edits them, Robin copies them back, Coco checks and commits.
+  Each task lists "Files Robin copies in" and "Files Freebuff returns". The i18n add/set
+  scripts need npm packages, so Freebuff edits the JSON files directly (exact text for
+  all 3 languages is given); `scripts/i18n-check.mjs` runs with plain node.
 
 ## Carita's decisions (27 Nov 2026)
 
