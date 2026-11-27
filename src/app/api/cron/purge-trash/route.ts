@@ -53,5 +53,13 @@ export async function POST(request: Request) {
     console.error("purge-trash: consent purge failed:", consentError.message);
     return NextResponse.json({ error: "Consent purge failed.", removedFiles, ...(data as object) }, { status: 500 });
   }
-  return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object) });
+
+  // Copyright strikes and banned-email hashes (policy item 2) also outlive the account;
+  // they go when their own retention has passed (hub_settings; never under 365 days).
+  const { data: strikes, error: strikeError } = await supabase.rpc("purge_closed_strike_records");
+  if (strikeError) {
+    console.error("purge-trash: strike purge failed:", strikeError.message);
+    return NextResponse.json({ error: "Strike purge failed.", removedFiles, ...(data as object), ...(consent as object) }, { status: 500 });
+  }
+  return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object) });
 }

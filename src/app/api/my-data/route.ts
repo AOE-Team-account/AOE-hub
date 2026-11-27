@@ -20,7 +20,13 @@ export async function GET() {
     .select("terms_version, copyright_version, accepted_at, method, ui_language")
     .order("accepted_at");
   if (consentError) return NextResponse.json({ error: "Could not put your data together. Please try again." }, { status: 500 });
-  const out = { ...(data as Record<string, unknown>), consent_records: consent ?? [] };
+  // Copyright strikes (policy item 2): own rows, without staff-only columns.
+  const { data: strikes, error: strikeError } = await supabase
+    .from("copyright_strikes")
+    .select("notice_id, target_type, target_id, created_at, cleared_at, cleared_reason, account_closed_at")
+    .order("created_at");
+  if (strikeError) return NextResponse.json({ error: "Could not put your data together. Please try again." }, { status: 500 });
+  const out = { ...(data as Record<string, unknown>), consent_records: consent ?? [], copyright_strikes: strikes ?? [] };
   const day = new Date().toISOString().slice(0, 10);
   return new NextResponse(JSON.stringify(out, null, 2), {
     headers: {
