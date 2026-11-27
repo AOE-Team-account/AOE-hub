@@ -1406,3 +1406,237 @@ create index if not exists notifications_user_id_idx on public.notifications (us
 -- order, payout and report events can use the same table later.
 alter table public.notifications add column if not exists data jsonb not null default '{}'::jsonb;
 
+-- ============================================================================
+-- RAG knowledge base (Phase 6 uses these; created now since pgvector needs
+-- to be enabled anyway, and the shape is settled)
+-- ============================================================================
+
+create table if not exists public.kb_documents (
+  id uuid primary key default gen_random_uuid(),
+  source_type text not null check (source_type in ('philosophy-text', 'community-answer', 'file-post', 'experience-post', 'hub-guide')),
+  source_id uuid,
+  title text,
+  content text not null,
+  created_at timestamptz not null default now()
+);
+
+-- 768 dimensions: the hub's fixed embedding size (Phase 5). Chosen because
+-- it's the native size of common local models (nomic-embed-text) AND a size
+-- the big commercial embedders can be asked to produce, so the embedding
+-- model can be swapped without altering this column. Each chunk records
+-- which model made it (embedding_model) — vectors from different models are
+-- not comparable, so a model swap means re-indexing, never mixing.
+create table if not exists public.kb_chunks (
+  id uuid primary key default gen_random_uuid(),
+  document_id uuid not null references public.kb_documents (id) on delete cascade,
+  chunk_index integer not null,
+  content text not null,
+  embedding vector(768),
+  embedding_model text,
+  created_at timestamptz not null default now()
+);
+
+-- Existing projects created this table at 1536 dimensions in Phase 2 (it has
+-- never held data). Bring it to 768 idempotently; a no-op once it matches.
+do $$
+begin
+  if (select atttypmod from pg_attribute
+        where attrelid = 'public.kb_chunks'::regclass and attname = 'embedding') <> 768 then
+    drop index if exists public.kb_chunks_embedding_idx;
+    delete from public.kb_chunks;
+    alter table public.kb_chunks alter column embedding type vector(768);
+  end if;
+end $$;
+
+alter table public.kb_chunks add column if not exists embedding_model text;
+
+-- HNSW rather than IVFFlat: IVFFlat picks its clusters from the rows present
+-- when the index is built, so building it on an empty table gives poor
+-- recall forever. HNSW has no such training step.
+drop index if exists public.kb_chunks_embedding_idx;
+create index if not exists kb_chunks_embedding_hnsw_idx on public.kb_chunks
+  using hnsw (embedding vector_cosine_ops);
+create index if not exists kb_chunks_document_id_idx on public.kb_chunks (document_id);
+
+-- Phase 5 additions to kb_documents: a hash of the indexed text (so unchanged
+-- posts are never re-embedded), and a 'hub-guide' source type for the built-in
+-- "how the hub works" text.
+alter table public.kb_documents add column if not exists content_hash text;
+alter table public.kb_documents drop constraint if exists kb_documents_source_type_check;
+update public.kb_documents set source_type = source_type where false;
+delete from public.kb_documents where source_type = 'admin-answer';
+alter table public.kb_documents add constraint kb_documents_source_type_check
+  check (source_type in ('philosophy-text', 'community-answer', 'file-post', 'experience-post', 'hub-guide'));
+create unique index if not exists kb_documents_source_uniq
+  on public.kb_documents (source_type, source_id) where source_id is not null;
+
+-- ============================================================================
+-- Row Level Security
+-- ============================================================================
+
+alter table public.profiles enable row level security;
+alter table public.follows enable row level security;
+alter table public.file_posts enable row level security;
+alter table public.file_assets enable row level security;
+alter table public.experience_posts enable row level security;
+alter table public.comments enable row level security;
+alter table public.reports enable row level security;
+alter table public.post_views enable row level security;
+alter table public.notifications enable row level security;
+alter table public.kb_documents enable row level security;
+alter table public.kb_chunks enable row level security;
+
+-- profiles: readable by everyone (public profile pages); only the owner
+-- can update their own row (counters are function/trigger
+-- managed, not client-writable — see the column grants below).
+drop policy if exists "profiles are publicly readable" on public.profiles;
+create policy "profiles are publicly readable" on public.profiles
+  for select using (account_status = 'active' or auth.uid() = id or private.is_reviewer(auth.uid()));
+
+drop policy if exists "users can update their own profile" on public.profiles;
+create policy "users can update their own profile" on public.profiles
+  for update using (auth.uid() = id) with check (auth.uid() = id);
+
+revoke update (followers_count, following_count, files_count, member_since)
+  on public.profiles from authenticated;
+
+-- follows: readable by everyone; only the follower can create/delete their
+-- own follow rows.
+drop policy if exists "follows are publicly readable" on public.follows;
+create policy "follows are publicly readable" on public.follows for select using (true);
+
+drop policy if exists "users manage their own follows" on public.follows;
+create policy "users manage their own follows" on public.follows
+  for all using (auth.uid() = follower_id) with check (auth.uid() = follower_id);
+
+-- File Board: browsing is always free (even logged-out/anon), per the
+-- access model. Writes require auth; only the author may
+-- update/delete their own posts.
+drop policy if exists "file posts are publicly readable" on public.file_posts;
+create policy "file posts are publicly readable" on public.file_posts
+  for select using (deleted_at is null and private.author_is_active(author_id));
+
+-- Reviewers also see content of suspended accounts (hidden from everyone
+-- else); the trash stays Creator-only through list_trash().
+drop policy if exists "reviewers see hidden members' files" on public.file_posts;
+create policy "reviewers see hidden members' files" on public.file_posts
+  for select using (deleted_at is null and private.reviewer_can(auth.uid(), 'file', 'view'));
+
+drop policy if exists "signed-in users can post files" on public.file_posts;
+create policy "signed-in users can post files" on public.file_posts
+  for insert with check (auth.uid() = author_id and private.can_participate(auth.uid()));
+
+-- Reviewers never edit or hard-delete members' posts directly: they act
+-- through soft_delete_item() (trash, reason, log), so only authors appear here.
+drop policy if exists "authors and admins can update file posts" on public.file_posts;
+drop policy if exists "authors can update file posts" on public.file_posts;
+create policy "authors can update file posts" on public.file_posts
+  for update using (auth.uid() = author_id);
+
+drop policy if exists "authors and admins can delete file posts" on public.file_posts;
+drop policy if exists "authors can delete file posts" on public.file_posts;
+create policy "authors can delete file posts" on public.file_posts
+  for delete using (auth.uid() = author_id);
+
+-- Per project memory: "flagged files get quarantined automatically, never
+-- shown publicly." Only clean assets are visible to everyone; the
+-- uploader can still see their own pending/flagged assets (so they get
+-- feedback on what happened), and reviewers can see everything for moderation.
+-- (The read policy for file_assets is set further down, with AOE-SEC-21.)
+
+drop policy if exists "post authors manage their file assets" on public.file_assets;
+create policy "post authors manage their file assets" on public.file_assets
+  for all using (
+    exists (select 1 from public.file_posts where id = file_post_id and author_id = auth.uid())
+  ) with check (
+    exists (select 1 from public.file_posts where id = file_post_id and author_id = auth.uid())
+    and private.can_participate(auth.uid())
+  );
+
+-- Experience Board: same public-read / authed-write shape. The
+-- announcement_author_must_be_creator trigger (above) is the real guard on
+-- is_announcement; this policy just gates writes to signed-in users.
+drop policy if exists "experience posts are publicly readable" on public.experience_posts;
+create policy "experience posts are publicly readable" on public.experience_posts
+  for select using (deleted_at is null and private.author_is_active(author_id));
+
+drop policy if exists "reviewers see hidden members' posts" on public.experience_posts;
+create policy "reviewers see hidden members' posts" on public.experience_posts
+  for select using (deleted_at is null and private.reviewer_can(auth.uid(), 'post', 'view'));
+
+drop policy if exists "signed-in users can post experiences" on public.experience_posts;
+create policy "signed-in users can post experiences" on public.experience_posts
+  for insert with check (auth.uid() = author_id and private.can_participate(auth.uid()));
+
+drop policy if exists "authors and admins can update experience posts" on public.experience_posts;
+drop policy if exists "authors can update experience posts" on public.experience_posts;
+create policy "authors can update experience posts" on public.experience_posts
+  for update using (auth.uid() = author_id);
+
+drop policy if exists "authors and admins can delete experience posts" on public.experience_posts;
+drop policy if exists "authors can delete experience posts" on public.experience_posts;
+create policy "authors can delete experience posts" on public.experience_posts
+  for delete using (auth.uid() = author_id);
+
+-- Comments: everything on the hub is public (Groups, the only private space,
+-- was removed), so comments on files and posts are readable by everyone.
+drop policy if exists "comments are readable per parent visibility" on public.comments;
+drop policy if exists "comments are publicly readable" on public.comments;
+create policy "comments are publicly readable" on public.comments
+  for select using (deleted_at is null and private.author_is_active(author_id));
+
+drop policy if exists "reviewers see hidden members' comments" on public.comments;
+create policy "reviewers see hidden members' comments" on public.comments
+  for select using (deleted_at is null and private.reviewer_can(auth.uid(), 'comment', 'view'));
+
+drop policy if exists "signed-in users can comment" on public.comments;
+create policy "signed-in users can comment" on public.comments
+  for insert with check (
+    auth.uid() = author_id
+    and parent_type in ('file', 'experience-post')
+    and private.can_participate(auth.uid())
+  );
+
+drop policy if exists "authors and admins can delete comments" on public.comments;
+drop policy if exists "authors can delete comments" on public.comments;
+create policy "authors can delete comments" on public.comments
+  for delete using (auth.uid() = author_id);
+
+-- Nothing calls these any more (the comment policies above were the last
+-- users), so they can finally go. Must stay below those policies.
+drop function if exists public.is_group_member(uuid, uuid);
+drop function if exists public.group_member_count(uuid);
+
+-- Reports: anyone signed in can file one; reviewers read them per the
+-- permission table (see below).
+drop policy if exists "signed-in users can file reports" on public.reports;
+create policy "signed-in users can file reports" on public.reports
+  for insert with check (auth.uid() = reported_by);
+
+-- Who sees which reports comes from the permission table: Watchers and the
+-- Creator see post, comment and file reports; Deacons post and comment
+-- reports; account reports go to the Creator. Settling a report goes through
+-- dismiss_report() / soft_delete_item(), so there is no update policy.
+drop policy if exists "admins manage reports" on public.reports;
+drop policy if exists "reviewers read reports in their scope" on public.reports;
+create policy "reviewers read reports in their scope" on public.reports
+  for select using (private.reviewer_can(auth.uid(), private.report_kind(target_type), 'view'));
+
+drop policy if exists "admins update reports" on public.reports;
+
+-- post_views: written only via record_view() (SECURITY DEFINER). No
+-- client-facing policies needed at all.
+
+-- notifications: strictly private to the recipient.
+drop policy if exists "users see their own notifications" on public.notifications;
+create policy "users see their own notifications" on public.notifications
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "users can mark their notifications read" on public.notifications;
+create policy "users can mark their notifications read" on public.notifications
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- kb_documents / kb_chunks: no client policies at all — the RAG pipeline
+-- (Phase 6) reads/writes these with the service role key from a trusted
+-- server context only, never from the browser.
+

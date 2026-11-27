@@ -443,4 +443,322 @@ begin
 end $$;
 rollback;
 
+-- 10. Policy item 3: appeal windows, counter-notices, content states, timers.
+do $$
+begin
+  if has_table_privilege('anon', 'public.counter_notices', 'select')
+     or has_table_privilege('anon', 'public.content_states', 'select')
+     or has_table_privilege('authenticated', 'public.takedown_notice_decisions', 'select')
+     or has_column_privilege('authenticated', 'public.counter_notices', 'handled_by', 'select')
+     or has_column_privilege('authenticated', 'public.copyright_appeals', 'decided_by', 'select')
+     or has_column_privilege('authenticated', 'public.content_state_events', 'changed_by', 'select')
+     or has_table_privilege('authenticated', 'public.counter_notices', 'insert')
+     or has_table_privilege('authenticated', 'public.copyright_appeals', 'insert') then
+    raise exception 'takedown table rights are too wide';
+  end if;
+  if has_function_privilege('authenticated', 'public.set_takedown_decision(uuid, uuid, text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.file_counter_notice(uuid, uuid, text, text, text, text, text, text, boolean, boolean, boolean, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.restore_after_counter_notice(uuid, uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.decide_copyright_appeal(uuid, uuid, text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.file_notice_sender_appeal(uuid, text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.process_takedown_timers()', 'execute')
+     or has_function_privilege('authenticated', 'public.purge_closed_takedown_records()', 'execute')
+     or has_function_privilege('authenticated', 'private.business_date_after(timestamptz, integer)', 'execute')
+     or has_function_privilege('anon', 'public.takedown_case_queue()', 'execute')
+     or not has_function_privilege('authenticated', 'public.takedown_case_queue()', 'execute')
+     or not has_function_privilege('authenticated', 'public.file_appeal(text, uuid, text)', 'execute')
+     or not has_function_privilege('service_role', 'public.process_takedown_timers()', 'execute') then
+    raise exception 'takedown function rights are wrong';
+  end if;
+  if (select count(*) from public.hub_settings where key in ('appeal_window_months', 'counter_notice_restore_min_business_days',
+        'counter_notice_restore_max_business_days', 'business_day_rule', 'business_day_timezone', 'business_day_holidays',
+        'sla_receipt_business_days', 'sla_clear_notice_action_business_days', 'sla_review_decision_business_days',
+        'sla_appeal_reply_business_days', 'sla_canadian_forward_business_days', 'takedown_record_retention_days')) <> 12 then
+    raise exception 'an item 3 setting is missing from hub_settings';
+  end if;
+  raise notice 'ok: takedown tables and functions are server-only, settings present';
+end $$;
+
+-- 10a. Business days (weekends and the holiday list; settings are read live).
+begin;
+do $$
+begin
+  if private.business_date_after('2026-12-04 12:00 America/New_York', 10) <> '2026-12-18'
+     or private.business_date_after('2026-12-04 12:00 America/New_York', 14) <> '2026-12-24'
+     or private.business_date_after('2026-12-18 12:00 America/New_York', 5) <> '2026-12-28' then
+    raise exception 'business days are counted wrong';
+  end if;
+  update public.hub_settings set value = '"mon-fri"' where key = 'business_day_rule';
+  if private.business_date_after('2026-12-18 12:00 America/New_York', 5) <> '2026-12-25' then
+    raise exception 'the business_day_rule setting is ignored';
+  end if;
+  update public.hub_settings set value = '3' where key = 'appeal_window_months';
+  if private.appeal_window_end('2026-01-01') <> '2026-07-01'::timestamptz then
+    raise exception 'the appeal window can be set under 6 months';
+  end if;
+  raise notice 'ok: business days skip weekends and holidays; the appeal window never drops under 6 months';
+end $$;
+rollback;
+
+-- 10b. The same with real rows (test data only; everything is rolled back).
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5b000000-0000-4000-8000-00000000000a', 'cn-a@example.com', '{"name":"A","accepted_terms":true}'),
+  ('5b000000-0000-4000-8000-00000000000b', 'cn-b@example.com', '{"name":"B","accepted_terms":true}'),
+  ('5b000000-0000-4000-8000-00000000000c', 'cn-c@example.com', '{"name":"C","accepted_terms":true}');
+insert into public.user_roles (user_id, role) values ('5b000000-0000-4000-8000-00000000000c', 'creator');
+insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
+  ('5b000000-0000-4000-8000-0000000000e1', '5b000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original'),
+  ('5b000000-0000-4000-8000-0000000000e2', '5b000000-0000-4000-8000-00000000000a', 'T2', 'D', 'art', 'image', 'original'),
+  ('5b000000-0000-4000-8000-0000000000e3', '5b000000-0000-4000-8000-00000000000a', 'T3', 'D', 'art', 'image', 'original'),
+  ('5b000000-0000-4000-8000-0000000000e4', '5b000000-0000-4000-8000-00000000000a', 'T4', 'D', 'art', 'image', 'original');
+insert into public.takedown_notices (id, claimant_name, claimant_email, original_work, infringing_url, target_type, target_id, good_faith, accuracy_statement, signature) values
+  ('5b000000-0000-4000-8000-0000000000f1', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/1', 'file', '5b000000-0000-4000-8000-0000000000e1', true, true, 'Test'),
+  ('5b000000-0000-4000-8000-0000000000f2', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/2', 'file', '5b000000-0000-4000-8000-0000000000e2', true, true, 'Test'),
+  ('5b000000-0000-4000-8000-0000000000f3', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/3', 'file', '5b000000-0000-4000-8000-0000000000e3', true, true, 'Test'),
+  ('5b000000-0000-4000-8000-0000000000f4', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/4', 'file', '5b000000-0000-4000-8000-0000000000e4', true, true, 'Test');
+do $$
+declare r jsonb; v_cn uuid; v_ap uuid;
+  c constant uuid := '5b000000-0000-4000-8000-00000000000c';
+  a constant uuid := '5b000000-0000-4000-8000-00000000000a';
+  b constant uuid := '5b000000-0000-4000-8000-00000000000b';
+begin
+  begin
+    perform public.set_takedown_decision(c, '5b000000-0000-4000-8000-0000000000f1', 'removed', null);
+    raise exception 'set_takedown_decision ran without the service role';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin
+    perform public.set_takedown_decision(b, '5b000000-0000-4000-8000-0000000000f1', 'removed', null);
+    raise exception 'a non-Creator could remove content';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.set_takedown_decision(c, '5b000000-0000-4000-8000-0000000000f1', 'under_review', null);
+  perform public.set_takedown_decision(c, '5b000000-0000-4000-8000-0000000000f1', 'removed', 'clear match');
+  if (select deleted_reason from public.file_posts where id = '5b000000-0000-4000-8000-0000000000e1') is distinct from 'copyright-notice'
+     or (select state from public.content_states where target_id = '5b000000-0000-4000-8000-0000000000e1') <> 'removed'
+     or (select count(*) from public.content_state_events where target_id = '5b000000-0000-4000-8000-0000000000e1') <> 2
+     or (select status from public.takedown_notices where id = '5b000000-0000-4000-8000-0000000000f1') <> 'removed'
+     or not exists (select 1 from public.notifications where user_id = a and kind = 'copyright-removed') then
+    raise exception 'removing did not hide the item, record the state, or tell the member';
+  end if;
+  -- The 30-day trash purge must not destroy an item that may have to be put back.
+  delete from public.file_posts where id = '5b000000-0000-4000-8000-0000000000e1';
+  if not exists (select 1 from public.file_posts where id = '5b000000-0000-4000-8000-0000000000e1')
+     or not exists (select 1 from public.takedown_held_file_ids() x where x = '5b000000-0000-4000-8000-0000000000e1') then
+    raise exception 'a held item could be purged';
+  end if;
+  perform public.add_copyright_strike(c, a, '5b000000-0000-4000-8000-0000000000f1', 'file', '5b000000-0000-4000-8000-0000000000e1', null);
+
+  begin
+    perform public.file_counter_notice(b, '5b000000-0000-4000-8000-0000000000f1', 'Test Member', '1 Test St, Testville', '5550100', 'cn@example.com',
+      'My own drawing of a cat', null, true, true, true, 'Test Member');
+    raise exception 'someone else could send a counter-notice';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.file_counter_notice(a, '5b000000-0000-4000-8000-0000000000f1', 'Test Member', '1 Test St, Testville', '5550100', 'cn@example.com',
+      'My own drawing of a cat', null, false, true, true, 'Test Member');
+    raise exception 'a counter-notice without the good-faith statement was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  r := public.file_counter_notice(a, '5b000000-0000-4000-8000-0000000000f1', 'Test Member', '1 Test St, Testville', '5550100', 'CN@example.com',
+    'My own drawing of a cat', 'I drew it.', true, true, true, 'Test Member');
+  v_cn := (r ->> 'id')::uuid;
+  if (r ->> 'restore_earliest_at')::timestamptz < now() + interval '13 days'
+     or (r ->> 'restore_latest_at')::timestamptz < (r ->> 'restore_earliest_at')::timestamptz + interval '3 days' then
+    raise exception 'the restore window is wrong: %', r;
+  end if;
+  begin
+    perform public.file_counter_notice(a, '5b000000-0000-4000-8000-0000000000f1', 'Test Member', '1 Test St, Testville', '5550100', 'cn@example.com',
+      'My own drawing of a cat', null, true, true, true, 'Test Member');
+    raise exception 'two open counter-notices for one notice';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform public.restore_after_counter_notice(c, v_cn);
+    raise exception 'restored before the counter-notice was forwarded';
+  exception when invalid_parameter_value then null;
+  end;
+  if (public.counter_notice_for_forwarding(c, v_cn) ->> 'claimant_email') <> 'claim@example.com' then
+    raise exception 'forwarding data is missing the notice sender address';
+  end if;
+  perform public.mark_counter_notice_forwarded(c, v_cn);
+  begin
+    perform public.restore_after_counter_notice(c, v_cn);
+    raise exception 'restored before the window opened';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    update public.counter_notices set full_name = 'Someone Else' where id = v_cn;
+    raise exception 'a counter-notice could be edited';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Time passes (test only): move the window into the past.
+  alter table public.counter_notices disable trigger counter_notices_guard;
+  update public.counter_notices set restore_earliest_at = now() - interval '5 days', restore_latest_at = now() - interval '1 hour' where id = v_cn;
+  alter table public.counter_notices enable trigger counter_notices_guard;
+  r := public.process_takedown_timers();
+  if (r ->> 'restore_open')::int <> 1 or (r ->> 'restore_last_day')::int <> 1 then raise exception 'timer reminders missing: %', r; end if;
+  r := public.process_takedown_timers();
+  if (r ->> 'restore_open')::int <> 0 or (r ->> 'restore_last_day')::int <> 0 then raise exception 'timer reminders repeat: %', r; end if;
+  if exists (select 1 from public.notifications where data::text ilike '%Test St%' or data::text ilike '%cn@example%'
+               or data::text ilike '%claim@example%' or body ilike '%Test Member%' or body ilike '%Claimant%') then
+    raise exception 'a notification carries personal details';
+  end if;
+  if (select state from public.content_states where target_id = '5b000000-0000-4000-8000-0000000000e1') <> 'removed' then
+    raise exception 'the daily job restored by itself';
+  end if;
+  r := public.restore_after_counter_notice(c, v_cn);
+  if not (r ->> 'strike_cleared')::boolean
+     or (select deleted_at from public.file_posts where id = '5b000000-0000-4000-8000-0000000000e1') is not null
+     or (select state from public.content_states where target_id = '5b000000-0000-4000-8000-0000000000e1') <> 'restored'
+     or (select cleared_reason from public.copyright_strikes where notice_id = '5b000000-0000-4000-8000-0000000000f1') <> 'counter_notice_restore' then
+    raise exception 'restoring did not put the item back or clear the strike: %', r;
+  end if;
+
+  -- A reported court action keeps the item down.
+  perform public.set_takedown_decision(c, '5b000000-0000-4000-8000-0000000000f2', 'removed', null);
+  r := public.file_counter_notice(a, '5b000000-0000-4000-8000-0000000000f2', 'Test Member', '1 Test St, Testville', '5550100', 'cn@example.com',
+    'My own drawing of a dog', null, true, true, true, 'Test Member');
+  perform public.mark_counter_notice_forwarded(c, (r ->> 'id')::uuid);
+  perform public.report_counter_notice_suit(c, (r ->> 'id')::uuid);
+  begin
+    perform public.restore_after_counter_notice(c, (r ->> 'id')::uuid);
+    raise exception 'restored after a court action was reported';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- Member appeal about a removal; winning restores and clears the strike.
+  perform public.set_takedown_decision(c, '5b000000-0000-4000-8000-0000000000f3', 'removed', null);
+  perform public.add_copyright_strike(c, a, '5b000000-0000-4000-8000-0000000000f3', 'file', '5b000000-0000-4000-8000-0000000000e3', null);
+  begin
+    perform public.file_copyright_appeal(b, 'removal', '5b000000-0000-4000-8000-0000000000f3', 'This is not my item at all.');
+    raise exception 'someone else could appeal a removal';
+  exception when invalid_parameter_value then null;
+  end;
+  r := public.file_copyright_appeal(a, 'removal', '5b000000-0000-4000-8000-0000000000f3', 'I made this myself, see my sketches.');
+  v_ap := (r ->> 'id')::uuid;
+  begin
+    perform public.file_copyright_appeal(a, 'removal', '5b000000-0000-4000-8000-0000000000f3', 'Again, I made this myself.');
+    raise exception 'two open appeals about one removal';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform public.decide_copyright_appeal(a, v_ap, 'overturned', null);
+    raise exception 'a member could decide an appeal';
+  exception when insufficient_privilege then null;
+  end;
+  r := public.decide_copyright_appeal(c, v_ap, 'overturned', 'Sketches show it is original.');
+  if not (r ->> 'restored')::boolean or not (r ->> 'strike_cleared')::boolean
+     or (select cleared_reason from public.copyright_strikes where notice_id = '5b000000-0000-4000-8000-0000000000f3') <> 'appeal_overturned' then
+    raise exception 'winning an appeal did not restore and clear: %', r;
+  end if;
+
+  -- Late appeals are refused (6 months from the decision).
+  perform public.set_takedown_decision(c, '5b000000-0000-4000-8000-0000000000f4', 'removed', null);
+  update public.content_states set changed_at = now() - interval '7 months' where target_id = '5b000000-0000-4000-8000-0000000000e4';
+  begin
+    perform public.file_copyright_appeal(a, 'removal', '5b000000-0000-4000-8000-0000000000f4', 'I made this myself, see my sketches.');
+    raise exception 'a late copyright appeal was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- The notice sender appeals with the one-time link (the server passes its hash).
+  perform public.set_takedown_decision(c, '5b000000-0000-4000-8000-0000000000f2', 'rejected', null);
+  perform public.record_notice_sender_told(c, '5b000000-0000-4000-8000-0000000000f2', repeat('d', 64));
+  begin
+    perform public.file_notice_sender_appeal('5b000000-0000-4000-8000-0000000000f2', repeat('e', 64), 'Please look again at the dates.');
+    raise exception 'a wrong appeal link was accepted';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.file_notice_sender_appeal('5b000000-0000-4000-8000-0000000000f2', repeat('d', 64), 'Please look again at the dates.');
+  update public.takedown_notice_decisions set sender_appeal_ends_at = now() - interval '1 day' where notice_id = '5b000000-0000-4000-8000-0000000000f2';
+  update public.copyright_appeals set status = 'upheld', decided_at = now() where notice_id = '5b000000-0000-4000-8000-0000000000f2' and appellant = 'notice_sender';
+  begin
+    perform public.file_notice_sender_appeal('5b000000-0000-4000-8000-0000000000f2', repeat('d', 64), 'Please look again at the dates.');
+    raise exception 'a late notice-sender appeal was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  begin
+    delete from public.content_state_events;
+    raise exception 'state history could be deleted';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok: states, hold, counter-notice timers (staff-confirmed restore), suit, appeals with windows, strike clearing';
+end $$;
+
+-- Members: own counter-notice and states only; never staff columns or other people.
+insert into public.warnings (id, user_id, item_kind, reason_code, level, created_at)
+values ('5b000000-0000-4000-8000-0000000000a1', '5b000000-0000-4000-8000-00000000000a', 'file', (select code from public.moderation_reasons limit 1), 'green', now() - interval '7 months'),
+       ('5b000000-0000-4000-8000-0000000000a2', '5b000000-0000-4000-8000-00000000000a', 'file', (select code from public.moderation_reasons limit 1), 'green', now() - interval '1 day');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"5b000000-0000-4000-8000-00000000000a"}', true);
+do $$
+begin
+  if (select count(*) from (select id, full_name, restore_earliest_at, restore_latest_at from public.counter_notices) x) <> 2
+     or (select count(*) from (select state from public.content_states) x) <> 4 then
+    raise exception 'a member does not see their own counter-notices or item states';
+  end if;
+  begin
+    perform public.file_appeal('warning', '5b000000-0000-4000-8000-0000000000a1', 'This warning was a mistake, please look.');
+    raise exception 'a late warning appeal was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.file_appeal('warning', '5b000000-0000-4000-8000-0000000000a2', 'This warning was a mistake, please look.');
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"5b000000-0000-4000-8000-00000000000b"}', true);
+do $$
+begin
+  if exists (select id from public.counter_notices) or exists (select state from public.content_states)
+     or exists (select id from public.copyright_appeals) then
+    raise exception 'a member sees someone else''s takedown records';
+  end if;
+  begin
+    perform handled_by from public.counter_notices;
+    raise exception 'a member can read the handled_by column';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.takedown_case_queue();
+    raise exception 'a member could read the takedown queue';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok: members read only their own counter-notices and states; late warning appeals refused';
+end $$;
+reset role;
+
+-- Erasing keeps the records (clock from the closing day); the purge follows the setting.
+select set_config('request.jwt.claims', '', true);
+delete from auth.users where id = '5b000000-0000-4000-8000-00000000000a';
+insert into public.counter_notices (notice_id, user_id, target_type, target_id, full_name, postal_address, phone, email,
+  material_description, good_faith_statement, jurisdiction_consent, accepts_service, signature, restore_earliest_at, restore_latest_at, account_closed_at)
+values (gen_random_uuid(), '5b000000-0000-4000-8000-0000000000d1', 'file', gen_random_uuid(), 'Old Member', 'Old address 1', '5550101',
+  'old@example.com', 'An old counter-notice', true, true, true, 'Old', now(), now(), now() - interval '1100 days');
+do $$
+declare r jsonb;
+begin
+  if exists (select 1 from public.file_posts where author_id = '5b000000-0000-4000-8000-00000000000a') then
+    raise exception 'erasing the account left held items behind';
+  end if;
+  if (select count(*) from public.counter_notices where user_id = '5b000000-0000-4000-8000-00000000000a' and account_closed_at is not null) <> 2
+     or (select count(*) from public.copyright_appeals where user_id = '5b000000-0000-4000-8000-00000000000a' and account_closed_at is null) <> 0 then
+    raise exception 'erasing the account lost takedown records or did not stamp the closing day';
+  end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.purge_closed_takedown_records();
+  if exists (select 1 from public.counter_notices where user_id = '5b000000-0000-4000-8000-0000000000d1')
+     or (select count(*) from public.counter_notices where user_id = '5b000000-0000-4000-8000-00000000000a') <> 2 then
+    raise exception 'the takedown purge removed the wrong rows: %', r;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'ok: takedown records outlive the erase and are purged after the retention period';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
