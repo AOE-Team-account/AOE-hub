@@ -17,6 +17,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [ageOk, setAgeOk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
@@ -95,25 +96,39 @@ export default function SignupPage() {
           <input
             type="checkbox"
             required
+            checked={ageOk}
+            onChange={(e) => setAgeOk(e.target.checked)}
+            style={{ width: "auto", marginTop: 3 }}
+          />
+          <span className="tiny">{t("signup.ageBox")}</span>
+        </label>
+        <label className="row" style={{ gap: 8, marginTop: 8, alignItems: "flex-start", cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            required
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
             style={{ width: "auto", marginTop: 3 }}
           />
           <span className="tiny">
-            {rich(t("signup.agree"), {
+            {rich(t("signup.consentBox"), {
               t: (c) => <Link href="/policy/terms" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
               y: (c) => <Link href="/policy/copyright" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
-              p: (c) => <Link href="/policy/privacy" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
             })}
           </span>
         </label>
+        <p className="tiny" style={{ margin: "8px 0 0" }}>
+          {rich(t("signup.privacyNotice"), {
+            p: (c) => <Link href="/policy/privacy" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
+          })}
+        </p>
         {error && (
           <p className="muted" style={{ color: "#b5471f", marginTop: 10 }}>
             {error}
           </p>
         )}
         {ts.widget}
-        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !agreed || !ts.ready}>
+        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !agreed || !ageOk || !ts.ready}>
           {loading ? t("signup.submitting") : t("common.signUpFree")}
         </Button>
       </form>
