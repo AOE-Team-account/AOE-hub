@@ -204,8 +204,8 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   17:16: separate 18+ and consent boxes, Privacy shown). Task B DONE (Freebuff, 6aa7971, 17:41:
   re-agree screen summary, tick box, Privacy notice).
   Drafts: `freebuff-tasks/item1-*.md` (outside the repo). Coco checks each commit after.
-- Item 2, UI (Freebuff): task C, "Copyright strikes" card in the Creator panel. NEXT, alone (C-I all
-  edit the i18n JSON files; F waits for C's commit).
+- Item 2, UI (Freebuff): task C DONE (e84b9f2, 17:53): "Copyright strikes" card in the Creator
+  panel. Next: task D (counter-notice form), alone, since C-I all edit the i18n JSON files.
   Draft: `freebuff-tasks/item2-creator-strikes-card.md`.
 - Item 2, before go-live (Carita's yes, live settings): set `BAN_HASH_SECRET` and
   `BEFORE_USER_CREATED_HOOK_SECRET` on the host, and switch on the Supabase "Before User
@@ -215,7 +215,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   the same API when a notice is acted on, and item 3 adds the strike appeal (6 months) and
   the statement of reasons to the member.
 - Item 3, UI (Freebuff): task D counter-notice form page, task E "Copyright" section with
-  timers on `/appeal`, task F Creator takedown card (after task C is committed: same
+  timers on `/appeal`, task F Creator takedown card (C is committed, so F may follow; same
   CreatorClient.tsx), task G notice sender's appeal page. Drafts: `freebuff-tasks/item3-*.md`.
 - Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
   sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
