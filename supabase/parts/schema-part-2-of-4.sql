@@ -1,114 +1,6 @@
 -- AOEhub database setup, part 2 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- View and download counters (there are no points; these are plain counts)
--- ============================================================================
-
--- Dedup table for "one counted view per person per day": a row here means that
--- viewer already counted for that content today.
-create table if not exists public.post_views (
-  target_type text not null,
-  target_id uuid not null,
-  viewer_id uuid not null references public.profiles (id) on delete cascade,
-  viewed_on date not null default current_date,
-  primary key (target_type, target_id, viewer_id, viewed_on)
-);
-
--- Call this from the app whenever a signed-in user opens a file or
--- experience post. Silently no-ops on a duplicate same-day view.
-create or replace function public.record_view(
-  p_target_type text,
-  p_target_id uuid,
-  p_viewer_id uuid
-)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  is_new_view_today boolean;
-begin
-  -- The counter only moves for a genuinely new view (this viewer, this
-  -- content, today), not on every page load or refresh.
-  insert into public.post_views (target_type, target_id, viewer_id)
-  values (p_target_type, p_target_id, p_viewer_id)
-  on conflict do nothing
-  returning true into is_new_view_today;
-
-  if not coalesce(is_new_view_today, false) then
-    return;
-  end if;
-
-  if p_target_type = 'file' then
-    update public.file_posts set views = views + 1 where id = p_target_id;
-  elsif p_target_type = 'experience-post' then
-    update public.experience_posts set views = views + 1 where id = p_target_id;
-  else
-    raise exception 'record_view: unsupported target_type %', p_target_type;
-  end if;
-end;
-$$;
-revoke execute on function public.record_view(text, uuid, uuid) from public, anon, authenticated;
-grant execute on function public.record_view(text, uuid, uuid) to service_role;
-
--- Call this from the app when a signed-in user downloads a file asset.
-create or replace function public.record_download(p_asset_id uuid, p_downloader_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  is_new_today boolean;
-begin
-  -- One counted download per person per file per day, so scripted repeat
-  -- downloads cannot inflate the counter. (Server-only function.)
-  insert into public.post_views (target_type, target_id, viewer_id)
-  values ('download', p_asset_id, p_downloader_id)
-  on conflict do nothing
-  returning true into is_new_today;
-  if not coalesce(is_new_today, false) then
-    return;
-  end if;
-
-  update public.file_assets set downloads = downloads + 1 where id = p_asset_id;
-end;
-$$;
-revoke execute on function public.record_download(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.record_download(uuid, uuid) to service_role;
-
--- Points were removed from the hub (2026-10-25). On a database that still has
--- them, take them away: the earning triggers, the functions, the ledger and
--- the balance column. Nothing here runs on a fresh install.
-drop trigger if exists comments_award_points on public.comments;
-drop trigger if exists file_posts_award_remix_points on public.file_posts;
-drop function if exists public.award_points_for_comment();
-drop function if exists public.award_points_for_remix();
-drop function if exists public.award_points(uuid, integer, text, text, uuid);
-drop table if exists public.points_events cascade;
-alter table public.profiles drop column if exists points;
-
--- ============================================================================
--- Notifications
--- ============================================================================
-
-create table if not exists public.notifications (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles (id) on delete cascade,
-  body text not null,
-  kind text,
-  read boolean not null default false,
-  created_at timestamptz not null default now()
-);
-
-create index if not exists notifications_user_id_idx on public.notifications (user_id, read);
-
--- Generic notification payload (event type is `kind`; details go here), so
--- order, payout and report events can use the same table later.
-alter table public.notifications add column if not exists data jsonb not null default '{}'::jsonb;
-
--- ============================================================================
 -- RAG knowledge base (Phase 6 uses these; created now since pgvector needs
 -- to be enabled anyway, and the shape is settled)
 -- ============================================================================
@@ -1240,4 +1132,416 @@ as $$
 $$;
 revoke execute on function public.record_hub_ai_key_check(uuid, boolean, text) from public, anon, authenticated;
 grant execute on function public.record_hub_ai_key_check(uuid, boolean, text) to service_role;
+
+-- ============================================================================
+-- Moderation actions (chat6: Roles & moderation powers; Trust & safety)
+-- Every one of these checks the caller's role on the server, every time,
+-- writes the activity log, and tells the affected person privately. None of
+-- them announces anything publicly.
+-- ============================================================================
+
+-- Delete (to the trash) a file post, experience post or comment.
+create or replace function public.soft_delete_item(p_kind text, p_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+  v_row jsonb;
+  v_reason public.moderation_reasons;
+  v_reports uuid[];
+  v_report_type text;
+  v_label text;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if p_kind not in ('file', 'post', 'comment') then raise exception 'Unknown kind of item.'; end if;
+  if not private.reviewer_can(v_uid, p_kind, 'delete') then
+    raise exception 'You are not allowed to delete this kind of item.';
+  end if;
+
+  select * into v_reason from public.moderation_reasons
+   where code = p_reason and active and 'delete' = any (applies_to);
+  if not found then raise exception 'Pick a reason from the list.'; end if;
+
+  if p_kind = 'file' then
+    select author_id, to_jsonb(t) into v_author, v_row from public.file_posts t where id = p_id and deleted_at is null;
+  elsif p_kind = 'post' then
+    select author_id, to_jsonb(t) into v_author, v_row from public.experience_posts t where id = p_id and deleted_at is null;
+  else
+    select author_id, to_jsonb(t) into v_author, v_row from public.comments t where id = p_id and deleted_at is null;
+  end if;
+  if v_row is null then raise exception 'That item does not exist or is already deleted.'; end if;
+
+  -- No self-review: you may see reports about your own item but never act on it.
+  if v_author = v_uid then
+    raise exception 'This one is yours. Another reviewer will handle it.';
+  end if;
+
+  if p_kind = 'file' then
+    update public.file_posts set deleted_at = now(), deleted_by = v_uid, deleted_reason = p_reason where id = p_id;
+    delete from public.kb_documents where source_type = 'file-post' and source_id = p_id;
+  elsif p_kind = 'post' then
+    update public.experience_posts set deleted_at = now(), deleted_by = v_uid, deleted_reason = p_reason where id = p_id;
+    delete from public.kb_documents where source_type = 'experience-post' and source_id = p_id;
+  else
+    update public.comments set deleted_at = now(), deleted_by = v_uid, deleted_reason = p_reason where id = p_id;
+  end if;
+
+  -- Reports about it are settled by this deletion; remember which, so undoing
+  -- the deletion can reopen exactly those.
+  perform private.clear_pins_for_item(p_kind, p_id);
+  if p_kind = 'comment' then perform private.drop_kb_for_comment(p_id); end if;
+  if p_kind = 'post' then perform private.drop_kb_answers_on_post(p_id); end if;
+  v_report_type := case p_kind when 'file' then 'file' when 'post' then 'experience-post' else 'comment' end;
+  select coalesce(array_agg(id), '{}') into v_reports
+    from public.reports where target_type = v_report_type and target_id = p_id and status = 'open';
+  update public.reports set status = 'resolved' where id = any (v_reports);
+
+  perform private.log_activity(
+    v_uid, 'delete', p_kind, p_id, v_author, p_reason,
+    jsonb_build_object('reason_label', v_reason.label, 'resolved_reports', to_jsonb(v_reports), 'snapshot', v_row)
+  );
+
+  v_label := case p_kind when 'file' then 'file' when 'post' then 'post' else 'comment' end;
+  insert into public.notifications (user_id, body, kind, data)
+  values (
+    v_author,
+    format('Your %s was removed because it broke our rules: %s.', v_label, v_reason.label),
+    'content-removed',
+    jsonb_build_object('item_kind', p_kind, 'reason', p_reason)
+  );
+end;
+$$;
+
+-- Settle a report without acting on the content.
+create or replace function public.dismiss_report(p_report_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_report public.reports;
+  v_kind text;
+  v_author uuid;
+  v_reason public.moderation_reasons;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+
+  select * into v_report from public.reports where id = p_report_id and status = 'open';
+  if not found then raise exception 'That report does not exist or is already settled.'; end if;
+
+  v_kind := private.report_kind(v_report.target_type);
+  if not private.reviewer_can(v_uid, v_kind, 'dismiss') then
+    raise exception 'You are not allowed to dismiss this kind of report.';
+  end if;
+
+  select * into v_reason from public.moderation_reasons
+   where code = p_reason and active and 'dismiss' = any (applies_to);
+  if not found then raise exception 'Pick a reason from the list.'; end if;
+
+  v_author := private.item_author(v_kind, v_report.target_id);
+  if v_author = v_uid then
+    raise exception 'This one is yours. Another reviewer will handle it.';
+  end if;
+
+  update public.reports set status = 'dismissed' where id = p_report_id;
+
+  perform private.log_activity(
+    v_uid, 'dismiss-report', 'report', p_report_id, v_author, p_reason,
+    jsonb_build_object('reason_label', v_reason.label, 'report_target_type', v_report.target_type,
+                       'report_target_id', v_report.target_id, 'report_reason', v_report.reason)
+  );
+end;
+$$;
+
+-- Creator only: put a deleted item back (the same as undoing its deletion).
+create or replace function public.restore_item(p_kind text, p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_log_id bigint;
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can restore.';
+  end if;
+  select l.id into v_log_id from public.activity_log l
+   where l.action = 'delete' and l.target_kind = p_kind and l.target_id = p_id
+     and not exists (select 1 from public.activity_log u where u.undoes = l.id)
+   order by l.id desc limit 1;
+  if v_log_id is null then raise exception 'That item is not in the trash.'; end if;
+  perform public.undo_activity(v_log_id);
+end;
+$$;
+
+-- Creator only: everything currently in the trash, with a snapshot.
+create or replace function public.list_trash()
+returns table (kind text, id uuid, title text, author_id uuid, deleted_at timestamptz, deleted_by uuid, deleted_reason text, snapshot jsonb)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can see deleted items.';
+  end if;
+  return query
+    select 'file'::text, t.id, t.title, t.author_id, t.deleted_at, t.deleted_by, t.deleted_reason, to_jsonb(t)
+      from public.file_posts t where t.deleted_at is not null
+    union all
+    select 'post'::text, t.id, coalesce(t.title, left(t.body, 80)), t.author_id, t.deleted_at, t.deleted_by, t.deleted_reason, to_jsonb(t)
+      from public.experience_posts t where t.deleted_at is not null
+    union all
+    select 'comment'::text, t.id, left(t.body, 80), t.author_id, t.deleted_at, t.deleted_by, t.deleted_reason, to_jsonb(t)
+      from public.comments t where t.deleted_at is not null
+    order by 5 desc;
+end;
+$$;
+
+-- Creator only: give or take away a role. The Creator role itself is never
+-- handed out here (it is set directly in the database; see RECOVERY.md).
+create or replace function public.grant_role(p_user_id uuid, p_role text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_def public.role_definitions;
+  v_n integer;
+  v_body text;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can give roles.';
+  end if;
+  select * into v_def from public.role_definitions where code = p_role;
+  if not found or p_role = 'creator' then raise exception 'That role cannot be given here.'; end if;
+  if not exists (select 1 from public.profiles where id = p_user_id) then raise exception 'That person does not exist.'; end if;
+  if p_role in ('watcher', 'deacon') and private.setting_true('require_2fa_staff')
+     and not exists (select 1 from auth.mfa_factors where user_id = p_user_id and status = 'verified') then
+    raise exception 'They need to turn on two-step sign-in (Settings) before they can be made a %.', v_def.label;
+  end if;
+
+  insert into public.user_roles (user_id, role, granted_by) values (p_user_id, p_role, v_uid)
+  on conflict do nothing;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then return; end if;
+
+  perform private.log_activity(v_uid, 'role-granted', 'user', p_user_id, p_user_id, null, jsonb_build_object('role', p_role));
+
+  v_body := case p_role
+    when 'watcher'  then 'You have been chosen by the Creator to become a Watcher. You can now see every post, comment and file, review reports, add notices, warn and delete.'
+    when 'deacon'   then 'You have been chosen by the Creator to become a Deacon. You can now see every post and comment, review their reports, add notices, warn and delete.'
+    when 'answerer' then 'The Creator has made you an Answerer. Your posts, files and comments are pinned to the top and an A badge appears next to your name.'
+    when 'verified' then 'The Creator has verified you. A V badge appears next to your name and your comments are highlighted.'
+    else format('The Creator has given you the %s role.', v_def.label)
+  end;
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, v_body, 'role-granted', jsonb_build_object('role', p_role));
+end;
+$$;
+
+create or replace function public.revoke_role(p_user_id uuid, p_role text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_def public.role_definitions;
+  v_n integer;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can take roles away.';
+  end if;
+  select * into v_def from public.role_definitions where code = p_role;
+  if not found or p_role = 'creator' then raise exception 'That role cannot be removed here.'; end if;
+
+  delete from public.user_roles where user_id = p_user_id and role = p_role;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then return; end if;
+
+  if p_role = 'verified' then
+    delete from public.verified_pins where user_id = p_user_id;
+  end if;
+  -- Their answers stop feeding the AI at once; if they still hold the other
+  -- badge role, the next index run puts them back.
+  if p_role in ('answerer', 'verified') then
+    perform private.drop_kb_answers_by(p_user_id);
+  end if;
+  perform private.log_activity(v_uid, 'role-revoked', 'user', p_user_id, p_user_id, null, jsonb_build_object('role', p_role));
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, format('The Creator has removed your %s role. Your account stays as it is.', v_def.label),
+          'role-revoked', jsonb_build_object('role', p_role));
+end;
+$$;
+
+drop function if exists public.record_account_deletion(uuid, uuid);
+
+-- Records that the signed-in person accepted a version of a document.
+create or replace function public.accept_terms(p_kind text, p_version text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in required.'; end if;
+  if not exists (select 1 from public.terms_versions where kind = p_kind and version = p_version) then
+    raise exception 'Unknown document version.';
+  end if;
+  insert into public.terms_acceptances (user_id, kind, version) values (auth.uid(), p_kind, p_version)
+  on conflict do nothing;
+end;
+$$;
+
+-- Which documents the signed-in member must agree to again, for one scope. Only
+-- the Terms and the Copyright Policy, and only after a MATERIAL change (or when
+-- they have no agreement on record). Powers the "We updated our Terms" screen;
+-- the Privacy Policy is never listed (it is shown, not agreed to).
+create or replace function public.pending_terms(p_scope text default 'hub')
+returns table (kind text, version text)
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select v.kind, v.version
+    from (values (1, 'terms', private.current_policy_version('terms')),
+                 (2, 'copyright', private.current_policy_version('copyright'))) as v(ord, kind, version)
+   where p_scope = 'hub'
+     and v.version is not null
+     and private.needs_reconsent(auth.uid())
+   order by v.ord;
+$$;
+-- Superseded by record_consent (server only). Kept for the old code until the
+-- deploy; it only writes the old table, which nothing reads any more.
+-- accept_terms(text, text): unchanged.
+
+-- Server only (POST /api/consent): records one agreement to the CURRENT Terms and
+-- Copyright Policy for an open account. Agreeing again to versions already on
+-- record is a no-op that returns the existing record.
+-- The method is 'signup' or 'reconsent_after_change'.
+create or replace function public.record_consent(
+  p_user uuid, p_terms_version text, p_copyright_version text, p_method text, p_ui_language text
+)
+returns uuid
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_id uuid;
+  v_lang text := p_ui_language;
+begin
+  perform private.require_server();
+  if p_method is null or p_method not in ('signup', 'reconsent_after_change') then
+    raise exception 'Unknown consent method.' using errcode = '22023';
+  end if;
+  if p_user is null or not exists (select 1 from public.profiles where id = p_user and account_status <> 'deleted') then
+    raise exception 'No open account.' using errcode = '42501';
+  end if;
+  if p_terms_version is distinct from private.current_policy_version('terms')
+     or p_copyright_version is distinct from private.current_policy_version('copyright') then
+    raise exception 'These are not the current versions. Please reload the page.' using errcode = '22023';
+  end if;
+  if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
+  -- One at a time per member, so a double click cannot add two rows.
+  perform pg_advisory_xact_lock(hashtextextended('consent:' || p_user::text, 0));
+  select r.id into v_id from public.consent_records r
+   where r.user_id = p_user and r.terms_version = p_terms_version and r.copyright_version = p_copyright_version
+   order by r.accepted_at, r.id
+   limit 1;
+  if v_id is not null then return v_id; end if;
+  insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
+  values (p_user, p_terms_version, p_copyright_version, p_method, v_lang)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+revoke execute on function public.record_consent(uuid, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.record_consent(uuid, text, text, text, text) to service_role;
+
+-- Server only (daily, from /api/cron/purge-trash): erases consent records
+-- consent_retention_after_close_days (hub_settings; default 1095 = 3 years,
+-- never under 365) after the account closed. Also starts the clock for records
+-- of an account that was removed some other way (for example by hand).
+create or replace function public.purge_closed_consent_records()
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_days integer;
+  v_stamped integer;
+  v_purged integer;
+begin
+  perform private.require_server();
+  v_days := coalesce((select least(greatest(trunc((value)::numeric), 365), 36500)::integer
+                        from public.hub_settings
+                       where key = 'consent_retention_after_close_days' and jsonb_typeof(value) = 'number'), 1095);
+  update public.consent_records r set account_closed_at = now()
+   where r.account_closed_at is null and not exists (select 1 from public.profiles p where p.id = r.user_id);
+  get diagnostics v_stamped = row_count;
+  perform set_config('app.consent_purge_ok', 'on', true);
+  delete from public.consent_records
+   where account_closed_at is not null and account_closed_at < now() - make_interval(days => v_days);
+  get diagnostics v_purged = row_count;
+  perform set_config('app.consent_purge_ok', 'off', true);
+  if v_stamped + v_purged > 0 then
+    perform private.log_activity(null, 'consent-purge', null, null, null, null,
+      jsonb_build_object('closed_stamped', v_stamped, 'purged', v_purged, 'days', v_days));
+  end if;
+  return jsonb_build_object('consent_closed_stamped', v_stamped, 'consent_purged', v_purged, 'consent_days', v_days);
+end;
+$$;
+revoke execute on function public.purge_closed_consent_records() from public, anon, authenticated;
+grant execute on function public.purge_closed_consent_records() to service_role;
+
+revoke execute on function public.soft_delete_item(text, uuid, text) from public, anon;
+revoke execute on function public.dismiss_report(uuid, text) from public, anon;
+revoke execute on function public.restore_item(text, uuid) from public, anon;
+revoke execute on function public.list_trash() from public, anon;
+revoke execute on function public.grant_role(uuid, text) from public, anon;
+revoke execute on function public.revoke_role(uuid, text) from public, anon;
+revoke execute on function public.accept_terms(text, text) from public, anon;
+revoke execute on function public.pending_terms(text) from public, anon;
+grant execute on function public.soft_delete_item(text, uuid, text) to authenticated;
+grant execute on function public.dismiss_report(uuid, text) to authenticated;
+grant execute on function public.restore_item(text, uuid) to authenticated;
+grant execute on function public.list_trash() to authenticated;
+grant execute on function public.grant_role(uuid, text) to authenticated;
+grant execute on function public.revoke_role(uuid, text) to authenticated;
+grant execute on function public.accept_terms(text, text) to authenticated;
+grant execute on function public.pending_terms(text) to authenticated;
+
+-- ---- Retire the old is_admin flag ------------------------------------------
+-- Everything above now decides by role. Anyone who held the old flag becomes
+-- Creator (the closest match: they could do everything), the flag and the
+-- public is_admin() function go, and from now on the Creator role is set
+-- only in the database (see RECOVERY.md). Must stay last: it drops things the
+-- older definitions above depended on.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'is_admin') then
+    execute 'insert into public.user_roles (user_id, role) select id, ''creator'' from public.profiles where is_admin on conflict do nothing';
+    execute 'alter table public.profiles drop column is_admin';
+  end if;
+end $$;
+drop function if exists public.is_admin(uuid);
+drop function if exists private.is_admin(uuid);
+
 

@@ -274,4 +274,173 @@ begin
 end $$;
 rollback;
 
+-- 9. Copyright strikes and ban hashes (policy item 2): members read only their own
+--    strikes (not staff columns), nobody but the server writes, ban hashes are server-only.
+do $$
+begin
+  if has_table_privilege('anon', 'public.copyright_strikes', 'select,insert,update,delete')
+     or has_table_privilege('anon', 'public.account_ban_hashes', 'select,insert,update,delete')
+     or has_table_privilege('authenticated', 'public.account_ban_hashes', 'select,insert,update,delete')
+     or has_table_privilege('authenticated', 'public.copyright_strikes', 'select,insert,update,delete,truncate')
+     or has_column_privilege('authenticated', 'public.copyright_strikes', 'staff_note', 'select')
+     or has_column_privilege('authenticated', 'public.copyright_strikes', 'created_by', 'select')
+     or has_column_privilege('authenticated', 'public.copyright_strikes', 'cleared_by', 'select')
+     or not has_column_privilege('authenticated', 'public.copyright_strikes', 'cleared_reason', 'select') then
+    raise exception 'copyright_strikes / account_ban_hashes rights are wrong';
+  end if;
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('copyright_strikes', 'account_ban_hashes') and cmd <> 'SELECT')
+     or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'account_ban_hashes') then
+    raise exception 'strike / ban tables have an unexpected policy';
+  end if;
+  if has_function_privilege('authenticated', 'public.add_copyright_strike(uuid, uuid, uuid, text, uuid, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.clear_copyright_strike(uuid, uuid, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.close_account_for_infringement(uuid, uuid, text, text, text, timestamptz)', 'execute')
+     or has_function_privilege('authenticated', 'public.is_email_banned(text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.purge_closed_strike_records()', 'execute')
+     or not has_function_privilege('service_role', 'public.close_account_for_infringement(uuid, uuid, text, text, text, timestamptz)', 'execute')
+     or not has_function_privilege('service_role', 'public.is_email_banned(text, text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.copyright_strike_queue()', 'execute')
+     or not has_function_privilege('authenticated', 'public.list_copyright_strikes(uuid)', 'execute')
+     or not has_function_privilege('authenticated', 'public.can_manage_copyright_strikes()', 'execute') then
+    raise exception 'strike function rights are wrong';
+  end if;
+  if (select count(*) from public.hub_settings where key in ('copyright_strike_limit', 'copyright_strike_window_days',
+        'copyright_strike_retention_after_close_days', 'ban_hash_retention_days', 'ban_email_hash_method')) <> 5 then
+    raise exception 'a strike setting is missing from hub_settings';
+  end if;
+  raise notice 'ok: strike and ban tables, server-only writes, Creator-only reads, settings';
+end $$;
+
+-- 9b. The same, with real rows (test data only; everything is rolled back).
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5a000000-0000-4000-8000-00000000000a', 'strike-a@example.com', '{"name":"A","accepted_terms":true}'),
+  ('5a000000-0000-4000-8000-00000000000b', 'strike-b@example.com', '{"name":"B","accepted_terms":true}'),
+  ('5a000000-0000-4000-8000-00000000000c', 'strike-c@example.com', '{"name":"C","accepted_terms":true}');
+insert into public.user_roles (user_id, role) values ('5a000000-0000-4000-8000-00000000000c', 'creator');
+insert into public.takedown_notices (id, claimant_name, claimant_email, original_work, infringing_url, good_faith, accuracy_statement, signature)
+values ('5a000000-0000-4000-8000-0000000000f1', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/x', true, true, 'Test');
+do $$
+declare r jsonb; r2 jsonb; s3 uuid;
+begin
+  begin
+    perform public.add_copyright_strike('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a', null, null, null, null);
+    raise exception 'add_copyright_strike ran without the service role';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin
+    perform public.add_copyright_strike('5a000000-0000-4000-8000-00000000000b', '5a000000-0000-4000-8000-00000000000a', null, null, null, null);
+    raise exception 'a non-Creator could give a strike';
+  exception when insufficient_privilege then null;
+  end;
+  r := public.add_copyright_strike('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a', '5a000000-0000-4000-8000-0000000000f1', 'file', null, 'staff only note');
+  r2 := public.add_copyright_strike('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a', '5a000000-0000-4000-8000-0000000000f1', 'file', null, null);
+  if r ->> 'strike_id' is distinct from r2 ->> 'strike_id' or (r2 ->> 'new')::boolean then raise exception 'two strikes for one notice'; end if;
+  perform public.add_copyright_strike('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a', null, null, null, null);
+  r := public.add_copyright_strike('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a', null, null, null, null);
+  s3 := (r ->> 'strike_id')::uuid;
+  if (r ->> 'active_strikes')::int <> 3 or not (r ->> 'limit_reached')::boolean then raise exception 'strike count wrong: %', r; end if;
+  if not exists (select 1 from public.notifications where user_id = '5a000000-0000-4000-8000-00000000000c' and kind = 'copyright-strike-limit') then
+    raise exception 'the Creator was not told about the strike limit';
+  end if;
+  perform public.clear_copyright_strike('5a000000-0000-4000-8000-00000000000c', s3, 'appeal_overturned');
+  if private.active_strike_count('5a000000-0000-4000-8000-00000000000a') <> 2 then raise exception 'a cleared strike still counts'; end if;
+  begin
+    perform public.close_account_for_infringement('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a',
+      'repeat_infringer', repeat('a', 64), 'hmac-sha256-v1', null);
+    raise exception 'closed for repeat infringement under the limit';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.close_account_for_infringement('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a',
+      'deliberate_copying', repeat('a', 64), 'sha256-plain', null);
+    raise exception 'a ban hash with another method was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.close_account_for_infringement('5a000000-0000-4000-8000-00000000000c', '5a000000-0000-4000-8000-00000000000a',
+    'deliberate_copying', repeat('a', 64), 'hmac-sha256-v1', null);
+  if (select account_status from public.profiles where id = '5a000000-0000-4000-8000-00000000000a') <> 'deleted'
+     or not public.is_email_banned(repeat('a', 64), 'hmac-sha256-v1')
+     or public.is_email_banned(repeat('b', 64), 'hmac-sha256-v1') then
+    raise exception 'closing did not disable the account or store the ban hash';
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  begin
+    update public.copyright_strikes set user_id = '5a000000-0000-4000-8000-00000000000b' where user_id = '5a000000-0000-4000-8000-00000000000a';
+    raise exception 'a strike could be moved to another member';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.account_ban_hashes;
+    raise exception 'a ban hash could be deleted outside the purge';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok: server-only strikes (one per notice), clearing, staff-confirmed closing, ban hash, no edits';
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"5a000000-0000-4000-8000-00000000000b"}', true);
+do $$
+begin
+  if exists (select id from public.copyright_strikes) then raise exception 'a member sees strikes of someone else'; end if;
+  begin
+    perform staff_note from public.copyright_strikes;
+    raise exception 'a member can read the staff note column';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.copyright_strikes (user_id) values ('5a000000-0000-4000-8000-00000000000b');
+    raise exception 'a member could insert a strike';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.copyright_strike_queue();
+    raise exception 'a member could read the strike queue';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.list_copyright_strikes('5a000000-0000-4000-8000-00000000000a');
+    raise exception 'a member could list strikes';
+  exception when insufficient_privilege then null;
+  end;
+  if public.can_manage_copyright_strikes() then raise exception 'a member may manage strikes'; end if;
+  raise notice 'ok: members cannot see others'' strikes, staff columns, the queue, or write';
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"5a000000-0000-4000-8000-00000000000a"}', true);
+do $$ begin
+  if (select count(*) from (select id, cleared_reason from public.copyright_strikes) x) <> 3 then raise exception 'a member does not see their own strikes'; end if;
+end $$;
+reset role;
+
+-- Erasing keeps strikes (clock from the closing day); the purge follows the settings.
+select set_config('request.jwt.claims', '', true);
+delete from auth.users where id = '5a000000-0000-4000-8000-00000000000a';
+insert into public.copyright_strikes (user_id, account_closed_at) values ('5a000000-0000-4000-8000-0000000000d1', now() - interval '1100 days');
+insert into public.account_ban_hashes (email_hash, hash_method, reason, closed_at, ban_ends_at) values
+  (repeat('1', 64), 'hmac-sha256-v1', 'repeat_infringer', now() - interval '1100 days', null),
+  (repeat('2', 64), 'hmac-sha256-v1', 'repeat_infringer', now() - interval '1100 days', now() - interval '500 days');
+do $$
+declare r jsonb;
+begin
+  if exists (select 1 from public.copyright_strikes where user_id = '5a000000-0000-4000-8000-00000000000a' and account_closed_at is null)
+     or (select count(*) from public.copyright_strikes where user_id = '5a000000-0000-4000-8000-00000000000a') <> 3 then
+    raise exception 'erasing the account lost strikes or did not stamp the closing day';
+  end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.purge_closed_strike_records();
+  if exists (select 1 from public.copyright_strikes where user_id = '5a000000-0000-4000-8000-0000000000d1')
+     or exists (select 1 from public.account_ban_hashes where email_hash = repeat('1', 64))
+     or not exists (select 1 from public.account_ban_hashes where email_hash = repeat('2', 64))
+     or not exists (select 1 from public.account_ban_hashes where email_hash = repeat('a', 64))
+     or (select count(*) from public.copyright_strikes where user_id = '5a000000-0000-4000-8000-00000000000a') <> 3 then
+    raise exception 'the strike purge removed the wrong rows: %', r;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'ok: strikes outlive the erase; purge keeps ban hashes until the later of closing and ban end';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
