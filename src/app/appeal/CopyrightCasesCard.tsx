@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
-import type { UiKey } from "@/lib/i18n/strings";
 
 interface ContentState {
   target_type: string;
@@ -60,13 +59,12 @@ const REASON_KEYS = {
 
 const APPEAL_STATUS_KEYS = {
   open: "appeal.status.open",
-  "recommend-overturn": "appeal.status.open",
   upheld: "appeal.status.upheld",
   overturned: "appeal.status.overturned",
 } as const;
 
 const OPEN_COUNTER_NOTICE = ["received", "forwarded", "suit_reported"];
-const OPEN_APPEAL = ["open", "recommend-overturn"];
+const OPEN_APPEAL = ["open"];
 
 // Six calendar months after a date, the shortest window the hub allows.
 function sixMonthsLater(iso: string) {
@@ -270,7 +268,7 @@ export function CopyrightCasesCard() {
                 <span className="tiny">· {date(a.created_at)}</span>
               </p>
               <p className="tiny" style={{ margin: 0 }}>{a.message}</p>
-              {a.decision_note && a.status !== "open" && a.status !== "recommend-overturn" && (
+              {a.decision_note && a.status !== "open" && (
                 <p className="tiny" style={{ margin: "4px 0 0" }}>{t("appeal.note", { note: a.decision_note })}</p>
               )}
             </div>
