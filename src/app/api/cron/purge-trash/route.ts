@@ -25,6 +25,9 @@ export async function POST(request: Request) {
   // restores anything by itself and never puts personal details in a notification.
   const { data: timers, error: timerError } = await supabase.rpc("process_takedown_timers");
   if (timerError) console.error("purge-trash: takedown timers failed:", timerError.message);
+  // Policy item 9: remind the Creator about Canadian notices not yet forwarded.
+  const { data: canadianReminders, error: caRemindError } = await supabase.rpc("canadian_notice_reminders");
+  if (caRemindError) console.error("purge-trash: Canadian notice reminders failed:", caRemindError.message);
 
   // Items removed after a copyright notice stay while they may have to be put back
   // (the database also refuses to delete those rows); keep their stored bytes too.
@@ -98,6 +101,14 @@ export async function POST(request: Request) {
     console.error("purge-trash: notice-sender purge failed:", senderError.message);
     return NextResponse.json({ error: "Notice-sender purge failed.", removedFiles, ...(data as object) }, { status: 500 });
   }
+  // Policy item 9: Canadian identifying records, 6 months from receipt (12 with a
+  // reported court action; legal minimums). They are not tied to the account.
+  const { data: canadian, error: canadianError } = await supabase.rpc("purge_canadian_notice_records");
+  if (canadianError) {
+    console.error("purge-trash: Canadian notice purge failed:", canadianError.message);
+    return NextResponse.json({ error: "Canadian notice purge failed.", removedFiles, ...(data as object) }, { status: 500 });
+  }
   return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object),
-    takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object), ...(senders as object) });
+    takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object), ...(senders as object),
+    canadian_reminders: canadianReminders ?? null, canadian_notice_records_purged: canadian ?? 0 });
 }

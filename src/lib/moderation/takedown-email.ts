@@ -67,3 +67,43 @@ export function baselessNoticeEmail(action: string, url: string, suspendedUntil:
     text: [...lines, "", `Your notice concerned: ${url}`, "", `Questions: ${CONTACT_EMAIL ?? ""}`].join("\n"),
   };
 }
+
+// Policy item 9: Canadian notice and notice (Copyright Act s.41.26). [DRAFT]
+// The notice goes to the member as sent to us; no fee; nothing is removed by this.
+export function canadianNoticeForwardEmail(n: Record<string, unknown>): { subject: string; text: string } {
+  const s = (k: string) => (typeof n[k] === "string" ? (n[k] as string) : "");
+  return {
+    subject: "[DRAFT] Notice of claimed copyright infringement (Canada) - AOEhub",
+    text: [
+      "[DRAFT] We received a notice under Canada's Copyright Act (\"notice and notice\") about something you shared on AOEhub.",
+      "The law requires us to send it to you. We have not removed anything because of it, and we have not given the sender your name or email.",
+      "",
+      "The notice, as sent to us:",
+      `Received: ${s("received_at").slice(0, 10)}`,
+      `Sender: ${s("claimant_name")}`,
+      `Sender's email: ${s("claimant_email")}`,
+      s("claimant_address") ? `Sender's address: ${s("claimant_address")}` : "",
+      s("rights_holder") ? `Copyright owner: ${s("rights_holder")}` : "",
+      `Work claimed: ${s("original_work")}`,
+      `Where on AOEhub: ${s("infringing_url")}`,
+      `Signature: ${s("signature")}`,
+      "",
+      "You do not have to reply to us or to the sender. Do not pay anyone who asks for money because of this notice without getting advice.",
+      `Questions: ${CONTACT_EMAIL ?? ""}`,
+    ].filter((l) => l !== "").join("\n"),
+  };
+}
+
+export function canadianSenderToldEmail(url: string, forwarded: boolean, reason: string | null): { subject: string; text: string } {
+  return {
+    subject: "[DRAFT] Your notice under Canada's Copyright Act (AOEhub)",
+    text: [
+      forwarded
+        ? "[DRAFT] We forwarded your notice electronically to the person who posted the material."
+        : `[DRAFT] We could not forward your notice to the person who posted the material. Reason: ${reason ?? "-"}`,
+      `Your notice concerned: ${url}`,
+      "We keep the records that identify that person for 6 months from the day we received your notice, or 1 year if you tell us within those 6 months that you have started a court action about it.",
+      `To tell us about a court action, reply to ${CONTACT_EMAIL ?? "this email"}. We charge no fee.`,
+    ].join("\n"),
+  };
+}
