@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP 0
-insert into auth.users (id, email, raw_user_meta_data) values ('22222222-2222-4222-8222-222222222222','b@example.com','{"name":"Bob","age_attested_min":13,"accepted_terms":true}') on conflict do nothing;
+insert into auth.users (id, email, raw_user_meta_data) values ('22222222-2222-4222-8222-222222222222','b@example.com','{"name":"Bob","age_attested_min":18,"accepted_terms":true,"age_attested_min":18}') on conflict do nothing;
 set role service_role; select set_config('request.jwt.claims','{"role":"service_role"}',false);
 \echo [svc] create_file_post (expect a row):
 select title from public.create_file_post('22222222-2222-4222-8222-222222222222','T','D','curriculum','document','original',null,false);

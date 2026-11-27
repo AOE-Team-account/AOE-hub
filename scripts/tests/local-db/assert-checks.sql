@@ -125,8 +125,8 @@ end $$;
 -- 8b. The same, with real rows (test data only; everything is rolled back).
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('c0000000-0000-4000-8000-00000000000a', 'consent-a@example.com', '{"name":"A","accepted_terms":true,"ui_language":"zh-CN"}'),
-  ('c0000000-0000-4000-8000-00000000000b', 'consent-b@example.com', '{"name":"B","accepted_terms":true,"ui_language":"<script>"}');
+  ('c0000000-0000-4000-8000-00000000000a', 'consent-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18,"ui_language":"zh-CN"}'),
+  ('c0000000-0000-4000-8000-00000000000b', 'consent-b@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18,"ui_language":"<script>"}');
 do $$
 declare n int; r record;
 begin
@@ -315,9 +315,9 @@ end $$;
 -- 9b. The same, with real rows (test data only; everything is rolled back).
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('5a000000-0000-4000-8000-00000000000a', 'strike-a@example.com', '{"name":"A","accepted_terms":true}'),
-  ('5a000000-0000-4000-8000-00000000000b', 'strike-b@example.com', '{"name":"B","accepted_terms":true}'),
-  ('5a000000-0000-4000-8000-00000000000c', 'strike-c@example.com', '{"name":"C","accepted_terms":true}');
+  ('5a000000-0000-4000-8000-00000000000a', 'strike-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5a000000-0000-4000-8000-00000000000b', 'strike-b@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18}'),
+  ('5a000000-0000-4000-8000-00000000000c', 'strike-c@example.com', '{"name":"C","accepted_terms":true,"age_attested_min":18}');
 insert into public.user_roles (user_id, role) values ('5a000000-0000-4000-8000-00000000000c', 'creator');
 insert into public.takedown_notices (id, claimant_name, claimant_email, original_work, infringing_url, good_faith, accuracy_statement, signature)
 values ('5a000000-0000-4000-8000-0000000000f1', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/x', true, true, 'Test');
@@ -504,9 +504,9 @@ rollback;
 -- 10b. The same with real rows (test data only; everything is rolled back).
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('5b000000-0000-4000-8000-00000000000a', 'cn-a@example.com', '{"name":"A","accepted_terms":true}'),
-  ('5b000000-0000-4000-8000-00000000000b', 'cn-b@example.com', '{"name":"B","accepted_terms":true}'),
-  ('5b000000-0000-4000-8000-00000000000c', 'cn-c@example.com', '{"name":"C","accepted_terms":true}');
+  ('5b000000-0000-4000-8000-00000000000a', 'cn-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5b000000-0000-4000-8000-00000000000b', 'cn-b@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18}'),
+  ('5b000000-0000-4000-8000-00000000000c', 'cn-c@example.com', '{"name":"C","accepted_terms":true,"age_attested_min":18}');
 insert into public.user_roles (user_id, role) values ('5b000000-0000-4000-8000-00000000000c', 'creator');
 insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
   ('5b000000-0000-4000-8000-0000000000e1', '5b000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original'),
@@ -790,8 +790,8 @@ begin
 end $$;
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('5c000000-0000-4000-8000-00000000000a', 'ret-a@example.com', '{"name":"A","accepted_terms":true}'),
-  ('5c000000-0000-4000-8000-00000000000c', 'ret-c@example.com', '{"name":"C","accepted_terms":true}');
+  ('5c000000-0000-4000-8000-00000000000a', 'ret-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5c000000-0000-4000-8000-00000000000c', 'ret-c@example.com', '{"name":"C","accepted_terms":true,"age_attested_min":18}');
 insert into public.user_roles (user_id, role) values ('5c000000-0000-4000-8000-00000000000c', 'creator');
 insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
   ('5c000000-0000-4000-8000-0000000000e1', '5c000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original');
@@ -875,8 +875,8 @@ begin
 end $$;
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('5d000000-0000-4000-8000-00000000000a', 'mod-a@example.com', '{"name":"A","accepted_terms":true}'),
-  ('5d000000-0000-4000-8000-00000000000b', 'mod-b@example.com', '{"name":"B","accepted_terms":true}');
+  ('5d000000-0000-4000-8000-00000000000a', 'mod-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5d000000-0000-4000-8000-00000000000b', 'mod-b@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18}');
 insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
   ('5d000000-0000-4000-8000-0000000000e1', '5d000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original');
 insert into public.item_notices (item_kind, item_id, body, tier) values ('file', '5d000000-0000-4000-8000-0000000000e1', 'A notice', 'creator');
@@ -960,9 +960,9 @@ begin
 end $$;
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('5e000000-0000-4000-8000-00000000000a', 'bn-a@example.com', '{"name":"A","accepted_terms":true}'),
-  ('5e000000-0000-4000-8000-00000000000b', 'bn-b@example.com', '{"name":"B","accepted_terms":true}'),
-  ('5e000000-0000-4000-8000-00000000000c', 'bn-c@example.com', '{"name":"C","accepted_terms":true}');
+  ('5e000000-0000-4000-8000-00000000000a', 'bn-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5e000000-0000-4000-8000-00000000000b', 'bn-b@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18}'),
+  ('5e000000-0000-4000-8000-00000000000c', 'bn-c@example.com', '{"name":"C","accepted_terms":true,"age_attested_min":18}');
 insert into public.user_roles (user_id, role) values ('5e000000-0000-4000-8000-00000000000c', 'creator');
 insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
   ('5e000000-0000-4000-8000-0000000000e1', '5e000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original');
@@ -1053,6 +1053,58 @@ begin
   end if;
   perform set_config('request.jwt.claims', '', true);
   raise notice 'ok: notice-sender details and misuse records go 1 year after our decision';
+end $$;
+rollback;
+
+-- 14. Policy item 5: accounts are 18+ only (hub setting, never under 18).
+do $$
+begin
+  if has_function_privilege('anon', 'public.minimum_signup_age()', 'execute')
+     or has_function_privilege('authenticated', 'public.minimum_signup_age()', 'execute')
+     or (select value from public.hub_settings where key = 'minimum_signup_age') <> '18'::jsonb then
+    raise exception 'minimum_signup_age rights or setting are wrong';
+  end if;
+end $$;
+begin;
+do $$
+begin
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('5f000000-0000-4000-8000-000000000001', 'age13@example.com', '{"name":"T","accepted_terms":true,"age_attested_min":13}');
+    raise exception 'a 13+ sign-up was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('5f000000-0000-4000-8000-000000000002', 'noage@example.com', '{"name":"T","accepted_terms":true}');
+    raise exception 'a sign-up without the age confirmation was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+      ('5f000000-0000-4000-8000-000000000003', 'fake@example.com', '{"name":"T"}', '{"aoe_created_by_server":"yes"}');
+    raise exception 'a sign-up without the age confirmation was accepted with a wrong server mark';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('5f000000-0000-4000-8000-000000000004', 'adult@example.com', '{"name":"T","accepted_terms":true,"age_attested_min":18}');
+  insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+    ('5f000000-0000-4000-8000-000000000005', 'system@example.com', '{"name":"AOEhub"}', '{"aoe_created_by_server":true}');
+  if (select age_attested_min from public.profiles where id = '5f000000-0000-4000-8000-000000000004') <> 18
+     or (select age_attested_at from public.profiles where id = '5f000000-0000-4000-8000-000000000004') is null
+     or not exists (select 1 from public.profiles where id = '5f000000-0000-4000-8000-000000000005') then
+    raise exception 'an 18+ or server-created account was not created properly';
+  end if;
+  update public.hub_settings set value = '13' where key = 'minimum_signup_age';
+  if private.int_setting('minimum_signup_age', 18, 18, 120) <> 18 then raise exception 'the minimum age can be set under 18'; end if;
+  update public.hub_settings set value = '21' where key = 'minimum_signup_age';
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('5f000000-0000-4000-8000-000000000006', 'age18@example.com', '{"name":"T","accepted_terms":true,"age_attested_min":18}');
+    raise exception 'the minimum_signup_age setting is ignored';
+  exception when invalid_parameter_value then null;
+  end;
+  raise notice 'ok: sign-ups need an 18+ confirmation (setting, floor 18); server-created accounts are exempt';
 end $$;
 rollback;
 
