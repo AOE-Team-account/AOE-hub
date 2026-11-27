@@ -26,7 +26,41 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 ## Done
 
 - Step 0: this note.
+- Item 1, database and server (Coco): migration `20261127_11_policy1_consent_records.sql`,
+  mirrored in `supabase/schema.sql` and the 4 parts.
+  - New table `consent_records`, one row per agreement to the Terms + Copyright Policy:
+    account id, both versions, UTC time, method (`signup` / `reconsent_after_change`;
+    `imported_legacy` for rows copied once from the old `terms_acceptances`), screen
+    language. No IP. No foreign key, so rows outlive the 30-day erase.
+  - `terms_versions.material`: members are asked again only after a material change.
+    A small fix is published with `material = false`.
+  - Sign-up (`handle_new_user`) records consent; the old table is no longer written.
+  - `pending_terms()` lists only the Terms and the Copyright Policy, and only when needed.
+  - Re-agree: `POST /api/consent` calls `record_consent()` (server only, checks the
+    versions are current, ignores repeats). The page `/policies-update` uses it.
+  - Retention: erasing an account stamps `account_closed_at`; the daily purge-trash job
+    calls `purge_closed_consent_records()`, which keeps records for
+    `consent_retention_after_close_days` (hub_settings, default 1095, never under 365).
+  - RLS: members read only their own rows; no member writes; a trigger blocks edits and
+    deletes outside the purge.
+  - "Download my data" includes the consent records.
+  - Checks: `scripts/tests/local-db/assert-checks.sql` section 8.
+
+## Waiting
+
+- Item 1, UI wording (Freebuff): task A (separate age and consent boxes on sign-up, Privacy
+  shown, not agreed to) and task B (re-agree screen summary, tick box, Privacy notice).
+  Drafts: `freebuff-tasks/item1-*.md` (outside the repo). Coco checks each commit after.
+- Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
+
+## Notes for later items
+
+- Retire `accept_terms()` and the old `terms_acceptances` table after the deploy (they are
+  kept only so the old code keeps working until then).
+- Do not publish a material Terms/Copyright version before the new code is live.
+- To change the retention: update `hub_settings` key `consent_retention_after_close_days`
+  (SQL editor). It is not in the Creator panel yet.
 
 ## Next
 
-- Item 1: consent records (migration 11).
+- Item 2: repeat-infringer strikes (migration 12).
