@@ -14,8 +14,15 @@ export async function GET() {
   if (await rateLimitedShared(`mydata:${user.id}`, 5, 60 * 60_000)) return NextResponse.json({ error: "Please try again in a little while." }, { status: 429 });
   const { data, error } = await supabase.rpc("export_my_data");
   if (error) return NextResponse.json({ error: "Could not put your data together. Please try again." }, { status: 500 });
+  // "I agree" records (policy item 1): the member's own rows only (row-level security).
+  const { data: consent, error: consentError } = await supabase
+    .from("consent_records")
+    .select("terms_version, copyright_version, accepted_at, method, ui_language")
+    .order("accepted_at");
+  if (consentError) return NextResponse.json({ error: "Could not put your data together. Please try again." }, { status: 500 });
+  const out = { ...(data as Record<string, unknown>), consent_records: consent ?? [] };
   const day = new Date().toISOString().slice(0, 10);
-  return new NextResponse(JSON.stringify(data, null, 2), {
+  return new NextResponse(JSON.stringify(out, null, 2), {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="aoehub-my-data-${day}.json"`,

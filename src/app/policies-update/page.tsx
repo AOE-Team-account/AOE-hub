@@ -11,12 +11,13 @@ import { POLICY_NAME_KEYS, isPolicySlug, type PolicySlug } from "@/lib/policies/
 
 interface Pending { kind: string; version: string }
 
-// Only the current documents (Terms, Privacy, Copyright / DMCA) are listed. Older kinds the database
-// may still hold (content, community, safety: now inside the Terms) are accepted silently with the rest.
+// Policy item 1: the database lists only the Terms and the Copyright Policy, and only after a
+// material change (pending_terms). Agreeing saves ONE record for both through the server
+// (POST /api/consent). The Privacy Policy is shown, not agreed to.
 const slugFor = (kind: string): PolicySlug | null => (isPolicySlug(kind) ? kind : null);
 
 export default function PoliciesUpdatePage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { signOut, consumePendingReturn } = useAuth();
   const router = useRouter();
   const ready = useRequireAuthPage("/");
@@ -36,12 +37,25 @@ export default function PoliciesUpdatePage() {
 
   async function agree() {
     if (!pending) return;
+    const terms = pending.find((p) => p.kind === "terms");
+    const copyright = pending.find((p) => p.kind === "copyright");
+    if (!terms || !copyright) { setError(true); return; }
     setBusy(true);
     setError(false);
-    const supabase = createClient();
-    for (const p of pending) {
-      const { error: e } = await supabase.rpc("accept_terms", { p_kind: p.kind, p_version: p.version });
-      if (e) { setError(true); setBusy(false); return; }
+    const res = await fetch("/api/consent", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ terms_version: terms.version, copyright_version: copyright.version, ui_language: lang }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      // A newer version was published while the page was open: show the new list.
+      if (res?.status === 409) {
+        const { data } = await createClient().rpc("pending_terms", { p_scope: "hub" });
+        setPending((data as Pending[] | null) ?? []);
+      }
+      setError(true);
+      setBusy(false);
+      return;
     }
     router.replace(consumePendingReturn());
   }

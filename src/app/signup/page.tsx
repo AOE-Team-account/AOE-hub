@@ -12,7 +12,7 @@ import { rich } from "@/lib/i18n/rich";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,11 +30,12 @@ export default function SignupPage() {
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
-      // Recorded by the database when the account is created: the 13+ age
-      // attestation and acceptance of the current terms and policies.
+      // Recorded by the database when the account is created: the age attestation
+      // and ONE consent record (current Terms + Copyright Policy versions, the
+      // screen language; policy item 1). The Privacy Policy is shown, not agreed to.
       // The link in the confirmation email signs the person in and opens the first-time questions
       // on whichever address this page is on (test or real).
-      options: { captchaToken: ts.token, data: { name, age_attested_min: 13, accepted_terms: true }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
+      options: { captchaToken: ts.token, data: { name, age_attested_min: 13, accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
     });
     setLoading(false);
     ts.reset();

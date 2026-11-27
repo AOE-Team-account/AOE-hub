@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 
 // Erases for good whatever has sat in the trash, or in a deleted account, for
 // more than 30 days (decided by Clara, 2026-10-11): first the stored files,
-// then the database rows. Not wired to a scheduler yet (Phase 7, with the
+// then the database rows. Consent records are kept (policy item 1) and purged
+// separately, years later. Not wired to a scheduler yet (Phase 7, with the
 // other cron routes); safe to call by hand with the CRON_SECRET bearer token.
 const RETENTION_DAYS = 30;
 
@@ -43,5 +44,14 @@ export async function POST(request: Request) {
     console.error("purge-trash: purge failed:", error.message);
     return NextResponse.json({ error: "Purge failed.", removedFiles }, { status: 500 });
   }
-  return NextResponse.json({ removedFiles, ...(data as object) });
+
+  // "I agree" records outlive the account (policy item 1): they go only when the
+  // retention after closing has passed (hub_settings consent_retention_after_close_days,
+  // 3 years by default; the database never uses less than 365 days).
+  const { data: consent, error: consentError } = await supabase.rpc("purge_closed_consent_records");
+  if (consentError) {
+    console.error("purge-trash: consent purge failed:", consentError.message);
+    return NextResponse.json({ error: "Consent purge failed.", removedFiles, ...(data as object) }, { status: 500 });
+  }
+  return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object) });
 }
