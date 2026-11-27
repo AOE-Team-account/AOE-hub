@@ -861,4 +861,84 @@ begin
 end $$;
 rollback;
 
+-- 12. Moderation records outlive the 30-day erase in moderation_archive and go
+-- 1 year after the account closed (Leo section 0.5).
+do $$
+begin
+  if has_table_privilege('authenticated', 'public.moderation_archive', 'select')
+     or has_table_privilege('anon', 'public.moderation_archive', 'select')
+     or has_function_privilege('authenticated', 'public.purge_closed_moderation_records()', 'execute')
+     or not has_function_privilege('authenticated', 'public.list_moderation_archive(uuid)', 'execute')
+     or (select value from public.hub_settings where key = 'moderation_record_retention_after_close_days') <> '365'::jsonb then
+    raise exception 'moderation archive rights or setting are wrong';
+  end if;
+end $$;
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5d000000-0000-4000-8000-00000000000a', 'mod-a@example.com', '{"name":"A","accepted_terms":true}'),
+  ('5d000000-0000-4000-8000-00000000000b', 'mod-b@example.com', '{"name":"B","accepted_terms":true}');
+insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
+  ('5d000000-0000-4000-8000-0000000000e1', '5d000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original');
+insert into public.item_notices (item_kind, item_id, body, tier) values ('file', '5d000000-0000-4000-8000-0000000000e1', 'A notice', 'creator');
+insert into public.warnings (user_id, item_kind, reason_code, level) values
+  ('5d000000-0000-4000-8000-00000000000a', 'file', (select code from public.moderation_reasons limit 1), 'yellow');
+insert into public.restrictions (user_id, ends_at) values ('5d000000-0000-4000-8000-00000000000a', now() + interval '3 days');
+insert into public.appeals (user_id, kind, message) values ('5d000000-0000-4000-8000-00000000000a', 'other', 'Please look at this again.');
+insert into public.reports (target_type, target_id, reason, reported_by) values
+  ('user', '5d000000-0000-4000-8000-00000000000a', 'scam', '5d000000-0000-4000-8000-00000000000b'),
+  ('user', '5d000000-0000-4000-8000-00000000000b', 'other', '5d000000-0000-4000-8000-00000000000a');
+select private.log_activity(null, 'warn', 'user', '5d000000-0000-4000-8000-00000000000a', '5d000000-0000-4000-8000-00000000000a', null, '{}'::jsonb);
+update public.profiles set account_status = 'deleted', account_status_changed_at = now() - interval '40 days'
+ where id = '5d000000-0000-4000-8000-00000000000a';
+do $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.purge_expired(30);
+  if exists (select 1 from public.profiles where id = '5d000000-0000-4000-8000-00000000000a') then
+    raise exception 'the 30-day erase did not run: %', r;
+  end if;
+  -- Live tables behave as before: the erased account's rows are gone from them.
+  if exists (select 1 from public.warnings where user_id = '5d000000-0000-4000-8000-00000000000a')
+     or exists (select 1 from public.appeals where user_id = '5d000000-0000-4000-8000-00000000000a')
+     or exists (select 1 from public.item_notices where item_id = '5d000000-0000-4000-8000-0000000000e1') then
+    raise exception 'the erase left rows in the live tables';
+  end if;
+  if (select count(distinct source) from public.moderation_archive
+       where subject_user_id = '5d000000-0000-4000-8000-00000000000a' and account_closed_at = now() - interval '40 days') <> 6
+     or not exists (select 1 from public.moderation_archive where source = 'reports'
+                      and record ->> 'reported_by' = '5d000000-0000-4000-8000-00000000000a') then
+    raise exception 'the archive is missing a kind of record or the closing day: %',
+      (select jsonb_agg(jsonb_build_object('s', source, 'c', account_closed_at)) from public.moderation_archive
+        where subject_user_id = '5d000000-0000-4000-8000-00000000000a');
+  end if;
+  r := public.purge_closed_moderation_records();
+  if not exists (select 1 from public.moderation_archive where subject_user_id = '5d000000-0000-4000-8000-00000000000a') then
+    raise exception 'archived records went before their year: %', r;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  begin
+    update public.moderation_archive set record = '{}'::jsonb where subject_user_id = '5d000000-0000-4000-8000-00000000000a';
+    raise exception 'an archived record could be changed';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.moderation_archive;
+    raise exception 'an archived record could be deleted outside the purge';
+  exception when insufficient_privilege then null;
+  end;
+  alter table public.moderation_archive disable trigger moderation_archive_guard;
+  update public.moderation_archive set account_closed_at = now() - interval '400 days' where subject_user_id = '5d000000-0000-4000-8000-00000000000a';
+  alter table public.moderation_archive enable trigger moderation_archive_guard;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.purge_closed_moderation_records();
+  if exists (select 1 from public.moderation_archive where subject_user_id = '5d000000-0000-4000-8000-00000000000a')
+     or not exists (select 1 from public.moderation_archive where subject_user_id = '5d000000-0000-4000-8000-00000000000b') then
+    raise exception 'the moderation purge removed the wrong rows: %', r;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'ok: moderation records are archived at the erase and purged 1 year after closing';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED

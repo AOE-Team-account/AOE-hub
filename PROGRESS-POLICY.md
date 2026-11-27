@@ -121,6 +121,17 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   never while it is open; notice senders' appeals 365 days after our decision.
   Checks: assert-checks sections 11 and 11b.
 
+- Leo section 0.5, older moderation tables (migration `20261127_15_policy_moderation_records_one_year.sql`):
+  reports, appeals, warnings, restrictions, item notices and activity-log entries about an
+  account are copied whole into `moderation_archive` whenever a row is deleted (triggers),
+  including the 30-day account erase. The live tables, foreign keys and features are
+  unchanged, so queues still drop an erased account's rows. Each archived row has the
+  account it is about and that account's closing day; `purge_closed_moderation_records()`
+  (daily purge-trash) deletes it `moderation_record_retention_after_close_days` (365;
+  1095 if missing; never under 365) after closing, or after archiving if it is about nobody.
+  Notices on an item erased for good are archived with the item's author. Members cannot
+  read the archive; the Creator can with `list_moderation_archive(user)`. Checks: section 12.
+
 ## Waiting
 
 - Item 1, UI wording (Freebuff): task A (separate age and consent boxes on sign-up, Privacy
@@ -141,10 +152,8 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
   sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
 - Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
-- Leo section 0.5, not done yet (needs its own step): the older moderation tables still
-  follow the 30-day erase: `appeals` and `reports` have `on delete cascade` from profiles, and
-  warnings/restrictions/notices need a 1-year rule too. Notice-sender records (takedown
-  notices, `takedown_notice_decisions`) need the "1 year after our decision" purge (item 6).
+- Notice-sender records (takedown notices, `takedown_notice_decisions`) need the "1 year
+  after our decision" purge: item 4 (migration 16).
 - Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
 
 ## Notes for later items

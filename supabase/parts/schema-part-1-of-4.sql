@@ -1640,3 +1640,283 @@ create policy "users can mark their notifications read" on public.notifications
 -- (Phase 6) reads/writes these with the service role key from a trusted
 -- server context only, never from the browser.
 
+-- ============================================================================
+-- Phase 5 — RAG AI
+-- ============================================================================
+
+-- Vault: Supabase's built-in encrypted secret storage. Member-supplied AI
+-- API keys live here, never in a plain column (see set_my_ai_key below).
+create extension if not exists supabase_vault;
+
+-- ---- Keep the knowledge base in step with the boards ----------------------
+
+-- When a post is deleted (by its author, a reviewer, or a cascade from a
+-- banned/deleted account) its knowledge-base copy must disappear with it, so
+-- the AI can never quote content that has been removed. kb_documents has no
+-- client policies, hence SECURITY DEFINER.
+create or replace function public.remove_kb_document_for_deleted_post()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.kb_documents
+   where source_id = old.id
+     and source_type = case tg_table_name when 'file_posts' then 'file-post' else 'experience-post' end;
+  return old;
+end;
+$$;
+
+drop trigger if exists file_posts_remove_kb on public.file_posts;
+create trigger file_posts_remove_kb after delete on public.file_posts
+  for each row execute function public.remove_kb_document_for_deleted_post();
+
+drop trigger if exists experience_posts_remove_kb on public.experience_posts;
+create trigger experience_posts_remove_kb after delete on public.experience_posts
+  for each row execute function public.remove_kb_document_for_deleted_post();
+
+-- ---- Similarity search -----------------------------------------------------
+
+-- Only chunks made by the CURRENT embedding model are searchable (vectors
+-- from different models aren't comparable). Callable by the server with the
+-- service role only — the chat route is the sole caller.
+create or replace function public.match_kb_chunks(
+  query_embedding vector(768),
+  match_count integer,
+  p_model text
+)
+returns table (
+  chunk_id uuid,
+  document_id uuid,
+  source_type text,
+  source_id uuid,
+  title text,
+  content text,
+  similarity double precision
+)
+language sql
+stable
+set search_path = public
+as $$
+  select c.id, c.document_id, d.source_type, d.source_id, d.title, c.content,
+         1 - (c.embedding <=> query_embedding) as similarity
+  from public.kb_chunks c
+  join public.kb_documents d on d.id = c.document_id
+  where c.embedding_model = p_model and c.embedding is not null
+    -- Never a passage whose post or comment was trashed, or whose author is no longer
+    -- active, even before the next index run removes it (AOE-SEC-08).
+    and case d.source_type
+      when 'file-post' then exists (select 1 from public.file_posts f
+                                     where f.id = d.source_id and f.deleted_at is null and private.author_is_active(f.author_id))
+      when 'experience-post' then exists (select 1 from public.experience_posts e
+                                     where e.id = d.source_id and e.deleted_at is null and private.author_is_active(e.author_id))
+      when 'community-answer' then exists (select 1 from public.comments cm
+                                     where cm.id = d.source_id and cm.deleted_at is null and private.author_is_active(cm.author_id))
+      else true
+    end
+  order by c.embedding <=> query_embedding
+  limit least(greatest(match_count, 1), 20);
+$$;
+
+revoke execute on function public.match_kb_chunks(vector, integer, text) from public, anon, authenticated;
+grant execute on function public.match_kb_chunks(vector, integer, text) to service_role;
+
+-- ---- Free-AI-key help (editable data; the steps change often) --------------
+-- One row per service we point members to, per region. The Creator edits the
+-- text in the Hub tab; nothing here is hard-coded in the app. Seeded once
+-- ("do nothing" on conflict), so re-running this file never undoes an edit.
+-- Steps for Alibaba, Zhipu and SiliconFlow follow their own documentation as
+-- read on 2026-10-16; Google's and Groq's come from Google's general key
+-- instructions and third-party guides and must be re-checked before launch.
+create table if not exists public.ai_key_help (
+  provider_id text primary key,
+  region text not null check (region in ('china', 'world')),
+  title text not null,
+  steps text[] not null default '{}',
+  note text,
+  link_url text,
+  sort_order integer not null default 0,
+  active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.ai_key_help (provider_id, region, title, steps, note, link_url, sort_order) values
+  ('qwen-cn', 'china', 'Qwen (Alibaba Cloud Model Studio, mainland China)',
+   array['Open Alibaba Cloud Model Studio (also called Bailian) and sign up or log in.',
+         'Turn on Model Studio and agree to its terms. New accounts may get a free starting amount; check the console.',
+         'Open the API Key page, choose your region in the top-right corner, and press Create API Key. A key only works in the region it was made in: if you chose mainland China pick "Qwen (mainland China)" here, if you chose the international region pick "Qwen (international)".',
+         'Copy the key straight away (it cannot be shown again) and paste it in the box here.'],
+   'The free starting amount lasts a limited time. When it runs out the service asks you to verify your identity and add funds before it continues.',
+   'https://bailian.console.aliyun.com/', 10),
+  ('qwen-intl', 'china', 'Qwen (Alibaba Cloud Model Studio, international / Singapore)',
+   array['Open Alibaba Cloud (alibabacloud.com), press Sign Up at the top right (or Log In), register with your email and follow the verification steps, then sign in.',
+         'Open your Account Information page and fill in what it asks for.',
+         'Open Alibaba Cloud Model Studio and, in the top-right corner, make sure the region says Singapore. Do not choose Beijing or Virginia: the free quota only applies to Singapore.',
+         'If a service agreement appears, read it, tick the box and accept it. Your free quota is added automatically; you do not need to buy or claim anything.',
+         'Open the API Key page and press Create API Key. Choose Default Workspace, type a description such as "My Qwen key", set Permissions to All, and press OK.',
+         'Press Copy in the success window and save the key somewhere private before you close it: it cannot be shown in full again. It looks like sk-ws-… (the window also shows an API Host address; the hub already knows the right one).',
+         'Before you use the key, open Free Quota settings, stay on the Free Quota tab, press "Free Quota Only Batch Operation", choose Batch Enable, press "Enable for All Models" and confirm. This makes the models stop answering when the free quota runs out instead of charging you. It can take a little while to apply.',
+         'Back here, pick "Qwen (international)" and paste the key in the box.'],
+   'Written from Clara''s instructions (2026-10-17). Turn on "Free Quota Only" before using the key, otherwise usage after the free quota can be charged. Pick "Qwen (international)" here, because this key was made in the Singapore region.',
+   'https://modelstudio.console.alibabacloud.com/ap-southeast-1', 11),
+  ('zhipu', 'china', 'Zhipu GLM (bigmodel.cn)',
+   array['Open open.bigmodel.cn and press register / log in.',
+         'After logging in, open your personal center and the API Keys page.',
+         'Create a new API key.',
+         'Copy it and paste it in the box here.'],
+   'Check Zhipu''s model page for which models are free and what the limits are; they change.',
+   'https://open.bigmodel.cn/', 20),
+  ('siliconflow', 'china', 'SiliconFlow',
+   array['Open SiliconFlow and sign in with your phone number or email.',
+         'In the console open the API keys page and press the new-key button.',
+         'Copy the key and paste it in the box here.'],
+   'Check SiliconFlow''s model list for which models are free and whether new accounts get credit.',
+   'https://cloud.siliconflow.cn/', 30),
+  ('google', 'world', 'Google AI Studio',
+   array['Search "aistudio.google.com", open Google AI Studio and sign in with the Google account you want to use.',
+         'On the left side, near the bottom just above your profile, there are four small buttons. Press the fourth one, the one with a key picture. It opens the API keys area.',
+         'If you are signed in, a key may already have been made for you. Press "Copy API key" and paste it in the box here.',
+         'Or make your own: press "Create API key" at the top right, give it a name, choose a project, press create, then copy it and paste it in the box here.'],
+   'Written from Clara''s own walk-through on a Mac with Chrome (2026-10-17); other browsers may look a little different. Google AI Studio is not available in some places, including mainland China. The free plan has daily limits, and Google may use what you send it on the free plan, so avoid sharing private details.',
+   'https://aistudio.google.com/apikey', 10),
+  ('groq', 'world', 'Groq (GroqCloud)',
+   array['Search "console.groq.com" (or "groq free api key" and open "API keys - GroqCloud") and sign in with your email.',
+         'At the top right you will see your profile, Settings, Docs, Dashboard, API keys and Playground. Press "API keys".',
+         'Press "Create API key" at the top right and give it a name. You can also set when it expires: never, or any date that suits you.',
+         'A short Cloudflare check runs, then the create button appears. Press it, and the key is shown.',
+         'Copy the key straight away and save it somewhere: it is shown only once. Paste it in the box here.'],
+   'Written from Clara''s own walk-through on a Mac with Chrome (2026-10-17). The free plan has daily limits, so heavy use can run out.',
+   'https://console.groq.com/keys', 20)
+on conflict (provider_id) do nothing;
+
+alter table public.ai_key_help enable row level security;
+drop policy if exists "key help is public" on public.ai_key_help;
+create policy "key help is public" on public.ai_key_help for select using (active);
+
+-- Creator only: edit one entry (steps, note, on/off).
+create or replace function public.set_ai_key_help(p_provider_id text, p_steps text[], p_note text, p_active boolean)
+returns void
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
+  if p_steps is null or array_length(p_steps, 1) is null or array_length(p_steps, 1) > 12 then raise exception 'Give between 1 and 12 steps.'; end if;
+  update public.ai_key_help
+     set steps = p_steps, note = nullif(btrim(coalesce(p_note, '')), ''), active = coalesce(p_active, active), updated_at = now()
+   where provider_id = p_provider_id;
+  if not found then raise exception 'Unknown service.'; end if;
+  perform private.log_activity(auth.uid(), 'setting-changed', null, null, null, null, jsonb_build_object('key', 'ai_key_help:' || p_provider_id));
+end;
+$$;
+
+-- Creator only: read every entry including switched-off ones.
+create or replace function public.list_ai_key_help()
+returns setof public.ai_key_help
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(false) then raise exception 'Unlock the Creator panel first.'; end if;
+  return query select * from public.ai_key_help order by region, sort_order;
+end;
+$$;
+
+-- ---- Which embedding model has indexed which document -----------------------
+-- A model name, not a single flag, so two models can be maintained side by
+-- side while the library is re-embedded ("re-embed, verify, cut over, clean
+-- up" — never an instant swap). Chunks carry the model that made them;
+-- the live model is chosen in hub_settings (embedding_model_live) and only
+-- chunks from it are searched. A document with a row here for a model has
+-- EVERY chunk embedded for that model.
+create table if not exists public.kb_document_models (
+  document_id uuid not null references public.kb_documents (id) on delete cascade,
+  model text not null,
+  completed_at timestamptz not null default now(),
+  primary key (document_id, model)
+);
+alter table public.kb_document_models enable row level security;
+
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'kb_documents' and column_name = 'indexed_model') then
+    execute 'insert into public.kb_document_models (document_id, model) select id, indexed_model from public.kb_documents where indexed_model is not null on conflict do nothing';
+    execute 'alter table public.kb_documents drop column indexed_model';
+  end if;
+end $$;
+
+create or replace function public.kb_pending_documents(p_model text, p_limit integer default 1)
+returns table (id uuid, title text, content text)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  perform private.require_server();
+  return query
+  select d.id, d.title, d.content
+    from public.kb_documents d
+   where not exists (select 1 from public.kb_document_models m where m.document_id = d.id and m.model = p_model)
+   order by d.created_at, d.id
+   limit greatest(p_limit, 1);
+end;
+$$;
+revoke execute on function public.kb_pending_documents(text, integer) from public, anon, authenticated;
+grant execute on function public.kb_pending_documents(text, integer) to service_role;
+
+create or replace function public.kb_pending_count(p_model text)
+returns integer
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select count(*)::integer from public.kb_documents d
+   where not exists (select 1 from public.kb_document_models m where m.document_id = d.id and m.model = p_model);
+$$;
+revoke execute on function public.kb_pending_count(text) from public, anon, authenticated;
+grant execute on function public.kb_pending_count(text) to service_role;
+
+-- Deletes the AI's data made by any model NOT in the keep list (the "clean
+-- up" step, run only after a cut-over has been checked). Returns chunks removed.
+create or replace function public.kb_cleanup_models(p_keep text[])
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_n integer;
+begin
+  perform private.require_server();
+  -- An empty list would wipe the AI's whole index (AOE-SEC-07).
+  if p_keep is null or cardinality(p_keep) = 0 then
+    raise exception 'kb_cleanup_models needs at least one model to keep.';
+  end if;
+  delete from public.kb_chunks where embedding_model is null or embedding_model <> all (p_keep);
+  get diagnostics v_n = row_count;
+  delete from public.kb_document_models where model <> all (p_keep);
+  return v_n;
+end;
+$$;
+revoke execute on function public.kb_cleanup_models(text[]) from public, anon, authenticated;
+grant execute on function public.kb_cleanup_models(text[]) to service_role;
+
+-- Which of the hub's AI providers is resting after hitting a limit, so the
+-- answer/translation AI can fall back (Gemini first, then Groq) and return.
+create table if not exists public.ai_provider_state (
+  provider text primary key,
+  rested_until timestamptz,
+  strikes integer not null default 0,
+  last_error text,
+  last_ok_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.ai_provider_state enable row level security;
+

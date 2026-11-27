@@ -83,6 +83,14 @@ export async function POST(request: Request) {
     console.error("purge-trash: takedown purge failed:", takedownError.message);
     return NextResponse.json({ error: "Takedown record purge failed.", removedFiles, ...(data as object) }, { status: 500 });
   }
+  // Reports, appeals, warnings, restrictions, item notices and decisions about an
+  // erased account were copied to moderation_archive by the database (Leo section
+  // 0.5); they go 1 year after the account closed (hub setting, never under 365 days).
+  const { data: moderation, error: moderationError } = await supabase.rpc("purge_closed_moderation_records");
+  if (moderationError) {
+    console.error("purge-trash: moderation archive purge failed:", moderationError.message);
+    return NextResponse.json({ error: "Moderation archive purge failed.", removedFiles, ...(data as object) }, { status: 500 });
+  }
   return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object),
-    takedown_timers: timers ?? null, takedown_purge: takedown });
+    takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object) });
 }
