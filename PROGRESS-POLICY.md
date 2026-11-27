@@ -170,6 +170,14 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   minimums (s.41.26), used as the defaults and as floors. Reminder after
   `sla_canadian_forward_business_days` (2, item 3). API `POST /api/moderation/canadian-notices`.
   Checks: section 15.
+- Item 10, erasure tombstones (migration `20261127_19_policy10_erasure_tombstones.sql`):
+  `erasure_tombstones` holds the table, the row's id(s) and the time only (no personal data).
+  Written by triggers on every erasure (21 tables), account closure, trash move and notice-sender
+  details erasure; re-opening an account or un-trashing removes the tombstone. Kept
+  `erasure_tombstone_retention_days` (365, never less = the oldest backup), deleted by the daily
+  job. `private.reapply_erasures(backup_time, dry_run)` + `private.export/import_erasure_tombstones`
+  are run by a person after a restore, never by a job or the server (not callable by
+  service_role). Steps: `RESTORE.md` (RECOVERY.md, private, points to it). Checks: section 16.
 
 ## Waiting
 
@@ -205,6 +213,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 9, UI (Freebuff): task I, "Canadian notices" card (CreatorClient order: C, F, H, then I).
   Draft: `freebuff-tasks/item9-creator-canadian-card.md`. Lawyer: the [DRAFT] forward and
   sender emails. After forwarding, the Creator still records the notice decision as usual.
+- Item 10, before go-live: add the RESTORE.md steps to the restore drill; no settings needed.
 - Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
 
 ## Notes for later items
