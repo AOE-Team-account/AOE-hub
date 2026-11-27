@@ -1228,4 +1228,91 @@ begin
 end $$;
 rollback;
 
+-- 16. Policy item 10: erasure tombstones, re-applied by hand after a restore.
+do $$
+begin
+  if has_table_privilege('service_role', 'public.erasure_tombstones', 'select')
+     or has_table_privilege('authenticated', 'public.erasure_tombstones', 'select')
+     or has_function_privilege('service_role', 'private.reapply_erasures(timestamptz, boolean)', 'execute')
+     or has_function_privilege('service_role', 'private.import_erasure_tombstones(jsonb)', 'execute')
+     or not has_function_privilege('service_role', 'public.purge_erasure_tombstones()', 'execute')
+     or (select value from public.hub_settings where key = 'erasure_tombstone_retention_days') <> '365'::jsonb then
+    raise exception 'tombstone rights or settings are wrong';
+  end if;
+end $$;
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5da00000-0000-4000-8000-00000000000a', 'tomb-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5da00000-0000-4000-8000-00000000000b', 'tomb-b@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18}');
+insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
+  ('5da00000-0000-4000-8000-0000000000e1', '5da00000-0000-4000-8000-00000000000b', 'T1', 'D', 'art', 'image', 'original'),
+  ('5da00000-0000-4000-8000-0000000000e2', '5da00000-0000-4000-8000-00000000000b', 'T2', 'D', 'art', 'image', 'original');
+-- "The backup is taken now."
+create temp table tomb_backup as select now() - interval '1 second' as taken_at;
+do $$
+declare v_backup timestamptz := (select taken_at from tomb_backup); j jsonb; n integer; r record;
+begin
+  -- After the backup: A is erased, B closes the account, B trashes one item, then takes another out of the trash.
+  delete from auth.users where id = '5da00000-0000-4000-8000-00000000000a';
+  update public.profiles set account_status = 'deleted', account_status_changed_at = now() where id = '5da00000-0000-4000-8000-00000000000b';
+  update public.file_posts set deleted_at = now() where id in ('5da00000-0000-4000-8000-0000000000e1', '5da00000-0000-4000-8000-0000000000e2');
+  update public.file_posts set deleted_at = null where id = '5da00000-0000-4000-8000-0000000000e2';
+  if not exists (select 1 from public.erasure_tombstones where action = 'deleted' and table_name = 'profiles' and row_key = '{"id":"5da00000-0000-4000-8000-00000000000a"}')
+     or not exists (select 1 from public.erasure_tombstones where action = 'account_closed' and row_key = '{"id":"5da00000-0000-4000-8000-00000000000b"}')
+     or not exists (select 1 from public.erasure_tombstones where action = 'trashed' and row_key = '{"id":"5da00000-0000-4000-8000-0000000000e1"}')
+     or exists (select 1 from public.erasure_tombstones where action = 'trashed' and row_key = '{"id":"5da00000-0000-4000-8000-0000000000e2"}') then
+    raise exception 'tombstones were not written (or not removed on undo)';
+  end if;
+  if exists (select 1 from public.erasure_tombstones where row_key::text ~* '@|tomb-') then raise exception 'a tombstone holds personal data'; end if;
+  begin
+    delete from public.erasure_tombstones;
+    raise exception 'tombstones could be deleted by hand';
+  exception when insufficient_privilege then null;
+  end;
+  -- Before the restore: save the tombstones written since the backup.
+  j := private.export_erasure_tombstones(v_backup);
+  -- "Restore": the old rows come back and the newer tombstones are gone.
+  perform set_config('app.tombstone_purge_ok', 'on', true);
+  delete from public.erasure_tombstones where erased_at >= v_backup;
+  perform set_config('app.tombstone_purge_ok', 'off', true);
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('5da00000-0000-4000-8000-00000000000a', 'tomb-a@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}');
+  update public.profiles set account_status = 'active' where id = '5da00000-0000-4000-8000-00000000000b';
+  update public.file_posts set deleted_at = null where id = '5da00000-0000-4000-8000-0000000000e1';
+  -- After the restore: import, try it out, then apply.
+  n := private.import_erasure_tombstones(j);
+  if n < 3 then raise exception 'import brought back % tombstones', n; end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin
+    perform private.reapply_erasures(v_backup, false);
+    raise exception 'the server could re-apply erasures';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  select sum(rows_changed) into n from private.reapply_erasures(v_backup, true);
+  if n < 3 or not exists (select 1 from auth.users where id = '5da00000-0000-4000-8000-00000000000a') then
+    raise exception 'the dry run changed something or found nothing (%)', n;
+  end if;
+  perform private.reapply_erasures(v_backup, false);
+  if exists (select 1 from auth.users where id = '5da00000-0000-4000-8000-00000000000a')
+     or (select account_status from public.profiles where id = '5da00000-0000-4000-8000-00000000000b') <> 'deleted'
+     or (select deleted_at from public.file_posts where id = '5da00000-0000-4000-8000-0000000000e1') is null
+     or (select deleted_at from public.file_posts where id = '5da00000-0000-4000-8000-0000000000e2') is not null then
+    raise exception 'the erasures were not applied again';
+  end if;
+  -- Running it again changes nothing.
+  select sum(rows_changed) into n from private.reapply_erasures(v_backup, false);
+  if n <> 0 then raise exception 'a second run changed % rows', n; end if;
+  -- Tombstones go by themselves after their time.
+  perform set_config('app.tombstone_write_ok', 'on', true);
+  update public.erasure_tombstones set keep_until = now() - interval '1 day' where row_key = '{"id":"5da00000-0000-4000-8000-0000000000e1"}';
+  perform set_config('app.tombstone_write_ok', 'off', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  n := public.purge_erasure_tombstones();
+  perform set_config('request.jwt.claims', '', true);
+  if n <> 1 then raise exception 'the tombstone purge removed % rows', n; end if;
+  raise notice 'ok: erasures leave id-only tombstones that a person re-applies after a restore; they expire after a year';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
