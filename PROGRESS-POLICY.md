@@ -24,7 +24,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 ## Carita's decisions (27 Nov 2026)
 
-- Accounts are 18+ only, as the default setting (item 5, not started).
+- Accounts are 18+ only, as the default setting (item 5): migration 17.
 - Liability cap: CAD $50 (policy text, later).
 - Governing law: British Columbia (policy text, later).
 - Upload licence: non-commercial use only (policy text, later).
@@ -147,6 +147,16 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   linked report) are erased `notice_sender_record_retention_days` (365) after our decision,
   unless a counter-notice or appeal about it is still open; the rest of the notice stays with
   the member's case record. Both fall back to 1095, never under 365. Checks: section 13.
+- Item 5, 18+ only (migration `20261127_17_policy5_adults_only.sql`): hub setting
+  `minimum_signup_age` (18; never under 18 here, since 13-17 needs Leo's section 5 rules,
+  undecided). `handle_new_user` refuses any new account whose `age_attested_min` is missing or
+  under it; the "Before User Created" hook refuses first with a plain message. Accounts the
+  server makes (the AOEhub system account) carry app_metadata `aoe_created_by_server: true`
+  and are exempt; an account added by hand in the dashboard needs user metadata
+  `{"age_attested_min": 18}`. Only the confirmed age and time are stored, no birth date.
+  Existing accounts keep their 13+ record. Existing age logic before this: 13+ only (sign-up
+  sends 13, `profiles` check >= 13, 13+ wording in `signup.agree`); no country-specific or UK
+  age check exists anywhere in code or schema. Checks: section 14 (test users now confirm 18).
 
 ## Waiting
 
@@ -172,6 +182,13 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   and F: same CreatorClient.tsx). Draft: `freebuff-tasks/item4-creator-notifier-card.md`.
 - Item 4, Carita: `baseless_notice_suspension_days` (180 is a placeholder). Item 4 needs
   `BAN_HASH_SECRET` (item 2) to recognise senders; without it the form skips the check.
+- Item 5, UI (Freebuff): task A2, the sign-up form sends `age_attested_min: 18` (after task A).
+  Draft: `freebuff-tasks/item5-signup-sends-18.md`. DEPLOY ORDER: A2 must ship in the same
+  deploy as (or before) the hook change, and migration 17 runs only after that deploy;
+  otherwise every sign-up is refused. If migration 11 is ever re-run, run 17 again.
+- Item 5, Carita: existing members confirmed 13+, not 18+; ask them to re-confirm or not?
+  `signup.agree` (old wording, "I am 13 or older") should be retired once task A is in.
+  Dropping the UK age check (Leo section 0) waits for her yes; there is none in code today.
 - Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
 
 ## Notes for later items
@@ -184,5 +201,5 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 ## Next
 
-- Stop: report items 0.5 + 4. Section 0 changes (EU/UK block, page removal, open takedown
-  form, UK age check, request dates, contact email, §5.1) need a plan and Carita's yes first.
+- Section 0 changes: plan only, in `COCO-SECTION0-PLAN.md` (outside the repo). Nothing is
+  built until Carita says yes.
