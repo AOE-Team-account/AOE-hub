@@ -132,6 +132,22 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   Notices on an item erased for good are archived with the item's author. Members cannot
   read the archive; the Creator can with `list_moderation_archive(user)`. Checks: section 12.
 
+- Item 4, clearly baseless notices (migration `20261127_16_policy4_baseless_notices.sql`):
+  `notifier_misuse_records`, sender recognised by the keyed email hash (BAN_HASH_SECRET, method
+  `ban_email_hash_method`). The Creator marks a notice baseless with a reason
+  (`POST /api/moderation/notifier-misuse`): an open notice is rejected; the first record is a
+  warning, any later one a suspension for `baseless_notice_suspension_days` (UNDECIDED,
+  placeholder 180); the sender is emailed ([DRAFT]). A notice we acted on cannot be marked.
+  The takedown form still stores a suspended sender's notice (a complete US notice may still be
+  acted on; urgent safety reports still handled) but flags it (`sender_suspended`) and opens no
+  report. Members who send baseless reports/appeals: existing warnings/restrictions.
+  Retention (Carita: 1 year after our decision): misuse records after
+  `baseless_notice_record_retention_days` (365) from the decision or the end of the suspension,
+  whichever is later; notice senders' name, email, address, signature (and the name in the
+  linked report) are erased `notice_sender_record_retention_days` (365) after our decision,
+  unless a counter-notice or appeal about it is still open; the rest of the notice stays with
+  the member's case record. Both fall back to 1095, never under 365. Checks: section 13.
+
 ## Waiting
 
 - Item 1, UI wording (Freebuff): task A (separate age and consent boxes on sign-up, Privacy
@@ -152,8 +168,10 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
   sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
 - Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
-- Notice-sender records (takedown notices, `takedown_notice_decisions`) need the "1 year
-  after our decision" purge: item 4 (migration 16).
+- Item 4, UI (Freebuff): task H, "Notice senders" card in the Creator panel (after tasks C
+  and F: same CreatorClient.tsx). Draft: `freebuff-tasks/item4-creator-notifier-card.md`.
+- Item 4, Carita: `baseless_notice_suspension_days` (180 is a placeholder). Item 4 needs
+  `BAN_HASH_SECRET` (item 2) to recognise senders; without it the form skips the check.
 - Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
 
 ## Notes for later items
@@ -166,4 +184,5 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 ## Next
 
-- Item 4.
+- Stop: report items 0.5 + 4. Section 0 changes (EU/UK block, page removal, open takedown
+  form, UK age check, request dates, contact email, §5.1) need a plan and Carita's yes first.
