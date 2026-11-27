@@ -1,6 +1,114 @@
 -- AOEhub database setup, part 2 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
+-- View and download counters (there are no points; these are plain counts)
+-- ============================================================================
+
+-- Dedup table for "one counted view per person per day": a row here means that
+-- viewer already counted for that content today.
+create table if not exists public.post_views (
+  target_type text not null,
+  target_id uuid not null,
+  viewer_id uuid not null references public.profiles (id) on delete cascade,
+  viewed_on date not null default current_date,
+  primary key (target_type, target_id, viewer_id, viewed_on)
+);
+
+-- Call this from the app whenever a signed-in user opens a file or
+-- experience post. Silently no-ops on a duplicate same-day view.
+create or replace function public.record_view(
+  p_target_type text,
+  p_target_id uuid,
+  p_viewer_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  is_new_view_today boolean;
+begin
+  -- The counter only moves for a genuinely new view (this viewer, this
+  -- content, today), not on every page load or refresh.
+  insert into public.post_views (target_type, target_id, viewer_id)
+  values (p_target_type, p_target_id, p_viewer_id)
+  on conflict do nothing
+  returning true into is_new_view_today;
+
+  if not coalesce(is_new_view_today, false) then
+    return;
+  end if;
+
+  if p_target_type = 'file' then
+    update public.file_posts set views = views + 1 where id = p_target_id;
+  elsif p_target_type = 'experience-post' then
+    update public.experience_posts set views = views + 1 where id = p_target_id;
+  else
+    raise exception 'record_view: unsupported target_type %', p_target_type;
+  end if;
+end;
+$$;
+revoke execute on function public.record_view(text, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.record_view(text, uuid, uuid) to service_role;
+
+-- Call this from the app when a signed-in user downloads a file asset.
+create or replace function public.record_download(p_asset_id uuid, p_downloader_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  is_new_today boolean;
+begin
+  -- One counted download per person per file per day, so scripted repeat
+  -- downloads cannot inflate the counter. (Server-only function.)
+  insert into public.post_views (target_type, target_id, viewer_id)
+  values ('download', p_asset_id, p_downloader_id)
+  on conflict do nothing
+  returning true into is_new_today;
+  if not coalesce(is_new_today, false) then
+    return;
+  end if;
+
+  update public.file_assets set downloads = downloads + 1 where id = p_asset_id;
+end;
+$$;
+revoke execute on function public.record_download(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.record_download(uuid, uuid) to service_role;
+
+-- Points were removed from the hub (2026-10-25). On a database that still has
+-- them, take them away: the earning triggers, the functions, the ledger and
+-- the balance column. Nothing here runs on a fresh install.
+drop trigger if exists comments_award_points on public.comments;
+drop trigger if exists file_posts_award_remix_points on public.file_posts;
+drop function if exists public.award_points_for_comment();
+drop function if exists public.award_points_for_remix();
+drop function if exists public.award_points(uuid, integer, text, text, uuid);
+drop table if exists public.points_events cascade;
+alter table public.profiles drop column if exists points;
+
+-- ============================================================================
+-- Notifications
+-- ============================================================================
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  body text not null,
+  kind text,
+  read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_user_id_idx on public.notifications (user_id, read);
+
+-- Generic notification payload (event type is `kind`; details go here), so
+-- order, payout and report events can use the same table later.
+alter table public.notifications add column if not exists data jsonb not null default '{}'::jsonb;
+
+-- ============================================================================
 -- RAG knowledge base (Phase 6 uses these; created now since pgvector needs
 -- to be enabled anyway, and the shape is settled)
 -- ============================================================================

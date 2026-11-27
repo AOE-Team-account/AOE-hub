@@ -1015,6 +1015,11 @@ on conflict (key) do nothing;
 insert into public.hub_settings (key, value) values
   ('hub_ai_member_daily_cap', '100'::jsonb)
 on conflict (key) do nothing;
+-- How long consent records are kept after an account closes (policy item 1;
+-- Privacy Policy section 13). Days; never less than 365 whatever is set.
+insert into public.hub_settings (key, value) values
+  ('consent_retention_after_close_days', '1095'::jsonb)
+on conflict (key) do nothing;
 
 -- ---- Functions: only the listed ones are callable from a browser ----------
 do $$
@@ -1095,6 +1100,7 @@ grant execute on function public.my_profile() to authenticated;
 -- list_expired_storage, purge_expired, get_upload_max_file, consume_one_time_max, claim_scan: server (service role) only.
 -- record_view, record_download, record_account_deletion,
 -- get_user_ai_key, match_kb_chunks: server (service role) only.
+-- record_consent, purge_closed_consent_records: server (service role) only.
 
 -- ============================================================================
 -- Sign-up records acceptance of ALL six policy documents (Terms, Content,

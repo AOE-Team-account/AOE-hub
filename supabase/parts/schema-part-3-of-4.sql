@@ -272,9 +272,10 @@ begin
 end;
 $$;
 
--- Which current documents the signed-in person has not accepted yet, for one
--- scope ('hub' or 'marketplace'). Powers a "review and accept updated terms"
--- screen that can gate a single feature instead of the whole site.
+-- Which documents the signed-in member must agree to again, for one scope. Only
+-- the Terms and the Copyright Policy, and only after a MATERIAL change (or when
+-- they have no agreement on record). Powers the "We updated our Terms" screen;
+-- the Privacy Policy is never listed (it is shown, not agreed to).
 create or replace function public.pending_terms(p_scope text default 'hub')
 returns table (kind text, version text)
 language sql
@@ -282,15 +283,100 @@ security definer
 stable
 set search_path = public
 as $$
-  select tv.kind, tv.version
-    from public.terms_versions tv
-   where tv.scope = p_scope
-     and tv.published_at = (select max(t2.published_at) from public.terms_versions t2 where t2.kind = tv.kind and t2.scope = tv.scope)
-     and not exists (
-       select 1 from public.terms_acceptances a
-        where a.user_id = auth.uid() and a.kind = tv.kind and a.version = tv.version
-     );
+  select v.kind, v.version
+    from (values (1, 'terms', private.current_policy_version('terms')),
+                 (2, 'copyright', private.current_policy_version('copyright'))) as v(ord, kind, version)
+   where p_scope = 'hub'
+     and v.version is not null
+     and private.needs_reconsent(auth.uid())
+   order by v.ord;
 $$;
+-- Superseded by record_consent (server only). Kept for the old code until the
+-- deploy; it only writes the old table, which nothing reads any more.
+-- accept_terms(text, text): unchanged.
+
+-- Server only (POST /api/consent): records one agreement to the CURRENT Terms and
+-- Copyright Policy for an open account. Agreeing again to versions already on
+-- record is a no-op that returns the existing record.
+-- The method is 'signup' or 'reconsent_after_change'.
+create or replace function public.record_consent(
+  p_user uuid, p_terms_version text, p_copyright_version text, p_method text, p_ui_language text
+)
+returns uuid
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_id uuid;
+  v_lang text := p_ui_language;
+begin
+  perform private.require_server();
+  if p_method is null or p_method not in ('signup', 'reconsent_after_change') then
+    raise exception 'Unknown consent method.' using errcode = '22023';
+  end if;
+  if p_user is null or not exists (select 1 from public.profiles where id = p_user and account_status <> 'deleted') then
+    raise exception 'No open account.' using errcode = '42501';
+  end if;
+  if p_terms_version is distinct from private.current_policy_version('terms')
+     or p_copyright_version is distinct from private.current_policy_version('copyright') then
+    raise exception 'These are not the current versions. Please reload the page.' using errcode = '22023';
+  end if;
+  if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
+  -- One at a time per member, so a double click cannot add two rows.
+  perform pg_advisory_xact_lock(hashtextextended('consent:' || p_user::text, 0));
+  select r.id into v_id from public.consent_records r
+   where r.user_id = p_user and r.terms_version = p_terms_version and r.copyright_version = p_copyright_version
+   order by r.accepted_at, r.id
+   limit 1;
+  if v_id is not null then return v_id; end if;
+  insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
+  values (p_user, p_terms_version, p_copyright_version, p_method, v_lang)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+revoke execute on function public.record_consent(uuid, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.record_consent(uuid, text, text, text, text) to service_role;
+
+-- Server only (daily, from /api/cron/purge-trash): erases consent records
+-- consent_retention_after_close_days (hub_settings; default 1095 = 3 years,
+-- never under 365) after the account closed. Also starts the clock for records
+-- of an account that was removed some other way (for example by hand).
+create or replace function public.purge_closed_consent_records()
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_days integer;
+  v_stamped integer;
+  v_purged integer;
+begin
+  perform private.require_server();
+  v_days := coalesce((select least(greatest(trunc((value)::numeric), 365), 36500)::integer
+                        from public.hub_settings
+                       where key = 'consent_retention_after_close_days' and jsonb_typeof(value) = 'number'), 1095);
+  update public.consent_records r set account_closed_at = now()
+   where r.account_closed_at is null and not exists (select 1 from public.profiles p where p.id = r.user_id);
+  get diagnostics v_stamped = row_count;
+  perform set_config('app.consent_purge_ok', 'on', true);
+  delete from public.consent_records
+   where account_closed_at is not null and account_closed_at < now() - make_interval(days => v_days);
+  get diagnostics v_purged = row_count;
+  perform set_config('app.consent_purge_ok', 'off', true);
+  if v_stamped + v_purged > 0 then
+    perform private.log_activity(null, 'consent-purge', null, null, null, null,
+      jsonb_build_object('closed_stamped', v_stamped, 'purged', v_purged, 'days', v_days));
+  end if;
+  return jsonb_build_object('consent_closed_stamped', v_stamped, 'consent_purged', v_purged, 'consent_days', v_days);
+end;
+$$;
+revoke execute on function public.purge_closed_consent_records() from public, anon, authenticated;
+grant execute on function public.purge_closed_consent_records() to service_role;
 
 revoke execute on function public.soft_delete_item(text, uuid, text) from public, anon;
 revoke execute on function public.dismiss_report(uuid, text) from public, anon;
