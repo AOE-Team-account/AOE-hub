@@ -1108,4 +1108,123 @@ begin
 end $$;
 rollback;
 
+-- 15. Policy item 9: Canadian notice and notice (forwarding + identifying records).
+do $$
+begin
+  if has_table_privilege('anon', 'public.canadian_notice_records', 'select')
+     or has_function_privilege('authenticated', 'public.start_canadian_forwarding(uuid, uuid, boolean, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.purge_canadian_notice_records()', 'execute')
+     or (select value from public.hub_settings where key = 'canadian_notice_retention_months') <> '6'::jsonb
+     or (select value from public.hub_settings where key = 'canadian_notice_suit_retention_months') <> '12'::jsonb
+     or exists (select 1 from pg_constraint where contype = 'f' and conrelid = 'public.canadian_notice_records'::regclass) then
+    raise exception 'canadian notice rights, settings or foreign keys are wrong';
+  end if;
+end $$;
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5d900000-0000-4000-8000-00000000000a', 'ca-member@example.com', '{"name":"A","accepted_terms":true,"age_attested_min":18}'),
+  ('5d900000-0000-4000-8000-00000000000b', 'ca-other@example.com', '{"name":"B","accepted_terms":true,"age_attested_min":18}'),
+  ('5d900000-0000-4000-8000-00000000000c', 'ca-creator@example.com', '{"name":"C","accepted_terms":true,"age_attested_min":18}');
+insert into public.user_roles (user_id, role) values ('5d900000-0000-4000-8000-00000000000c', 'creator');
+insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
+  ('5d900000-0000-4000-8000-0000000000e1', '5d900000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original');
+insert into public.takedown_notices (id, created_at, claimant_name, claimant_email, original_work, infringing_url, target_type, target_id, good_faith, accuracy_statement, signature) values
+  ('5d900000-0000-4000-8000-0000000000f1', now(), 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca1', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca'),
+  ('5d900000-0000-4000-8000-0000000000f2', now() - interval '7 months', 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca2', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca'),
+  ('5d900000-0000-4000-8000-0000000000f3', now() - interval '13 months', 'Ca Claimant', 'ca-claim@example.com', 'A Canadian test work', 'https://example.com/ca3', 'file', '5d900000-0000-4000-8000-0000000000e1', true, true, 'Ca');
+do $$
+declare
+  v_c uuid := '5d900000-0000-4000-8000-00000000000c';
+  v_r1 uuid; v_r2 uuid; v_r3 uuid; j jsonb; t timestamptz; n integer;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin
+    perform public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f1', false, null);
+    raise exception 'a notice with a demand could be forwarded';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.start_canadian_forwarding('5d900000-0000-4000-8000-00000000000b', '5d900000-0000-4000-8000-0000000000f1', true, null);
+    raise exception 'a non-Creator started forwarding';
+  exception when insufficient_privilege then null;
+  end;
+  v_r1 := public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f1', true, 'test');
+  begin
+    perform public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f1', true, null);
+    raise exception 'the same notice was started twice';
+  exception when invalid_parameter_value then null;
+  end;
+  if (select user_id from public.canadian_notice_records where id = v_r1) <> '5d900000-0000-4000-8000-00000000000a'
+     or (select retain_until from public.canadian_notice_records where id = v_r1)
+        <> (select created_at + interval '6 months' from public.takedown_notices where id = '5d900000-0000-4000-8000-0000000000f1') then
+    raise exception 'the record has the wrong member or period';
+  end if;
+  j := public.canadian_notice_for_forwarding(v_c, v_r1);
+  if j ->> 'uploader_email' <> 'ca-member@example.com' or j ->> 'claimant_name' <> 'Ca Claimant' then raise exception 'forwarding data wrong: %', j; end if;
+  begin
+    perform public.mark_canadian_claimant_told(v_c, v_r1);
+    raise exception 'the sender was marked told before forwarding';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.mark_canadian_notice_forwarded(v_c, v_r1, j ->> 'uploader_email');
+  begin
+    perform public.mark_canadian_notice_forwarded(v_c, v_r1, 'x@example.com');
+    raise exception 'a record was forwarded twice';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.mark_canadian_claimant_told(v_c, v_r1);
+  t := public.report_canadian_notice_suit(v_c, v_r1);
+  if t <> (select created_at + interval '12 months' from public.takedown_notices where id = '5d900000-0000-4000-8000-0000000000f1') then
+    raise exception 'a court action did not keep the record 12 months from receipt';
+  end if;
+  -- A court action reported after the first 6 months does not extend the period.
+  v_r2 := public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f2', true, null);
+  begin
+    perform public.report_canadian_notice_suit(v_c, v_r2);
+    raise exception 'a late court action extended the record';
+  exception when invalid_parameter_value then null;
+  end;
+  n := public.canadian_notice_reminders();
+  if n < 1 or (select reminded_at from public.canadian_notice_records where id = v_r2) is null then raise exception 'no forwarding reminder'; end if;
+  perform public.mark_canadian_notice_not_forwarded(v_c, v_r2, 'The account no longer exists.');
+  -- Settings can't go under the legal minimum.
+  update public.hub_settings set value = '1' where key = 'canadian_notice_retention_months';
+  if private.canadian_retain_until(now(), false) < now() + interval '6 months' then raise exception 'the period can be set under 6 months'; end if;
+  update public.hub_settings set value = '6' where key = 'canadian_notice_retention_months';
+  -- The record can't be edited back or deleted by hand.
+  begin
+    update public.canadian_notice_records set retain_until = now() where id = v_r1;
+    raise exception 'the period could be shortened';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.canadian_notice_records where id = v_r1;
+    raise exception 'a record could be deleted by hand';
+  exception when insufficient_privilege then null;
+  end;
+  v_r3 := public.start_canadian_forwarding(v_c, '5d900000-0000-4000-8000-0000000000f3', true, null);
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+-- The member's account is erased: the identifying record stays.
+update public.profiles set account_status = 'deleted', account_status_changed_at = now() - interval '40 days'
+ where id = '5d900000-0000-4000-8000-00000000000a';
+delete from auth.users where id = '5d900000-0000-4000-8000-00000000000a';
+do $$
+declare n integer;
+begin
+  if (select uploader_email from public.canadian_notice_records where notice_id = '5d900000-0000-4000-8000-0000000000f1') is distinct from 'ca-member@example.com' then
+    raise exception 'the account erase removed the Canadian identifying record';
+  end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  n := public.purge_canadian_notice_records();
+  -- f2 (7 months old) and f3 (13 months old) are past 6 months; f1 has a court action.
+  if n <> 2 or exists (select 1 from public.canadian_notice_records where notice_id in ('5d900000-0000-4000-8000-0000000000f2', '5d900000-0000-4000-8000-0000000000f3'))
+     or not exists (select 1 from public.canadian_notice_records where notice_id = '5d900000-0000-4000-8000-0000000000f1') then
+    raise exception 'the Canadian purge removed the wrong records (%)', n;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'ok: Canadian notices are forwarded, kept 6/12 months from receipt (survive the erase), then purged';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
