@@ -30,6 +30,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Upload licence: non-commercial use only (policy text, later).
 - Moderation records are kept 1 year after an account closes (16:34): migration 14.
 - Baseless-notice suspension: 90 days by default (17:03): `baseless_notice_suspension_days`, migration 16.
+- Every time-limited penalty or hold ends by itself in code, no manual undo (17:04): migration 20.
 
 ## Done
 
@@ -178,6 +179,22 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   job. `private.reapply_erasures(backup_time, dry_run)` + `private.export/import_erasure_tombstones`
   are run by a person after a restore, never by a job or the server (not callable by
   service_role). Steps: `RESTORE.md` (RECOVERY.md, private, points to it). Checks: section 16.
+- Timers audit (Carita 17:04; migration `20261127_20_policy_timers_end_by_themselves.sql`).
+  Each check compares a stored time with now(); the daily job only deletes old rows and sends
+  reminders. Checks: section 17 (fakes the passing of time).
+  | Timer | How it ends | Changed? |
+  |---|---|---|
+  | Baseless-notice suspension (90 d) | `suspended_until > now()` in `notice_sender_status` | no |
+  | Strikes (12-month window) | `active_strike_count`: `created_at` within the window | no |
+  | Ban hash (365 d) | `ban_ends_at`, or `closed_at` + `ban_hash_retention_days`, vs now() | YES (no-end bans lasted until the purge) |
+  | Restrictions | `ends_at > now()` in `is_restricted` | no |
+  | Warning counts (180 d) | `created_at` window | no |
+  | Appeal windows (6 months) | `window_ends_at` / `sender_appeal_ends_at` / `appeal_window_end()` vs now() | no |
+  | Takedown hold on removed items | `takedown_hold_active`: `changed_at` within the appeal window | no |
+  | Counter-notice restore (10-14 business days) | Carita decides; reminders: open, last day (once), overdue every 7 d | YES (overdue reminder added) |
+  | Account close at the strike limit | Carita decides; reminder every 7 d while waiting | YES (weekly reminder added) |
+  | 1-year record purges, Canadian records (6/12 months), tombstones (365 d) | daily job deletes rows past their stored time; nothing depends on the rows still existing | no |
+  | Account suspension (Creator) | no end date: not time-limited, lifted by the Creator | no |
 
 ## Waiting
 
