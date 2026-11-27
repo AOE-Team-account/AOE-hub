@@ -10,6 +10,9 @@ export const runtime = "nodejs";
 // hash of the email is on the banned list (an account closed for repeated
 // copyright infringement whose ban has not ended). Only Supabase can call it: the
 // request must carry a valid signature made with BEFORE_USER_CREATED_HOOK_SECRET.
+// Policy item 5: it also refuses a sign-up without the form's age confirmation at
+// or above the hub's minimum age (18 by default), with a plain message. The
+// database checks the same again when the account is created.
 // Nothing about the person is stored or logged here.
 export async function POST(request: Request) {
   const body = await request.text();
@@ -17,15 +20,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: { http_code: 401, message: "Invalid signature." } }, { status: 401 });
   }
   let email = "";
+  let attested: number | null = null;
+  let serverCreated = false;
   try {
-    const event = JSON.parse(body) as { user?: { email?: unknown } };
+    type Meta = Record<string, unknown> | undefined;
+    const event = JSON.parse(body) as { user?: { email?: unknown; user_metadata?: Meta; app_metadata?: Meta } };
     email = typeof event.user?.email === "string" ? event.user.email : "";
+    const raw = event.user?.user_metadata?.age_attested_min;
+    attested = typeof raw === "number" ? raw : typeof raw === "string" && /^[0-9]{1,3}$/.test(raw) ? Number(raw) : null;
+    serverCreated = event.user?.app_metadata?.aoe_created_by_server === true;
   } catch {
     return NextResponse.json({ error: { http_code: 400, message: "Bad request." } }, { status: 400 });
   }
-  if (!email) return NextResponse.json({});
 
   const svc = createServiceRoleClient();
+  if (!serverCreated) {
+    const { data: minAge } = await svc.rpc("minimum_signup_age");
+    const min = typeof minAge === "number" && minAge >= 18 ? minAge : 18;
+    if (attested === null || attested < min) {
+      return NextResponse.json({ error: { http_code: 403, message: `Accounts are only for people aged ${min} or older.` } }, { status: 403 });
+    }
+  }
+  if (!email) return NextResponse.json({});
+
   const method = await banHashMethod(svc);
   const hash = method ? banHash(email, method) : null;
   if (!hash) {

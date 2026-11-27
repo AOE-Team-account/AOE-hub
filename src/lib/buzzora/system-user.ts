@@ -22,6 +22,9 @@ export async function ensureSystemUser(): Promise<string> {
     email_confirm: true,
     ban_duration: "876000h",
     user_metadata: { name: "AOEhub" },
+    // Marks an account the hub's own server made, so the 18+ sign-up check (policy
+    // item 5) does not apply. Only the server can set app_metadata.
+    app_metadata: { aoe_created_by_server: true },
   });
   if (error || !data.user) throw new Error("Could not create the AOEhub account: " + (error?.message ?? "unknown"));
   await db.from("hub_settings").upsert({ key: "system_user_id", value: data.user.id, updated_at: new Date().toISOString() });
