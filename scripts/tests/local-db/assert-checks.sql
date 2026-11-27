@@ -941,4 +941,119 @@ begin
 end $$;
 rollback;
 
+-- 13. Policy item 4: clearly baseless notices (warning, then suspension) and
+-- erasing notice senders' details 1 year after our decision.
+do $$
+begin
+  if has_table_privilege('anon', 'public.notifier_misuse_records', 'select')
+     or has_column_privilege('authenticated', 'public.notifier_misuse_records', 'sender_email_hash', 'select')
+     or has_column_privilege('authenticated', 'public.notifier_misuse_records', 'staff_note', 'select')
+     or has_table_privilege('authenticated', 'public.notifier_misuse_records', 'insert')
+     or has_function_privilege('authenticated', 'public.record_baseless_notice(uuid, uuid, text, text, text, uuid, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.notice_sender_status(text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.purge_notice_sender_records()', 'execute')
+     or not has_function_privilege('authenticated', 'public.list_notifier_misuse()', 'execute')
+     or (select count(*) from public.hub_settings where key in ('baseless_notice_suspension_days',
+           'baseless_notice_record_retention_days', 'notice_sender_record_retention_days')) <> 3 then
+    raise exception 'notifier misuse rights or settings are wrong';
+  end if;
+end $$;
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5e000000-0000-4000-8000-00000000000a', 'bn-a@example.com', '{"name":"A","accepted_terms":true}'),
+  ('5e000000-0000-4000-8000-00000000000b', 'bn-b@example.com', '{"name":"B","accepted_terms":true}'),
+  ('5e000000-0000-4000-8000-00000000000c', 'bn-c@example.com', '{"name":"C","accepted_terms":true}');
+insert into public.user_roles (user_id, role) values ('5e000000-0000-4000-8000-00000000000c', 'creator');
+insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
+  ('5e000000-0000-4000-8000-0000000000e1', '5e000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original');
+insert into public.takedown_notices (id, claimant_name, claimant_email, original_work, infringing_url, target_type, target_id, good_faith, accuracy_statement, signature) values
+  ('5e000000-0000-4000-8000-0000000000f1', 'Bad Sender', 'bad@example.com', 'A test work for the check', 'https://example.com/1', 'file', '5e000000-0000-4000-8000-0000000000e1', true, true, 'Bad'),
+  ('5e000000-0000-4000-8000-0000000000f2', 'Bad Sender', 'bad@example.com', 'A test work for the check', 'https://example.com/2', 'file', '5e000000-0000-4000-8000-0000000000e1', true, true, 'Bad'),
+  ('5e000000-0000-4000-8000-0000000000f3', 'Old Sender', 'old@example.com', 'A test work for the check', 'https://example.com/3', null, null, true, true, 'Old'),
+  ('5e000000-0000-4000-8000-0000000000f4', 'Fine Sender', 'fine@example.com', 'A test work for the check', 'https://example.com/4', 'file', '5e000000-0000-4000-8000-0000000000e1', true, true, 'Fine');
+insert into public.reports (target_type, target_id, reason, reported_by, details, takedown_id) values
+  ('file', '5e000000-0000-4000-8000-0000000000e1', 'copyright', '5e000000-0000-4000-8000-00000000000b',
+   'Formal copyright notice from Old Sender.', '5e000000-0000-4000-8000-0000000000f3');
+do $$
+declare r jsonb; h constant text := repeat('a', 64); c constant uuid := '5e000000-0000-4000-8000-00000000000c';
+begin
+  begin
+    perform public.record_baseless_notice(c, '5e000000-0000-4000-8000-0000000000f1', 'harassment', h, 'hmac-sha256-v1', null, null);
+    raise exception 'record_baseless_notice ran without the service role';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin
+    perform public.record_baseless_notice('5e000000-0000-4000-8000-00000000000b', '5e000000-0000-4000-8000-0000000000f1', 'harassment', h, 'hmac-sha256-v1', null, null);
+    raise exception 'a non-Creator could mark a notice baseless';
+  exception when insufficient_privilege then null;
+  end;
+  if (public.notice_sender_status(h, 'hmac-sha256-v1') ->> 'suspended')::boolean then raise exception 'suspended with no record'; end if;
+  r := public.record_baseless_notice(c, '5e000000-0000-4000-8000-0000000000f1', 'own_or_allowed_material', h, 'hmac-sha256-v1',
+         '5e000000-0000-4000-8000-00000000000b', 'staff only');
+  if r ->> 'action' <> 'warning'
+     or (select status from public.takedown_notices where id = '5e000000-0000-4000-8000-0000000000f1') <> 'rejected'
+     or (public.notice_sender_status(h, 'hmac-sha256-v1') ->> 'suspended')::boolean then
+    raise exception 'the first baseless notice was not a warning (or the notice stayed open): %', r;
+  end if;
+  begin
+    perform public.record_baseless_notice(c, '5e000000-0000-4000-8000-0000000000f1', 'other', h, 'hmac-sha256-v1', null, null);
+    raise exception 'one notice was marked baseless twice';
+  exception when unique_violation then null;
+  end;
+  r := public.record_baseless_notice(c, '5e000000-0000-4000-8000-0000000000f2', 'repeated_rejected_claim', h, 'hmac-sha256-v1', null, null);
+  if r ->> 'action' <> 'suspension' or (r ->> 'suspended_until')::timestamptz < now() + interval '179 days'
+     or not (public.notice_sender_status(h, 'hmac-sha256-v1') ->> 'suspended')::boolean then
+    raise exception 'the second baseless notice did not suspend the sender: %', r;
+  end if;
+  perform public.set_takedown_decision(c, '5e000000-0000-4000-8000-0000000000f4', 'removed', null);
+  begin
+    perform public.record_baseless_notice(c, '5e000000-0000-4000-8000-0000000000f4', 'other', repeat('b', 64), 'hmac-sha256-v1', null, null);
+    raise exception 'a notice we acted on was marked baseless';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.lift_notifier_suspension(c, (r ->> 'id')::uuid);
+  if (public.notice_sender_status(h, 'hmac-sha256-v1') ->> 'suspended')::boolean then raise exception 'lifting did not end the suspension'; end if;
+  perform set_config('request.jwt.claims', '', true);
+  begin
+    update public.notifier_misuse_records set reason = 'other';
+    raise exception 'a misuse record could be edited';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok: baseless notices give a warning, then a suspension; server-only, Creator-only, no edits';
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"5e000000-0000-4000-8000-00000000000b"}', true);
+do $$ begin
+  if (select count(*) from (select id, action from public.notifier_misuse_records) x) <> 1 then raise exception 'a member does not see their own notifier record'; end if;
+  begin
+    perform public.list_notifier_misuse();
+    raise exception 'a member could list notifier records';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+-- A year after our decision the records go and the sender's details are erased.
+select set_config('request.jwt.claims', '', true);
+update public.takedown_notices set status = 'rejected' where id = '5e000000-0000-4000-8000-0000000000f3';
+insert into public.takedown_notice_decisions (notice_id, decision, decided_at) values ('5e000000-0000-4000-8000-0000000000f3', 'rejected', now() - interval '400 days');
+insert into public.notifier_misuse_records (sender_email_hash, hash_method, notice_id, reason, action, decided_at)
+values (repeat('c', 64), 'hmac-sha256-v1', '5e000000-0000-4000-8000-0000000000f3', 'other', 'warning', now() - interval '400 days');
+do $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.purge_notice_sender_records();
+  if exists (select 1 from public.notifier_misuse_records where notice_id = '5e000000-0000-4000-8000-0000000000f3')
+     or (select count(*) from public.notifier_misuse_records where sender_email_hash = repeat('a', 64)) <> 2
+     or (select claimant_email from public.takedown_notices where id = '5e000000-0000-4000-8000-0000000000f3') <> '[erased]'
+     or (select claimant_email from public.takedown_notices where id = '5e000000-0000-4000-8000-0000000000f1') <> 'bad@example.com'
+     or exists (select 1 from public.reports where takedown_id = '5e000000-0000-4000-8000-0000000000f3' and details ilike '%Old Sender%') then
+    raise exception 'the notice-sender purge did the wrong thing: %', r;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'ok: notice-sender details and misuse records go 1 year after our decision';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
