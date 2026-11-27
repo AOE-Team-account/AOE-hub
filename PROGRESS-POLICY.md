@@ -76,6 +76,39 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
     Ban hashes: server only. A trigger blocks edits and deletes outside the purge.
   - "Download my data" includes the member's strikes. Checks: assert-checks section 9.
 
+- Item 3, database and server (Coco): migration `20261127_13_policy3_appeals_counter_notices.sql`,
+  mirrored in `supabase/schema.sql` and the 4 parts. Needs 03, 08, 11 and 12 first.
+  - Appeal window: `appeal_window_months` (6, never under 6) from the day the person was told.
+    `file_appeal` (warnings) now refuses late appeals; member copyright appeals (strike or
+    removal) and the notice sender's appeal (one-time emailed link, only its hash stored) too.
+  - Content states: `content_states` (under_review / removed / restored; no row = live) and the
+    append-only `content_state_events`. "Removed" hides the item (deleted_at, reason
+    `copyright-notice`) and holds it: the trash purge skips its rows and stored files while
+    it may still have to be put back (appeal window, open counter-notice or appeal).
+  - Counter-notices (512(g)(3) fields): restore window fixed on receipt,
+    `counter_notice_restore_min_business_days` (10) to `..._max_business_days` (14), both
+    clamped to 10-14; business days per `business_day_rule`, `business_day_holidays`
+    (US federal 2026-27 list, UNDECIDED: lawyer), `business_day_timezone` (America/New_York).
+  - Restore is staff-confirmed, not automatic: only a person can check the inbox for a
+    reported court action. The daily job (`process_takedown_timers`, run first in
+    purge-trash) reminds the Creator: not forwarded after `sla_receipt_business_days`,
+    window open, last day, appeals past `sla_appeal_reply_business_days`. It never restores.
+  - Restoring after a counter-notice or a won member appeal clears the strike from that notice
+    with item 2's `clear_copyright_strike` (`counter_notice_restore` / `appeal_overturned`).
+  - SLA targets as settings (UNDECIDED): `sla_receipt_business_days` 1,
+    `sla_clear_notice_action_business_days` 2, `sla_review_decision_business_days` 7,
+    `sla_appeal_reply_business_days` 14, `sla_canadian_forward_business_days` 2.
+  - Personal data: counter-notice details are readable only by the member who wrote them
+    (RLS) and by the server for forwarding; they are emailed only to the notice sender, as
+    512(g)(2)(B) requires. Notifications carry ids and dates only (asserted).
+  - Retention: records outlive the erase (closing day stamped) and are purged after
+    `takedown_record_retention_days` (never under 365).
+  - Server: `POST /api/counter-notice` (member), `POST /api/copyright-appeal` (member or
+    notice sender), `POST /api/moderation/takedown-cases` (Creator: decide, tell_sender,
+    forward, report_suit, restore, end, decide_appeal). Emails use `src/lib/email/send.ts`
+    (Brevo) with [DRAFT] texts. "Download my data" adds counter-notices, copyright appeals
+    and item state history. Checks: assert-checks section 10.
+
 ## Waiting
 
 - Item 1, UI wording (Freebuff): task A (separate age and consent boxes on sign-up, Privacy
@@ -90,6 +123,12 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 2, later items: strikes are given by hand for now; item 6 (takedown flow) should call
   the same API when a notice is acted on, and item 3 adds the strike appeal (6 months) and
   the statement of reasons to the member.
+- Item 3, UI (Freebuff): task D counter-notice form page, task E "Copyright" section with
+  timers on `/appeal`, task F Creator takedown card (after task C is committed: same
+  CreatorClient.tsx), task G notice sender's appeal page. Drafts: `freebuff-tasks/item3-*.md`.
+- Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
+  sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
+- Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
 - Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
 
 ## Notes for later items
@@ -102,4 +141,4 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 ## Next
 
-- Item 3: appeal and counter-notice windows, content states, timers (migration 13).
+- Moderation retention to 1 year (Carita, 27 Nov 16:34): migration 14, then item 4.
