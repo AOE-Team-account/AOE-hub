@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
+import { rich } from "@/lib/i18n/rich";
 import { Button } from "@/components/ui/Button";
 import { POLICY_NAME_KEYS, isPolicySlug, type PolicySlug } from "@/lib/policies/slugs";
 
@@ -23,6 +24,7 @@ export default function PoliciesUpdatePage() {
   const ready = useRequireAuthPage("/");
   const [pending, setPending] = useState<Pending[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -66,6 +68,7 @@ export default function PoliciesUpdatePage() {
       <p role="heading" aria-level={1} className="title" style={{ marginBottom: 6 }}>{t("policyUpdate.title")}</p>
       <div className="card">
         <p className="muted" style={{ marginTop: 0 }}>{t("policyUpdate.body")}</p>
+        <p className="tiny">{t("policyUpdate.summary")}</p>
         <ul style={{ paddingLeft: 18 }}>
           {pending.filter((p) => slugFor(p.kind)).map((p) => {
             const slug = slugFor(p.kind);
@@ -79,9 +82,28 @@ export default function PoliciesUpdatePage() {
             );
           })}
         </ul>
+        <label className="row" style={{ gap: 8, marginTop: 14, alignItems: "flex-start", cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            style={{ width: "auto", marginTop: 3 }}
+          />
+          <span className="tiny">
+            {rich(t("policyUpdate.consentBox"), {
+              t: (c) => <Link href="/policy/terms" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
+              y: (c) => <Link href="/policy/copyright" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
+            })}
+          </span>
+        </label>
+        <p className="tiny" style={{ margin: "8px 0 0" }}>
+          {rich(t("policyUpdate.privacyNotice"), {
+            p: (c) => <Link href="/policy/privacy" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
+          })}
+        </p>
         {error && <p className="muted" style={{ color: "#b5471f" }}>{t("policyUpdate.error")}</p>}
         <div className="row" style={{ gap: 8, marginTop: 14 }}>
-          <Button variant="primary" onClick={agree} disabled={busy}>{busy ? t("common.saving") : t("policyUpdate.agree")}</Button>
+          <Button variant="primary" onClick={agree} disabled={busy || !agreed}>{busy ? t("common.saving") : t("policyUpdate.agree")}</Button>
           <Button onClick={() => signOut()}>{t("common.signOut")}</Button>
         </div>
         <p className="tiny" style={{ marginTop: 12 }}>
