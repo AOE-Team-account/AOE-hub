@@ -200,8 +200,9 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 ## Waiting
 
-- Item 1, UI wording (Freebuff): task A (separate age and consent boxes on sign-up, Privacy
-  shown, not agreed to) and task B (re-agree screen summary, tick box, Privacy notice).
+- Item 1, UI wording (Freebuff): task A DONE (Freebuff, reviewed and committed f4868b7, 27 Nov
+  17:16: separate 18+ and consent boxes, Privacy shown). Task B (re-agree screen summary, tick
+  box, Privacy notice) can go out now, in parallel with A2 (different files).
   Drafts: `freebuff-tasks/item1-*.md` (outside the repo). Coco checks each commit after.
 - Item 2, UI (Freebuff): task C, "Copyright strikes" card in the Creator panel.
   Draft: `freebuff-tasks/item2-creator-strikes-card.md`.
