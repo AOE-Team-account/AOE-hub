@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { BackLink } from "@/components/ui/BackLink";
 import type { UiKey } from "@/lib/i18n/strings";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { CopyrightCasesCard } from "./CopyrightCasesCard";
 
 interface Standing {
   warnings: { id: string; reason: string; level: string; created_at: string; item_kind: string; title: string }[];
@@ -126,6 +127,7 @@ export default function AppealPage() {
           ))}
         </>
       )}
+      <CopyrightCasesCard />
       {CONTACT_EMAIL && <p className="tiny" style={{ marginTop: 14 }}>{t("appeal.suspendedHelp", { email: CONTACT_EMAIL })}</p>}
     </>
   );
