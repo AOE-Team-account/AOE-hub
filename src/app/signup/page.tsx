@@ -36,7 +36,7 @@ export default function SignupPage() {
       // screen language; policy item 1). The Privacy Policy is shown, not agreed to.
       // The link in the confirmation email signs the person in and opens the first-time questions
       // on whichever address this page is on (test or real).
-      options: { captchaToken: ts.token, data: { name, age_attested_min: 13, accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
+      options: { captchaToken: ts.token, data: { name, age_attested_min: 18, accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
     });
     setLoading(false);
     ts.reset();
