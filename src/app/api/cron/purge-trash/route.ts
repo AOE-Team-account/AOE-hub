@@ -108,7 +108,15 @@ export async function POST(request: Request) {
     console.error("purge-trash: Canadian notice purge failed:", canadianError.message);
     return NextResponse.json({ error: "Canadian notice purge failed.", removedFiles, ...(data as object) }, { status: 500 });
   }
+  // Policy item 10: erasure tombstones (ids only) older than the oldest backup (1 year).
+  // Re-applying them after a restore is never done here: a person does it (RESTORE.md).
+  const { data: tombstones, error: tombstoneError } = await supabase.rpc("purge_erasure_tombstones");
+  if (tombstoneError) {
+    console.error("purge-trash: tombstone purge failed:", tombstoneError.message);
+    return NextResponse.json({ error: "Tombstone purge failed.", removedFiles, ...(data as object) }, { status: 500 });
+  }
   return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object),
+    erasure_tombstones_purged: tombstones ?? 0,
     takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object), ...(senders as object),
     canadian_reminders: canadianReminders ?? null, canadian_notice_records_purged: canadian ?? 0 });
 }
