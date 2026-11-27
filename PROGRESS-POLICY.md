@@ -159,6 +159,18 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   sends 13, `profiles` check >= 13, 13+ wording in `signup.agree`); no country-specific or UK
   age check exists anywhere in code or schema. Checks: section 14 (test users now confirm 18).
 
+- Item 9, Canadian notice and notice (migration `20261127_18_policy9_canadian_notice_and_notice.sql`):
+  `canadian_notice_records` (no foreign keys, so the 30-day account erase does not touch it).
+  The Creator starts it for a Canadian-only notice after confirming it has no settlement offer
+  and no demand for money or personal information (otherwise refused); the server emails the
+  notice to the member, then tells the sender (forwarded, or why not); no fee; nothing removed.
+  The identifying record (account id + the email the notice went to) is kept
+  `canadian_notice_retention_months` (6) from receipt, or `canadian_notice_suit_retention_months`
+  (12) from receipt if the sender reports a court action within the 6 months. Both are the legal
+  minimums (s.41.26), used as the defaults and as floors. Reminder after
+  `sla_canadian_forward_business_days` (2, item 3). API `POST /api/moderation/canadian-notices`.
+  Checks: section 15.
+
 ## Waiting
 
 - Item 1, UI wording (Freebuff): task A (separate age and consent boxes on sign-up, Privacy
@@ -190,6 +202,9 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 5, Carita: existing members confirmed 13+, not 18+; ask them to re-confirm or not?
   `signup.agree` (old wording, "I am 13 or older") should be retired once task A is in.
   Dropping the UK age check (Leo section 0) waits for her yes; there is none in code today.
+- Item 9, UI (Freebuff): task I, "Canadian notices" card (CreatorClient order: C, F, H, then I).
+  Draft: `freebuff-tasks/item9-creator-canadian-card.md`. Lawyer: the [DRAFT] forward and
+  sender emails. After forwarding, the Creator still records the notice decision as usual.
 - Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
 
 ## Notes for later items
