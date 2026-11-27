@@ -29,6 +29,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Governing law: British Columbia (policy text, later).
 - Upload licence: non-commercial use only (policy text, later).
 - Moderation records are kept 1 year after an account closes (16:34): migration 14.
+- Baseless-notice suspension: 90 days by default (17:03): `baseless_notice_suspension_days`, migration 16.
 
 ## Done
 
@@ -136,8 +137,8 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   `notifier_misuse_records`, sender recognised by the keyed email hash (BAN_HASH_SECRET, method
   `ban_email_hash_method`). The Creator marks a notice baseless with a reason
   (`POST /api/moderation/notifier-misuse`): an open notice is rejected; the first record is a
-  warning, any later one a suspension for `baseless_notice_suspension_days` (UNDECIDED,
-  placeholder 180); the sender is emailed ([DRAFT]). A notice we acted on cannot be marked.
+  warning, any later one a suspension for `baseless_notice_suspension_days` (decided by
+  Carita 27 Nov 5:03 PM: 90 days); the sender is emailed ([DRAFT]). A notice we acted on cannot be marked.
   The takedown form still stores a suspended sender's notice (a complete US notice may still be
   acted on; urgent safety reports still handled) but flags it (`sender_suspended`) and opens no
   report. Members who send baseless reports/appeals: existing warnings/restrictions.
@@ -180,7 +181,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
 - Item 4, UI (Freebuff): task H, "Notice senders" card in the Creator panel (after tasks C
   and F: same CreatorClient.tsx). Draft: `freebuff-tasks/item4-creator-notifier-card.md`.
-- Item 4, Carita: `baseless_notice_suspension_days` (180 is a placeholder). Item 4 needs
+- Item 4: `baseless_notice_suspension_days` is 90 (Carita, 27 Nov 5:03 PM). Item 4 needs
   `BAN_HASH_SECRET` (item 2) to recognise senders; without it the form skips the check.
 - Item 5, UI (Freebuff): task A2, the sign-up form sends `age_attested_min: 18` (after task A).
   Draft: `freebuff-tasks/item5-signup-sends-18.md`. DEPLOY ORDER: A2 must ship in the same

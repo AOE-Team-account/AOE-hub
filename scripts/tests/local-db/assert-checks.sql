@@ -954,7 +954,8 @@ begin
      or has_function_privilege('authenticated', 'public.purge_notice_sender_records()', 'execute')
      or not has_function_privilege('authenticated', 'public.list_notifier_misuse()', 'execute')
      or (select count(*) from public.hub_settings where key in ('baseless_notice_suspension_days',
-           'baseless_notice_record_retention_days', 'notice_sender_record_retention_days')) <> 3 then
+           'baseless_notice_record_retention_days', 'notice_sender_record_retention_days')) <> 3
+     or (select value from public.hub_settings where key = 'baseless_notice_suspension_days') <> '90'::jsonb then
     raise exception 'notifier misuse rights or settings are wrong';
   end if;
 end $$;
@@ -1002,7 +1003,7 @@ begin
   exception when unique_violation then null;
   end;
   r := public.record_baseless_notice(c, '5e000000-0000-4000-8000-0000000000f2', 'repeated_rejected_claim', h, 'hmac-sha256-v1', null, null);
-  if r ->> 'action' <> 'suspension' or (r ->> 'suspended_until')::timestamptz < now() + interval '179 days'
+  if r ->> 'action' <> 'suspension' or (r ->> 'suspended_until')::timestamptz not between now() + interval '89 days' and now() + interval '91 days'
      or not (public.notice_sender_status(h, 'hmac-sha256-v1') ->> 'suspended')::boolean then
     raise exception 'the second baseless notice did not suspend the sender: %', r;
   end if;

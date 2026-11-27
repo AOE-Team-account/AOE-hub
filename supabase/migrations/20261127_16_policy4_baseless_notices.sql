@@ -20,7 +20,7 @@ alter default privileges for role postgres in schema private grant execute on fu
 --    own or plainly allowed material, a rejected claim repeated with nothing new,
 --    harassment, a demand for money or personal information, other). The first
 --    time, the sender gets a warning; after that their notices are not handled for
---    baseless_notice_suspension_days (UNDECIDED: Carita; 180 is a placeholder).
+--    baseless_notice_suspension_days (Carita, 27 Nov 2026 5:03 PM: 90 days).
 --    Decided case by case: the database only records the Creator's decision.
 --  * The sender is recognised by a keyed hash (HMAC) of their email, made by the
 --    hub's server with BAN_HASH_SECRET (same method setting as item 2); the
@@ -63,7 +63,7 @@ alter table public.takedown_notices
   add column if not exists sender_details_erased_at timestamptz;
 
 insert into public.hub_settings (key, value) values
-  ('baseless_notice_suspension_days', '180'::jsonb),
+  ('baseless_notice_suspension_days', '90'::jsonb),
   ('baseless_notice_record_retention_days', '365'::jsonb),
   ('notice_sender_record_retention_days', '365'::jsonb)
 on conflict (key) do nothing;
@@ -161,7 +161,7 @@ begin
     v_action := 'warning';
   else
     v_action := 'suspension';
-    v_until := now() + make_interval(days => private.int_setting('baseless_notice_suspension_days', 180, 1, 3650));
+    v_until := now() + make_interval(days => private.int_setting('baseless_notice_suspension_days', 90, 1, 3650));
   end if;
   begin
     insert into public.notifier_misuse_records (sender_email_hash, hash_method, user_id, notice_id, reason, action, decided_by, suspended_until, staff_note)
