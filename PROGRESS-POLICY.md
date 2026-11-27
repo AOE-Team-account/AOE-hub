@@ -28,6 +28,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Liability cap: CAD $50 (policy text, later).
 - Governing law: British Columbia (policy text, later).
 - Upload licence: non-commercial use only (policy text, later).
+- Moderation records are kept 1 year after an account closes (16:34): migration 14.
 
 ## Done
 
@@ -46,7 +47,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
     versions are current, ignores repeats). The page `/policies-update` uses it.
   - Retention: erasing an account stamps `account_closed_at`; the daily purge-trash job
     calls `purge_closed_consent_records()`, which keeps records for
-    `consent_retention_after_close_days` (hub_settings, default 1095, never under 365).
+    `consent_retention_after_close_days` (hub_settings, default 365 since migration 14, never under 365).
   - RLS: members read only their own rows; no member writes; a trigger blocks edits and
     deletes outside the purge.
   - "Download my data" includes the consent records.
@@ -67,9 +68,8 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
     The email itself is never stored. Sign-ups are checked by the Supabase "Before User
     Created" hook at `/api/auth-hooks/before-user-created` (`BEFORE_USER_CREATED_HOOK_SECRET`).
   - Retention: `copyright_strike_retention_after_close_days` and `ban_hash_retention_days`
-    (both 1095, never under 365) via `purge_closed_strike_records()` in the daily
-    purge-trash job. Leo's lawyer review may change moderation retention to 1 year: change
-    the settings only.
+    (365 since migration 14, never under 365) via `purge_closed_strike_records()` in the
+    daily purge-trash job. To change: the settings only.
   - Rights: members read their own strikes (not the staff note or who gave them); the
     Creator reads through `copyright_strike_queue()` / `list_copyright_strikes()`; every write
     is server-only via `POST /api/moderation/copyright-strikes` after the Creator check.
@@ -102,12 +102,24 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
     (RLS) and by the server for forwarding; they are emailed only to the notice sender, as
     512(g)(2)(B) requires. Notifications carry ids and dates only (asserted).
   - Retention: records outlive the erase (closing day stamped) and are purged after
-    `takedown_record_retention_days` (never under 365).
+    `takedown_record_retention_days` (365 since migration 14, never under 365).
   - Server: `POST /api/counter-notice` (member), `POST /api/copyright-appeal` (member or
     notice sender), `POST /api/moderation/takedown-cases` (Creator: decide, tell_sender,
     forward, report_suit, restore, end, decide_appeal). Emails use `src/lib/email/send.ts`
     (Brevo) with [DRAFT] texts. "Download my data" adds counter-notices, copyright appeals
     and item state history. Checks: assert-checks section 10.
+
+- Retention 1 year (Carita, 27 Nov 16:34): migration `20261127_14_policy_retention_one_year.sql`
+  sets `consent_retention_after_close_days`, `copyright_strike_retention_after_close_days`,
+  `ban_hash_retention_days` and `takedown_record_retention_days` from 1095 to 365. Only rows
+  still at 1095 change (a value set by hand is kept; a hand-set 1095 cannot be told apart
+  and becomes 365). The 365-day floor stays. Migrations 11-13 are unchanged; schema.sql now
+  inserts 365. Same migration (Leo's rules section 0.5): item 3's records (counter-notices,
+  copyright appeals, item states and their history) have no foreign keys, so the 30-day
+  account erase never deletes them; it stamps the closing day (now also on item states and
+  history). The purge deletes members' records only 365 days after the account closed,
+  never while it is open; notice senders' appeals 365 days after our decision.
+  Checks: assert-checks sections 11 and 11b.
 
 ## Waiting
 
@@ -129,6 +141,10 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
   sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
 - Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
+- Leo section 0.5, not done yet (needs its own step): the older moderation tables still
+  follow the 30-day erase: `appeals` and `reports` have `on delete cascade` from profiles, and
+  warnings/restrictions/notices need a 1-year rule too. Notice-sender records (takedown
+  notices, `takedown_notice_decisions`) need the "1 year after our decision" purge (item 6).
 - Final wording for all of the above: Leo's updated drafts (placeholders say [DRAFT]).
 
 ## Notes for later items
@@ -141,4 +157,4 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 ## Next
 
-- Moderation retention to 1 year (Carita, 27 Nov 16:34): migration 14, then item 4.
+- Item 4.

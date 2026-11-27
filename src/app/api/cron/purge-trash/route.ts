@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   // "I agree" records outlive the account (policy item 1): they go only when the
   // retention after closing has passed (hub_settings consent_retention_after_close_days,
-  // 3 years by default; the database never uses less than 365 days).
+  // 1 year by default (Carita, 27 Nov 2026); the database never uses less than 365 days).
   const { data: consent, error: consentError } = await supabase.rpc("purge_closed_consent_records");
   if (consentError) {
     console.error("purge-trash: consent purge failed:", consentError.message);

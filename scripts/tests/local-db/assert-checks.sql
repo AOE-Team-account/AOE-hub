@@ -256,11 +256,12 @@ begin
   exception when insufficient_privilege then null;
   end;
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  update public.hub_settings set value = '1095'::jsonb where key = 'consent_retention_after_close_days';
   r := public.purge_closed_consent_records();
   if exists (select 1 from public.consent_records where user_id = 'c0000000-0000-4000-8000-0000000000c1')
      or not exists (select 1 from public.consent_records where user_id = 'c0000000-0000-4000-8000-0000000000c2')
      or not exists (select 1 from public.consent_records where user_id = 'c0000000-0000-4000-8000-00000000000b') then
-    raise exception 'the 3-year purge removed the wrong records: %', r;
+    raise exception 'a 1095-day purge removed the wrong records: %', r;
   end if;
   update public.hub_settings set value = '0'::jsonb where key = 'consent_retention_after_close_days';
   r := public.purge_closed_consent_records();
@@ -421,7 +422,7 @@ delete from auth.users where id = '5a000000-0000-4000-8000-00000000000a';
 insert into public.copyright_strikes (user_id, account_closed_at) values ('5a000000-0000-4000-8000-0000000000d1', now() - interval '1100 days');
 insert into public.account_ban_hashes (email_hash, hash_method, reason, closed_at, ban_ends_at) values
   (repeat('1', 64), 'hmac-sha256-v1', 'repeat_infringer', now() - interval '1100 days', null),
-  (repeat('2', 64), 'hmac-sha256-v1', 'repeat_infringer', now() - interval '1100 days', now() - interval '500 days');
+  (repeat('2', 64), 'hmac-sha256-v1', 'repeat_infringer', now() - interval '1100 days', now() - interval '200 days');
 do $$
 declare r jsonb;
 begin
@@ -760,6 +761,103 @@ begin
   end if;
   perform set_config('request.jwt.claims', '', true);
   raise notice 'ok: takedown records outlive the erase and are purged after the retention period';
+end $$;
+rollback;
+
+-- 11. Moderation retention is 1 year by default (Carita, 27 Nov 2026), floor 365.
+do $$
+begin
+  if (select count(*) from public.hub_settings where key in ('consent_retention_after_close_days',
+        'copyright_strike_retention_after_close_days', 'ban_hash_retention_days', 'takedown_record_retention_days')
+        and value = '365'::jsonb) <> 4 then
+    raise exception 'a moderation retention setting is not 365 days';
+  end if;
+  if private.int_setting('takedown_record_retention_days', 1095, 365, 3650) <> 365 then
+    raise exception 'retention setting not read';
+  end if;
+  raise notice 'ok: moderation retention settings are 365 days';
+end $$;
+
+-- 11b. Item 3 records survive the 30-day erase (no foreign keys) and are deleted only
+-- a year after the account closed (members) or after our decision (notice senders).
+do $$
+begin
+  if exists (select 1 from pg_constraint where contype = 'f' and conrelid in
+       ('public.counter_notices'::regclass, 'public.copyright_appeals'::regclass, 'public.content_states'::regclass,
+        'public.content_state_events'::regclass, 'public.takedown_notice_decisions'::regclass)) then
+    raise exception 'an item 3 table has a foreign key (the erase could delete it)';
+  end if;
+end $$;
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5c000000-0000-4000-8000-00000000000a', 'ret-a@example.com', '{"name":"A","accepted_terms":true}'),
+  ('5c000000-0000-4000-8000-00000000000c', 'ret-c@example.com', '{"name":"C","accepted_terms":true}');
+insert into public.user_roles (user_id, role) values ('5c000000-0000-4000-8000-00000000000c', 'creator');
+insert into public.file_posts (id, author_id, title, description, section, media_type, authorship) values
+  ('5c000000-0000-4000-8000-0000000000e1', '5c000000-0000-4000-8000-00000000000a', 'T1', 'D', 'art', 'image', 'original');
+insert into public.takedown_notices (id, claimant_name, claimant_email, original_work, infringing_url, target_type, target_id, good_faith, accuracy_statement, signature) values
+  ('5c000000-0000-4000-8000-0000000000f1', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/1', 'file', '5c000000-0000-4000-8000-0000000000e1', true, true, 'Test');
+-- An old case of someone still a member (ended long ago) and an old notice-sender appeal.
+insert into public.counter_notices (notice_id, user_id, target_type, target_id, full_name, postal_address, phone, email,
+  material_description, good_faith_statement, jurisdiction_consent, accepts_service, signature, restore_earliest_at, restore_latest_at, status, ended_at)
+values (gen_random_uuid(), '5c000000-0000-4000-8000-00000000000a', 'file', gen_random_uuid(), 'Old Member', 'Old address 1', '5550101',
+  'old@example.com', 'An old counter-notice', true, true, true, 'Old', now(), now(), 'closed', now() - interval '800 days');
+insert into public.copyright_appeals (appellant, subject, notice_id, message, window_ends_at, status, decided_at) values
+  ('notice_sender', 'notice_decision', gen_random_uuid(), 'An old sender appeal text', now(), 'upheld', now() - interval '400 days'),
+  ('notice_sender', 'notice_decision', gen_random_uuid(), 'A recent sender appeal text', now(), 'upheld', now() - interval '100 days');
+do $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.set_takedown_decision('5c000000-0000-4000-8000-00000000000c', '5c000000-0000-4000-8000-0000000000f1', 'removed', null);
+  r := public.purge_closed_takedown_records();
+  if not exists (select 1 from public.counter_notices where user_id = '5c000000-0000-4000-8000-00000000000a')
+     or exists (select 1 from public.copyright_appeals where message = 'An old sender appeal text')
+     or not exists (select 1 from public.copyright_appeals where message = 'A recent sender appeal text') then
+    raise exception 'the purge ignored the open account or the decision date: %', r;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+-- The account is erased 30 days after closing: the records stay, with the closing day.
+update public.profiles set account_status = 'deleted', account_status_changed_at = now() - interval '40 days'
+ where id = '5c000000-0000-4000-8000-00000000000a';
+delete from auth.users where id = '5c000000-0000-4000-8000-00000000000a';
+do $$
+declare r jsonb;
+begin
+  if exists (select 1 from public.profiles where id = '5c000000-0000-4000-8000-00000000000a')
+     or (select count(*) from public.content_state_events where author_id = '5c000000-0000-4000-8000-00000000000a'
+           and account_closed_at = now() - interval '40 days') <> 1
+     or (select count(*) from public.content_states where author_id = '5c000000-0000-4000-8000-00000000000a'
+           and account_closed_at is not null) <> 1
+     or (select count(*) from public.counter_notices where user_id = '5c000000-0000-4000-8000-00000000000a'
+           and account_closed_at is not null) <> 1 then
+    raise exception 'the erase deleted item 3 records or did not stamp the closing day';
+  end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.purge_closed_takedown_records();
+  if not exists (select 1 from public.content_state_events where author_id = '5c000000-0000-4000-8000-00000000000a') then
+    raise exception 'records were purged before their year was up: %', r;
+  end if;
+  begin
+    update public.content_state_events set note = 'x', account_closed_at = null where author_id = '5c000000-0000-4000-8000-00000000000a';
+    raise exception 'the state history could be edited';
+  exception when insufficient_privilege then null;
+  end;
+  -- A year and a bit later (test only: move the closing day back).
+  alter table public.content_state_events disable trigger content_state_events_guard;
+  update public.content_state_events set account_closed_at = now() - interval '400 days' where author_id = '5c000000-0000-4000-8000-00000000000a';
+  alter table public.content_state_events enable trigger content_state_events_guard;
+  update public.content_states set account_closed_at = now() - interval '400 days' where author_id = '5c000000-0000-4000-8000-00000000000a';
+  update public.counter_notices set account_closed_at = now() - interval '400 days' where user_id = '5c000000-0000-4000-8000-00000000000a';
+  r := public.purge_closed_takedown_records();
+  if exists (select 1 from public.content_state_events where author_id = '5c000000-0000-4000-8000-00000000000a')
+     or exists (select 1 from public.content_states where author_id = '5c000000-0000-4000-8000-00000000000a')
+     or exists (select 1 from public.counter_notices where user_id = '5c000000-0000-4000-8000-00000000000a') then
+    raise exception 'records stayed after their year: %', r;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'ok: item 3 records have no foreign keys, survive the erase, and go 1 year after closing or decision';
 end $$;
 rollback;
 

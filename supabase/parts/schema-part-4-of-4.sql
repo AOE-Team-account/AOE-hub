@@ -1,121 +1,6 @@
 -- AOEhub database setup, part 4 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Sign-up records acceptance of ALL six policy documents (Terms, Content,
--- Community, Safety, Copyright, Privacy). For databases created before
--- "community" and "copyright" existed: widen the allowed kinds and add the
--- draft versions. (A fresh database already has them from the table above.)
--- When the final texts are ready, add version '1.0' rows here the same way.
--- ============================================================================
-alter table public.terms_versions drop constraint if exists terms_versions_kind_check;
-alter table public.terms_versions add constraint terms_versions_kind_check
-  check (kind in ('terms', 'content-policy', 'safety-policy', 'privacy', 'community', 'copyright'));
-insert into public.terms_versions (kind, version, scope, summary) values
-  ('privacy',   'draft-1', 'hub', 'Placeholder until the final Privacy Policy text is approved.'),
-  ('community', 'draft-1', 'hub', 'Placeholder until the final Community Policy text is approved.'),
-  ('copyright', 'draft-1', 'hub', 'Placeholder until the final Copyright and Takedown Policy text is approved.')
-on conflict (kind, version) do nothing;
-
--- Reason names reworded 2026-10-31 (the Content Policy does not allow
--- removal for "wrong ideas" or "harmful ideology"); r7 wording is in the app.
-update public.moderation_reasons set label = 'Harmful content (as defined in the Terms and Conditions)' where code = 'harmful';
-update public.moderation_reasons set label = 'Breaks a rule in the Terms and Conditions',
-  note = 'Renamed 2026-10-31: the Terms and Conditions do not allow removal for "wrong ideas".' where code = 'wrong-ideas';
-update public.moderation_reasons set label = 'Something else that worries me (please explain)' where code = 'other';
-
--- ============================================================================
--- Buzzora Board (news, law and regulation about homeschooling and
--- unschooling) and "Videos" picks (links to videos on other platforms).
---
--- Both live in experience_posts so comments, reports, review, trash, restore,
--- translation and the "Show original" switch all work with no extra code.
---   board 'experience' (default) = the AOE Experience Board
---   board 'buzzora'              = the Buzzora Board
--- Posts are written by the AOEhub system account (see src/lib/buzzora/system-user.ts):
--- by the daily AI jobs, or by the Creator / a Watcher through the staff routes.
--- Only those can create such posts; members cannot, even by calling the database directly.
--- ============================================================================
-alter table public.experience_posts add column if not exists board text not null default 'experience';
-alter table public.experience_posts add column if not exists buzz_kind text;
-alter table public.experience_posts add column if not exists country text;
-alter table public.experience_posts add column if not exists sources jsonb;
-alter table public.experience_posts add column if not exists is_ai boolean not null default false;
-alter table public.experience_posts add column if not exists link_url text;
-alter table public.experience_posts add column if not exists link_platform text;
-alter table public.experience_posts add column if not exists posted_by uuid;
-
-alter table public.experience_posts drop constraint if exists experience_posts_board_check;
-alter table public.experience_posts add constraint experience_posts_board_check check (board in ('experience', 'buzzora'));
-alter table public.experience_posts drop constraint if exists experience_posts_buzz_kind_check;
-alter table public.experience_posts add constraint experience_posts_buzz_kind_check check (buzz_kind is null or buzz_kind in ('news', 'law', 'regulation'));
-alter table public.experience_posts drop constraint if exists experience_posts_link_platform_check;
-alter table public.experience_posts add constraint experience_posts_link_platform_check
-  check (link_platform is null or link_platform in ('youtube', 'bilibili', 'tiktok', 'xiaohongshu', 'wechat', 'facebook'));
-alter table public.experience_posts drop constraint if exists experience_posts_category_check;
-alter table public.experience_posts add constraint experience_posts_category_check
-  check (category in ('philosophy', 'starting-out', 'milestones', 'struggles', 'curriculum-reviews', 'reflections', 'just-sharing', 'question', 'videos'));
-
-create index if not exists experience_posts_board_idx on public.experience_posts (board, created_at desc);
-create unique index if not exists experience_posts_link_url_uniq on public.experience_posts (link_url) where link_url is not null;
-
--- Only the Creator and Watchers (or the server's own jobs, which have no signed-in user and
--- check the role themselves) may create Buzzora posts, Videos posts, AI posts or posts with
--- links/sources. Changing an existing post is guarded only when it changes those things, so a
--- Deacon can still delete or restore one through the normal review tools.
-create or replace function private.guard_curated_posts()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_curated boolean;
-begin
-  v_curated := new.board = 'buzzora' or new.category = 'videos' or new.is_ai
-               or new.link_url is not null or new.link_platform is not null
-               or new.buzz_kind is not null or new.sources is not null;
-  if tg_op = 'UPDATE' then
-    v_curated := v_curated and (
-      new.board is distinct from old.board or new.category is distinct from old.category
-      or new.is_ai is distinct from old.is_ai or new.link_url is distinct from old.link_url
-      or new.link_platform is distinct from old.link_platform or new.buzz_kind is distinct from old.buzz_kind
-      or new.sources is distinct from old.sources
-    );
-  end if;
-  if v_curated and auth.uid() is not null
-     and not (private.has_role(auth.uid(), 'creator') or private.has_role(auth.uid(), 'watcher')) then
-    raise exception 'Only the Creator and Watchers can post here.';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists experience_posts_guard_curated on public.experience_posts;
-create trigger experience_posts_guard_curated
-  before insert or update on public.experience_posts
-  for each row execute function private.guard_curated_posts();
-
--- Links the daily jobs have already looked at (so the same article is not judged twice).
--- Server only: no one signed in can read or write it.
-create table if not exists public.buzz_seen_urls (
-  url_hash text primary key,
-  url text not null,
-  verdict text not null,
-  seen_at timestamptz not null default now()
-);
-alter table public.buzz_seen_urls enable row level security;
-revoke all on public.buzz_seen_urls from anon, authenticated;
-create index if not exists buzz_seen_urls_seen_at_idx on public.buzz_seen_urls (seen_at);
-
--- Daily limits and switches (the Creator can change them in hub_settings without a deploy).
-insert into public.hub_settings (key, value) values
-  ('buzzora_enabled', 'true'::jsonb),
-  ('buzzora_daily_cap', '3'::jsonb),
-  ('video_picks_enabled', 'true'::jsonb),
-  ('video_picks_daily_cap', '3'::jsonb)
-on conflict (key) do nothing;
-
--- ============================================================================
 -- Daily automatic policy check (decided by Clara, 2026-11-17).
 -- Once a day the AI reads NEW posts and comments and, when it thinks one
 -- breaks the Terms and Conditions, files an ordinary report (no reporter:
@@ -164,10 +49,10 @@ grant select (id, file_post_id, label, mime_type, downloads, scan_status, create
 --    BAN_HASH_SECRET setting; the database never sees the secret. The method name
 --    is the hub setting ban_email_hash_method (UNDECIDED: Coco/lawyer).
 --  * Strike rows outlive the 30-day erase (no foreign keys) and are purged
---    copyright_strike_retention_after_close_days (1095) after the account closed;
---    ban hashes ban_hash_retention_days (1095) after the closing or the end of the
---    ban, whichever is later. Both never under 365 days. The lawyer review may
---    change moderation retention to 1 year: change the settings, not the code.
+--    copyright_strike_retention_after_close_days (365) after the account closed;
+--    ban hashes ban_hash_retention_days (365) after the closing or the end of the
+--    ban, whichever is later. Both never under 365 days (1 year: Carita, 27 Nov
+--    2026; to change it, change the settings, not the code).
 --  * Members read their own strikes (not who gave them or staff notes). Staff use
 --    the Creator functions below; every write goes through the hub's server.
 -- ============================================================================
@@ -273,8 +158,8 @@ create policy "members read their own copyright strikes" on public.copyright_str
 insert into public.hub_settings (key, value) values
   ('copyright_strike_limit', '3'::jsonb),
   ('copyright_strike_window_days', '365'::jsonb),
-  ('copyright_strike_retention_after_close_days', '1095'::jsonb),
-  ('ban_hash_retention_days', '1095'::jsonb),
+  ('copyright_strike_retention_after_close_days', '365'::jsonb),
+  ('ban_hash_retention_days', '365'::jsonb),
   ('ban_email_hash_method', '"hmac-sha256-v1"'::jsonb)
 on conflict (key) do nothing;
 
@@ -579,8 +464,8 @@ grant execute on function public.purge_closed_strike_records() to service_role;
 --    and the Creator through counter_notice_detail(). Notifications never carry
 --    personal details, only ids and dates.
 --  * Records outlive the 30-day erase (no foreign keys) and are purged
---    takedown_record_retention_days (1095, never under 365) after the account
---    closed or the case ended (UNDECIDED: lawyer may choose 1 year).
+--    takedown_record_retention_days (365, never under 365) after the account
+--    closed or the case ended (1 year: Carita, 27 Nov 2026).
 -- ============================================================================
 create table if not exists public.content_states (
   target_type text not null check (target_type in ('file', 'experience-post', 'comment')),
@@ -696,7 +581,7 @@ insert into public.hub_settings (key, value) values
   ('sla_review_decision_business_days', '7'::jsonb),
   ('sla_appeal_reply_business_days', '14'::jsonb),
   ('sla_canadian_forward_business_days', '2'::jsonb),
-  ('takedown_record_retention_days', '1095'::jsonb)
+  ('takedown_record_retention_days', '365'::jsonb)
 on conflict (key) do nothing;
 
 -- ---- Business days --------------------------------------------------------
@@ -1670,6 +1555,138 @@ grant execute on function public.takedown_held_storage_ids() to service_role;
 grant execute on function public.takedown_case_queue() to authenticated, service_role;
 grant execute on function public.list_copyright_appeals() to authenticated, service_role;
 grant execute on function public.file_appeal(text, uuid, text) to authenticated;
+
+
+-- ============================================================================
+-- Moderation retention: 1 year after the account closes (Carita's decision,
+-- 27 Nov 2026, 16:34). Sets the four retention settings from the old default
+-- 1095 days to 365. A value Carita already changed by hand is left alone. The
+-- 365-day floor in the purge functions stays. (If a setting row is missing, the
+-- purge functions fall back to 1095, so nothing is ever deleted too early.)
+-- ============================================================================
+update public.hub_settings set value = '365'::jsonb
+ where key in ('consent_retention_after_close_days', 'copyright_strike_retention_after_close_days',
+               'ban_hash_retention_days', 'takedown_record_retention_days')
+   and value = '1095'::jsonb;
+
+
+-- Leo's rules, section 0.5 (27 Nov 2026): notice and decision records are kept while
+-- the member's account is open and for 1 year after it closes; for people without
+-- an account (notice senders), 1 year after our decision. The item 3 tables have no
+-- foreign key to profiles or auth.users, so the 30-day account erase never deletes
+-- them; it only stamps the closing day. Item states and their history now carry
+-- that closing day too, and the purge counts only from it (never from an old
+-- event date while the account is still open).
+alter table public.content_states add column if not exists account_closed_at timestamptz;
+alter table public.content_state_events add column if not exists account_closed_at timestamptz;
+create index if not exists content_states_closed_idx on public.content_states (account_closed_at) where account_closed_at is not null;
+create index if not exists content_state_events_closed_idx on public.content_state_events (account_closed_at) where account_closed_at is not null;
+
+-- The history stays append-only; the only change allowed is stamping the closing day once.
+create or replace function private.takedown_records_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if current_setting('app.takedown_purge_ok', true) = 'on' then return old; end if;
+    raise exception 'These records are kept for the retention period and cannot be deleted.' using errcode = '42501';
+  end if;
+  if tg_table_name = 'content_state_events' then
+    if old.account_closed_at is null and new.account_closed_at is not null
+       and (to_jsonb(new) - 'account_closed_at') = (to_jsonb(old) - 'account_closed_at') then
+      return new;
+    end if;
+    raise exception 'The state history cannot be changed.' using errcode = '42501';
+  elsif tg_table_name = 'counter_notices' then
+    if (new.notice_id, new.user_id, new.target_type, new.target_id, new.full_name, new.postal_address, new.phone, new.email,
+        new.material_description, new.explanation, new.signature, new.received_at, new.restore_earliest_at, new.restore_latest_at)
+       is distinct from
+       (old.notice_id, old.user_id, old.target_type, old.target_id, old.full_name, old.postal_address, old.phone, old.email,
+        old.material_description, old.explanation, old.signature, old.received_at, old.restore_earliest_at, old.restore_latest_at) then
+      raise exception 'A counter-notice cannot be edited after it is sent.' using errcode = '42501';
+    end if;
+  elsif tg_table_name = 'copyright_appeals' then
+    if (new.appellant, new.user_id, new.subject, new.notice_id, new.strike_id, new.message, new.created_at, new.window_ends_at)
+       is distinct from
+       (old.appellant, old.user_id, old.subject, old.notice_id, old.strike_id, old.message, old.created_at, old.window_ends_at)
+       or (old.status <> 'open' and new.status is distinct from old.status) then
+      raise exception 'An appeal cannot be edited after it is sent or decided.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.stamp_takedown_records_on_account_erase()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_at timestamptz := case when old.account_status = 'deleted' and old.account_status_changed_at is not null
+                           then old.account_status_changed_at else now() end;
+begin
+  update public.counter_notices set account_closed_at = v_at where user_id = old.id and account_closed_at is null;
+  update public.copyright_appeals set account_closed_at = v_at where user_id = old.id and account_closed_at is null;
+  update public.content_states set account_closed_at = v_at where author_id = old.id and account_closed_at is null;
+  update public.content_state_events set account_closed_at = v_at where author_id = old.id and account_closed_at is null;
+  return old;
+end;
+$$;
+
+-- Server only (daily job): delete case records whose year is up. Members' records:
+-- takedown_record_retention_days after the account closed (never while it is open).
+-- Notice senders' appeals: the same number of days after our decision.
+create or replace function public.purge_closed_takedown_records()
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_days integer := private.int_setting('takedown_record_retention_days', 1095, 365, 3650);
+  v_cut timestamptz := now() - make_interval(days => v_days);
+  v_stamped integer;
+  v_cn integer;
+  v_ap integer;
+  v_ev integer;
+  v_st integer;
+begin
+  perform private.require_server();
+  -- Start the clock for any account that was removed without the trigger (defensive).
+  update public.counter_notices c set account_closed_at = now()
+   where account_closed_at is null and not exists (select 1 from public.profiles p where p.id = c.user_id);
+  get diagnostics v_stamped = row_count;
+  update public.copyright_appeals a set account_closed_at = now()
+   where user_id is not null and account_closed_at is null and not exists (select 1 from public.profiles p where p.id = a.user_id);
+  update public.content_states s set account_closed_at = now()
+   where account_closed_at is null and not exists (select 1 from public.profiles p where p.id = s.author_id);
+  update public.content_state_events e set account_closed_at = now()
+   where account_closed_at is null and not exists (select 1 from public.profiles p where p.id = e.author_id);
+  perform set_config('app.takedown_purge_ok', 'on', true);
+  delete from public.counter_notices where account_closed_at < v_cut;
+  get diagnostics v_cn = row_count;
+  delete from public.copyright_appeals
+   where (appellant = 'member' and account_closed_at < v_cut)
+      or (appellant = 'notice_sender' and decided_at < v_cut);
+  get diagnostics v_ap = row_count;
+  delete from public.content_state_events where account_closed_at < v_cut;
+  get diagnostics v_ev = row_count;
+  perform set_config('app.takedown_purge_ok', 'off', true);
+  delete from public.content_states where account_closed_at < v_cut;
+  get diagnostics v_st = row_count;
+  return jsonb_build_object('closed_stamped', v_stamped, 'counter_notices', v_cn, 'appeals', v_ap, 'events', v_ev, 'states', v_st);
+end;
+$$;
+
+revoke execute on function private.takedown_records_guard() from public, anon, authenticated;
+revoke execute on function private.stamp_takedown_records_on_account_erase() from public, anon, authenticated;
+revoke execute on function public.purge_closed_takedown_records() from public, anon, authenticated;
+grant execute on function public.purge_closed_takedown_records() to service_role;
 
 
 -- ============================================================================

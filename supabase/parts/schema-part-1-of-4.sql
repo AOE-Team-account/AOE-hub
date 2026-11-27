@@ -474,7 +474,7 @@ create policy "people see their own acceptances" on public.terms_acceptances
 -- No foreign key to the account, on purpose: the rows must outlive the 30-day
 -- erase of a closed account. When the account is erased, account_closed_at is
 -- set to the day it was closed; purge_closed_consent_records() removes the rows
--- consent_retention_after_close_days (hub_settings, default 1095 = 3 years) later.
+-- consent_retention_after_close_days (hub_settings, default 365 = 1 year) later.
 -- Members read only their own rows. Nobody writes them from the browser: sign-up
 -- goes through handle_new_user(), re-agreeing through the server (record_consent).
 -- A new document version asks members again ONLY when it is material:

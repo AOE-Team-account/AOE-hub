@@ -1240,7 +1240,7 @@ revoke execute on function public.record_consent(uuid, text, text, text, text) f
 grant execute on function public.record_consent(uuid, text, text, text, text) to service_role;
 
 -- Server only (daily, from /api/cron/purge-trash): erases consent records
--- consent_retention_after_close_days (hub_settings; default 1095 = 3 years,
+-- consent_retention_after_close_days (hub_settings; default 365 = 1 year,
 -- never under 365) after the account closed. Also starts the clock for records
 -- of an account that was removed some other way (for example by hand).
 create or replace function public.purge_closed_consent_records()
