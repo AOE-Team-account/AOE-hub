@@ -19,6 +19,21 @@ export async function POST(request: Request) {
   }
 
   const supabase = createServiceRoleClient();
+
+  // Policy item 3 timers first (a purge problem must not delay a legal reminder):
+  // reminders to the Creator about counter-notices and overdue appeals. It never
+  // restores anything by itself and never puts personal details in a notification.
+  const { data: timers, error: timerError } = await supabase.rpc("process_takedown_timers");
+  if (timerError) console.error("purge-trash: takedown timers failed:", timerError.message);
+
+  // Items removed after a copyright notice stay while they may have to be put back
+  // (the database also refuses to delete those rows); keep their stored bytes too.
+  const { data: held, error: heldError } = await supabase.rpc("takedown_held_storage_ids");
+  if (heldError) {
+    console.error("purge-trash: listing held files failed:", heldError.message);
+    return NextResponse.json({ error: "Could not list held files." }, { status: 500 });
+  }
+  const heldIds = new Set(((held ?? []) as unknown[]).map((h) => (typeof h === "string" ? h : String(Object.values(h as object)[0]))));
   const { data: files, error: listError } = await supabase.rpc("list_expired_storage", { p_days: RETENTION_DAYS });
   if (listError) {
     console.error("purge-trash: listing files failed:", listError.message);
@@ -29,6 +44,7 @@ export async function POST(request: Request) {
   // database, so a retry still knows which files to remove.
   let removedFiles = 0;
   for (const f of (files ?? []) as { asset_id: string; storage_backend: StorageBackend | null; storage_path: string | null; game_prefix: string | null }[]) {
+    if (heldIds.has(f.asset_id)) continue;
     try {
       if (f.storage_backend && f.storage_path) await deleteFile(f.storage_backend, f.storage_path);
       if (f.game_prefix) await deleteFromR2Prefix(f.game_prefix);
@@ -61,5 +77,12 @@ export async function POST(request: Request) {
     console.error("purge-trash: strike purge failed:", strikeError.message);
     return NextResponse.json({ error: "Strike purge failed.", removedFiles, ...(data as object), ...(consent as object) }, { status: 500 });
   }
-  return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object) });
+  // Counter-notices, copyright appeals and content-state history (policy item 3).
+  const { data: takedown, error: takedownError } = await supabase.rpc("purge_closed_takedown_records");
+  if (takedownError) {
+    console.error("purge-trash: takedown purge failed:", takedownError.message);
+    return NextResponse.json({ error: "Takedown record purge failed.", removedFiles, ...(data as object) }, { status: 500 });
+  }
+  return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object),
+    takedown_timers: timers ?? null, takedown_purge: takedown });
 }
