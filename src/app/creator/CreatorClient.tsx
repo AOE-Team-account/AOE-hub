@@ -13,6 +13,7 @@ import { reasonText } from "@/lib/i18n/reasons";
 import type { UiKey } from "@/lib/i18n/strings";
 import { KeyPool } from "./KeyPool";
 import { StorageCard } from "./StorageCard";
+import { CopyrightStrikesCard } from "./CopyrightStrikesCard";
 import { StorageBanner } from "./StorageBanner";
 import { Modal } from "@/components/ui/Modal";
 import { BackLink } from "@/components/ui/BackLink";
@@ -486,6 +487,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
         <>
           <KeyPool />
           <StorageCard />
+          <CopyrightStrikesCard />
           <KnowledgePanel />
         </>
       )}
