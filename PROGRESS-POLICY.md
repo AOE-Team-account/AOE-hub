@@ -201,10 +201,11 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 ## Waiting
 
 - Item 1, UI wording (Freebuff): task A DONE (Freebuff, reviewed and committed f4868b7, 27 Nov
-  17:16: separate 18+ and consent boxes, Privacy shown). Task B (re-agree screen summary, tick
-  box, Privacy notice) can go out now, in parallel with A2 (different files).
+  17:16: separate 18+ and consent boxes, Privacy shown). Task B DONE (Freebuff, 6aa7971, 17:41:
+  re-agree screen summary, tick box, Privacy notice).
   Drafts: `freebuff-tasks/item1-*.md` (outside the repo). Coco checks each commit after.
-- Item 2, UI (Freebuff): task C, "Copyright strikes" card in the Creator panel.
+- Item 2, UI (Freebuff): task C, "Copyright strikes" card in the Creator panel. NEXT, alone (C-I all
+  edit the i18n JSON files; F waits for C's commit).
   Draft: `freebuff-tasks/item2-creator-strikes-card.md`.
 - Item 2, before go-live (Carita's yes, live settings): set `BAN_HASH_SECRET` and
   `BEFORE_USER_CREATED_HOOK_SECRET` on the host, and switch on the Supabase "Before User
@@ -223,7 +224,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   and F: same CreatorClient.tsx). Draft: `freebuff-tasks/item4-creator-notifier-card.md`.
 - Item 4: `baseless_notice_suspension_days` is 90 (Carita, 27 Nov 5:03 PM). Item 4 needs
   `BAN_HASH_SECRET` (item 2) to recognise senders; without it the form skips the check.
-- Item 5, UI (Freebuff): task A2, the sign-up form sends `age_attested_min: 18` (after task A).
+- Item 5, UI (Freebuff): task A2 DONE (d2a29cb, 17:41): the sign-up form sends `age_attested_min: 18`.
   Draft: `freebuff-tasks/item5-signup-sends-18.md`. DEPLOY ORDER: A2 must ship in the same
   deploy as (or before) the hook change, and migration 17 runs only after that deploy;
   otherwise every sign-up is refused. If migration 11 is ever re-run, run 17 again.
