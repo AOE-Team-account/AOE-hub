@@ -1610,8 +1610,10 @@ begin
 end;
 $$;
 
--- Server only: file ids the trash purge must not delete from storage yet.
-create or replace function public.takedown_held_file_ids()
+-- Server only: stored files (file_assets / post_media ids, as list_expired_storage
+-- returns them) the trash purge must not delete yet, because their item is held.
+-- Items of a closed account are not held (the case ends with the account).
+create or replace function public.takedown_held_storage_ids()
 returns setof uuid
 language plpgsql
 security definer
@@ -1621,8 +1623,16 @@ as $$
 begin
   perform private.require_server();
   return query
-    select s.target_id from public.content_states s
-     where s.target_type = 'file' and s.state = 'removed' and private.takedown_hold_active('file', s.target_id);
+    with held as (
+      select s.target_type, s.target_id from public.content_states s
+       where s.state = 'removed' and s.target_type in ('file', 'experience-post')
+         and private.takedown_hold_active(s.target_type, s.target_id)
+         and exists (select 1 from public.profiles pr where pr.id = s.author_id and pr.account_status <> 'deleted'))
+    select a.id from public.file_assets a join held h on h.target_type = 'file' and h.target_id = a.file_post_id
+    union all
+    select m.id from public.post_media m join held h
+      on (m.owner_type = 'file' and h.target_type = 'file' and h.target_id = m.owner_id)
+      or (m.owner_type = 'experience' and h.target_type = 'experience-post' and h.target_id = m.owner_id);
 end;
 $$;
 
@@ -1639,7 +1649,7 @@ revoke execute on function public.file_notice_sender_appeal(uuid, text, text) fr
 revoke execute on function public.decide_copyright_appeal(uuid, uuid, text, text) from public, anon, authenticated;
 revoke execute on function public.process_takedown_timers() from public, anon, authenticated;
 revoke execute on function public.purge_closed_takedown_records() from public, anon, authenticated;
-revoke execute on function public.takedown_held_file_ids() from public, anon, authenticated;
+revoke execute on function public.takedown_held_storage_ids() from public, anon, authenticated;
 revoke execute on function public.takedown_case_queue() from public, anon;
 revoke execute on function public.list_copyright_appeals() from public, anon;
 revoke execute on function public.file_appeal(text, uuid, text) from public, anon;
@@ -1656,7 +1666,7 @@ grant execute on function public.file_notice_sender_appeal(uuid, text, text) to 
 grant execute on function public.decide_copyright_appeal(uuid, uuid, text, text) to service_role;
 grant execute on function public.process_takedown_timers() to service_role;
 grant execute on function public.purge_closed_takedown_records() to service_role;
-grant execute on function public.takedown_held_file_ids() to service_role;
+grant execute on function public.takedown_held_storage_ids() to service_role;
 grant execute on function public.takedown_case_queue() to authenticated, service_role;
 grant execute on function public.list_copyright_appeals() to authenticated, service_role;
 grant execute on function public.file_appeal(text, uuid, text) to authenticated;

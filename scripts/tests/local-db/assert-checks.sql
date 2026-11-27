@@ -512,6 +512,8 @@ insert into public.file_posts (id, author_id, title, description, section, media
   ('5b000000-0000-4000-8000-0000000000e2', '5b000000-0000-4000-8000-00000000000a', 'T2', 'D', 'art', 'image', 'original'),
   ('5b000000-0000-4000-8000-0000000000e3', '5b000000-0000-4000-8000-00000000000a', 'T3', 'D', 'art', 'image', 'original'),
   ('5b000000-0000-4000-8000-0000000000e4', '5b000000-0000-4000-8000-00000000000a', 'T4', 'D', 'art', 'image', 'original');
+insert into public.file_assets (id, file_post_id, label, storage_backend, storage_path) values
+  ('5b000000-0000-4000-8000-0000000000b1', '5b000000-0000-4000-8000-0000000000e1', 'f', 'r2', 'test/held.png');
 insert into public.takedown_notices (id, claimant_name, claimant_email, original_work, infringing_url, target_type, target_id, good_faith, accuracy_statement, signature) values
   ('5b000000-0000-4000-8000-0000000000f1', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/1', 'file', '5b000000-0000-4000-8000-0000000000e1', true, true, 'Test'),
   ('5b000000-0000-4000-8000-0000000000f2', 'Test Claimant', 'claim@example.com', 'A test work for the check', 'https://example.com/2', 'file', '5b000000-0000-4000-8000-0000000000e2', true, true, 'Test'),
@@ -546,7 +548,7 @@ begin
   -- The 30-day trash purge must not destroy an item that may have to be put back.
   delete from public.file_posts where id = '5b000000-0000-4000-8000-0000000000e1';
   if not exists (select 1 from public.file_posts where id = '5b000000-0000-4000-8000-0000000000e1')
-     or not exists (select 1 from public.takedown_held_file_ids() x where x = '5b000000-0000-4000-8000-0000000000e1') then
+     or (select count(*) from public.takedown_held_storage_ids() x where x = '5b000000-0000-4000-8000-0000000000b1') <> 1 then
     raise exception 'a held item could be purged';
   end if;
   perform public.add_copyright_strike(c, a, '5b000000-0000-4000-8000-0000000000f1', 'file', '5b000000-0000-4000-8000-0000000000e1', null);
