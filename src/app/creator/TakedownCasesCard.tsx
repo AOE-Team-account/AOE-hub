@@ -62,6 +62,7 @@ export function TakedownCasesCard() {
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -71,6 +72,7 @@ export function TakedownCasesCard() {
     ]);
     setCases((queue.data ?? []) as CaseRow[]);
     setAppeals((list.data ?? []) as AppealRow[]);
+    setNow(Date.now());
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -115,8 +117,8 @@ export function TakedownCasesCard() {
       {cases.length === 0 && appeals.length === 0 && <p className="tiny">{t("creator.takedown.empty")}</p>}
 
       {cases.map((c) => {
-        const caseAppeals = appeals.filter((a) => a.notice_id === c.notice_id);
-        const canRestore = c.restore_earliest_at ? Date.now() >= new Date(c.restore_earliest_at).getTime() : true;
+        const canRestore = c.restore_earliest_at ? now >= new Date(c.restore_earliest_at).getTime() : true;
+        const cnId = c.counter_notice_id;
         return (
           <div key={c.notice_id} style={{ padding: "10px 0", borderTop: "1px solid var(--border)" }}>
             <p style={{ margin: "0 0 4px", fontWeight: 500 }}>
@@ -155,7 +157,7 @@ export function TakedownCasesCard() {
               </div>
             ))}
 
-            {c.counter_notice_id && c.counter_notice_status && (
+            {cnId && c.counter_notice_status && (
               <div style={{ marginBottom: 6 }}>
                 <p className="tiny" style={{ marginBottom: 4 }}>
                   {t("creator.takedown.cnReceived", { date: c.counter_notice_received_at ? when(c.counter_notice_received_at) : "" })}
@@ -163,14 +165,14 @@ export function TakedownCasesCard() {
 
                 {c.counter_notice_status === "received" && (
                   <div className="row wrap" style={{ gap: 6 }}>
-                    <Button size="small" disabled={busy} onClick={() => send({ action: "forward", counter_notice_id: c.counter_notice_id })}>
+                    <Button size="small" disabled={busy} onClick={() => send({ action: "forward", counter_notice_id: cnId })}>
                       {t("creator.takedown.forward")}
                     </Button>
                     <select
                       aria-label={t("creator.takedown.refuse")}
-                      value={reasons[c.counter_notice_id] ?? ""}
+                      value={reasons[cnId] ?? ""}
                       disabled={busy}
-                      onChange={(e) => setReasons({ ...reasons, [c.counter_notice_id as string]: e.target.value })}
+                      onChange={(e) => setReasons({ ...reasons, [cnId]: e.target.value })}
                     >
                       <option value="">{t("staff.chooseReason")}</option>
                       {(Object.keys(REASON_KEYS) as (keyof typeof REASON_KEYS)[]).map((r) => (
@@ -179,8 +181,8 @@ export function TakedownCasesCard() {
                     </select>
                     <Button
                       size="small"
-                      disabled={busy || !reasons[c.counter_notice_id]}
-                      onClick={() => send({ action: "end", counter_notice_id: c.counter_notice_id, status: "rejected", reason: reasons[c.counter_notice_id] })}
+                      disabled={busy || !reasons[cnId]}
+                      onClick={() => send({ action: "end", counter_notice_id: cnId, status: "rejected", reason: reasons[cnId] })}
                     >
                       {t("creator.takedown.refuse")}
                     </Button>
@@ -200,12 +202,12 @@ export function TakedownCasesCard() {
                     </p>
                     <div className="row wrap" style={{ gap: 6 }}>
                       <Button size="small" disabled={busy} onClick={() => {
-                        if (window.confirm(t("creator.takedown.reportSuitConfirm"))) send({ action: "report_suit", counter_notice_id: c.counter_notice_id });
+                        if (window.confirm(t("creator.takedown.reportSuitConfirm"))) send({ action: "report_suit", counter_notice_id: cnId });
                       }}>
                         {t("creator.takedown.reportSuit")}
                       </Button>
                       <Button size="small" disabled={busy || !canRestore} onClick={() => {
-                        if (window.confirm(t("creator.takedown.restoreConfirm"))) send({ action: "restore", counter_notice_id: c.counter_notice_id });
+                        if (window.confirm(t("creator.takedown.restoreConfirm"))) send({ action: "restore", counter_notice_id: cnId });
                       }}>
                         {t("creator.takedown.restore")}
                       </Button>
@@ -221,7 +223,7 @@ export function TakedownCasesCard() {
                     <p className="tiny" style={{ marginBottom: 6 }}>
                       {t("creator.takedown.suit", { date: c.suit_reported_at ? when(c.suit_reported_at) : "" })}
                     </p>
-                    <Button size="small" disabled={busy} onClick={() => send({ action: "end", counter_notice_id: c.counter_notice_id, status: "closed" })}>
+                    <Button size="small" disabled={busy} onClick={() => send({ action: "end", counter_notice_id: cnId, status: "closed" })}>
                       {t("creator.takedown.close")}
                     </Button>
                   </>
@@ -229,41 +231,42 @@ export function TakedownCasesCard() {
               </div>
             )}
 
-            {caseAppeals.length > 0 && (
-              <div style={{ marginTop: 8 }}>
-                <p className="label" style={{ fontWeight: 500, margin: "0 0 4px" }}>{t("creator.takedown.appeals")}</p>
-                {caseAppeals.map((a) => (
-                  <div key={a.id} style={{ padding: "6px 0" }}>
-                    <p className="tiny" style={{ margin: 0 }}>{appellantText(a.appellant)} · {when(a.created_at)}</p>
-                    <p style={{ margin: "2px 0 4px", whiteSpace: "pre-wrap" }}>{a.message}</p>
-                    <p className="tiny" style={{ marginBottom: 4 }}>{t("creator.takedown.replyDue", { date: when(a.reply_due_at) })}</p>
-                    <input
-                      value={notes[a.id] ?? ""}
-                      disabled={busy}
-                      maxLength={1000}
-                      placeholder={t("creator.takedown.note")}
-                      aria-label={t("creator.takedown.note")}
-                      onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })}
-                    />
-                    <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
-                      <Button size="small" variant="primary" disabled={busy} onClick={() =>
-                        send({ action: "decide_appeal", appeal_id: a.id, outcome: "upheld", note: notes[a.id]?.trim() ? notes[a.id].trim() : null })
-                      }>
-                        {t("creator.takedown.uphold")}
-                      </Button>
-                      <Button size="small" disabled={busy} onClick={() =>
-                        send({ action: "decide_appeal", appeal_id: a.id, outcome: "overturned", note: notes[a.id]?.trim() ? notes[a.id].trim() : null })
-                      }>
-                        {t("creator.takedown.overturn")}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         );
       })}
+
+      {appeals.length > 0 && (
+        <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+          <p className="label" style={{ fontWeight: 500, margin: "0 0 4px" }}>{t("creator.takedown.appeals")}</p>
+          {appeals.map((a) => (
+            <div key={a.id} style={{ padding: "6px 0" }}>
+              <p className="tiny" style={{ margin: 0 }}>{appellantText(a.appellant)} · {when(a.created_at)}</p>
+              <p style={{ margin: "2px 0 4px", whiteSpace: "pre-wrap" }}>{a.message}</p>
+              <p className="tiny" style={{ marginBottom: 4 }}>{t("creator.takedown.replyDue", { date: when(a.reply_due_at) })}</p>
+              <input
+                value={notes[a.id] ?? ""}
+                disabled={busy}
+                maxLength={1000}
+                placeholder={t("creator.takedown.note")}
+                aria-label={t("creator.takedown.note")}
+                onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })}
+              />
+              <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+                <Button size="small" variant="primary" disabled={busy} onClick={() =>
+                  send({ action: "decide_appeal", appeal_id: a.id, outcome: "upheld", note: notes[a.id]?.trim() ? notes[a.id].trim() : null })
+                }>
+                  {t("creator.takedown.uphold")}
+                </Button>
+                <Button size="small" disabled={busy} onClick={() =>
+                  send({ action: "decide_appeal", appeal_id: a.id, outcome: "overturned", note: notes[a.id]?.trim() ? notes[a.id].trim() : null })
+                }>
+                  {t("creator.takedown.overturn")}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
