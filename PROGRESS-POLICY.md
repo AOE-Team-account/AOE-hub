@@ -260,12 +260,17 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   and a server-only reader, mirrored in schema.sql; sign-up page shows `signup.regionBlocked`
   ([DRAFT] wording) when the error is `region_blocked`. The live hook stays off until Carita
   says yes. Local SQL tests are in assert-checks.sql but were not run here (no Postgres on
-  this computer). Task L (local country lookup + hook check) is ready to send to Muse after
-  this merge. The DB-IP file and the CC-BY credit line are still Coco's to add, not Muse's.
+  this computer). Task L DONE (29 Nov, Muse (Meta AI), 2f1f0b1, plus Coco fix): local
+  `countryForIp` helper, a node test, and a country step in the Before User Created hook
+  (between the age check and the ban check; server-created accounts skip it). Coco changed
+  the hook to read the address only from Supabase's `metadata.ip_address`, not from
+  `user_metadata` or `app_metadata` (a client could set those). The live hook stays off.
+  The DB-IP file (on this computer only) and the CC-BY credit line are still Coco's to add.
 
 ## Next
 
-- Send task L (local country lookup and the sign-up hook check) to Muse. The live hook stays
-  off until Carita says yes. Then Thomas tests the new cards and the EU/UK block.
+- Download the DB-IP "IP to Country Lite" file onto this computer (not Carita's Mac) and add
+  the CC-BY credit line on the site. The live hook stays off until Carita says yes. Then
+  Thomas tests the new cards and the EU/UK block.
 - Other Section 0 changes stay plan-only, in `COCO-SECTION0-PLAN.md` (outside the repo),
   until Carita says yes.
