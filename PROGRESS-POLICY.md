@@ -219,16 +219,18 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   `/appeal`. Task F DONE (c2b2d2e as returned + 890d1f3 Coco fixes, 15:43 28 Nov):
   "Copyright notices and counter-notices" card in the Creator panel. Task G DONE (8aab125 as returned + c59eb35 Coco fix, 28 Nov): public
   `/copyright/appeal?notice=&token=` page for the notice sender's appeal (needs no sign-in; calls
-  `/api/copyright-appeal`; one fix: a network failure no longer leaves Send stuck). Task H is
-  next (trimmed text and stubs prepared, not yet posted).
+  `/api/copyright-appeal`; one fix: a network failure no longer leaves Send stuck). Task H went to Muse
+  instead (see item 4).
   Open: the card's "appeal until" date is the change date + 6 months (the hub minimum). If
   `appeal_window_months` is ever set above 6, the card shows an earlier date than the server
   allows; fix by exposing the setting (or a per-item window end) to members. Drafts: `freebuff-tasks/item3-*.md`.
 - Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
   sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
 - Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
-- Item 4, UI (Freebuff): task H, "Notice senders" card in the Creator panel (after tasks C
-  and F: same CreatorClient.tsx). Draft: `freebuff-tasks/item4-creator-notifier-card.md`.
+- Item 4, UI: task H DONE (28 Nov, built by Muse (Meta AI), not Freebuff: 0f40187 as returned +
+  f090ebf Coco fix + 2eda5b7 the 2 CreatorClient lines): "Notice senders" card in the Creator
+  panel. Coding builds now go to Muse through Carita's Google Drive folder "Muse Inbox".
+  Draft: `freebuff-tasks/item4-creator-notifier-card.md`.
 - Item 4: `baseless_notice_suspension_days` is 90 (Carita, 27 Nov 5:03 PM). Item 4 needs
   `BAN_HASH_SECRET` (item 2) to recognise senders; without it the form skips the check.
 - Item 5, UI (Freebuff): task A2 DONE (d2a29cb, 17:41): the sign-up form sends `age_attested_min: 18`.
