@@ -57,9 +57,9 @@ function parseIpv6(text: string): bigint | null {
     groups = all;
   }
   if (groups.length !== 8) return null;
-  let value = 0n;
+  let value = BigInt(0);
   for (const g of groups) {
-    value = (value << 16n) | BigInt(Number.parseInt(g, 16));
+    value = (value << BigInt(16)) | BigInt(Number.parseInt(g, 16));
   }
   return value;
 }
@@ -69,8 +69,8 @@ function parseIp(text: string): ParsedIp | null {
     const v6 = parseIpv6(text);
     if (v6 === null) return null;
     // IPv4-mapped IPv6 (::ffff:a.b.c.d) counts as IPv4.
-    if ((v6 >> 32n) === 0xffffn) {
-      return { kind: "v4", value: Number(v6 & 0xffffffffn) };
+    if ((v6 >> BigInt(32)) === BigInt(0xffff)) {
+      return { kind: "v4", value: Number(v6 & BigInt(0xffffffff)) };
     }
     return { kind: "v6", value: v6 };
   }
@@ -91,10 +91,10 @@ function isPrivateV4(n: number): boolean {
 }
 
 function isNonPublicV6(v: bigint): boolean {
-  if (v === 0n) return true; // :: unspecified
-  if (v === 1n) return true; // ::1 loopback
-  if ((v >> 118n) === 0x3fan) return true; // fe80::/10 link-local
-  if ((v >> 121n) === 0x7en) return true; // fc00::/7 unique local
+  if (v === BigInt(0)) return true; // :: unspecified
+  if (v === BigInt(1)) return true; // ::1 loopback
+  if ((v >> BigInt(118)) === BigInt(0x3fa)) return true; // fe80::/10 link-local
+  if ((v >> BigInt(121)) === BigInt(0x7e)) return true; // fc00::/7 unique local
   return false;
 }
 

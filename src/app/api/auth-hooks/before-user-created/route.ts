@@ -26,14 +26,18 @@ export async function POST(request: Request) {
   let ipAddress: string | null = null;
   try {
     type Meta = Record<string, unknown> | undefined;
-    const event = JSON.parse(body) as { user?: { email?: unknown; user_metadata?: Meta; app_metadata?: Meta } };
+    const event = JSON.parse(body) as {
+      metadata?: { ip_address?: unknown };
+      user?: { email?: unknown; user_metadata?: Meta; app_metadata?: Meta };
+    };
     email = typeof event.user?.email === "string" ? event.user.email : "";
     const raw = event.user?.user_metadata?.age_attested_min;
     attested = typeof raw === "number" ? raw : typeof raw === "string" && /^[0-9]{1,3}$/.test(raw) ? Number(raw) : null;
     serverCreated = event.user?.app_metadata?.aoe_created_by_server === true;
-    const metaIp = event.user?.user_metadata?.ip_address;
-    const appIp = event.user?.app_metadata?.ip_address;
-    ipAddress = typeof metaIp === "string" ? metaIp : typeof appIp === "string" ? appIp : null;
+    // Supabase sends the request address on the hook payload as metadata.ip_address,
+    // not in user_metadata or app_metadata (those could be set by the client).
+    const hookIp = event.metadata?.ip_address;
+    ipAddress = typeof hookIp === "string" ? hookIp : null;
   } catch {
     return NextResponse.json({ error: { http_code: 400, message: "Bad request." } }, { status: 400 });
   }
