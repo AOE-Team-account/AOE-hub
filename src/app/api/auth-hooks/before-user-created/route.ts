@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, verifyStandardWebhook } from "@/lib/moderation/ban-hash";
+import { countryForIp } from "@/lib/geo/country";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   let email = "";
   let attested: number | null = null;
   let serverCreated = false;
+  let ipAddress: string | null = null;
   try {
     type Meta = Record<string, unknown> | undefined;
     const event = JSON.parse(body) as { user?: { email?: unknown; user_metadata?: Meta; app_metadata?: Meta } };
@@ -29,6 +31,9 @@ export async function POST(request: Request) {
     const raw = event.user?.user_metadata?.age_attested_min;
     attested = typeof raw === "number" ? raw : typeof raw === "string" && /^[0-9]{1,3}$/.test(raw) ? Number(raw) : null;
     serverCreated = event.user?.app_metadata?.aoe_created_by_server === true;
+    const metaIp = event.user?.user_metadata?.ip_address;
+    const appIp = event.user?.app_metadata?.ip_address;
+    ipAddress = typeof metaIp === "string" ? metaIp : typeof appIp === "string" ? appIp : null;
   } catch {
     return NextResponse.json({ error: { http_code: 400, message: "Bad request." } }, { status: 400 });
   }
@@ -42,6 +47,23 @@ export async function POST(request: Request) {
     }
   }
   if (!email) return NextResponse.json({});
+
+  // Block sign-ups from blocked regions (server-created accounts skip this step).
+  if (!serverCreated) {
+    try {
+      const { data: blocked, error: blockedError } = await svc.rpc("signup_blocked_countries");
+      if (blockedError) {
+        console.error("before-user-created: blocked-countries lookup failed:", blockedError.message);
+      } else if (Array.isArray(blocked) && blocked.length > 0) {
+        const country = await countryForIp(ipAddress);
+        if (country !== null && blocked.includes(country)) {
+          return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
+        }
+      }
+    } catch {
+      // Unknown country or lookup failure: let the sign-up continue.
+    }
+  }
 
   const method = await banHashMethod(svc);
   const hash = method ? banHash(email, method) : null;
