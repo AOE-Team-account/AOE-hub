@@ -8357,6 +8357,30 @@ grant execute on function public.signup_blocked_countries() to service_role;
 
 
 
+
+-- ============================================================================
+-- Appeal window in months, shown to signed-in members (migration 22).
+-- ============================================================================
+-- Appeal window in months, shown to members on copyright cases.
+-- Reads the appeal_window_months setting (default 6, clamped to 6..24).
+-- Safe to run more than once: create or replace only, no inserts or updates.
+create or replace function public.copyright_appeal_window_months()
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select private.int_setting('appeal_window_months', 6, 6, 24);
+$$;
+revoke execute on function public.copyright_appeal_window_months() from public, anon;
+grant execute on function public.copyright_appeal_window_months() to authenticated;
+-- Checks:
+--   select public.copyright_appeal_window_months();
+--   select has_function_privilege('authenticated', 'public.copyright_appeal_window_months()', 'execute');
+
+
+
 -- ============================================================================
 -- Private helpers (AOE-INF-08). Functions in the private schema are callable by
 -- the server only, except the few that row-level-security policies use (a policy

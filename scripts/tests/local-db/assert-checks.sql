@@ -1473,4 +1473,36 @@ begin
 end $$;
 rollback;
 
+begin;
+do $$
+begin
+  if to_regprocedure('public.copyright_appeal_window_months()') is null then
+    raise exception 'copyright_appeal_window_months() does not exist';
+  end if;
+  delete from public.hub_settings where key = 'appeal_window_months';
+  if public.copyright_appeal_window_months() <> 6 then
+    raise exception 'expected 6 when the setting is missing';
+  end if;
+  insert into public.hub_settings (key, value) values ('appeal_window_months', '9'::jsonb) on conflict (key) do update set value = excluded.value;
+  if public.copyright_appeal_window_months() <> 9 then
+    raise exception 'expected 9 after setting 9';
+  end if;
+  insert into public.hub_settings (key, value) values ('appeal_window_months', '99'::jsonb) on conflict (key) do update set value = excluded.value;
+  if public.copyright_appeal_window_months() <> 24 then
+    raise exception 'expected 24 for a stored 99';
+  end if;
+  insert into public.hub_settings (key, value) values ('appeal_window_months', '2'::jsonb) on conflict (key) do update set value = excluded.value;
+  if public.copyright_appeal_window_months() <> 6 then
+    raise exception 'expected 6 for a stored 2';
+  end if;
+  if has_function_privilege('anon', 'public.copyright_appeal_window_months()', 'execute') then
+    raise exception 'anon can execute copyright_appeal_window_months()';
+  end if;
+  if not has_function_privilege('authenticated', 'public.copyright_appeal_window_months()', 'execute') then
+    raise exception 'authenticated cannot execute copyright_appeal_window_months()';
+  end if;
+  raise notice 'ok: appeal window checks passed';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED

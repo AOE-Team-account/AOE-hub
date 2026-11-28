@@ -66,10 +66,10 @@ const APPEAL_STATUS_KEYS = {
 const OPEN_COUNTER_NOTICE = ["received", "forwarded", "suit_reported"];
 const OPEN_APPEAL = ["open"];
 
-// Six calendar months after a date, the shortest window the hub allows.
-function sixMonthsLater(iso: string) {
+// Months after a date, using the hub's appeal window.
+function monthsLater(iso: string, months: number) {
   const from = new Date(iso);
-  const target = new Date(from.getFullYear(), from.getMonth() + 6, 1);
+  const target = new Date(from.getFullYear(), from.getMonth() + months, 1);
   const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   target.setDate(Math.min(from.getDate(), lastDay));
   return target.toISOString();
@@ -81,6 +81,7 @@ function sixMonthsLater(iso: string) {
 export function CopyrightCasesCard() {
   const { t, lang } = useLanguage();
   const [loaded, setLoaded] = useState(false);
+const [windowMonths, setWindowMonths] = useState(6);
   const [states, setStates] = useState<ContentState[]>([]);
   const [notices, setNotices] = useState<CounterNotice[]>([]);
   const [strikes, setStrikes] = useState<Strike[]>([]);
@@ -93,7 +94,8 @@ export function CopyrightCasesCard() {
 
   const load = useCallback(async () => {
     const supabase = createClient();
-    const [stateRes, noticeRes, strikeRes, appealRes] = await Promise.all([
+    const { data: windowMonthsData } = await supabase.rpc("copyright_appeal_window_months");
+const [stateRes, noticeRes, strikeRes, appealRes] = await Promise.all([
       supabase.from("content_states").select("target_type, target_id, state, notice_id, changed_at"),
       supabase
         .from("counter_notices")
@@ -107,7 +109,15 @@ export function CopyrightCasesCard() {
         .select("id, subject, notice_id, strike_id, status, created_at, message, decision_note")
         .order("created_at", { ascending: false }),
     ]);
-    setStates((stateRes.data ?? []) as ContentState[]);
+    setWindowMonths(
+  typeof windowMonthsData === "number" &&
+    Number.isInteger(windowMonthsData) &&
+    windowMonthsData >= 6 &&
+    windowMonthsData <= 24
+    ? windowMonthsData
+    : 6,
+);
+setStates((stateRes.data ?? []) as ContentState[]);
     setNotices((noticeRes.data ?? []) as CounterNotice[]);
     setStrikes((strikeRes.data ?? []) as Strike[]);
     setAppeals((appealRes.data ?? []) as CopyrightAppeal[]);
@@ -223,7 +233,7 @@ export function CopyrightCasesCard() {
             {st.state === "removed" && (
               <>
                 <p className="tiny" style={{ margin: "0 0 6px" }}>
-                  {t("cc.appealUntil", { date: date(sixMonthsLater(st.changed_at)) })}
+                  {t("cc.appealUntil", { date: date(monthsLater(st.changed_at, windowMonths)) })}
                 </p>
                 <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   {st.notice_id && !hasOpenNotice(st.notice_id) && (
@@ -249,7 +259,7 @@ export function CopyrightCasesCard() {
         <div className="card" key={s.id}>
           <p style={{ fontWeight: 500, margin: "0 0 2px" }}>{t("cc.strike", { date: date(s.created_at) })}</p>
           <p className="tiny" style={{ margin: "0 0 6px" }}>
-            {t("cc.appealUntil", { date: date(sixMonthsLater(s.created_at)) })}
+            {t("cc.appealUntil", { date: date(monthsLater(s.created_at, windowMonths)) })}
           </p>
           {!openAppeal("strike", s.id) && box?.subject_id !== s.id && (
             <Button size="small" onClick={() => showBox("strike", s.id)}>{t("cc.appealStrike")}</Button>
