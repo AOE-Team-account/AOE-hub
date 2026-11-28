@@ -15,6 +15,7 @@ import { KeyPool } from "./KeyPool";
 import { StorageCard } from "./StorageCard";
 import { CopyrightStrikesCard } from "./CopyrightStrikesCard";
 import { TakedownCasesCard } from "./TakedownCasesCard";
+import { NotifierMisuseCard } from "./NotifierMisuseCard";
 import { StorageBanner } from "./StorageBanner";
 import { Modal } from "@/components/ui/Modal";
 import { BackLink } from "@/components/ui/BackLink";
@@ -490,6 +491,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
           <StorageCard />
           <CopyrightStrikesCard />
           <TakedownCasesCard />
+          <NotifierMisuseCard />
           <KnowledgePanel />
         </>
       )}
