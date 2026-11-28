@@ -40,12 +40,14 @@ export function NotifierMisuseCard() {
     load();
   }, [load]);
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleDateString(lang, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
+  const when = (iso: string | null) =>
+    iso
+      ? new Date(iso).toLocaleDateString(lang, {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })
+      : "";
 
   const [noticeId, setNoticeId] = useState("");
   const [memberId, setMemberId] = useState("");
@@ -204,7 +206,7 @@ export function NotifierMisuseCard() {
                         date: when(row.lifted_at),
                       })
                     : t("nm.row.suspension", {
-                        date: when(row.suspended_until || ""),
+                        date: when(row.suspended_until),
                       })}
                 </p>
               ) : null}
