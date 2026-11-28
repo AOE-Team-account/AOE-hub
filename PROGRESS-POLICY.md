@@ -216,8 +216,9 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   the statement of reasons to the member.
 - Item 3, UI (Freebuff): task D DONE (9d5661b, 18:06): counter-notice form page. Task E DONE
   (67209c6 as returned + 039c4e3 Coco fixes, 23:47): "Copyright" section with timers on
-  `/appeal`. NEXT, alone (C-I all edit the i18n JSON files): task F Creator takedown card,
-  then task G notice sender's appeal page.
+  `/appeal`. Task F DONE (c2b2d2e as returned + 890d1f3 Coco fixes, 15:43 28 Nov):
+  "Copyright notices and counter-notices" card in the Creator panel. Task G is drafted and
+  Robin-approved; it does not touch F's files and may be posted.
   Open: the card's "appeal until" date is the change date + 6 months (the hub minimum). If
   `appeal_window_months` is ever set above 6, the card shows an earlier date than the server
   allows; fix by exposing the setting (or a per-item window end) to members. Drafts: `freebuff-tasks/item3-*.md`.
