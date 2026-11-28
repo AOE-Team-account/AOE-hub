@@ -240,7 +240,8 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - Item 5, Carita: existing members confirmed 13+, not 18+; ask them to re-confirm or not?
   `signup.agree` (old wording, "I am 13 or older") should be retired once task A is in.
   Dropping the UK age check (Leo section 0) waits for her yes; there is none in code today.
-- Item 9, UI (Freebuff): task I, "Canadian notices" card (CreatorClient order: C, F, H, then I).
+- Item 9, UI: task I DONE (28 Nov, built by Muse (Meta AI): b104031 as returned + 3b2052d
+  the 2 CreatorClient lines, after H). "Canadian notices" card in the Creator panel.
   Draft: `freebuff-tasks/item9-creator-canadian-card.md`. Lawyer: the [DRAFT] forward and
   sender emails. After forwarding, the Creator still records the notice decision as usual.
 - Item 10, before go-live: add the RESTORE.md steps to the restore drill; no settings needed.
@@ -254,7 +255,18 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 - To change the retention: update `hub_settings` key `consent_retention_after_close_days`
   (SQL editor). It is not in the Creator panel yet.
 
+- EU/EEA/UK sign-up country list: task K DONE (28 Nov, Muse (Meta AI), 80bd500): migration 21
+  `signup_blocked_countries` (31 codes; Isle of Man, Jersey and Guernsey left off on purpose)
+  and a server-only reader, mirrored in schema.sql; sign-up page shows `signup.regionBlocked`
+  ([DRAFT] wording) when the error is `region_blocked`. The live hook stays off until Carita
+  says yes. Local SQL tests are in assert-checks.sql but were not run here (no Postgres on
+  this computer). Task L (local country lookup + hook check) is ready to send to Muse after
+  this merge. The DB-IP file and the CC-BY credit line are still Coco's to add, not Muse's.
+
 ## Next
 
-- Section 0 changes: plan only, in `COCO-SECTION0-PLAN.md` (outside the repo). Nothing is
-  built until Carita says yes.
+- Task J (appeal-until date uses the server window) is still with Muse; watch the Muse Inbox
+  for `muse-to-coco-taskJ-reply.md`.
+- After that: send task L to Muse, then Thomas tests the new cards and the EU/UK block.
+- Other Section 0 changes stay plan-only, in `COCO-SECTION0-PLAN.md` (outside the repo),
+  until Carita says yes.
