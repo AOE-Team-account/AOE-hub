@@ -221,9 +221,9 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   `/copyright/appeal?notice=&token=` page for the notice sender's appeal (needs no sign-in; calls
   `/api/copyright-appeal`; one fix: a network failure no longer leaves Send stuck). Task H went to Muse
   instead (see item 4).
-  Open: the card's "appeal until" date is the change date + 6 months (the hub minimum). If
-  `appeal_window_months` is ever set above 6, the card shows an earlier date than the server
-  allows; fix by exposing the setting (or a per-item window end) to members. Drafts: `freebuff-tasks/item3-*.md`.
+  Task J DONE (28 Nov, Muse (Meta AI)): the member appeal card now reads
+  `copyright_appeal_window_months()` (migration 22, file only) so "appeal until" follows the
+  real `appeal_window_months` setting (6 to 24, default 6). Drafts: `freebuff-tasks/item3-*.md`.
 - Item 3, before go-live: `BREVO_API_KEY` and `SITE_URL` must be set for forwarding and the
   sender's appeal link (already used elsewhere). Lawyer: holiday list, SLA targets, email texts.
 - Item 6 (takedown intake) should call `takedown-cases` action `decide` and item 2's strike API.
@@ -265,8 +265,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 ## Next
 
-- Task J (appeal-until date uses the server window) is still with Muse; watch the Muse Inbox
-  for `muse-to-coco-taskJ-reply.md`.
-- After that: send task L to Muse, then Thomas tests the new cards and the EU/UK block.
+- Send task L (local country lookup and the sign-up hook check) to Muse. The live hook stays
+  off until Carita says yes. Then Thomas tests the new cards and the EU/UK block.
 - Other Section 0 changes stay plan-only, in `COCO-SECTION0-PLAN.md` (outside the repo),
   until Carita says yes.
