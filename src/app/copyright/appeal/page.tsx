@@ -23,18 +23,22 @@ function Inner() {
     setSending(true);
     setError(null);
 
-    const res = await fetch("/api/copyright-appeal", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ notice_id: notice, token, message }),
-    });
-    const d: { error?: string } = await res.json().catch(() => ({}));
-
-    setSending(false);
-    if (res.ok) {
-      setSent(true);
-    } else {
-      setError(String(d.error || res.status));
+    try {
+      const res = await fetch("/api/copyright-appeal", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ notice_id: notice, token, message }),
+      });
+      const d: { error?: string } = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSent(true);
+      } else {
+        setError(String(d.error || res.status));
+      }
+    } catch {
+      setError("network");
+    } finally {
+      setSending(false);
     }
   }
 
