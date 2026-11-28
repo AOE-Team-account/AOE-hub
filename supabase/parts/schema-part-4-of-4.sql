@@ -2595,6 +2595,45 @@ revoke execute on function public.policy_decision_reminders() from public, anon,
 grant execute on function public.policy_decision_reminders() to service_role;
 
 
+
+-- ============================================================================
+-- Sign-up country list (migration 21). Default: 31 EU, EEA and UK codes.
+-- Isle of Man, Jersey and Guernsey are left off the list on purpose.
+-- The live sign-up hook stays off until Carita says yes.
+-- ============================================================================
+insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB"]'::jsonb)
+on conflict (key) do nothing;
+
+create or replace function public.signup_blocked_countries()
+returns text[]
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (
+      select array_agg(code order by code)
+      from (
+        select distinct upper(btrim(x)) as code
+        from (
+          select jsonb_array_elements_text(value) as x
+          from public.hub_settings
+          where key = 'signup_blocked_countries'
+            and jsonb_typeof(value) = 'array'
+        ) elems
+        where upper(btrim(x)) ~ '^[A-Z]{2}$'
+      ) codes
+    ),
+    '{}'::text[]
+  );
+$$;
+
+revoke execute on function public.signup_blocked_countries() from public, anon, authenticated;
+grant execute on function public.signup_blocked_countries() to service_role;
+
+
+
 -- ============================================================================
 -- Private helpers (AOE-INF-08). Functions in the private schema are callable by
 -- the server only, except the few that row-level-security policies use (a policy

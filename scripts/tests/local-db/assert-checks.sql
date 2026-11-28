@@ -1397,4 +1397,80 @@ begin
 end $$;
 rollback;
 
+begin;
+do $$
+begin
+  if array_length(public.signup_blocked_countries(), 1) is distinct from 31 then
+    raise exception 'default list is not 31 codes';
+  end if;
+  if not ('FR' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing FR';
+  end if;
+  if not ('DE' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing DE';
+  end if;
+  if not ('GB' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing GB';
+  end if;
+  if not ('IE' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing IE';
+  end if;
+  if not ('IS' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing IS';
+  end if;
+  if not ('NO' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing NO';
+  end if;
+  if ('IM' = any(public.signup_blocked_countries())) then
+    raise exception 'default list contains IM';
+  end if;
+  if ('JE' = any(public.signup_blocked_countries())) then
+    raise exception 'default list contains JE';
+  end if;
+  if ('GG' = any(public.signup_blocked_countries())) then
+    raise exception 'default list contains GG';
+  end if;
+  if ('US' = any(public.signup_blocked_countries())) then
+    raise exception 'default list contains US';
+  end if;
+  if ('CA' = any(public.signup_blocked_countries())) then
+    raise exception 'default list contains CA';
+  end if;
+
+  update public.hub_settings set value = '["fr"," de ","X","USA","fr",5]'::jsonb where key = 'signup_blocked_countries';
+  if public.signup_blocked_countries() is distinct from '{DE,FR}'::text[] then
+    raise exception 'messy list did not normalise to {DE,FR}';
+  end if;
+
+  insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB"]'::jsonb)
+  on conflict (key) do nothing;
+  if public.signup_blocked_countries() is distinct from '{DE,FR}'::text[] then
+    raise exception 're-running the insert overwrote a changed list';
+  end if;
+
+  update public.hub_settings set value = '"FR"'::jsonb where key = 'signup_blocked_countries';
+  if public.signup_blocked_countries() is distinct from '{}'::text[] then
+    raise exception 'non-array setting did not return an empty array';
+  end if;
+
+  insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB"]'::jsonb)
+  on conflict (key) do nothing;
+  if public.signup_blocked_countries() is distinct from '{}'::text[] then
+    raise exception 're-running the insert overwrote a changed list';
+  end if;
+
+  if has_function_privilege('anon', 'public.signup_blocked_countries()', 'execute') then
+    raise exception 'anon can execute signup_blocked_countries';
+  end if;
+  if has_function_privilege('authenticated', 'public.signup_blocked_countries()', 'execute') then
+    raise exception 'authenticated can execute signup_blocked_countries';
+  end if;
+  if not has_function_privilege('service_role', 'public.signup_blocked_countries()', 'execute') then
+    raise exception 'service_role cannot execute signup_blocked_countries';
+  end if;
+
+  raise notice 'ok: signup_blocked_countries tests passed';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
