@@ -1,0 +1,208 @@
+/* AOEhub contact page warm top — adapted from taskPQR-styles.css (design
+   mockup CSS). See the notes in the reply for what was dropped and why.
+   One sheet of sage paper (#F5F7F2). No stacked cards. Lora (headings) +
+   Inter (body) come from src/lib/fonts.ts. */
+
+html:lang(zh-TW) .contact-warm {
+  --font-heading: var(--font-lora, "Lora"), "Noto Serif CJK TC", serif;
+  --font-body: var(--font-inter, "Inter"), "Noto Sans CJK TC", system-ui, sans-serif;
+}
+
+.contact-warm {
+  --bg: #F5F7F2; --card: #FFFFFF; --text: #2B2B27; --text-secondary: #6B6D63; --text-muted: #6C6E64;
+  --border: #E1E3D9; --accent: #3F6B4F; --accent-text: #FFFFFF;
+  --pin-bg: #FBF2DE; --pin-border: #E8CE8D; --pin-text: #7A5A0E;
+  --gold-wash: #F6E7B8; --gold: #E2BC52; --lime: #A9B84A; --earth: #8E6B45;
+  --band: #ECF0E4; --band-text: #55574E;
+  --icon-hover: #345A42;
+  --font-heading: var(--font-lora, "Lora"), "Noto Serif CJK SC", serif;
+  --font-body: var(--font-inter, "Inter"), "Noto Sans CJK SC", system-ui, sans-serif;
+  --content-max: 1040px;
+  --focus: 3px solid var(--accent);
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+.contact-warm h1, .contact-warm h2, .contact-warm h3, .contact-warm .serif {
+  font-family: var(--font-heading); font-weight: 600; margin: 0;
+}
+:lang(zh-CN) .contact-warm h1, :lang(zh-TW) .contact-warm h1,
+:lang(zh-CN) .contact-warm h2, :lang(zh-TW) .contact-warm h2,
+:lang(zh-CN) .contact-warm h3, :lang(zh-TW) .contact-warm h3,
+:lang(zh-CN) .contact-warm .serif, :lang(zh-TW) .contact-warm .serif { font-weight: 700; }
+.contact-warm p { margin: 0; }
+.contact-warm svg { display: block; }
+.contact-warm .nowrap { white-space: nowrap; }
+
+/* Empty inner slot (Job 1 only). Job 2 removes each slot box as it fills it. */
+.contact-warm .contact-slot {
+  max-width: 600px;
+  margin: 24px auto 0;
+  padding: 16px 1rem;
+  border: 1.5px dashed #C9CDBE;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* ---------- the scene ---------- */
+.contact-warm .scene { position: relative; overflow-x: clip; }
+.contact-warm .hero { position: relative; height: 560px; }
+.contact-warm .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.contact-warm .hero .logo { position: absolute; left: 50%; width: 470px; margin-left: -235px; top: 126px; height: auto; z-index: 2; }
+
+.contact-warm .intro { position: relative; text-align: center; margin-top: -6px; padding: 0 1rem; }
+.contact-warm .intro h1 { font-size: 52px; line-height: 1.12; letter-spacing: -.01em; color: var(--text); }
+:lang(zh-CN) .contact-warm .intro h1, :lang(zh-TW) .contact-warm .intro h1 { font-size: 48px; letter-spacing: .06em; }
+
+.contact-warm .letter { position: relative; max-width: 600px; margin: 34px auto 0; padding: 0 1rem; text-align: left; }
+.contact-warm .letter p.l { font-size: 18px; line-height: 1.75; margin-bottom: 16px; text-wrap: pretty; }
+:lang(zh-CN) .contact-warm .letter p.l, :lang(zh-TW) .contact-warm .letter p.l { line-height: 1.95; font-size: 17.5px; }
+.contact-warm .letter .hi { font-family: var(--font-heading); font-weight: 600; font-size: 28px; color: var(--accent); margin: 8px 0 4px; line-height: 1.4; text-wrap: pretty; }
+:lang(zh-CN) .contact-warm .letter .hi, :lang(zh-TW) .contact-warm .letter .hi { font-weight: 700; font-size: 26px; letter-spacing: .04em; }
+.contact-warm .letter .sign { font-family: var(--font-heading); font-weight: 500; font-size: 19px; color: var(--text); margin-top: 10px; text-align: right; }
+:lang(zh-CN) .contact-warm .letter .sign, :lang(zh-TW) .contact-warm .letter .sign { font-weight: 700; font-size: 18px; }
+.contact-warm .drift { position: absolute; width: 74px; }
+.contact-warm .drift.d1 { left: -150px; top: 40px; }
+.contact-warm .drift.d2 { right: -150px; top: 120px; }
+.contact-warm .drift-svg { width: 100%; height: auto; }
+
+.contact-warm .divider { display: block; width: 320px; margin: 40px auto 28px; height: auto; }
+
+/* email — on the sage paper, no stacked card */
+.contact-warm .email { text-align: center; padding: 0 1rem 8px; }
+.contact-warm .email h2 { font-size: 28px; margin-bottom: 18px; }
+:lang(zh-CN) .contact-warm .email h2, :lang(zh-TW) .contact-warm .email h2 { font-size: 26px; letter-spacing: .04em; }
+.contact-warm .email .cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-width: 280px; min-height: 58px; padding: 0 34px; border-radius: 12px;
+  background: var(--accent); color: var(--accent-text); font-weight: 500; font-size: 17px;
+  text-decoration: none; border: 0; cursor: pointer;
+}
+.contact-warm .email .cta svg { width: 20px; height: 20px; flex: none; }
+.contact-warm .email .cta.is-hover, .contact-warm .email .cta:hover { background: var(--icon-hover); }
+.contact-warm .email .cta:focus-visible, .contact-warm .email .cta.is-focus {
+  outline: var(--focus); outline-offset: 3px;
+}
+.contact-warm .email .addr {
+  display: inline-block; margin-top: 14px; font-size: 16px; font-weight: 500;
+  color: var(--accent); text-decoration: none; letter-spacing: .01em;
+}
+.contact-warm .email .addr:focus-visible { outline: var(--focus); outline-offset: 3px; border-radius: 6px; }
+
+/* find-us leafy band */
+.contact-warm .find { position: relative; margin: 36px 0 0; padding: 36px 1rem 96px; overflow: hidden; }
+.contact-warm .find::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px;
+  background: linear-gradient(to bottom, rgba(245,247,242,0), var(--bg) 90%);
+  pointer-events: none; z-index: 2;
+}
+.contact-warm .leafy-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.contact-warm .find-inner { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; text-align: center; }
+.contact-warm .find h2 { font-size: 28px; margin-bottom: 28px; }
+:lang(zh-CN) .contact-warm .find h2, :lang(zh-TW) .contact-warm .find h2 { font-size: 26px; letter-spacing: .04em; }
+
+.contact-warm .icon-row {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 22px;
+  list-style: none; margin: 0; padding: 0;
+}
+.contact-warm .icon-row > li { margin: 0; padding: 0; }
+.contact-warm .soc {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: 8px; width: 100px; min-height: 48px; padding: 4px 2px 2px;
+  text-decoration: none; color: var(--text); background: none; border: 0;
+  font: inherit; cursor: pointer; border-radius: 12px;
+}
+.contact-warm .soc .disc {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-text);
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+}
+.contact-warm .soc .disc svg { width: 30px; height: 30px; }
+.contact-warm .soc[data-id="xiaohongshu"] .disc svg { width: 36px; height: 36px; }
+.contact-warm .soc .disc .ph {
+  font-family: "Noto Sans CJK SC", "Noto Sans CJK TC", var(--font-body);
+  font-size: 15px; font-weight: 700; letter-spacing: 0; color: #fff; line-height: 1;
+}
+.contact-warm .soc .name {
+  font-size: 13.5px; font-weight: 500; color: var(--text); line-height: 1.3;
+  text-align: center; max-width: 100%;
+}
+.contact-warm .soc.is-hover .disc, .contact-warm .soc:hover .disc { background: var(--icon-hover); }
+.contact-warm .soc.is-hover .name, .contact-warm .soc:hover .name { color: var(--accent); }
+.contact-warm .soc:focus-visible, .contact-warm .soc.is-focus { outline: none; }
+.contact-warm .soc:focus-visible .disc, .contact-warm .soc.is-focus .disc {
+  outline: var(--focus); outline-offset: 3px;
+}
+
+/* dialog — shell + content land here in Job 2; the CSS is carried over now */
+.contact-warm .dialog-root { position: fixed; inset: 0; z-index: 40; display: none; }
+.contact-warm .dialog-root.is-open { display: block; }
+.contact-warm .dialog-scrim { position: absolute; inset: 0; background: rgba(43, 43, 39, 0.48); }
+.contact-warm .dialog {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 32px)); max-height: calc(100vh - 32px);
+  overflow: auto; background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 22px 22px 26px; text-align: center;
+}
+.contact-warm .dialog h2 { font-size: 24px; line-height: 1.3; padding-right: 36px; text-align: left; }
+:lang(zh-CN) .contact-warm .dialog h2, :lang(zh-TW) .contact-warm .dialog h2 { font-size: 22px; letter-spacing: .04em; }
+.contact-warm .dialog .x {
+  position: absolute; top: 8px; right: 8px; width: 48px; height: 48px;
+  border: 0; background: none; color: var(--text); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.contact-warm .dialog .x:focus-visible, .contact-warm .dialog .x.is-focus { outline: var(--focus); outline-offset: 2px; }
+.contact-warm .dialog .qr {
+  display: block; width: min(260px, 100%); max-height: 340px; height: auto; object-fit: contain; margin: 16px auto 12px;
+  background: #fff; border-radius: 8px;
+}
+.contact-warm .dialog .acct { font-size: 16px; font-weight: 500; color: var(--text); margin: 0 0 6px; }
+.contact-warm .dialog .hint { font-size: 14px; color: var(--text-secondary); margin: 0 0 16px; line-height: 1.6; }
+:lang(zh-CN) .contact-warm .dialog .hint, :lang(zh-TW) .contact-warm .dialog .hint { line-height: 1.85; }
+.contact-warm .dialog .open-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 22px; border-radius: 12px;
+  background: var(--accent); color: var(--accent-text); font-weight: 500; font-size: 16px;
+  text-decoration: none; cursor: pointer;
+}
+.contact-warm .dialog .open-link:focus-visible { outline: var(--focus); outline-offset: 3px; }
+
+@media (max-width: 700px) {
+  .contact-warm .hero { height: 330px; }
+  .contact-warm .hero .logo { width: 250px; margin-left: -125px; top: 88px; }
+  .contact-warm .intro h1 { font-size: 38px; }
+  :lang(zh-CN) .contact-warm .intro h1, :lang(zh-TW) .contact-warm .intro h1 { font-size: 36px; }
+  .contact-warm .letter { margin-top: 24px; padding: 0 1.25rem; }
+  .contact-warm .letter .hi { font-size: 25px; }
+  :lang(zh-CN) .contact-warm .letter .hi, :lang(zh-TW) .contact-warm .letter .hi { font-size: 23px; }
+  .contact-warm .letter p.l { font-size: 17px; }
+  :lang(zh-CN) .contact-warm .letter p.l, :lang(zh-TW) .contact-warm .letter p.l { font-size: 16.5px; }
+  .contact-warm .drift { display: none; }
+  .contact-warm .divider { width: 240px; margin: 30px auto 22px; }
+  .contact-warm .email { padding: 0 1.25rem; }
+  .contact-warm .email h2 { font-size: 27px; }
+  .contact-warm .email .cta { min-width: 0; width: 100%; height: 58px; }
+  .contact-warm .find { margin-top: 24px; padding: 28px 0.75rem 84px; }
+  .contact-warm .find h2 { font-size: 27px; margin-bottom: 22px; }
+  :lang(zh-CN) .contact-warm .find h2, :lang(zh-TW) .contact-warm .find h2,
+  :lang(zh-CN) .contact-warm .email h2, :lang(zh-TW) .contact-warm .email h2 { font-size: 26px; }
+  .contact-warm .icon-row { gap: 14px 4px; }
+  .contact-warm .soc { width: 84px; padding: 2px 0 4px; }
+  .contact-warm .soc .disc { width: 56px; height: 56px; }
+  .contact-warm .soc .disc svg { width: 26px; height: 26px; }
+  .contact-warm .soc[data-id="xiaohongshu"] .disc svg { width: 32px; height: 32px; }
+  .contact-warm .soc .name { font-size: 13px; }
+  .contact-warm .dialog { width: calc(100% - 24px); padding: 18px 16px 22px; }
+  .contact-warm .dialog .qr { width: min(220px, 100%); max-height: 280px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-warm * { transition: none !important; }
+}

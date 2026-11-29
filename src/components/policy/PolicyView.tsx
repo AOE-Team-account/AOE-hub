@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Markdown } from "./Markdown";
@@ -23,7 +23,7 @@ export interface PolicyViewDoc {
 // any other language sees English first, with a
 // button that machine-translates it (labelled unofficial, official text one
 // click away).
-export function PolicyView({ doc }: { doc: PolicyViewDoc }) {
+export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTitle?: boolean; top?: ReactNode }) {
   const { t, lang } = useLanguage();
   const { requireAuth } = useAuth();
   const [state, setState] = useState<"idle" | "busy" | "paused" | "error" | "done">("idle");
@@ -49,8 +49,9 @@ export function PolicyView({ doc }: { doc: PolicyViewDoc }) {
   return (
     <>
     <BackLink label={t("common.back")} />
-    <article className="card">
-      <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>{shown.title}</h1>
+    {top}
+    <article className="card" aria-label={hideTitle ? shown.title : undefined}>
+      {!hideTitle && <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>{shown.title}</h1>}
       <p className="tiny" style={{ marginBottom: 12 }}>{t("policy.version", { version: doc.version, date: doc.updated })}</p>
 
       {doc.draft && <p className="policy-note"><strong>{t("policy.draft")}</strong></p>}
