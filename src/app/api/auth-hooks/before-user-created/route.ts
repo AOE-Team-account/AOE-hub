@@ -12,8 +12,10 @@ export const runtime = "nodejs";
 // copyright infringement whose ban has not ended). Only Supabase can call it: the
 // request must carry a valid signature made with BEFORE_USER_CREATED_HOOK_SECRET.
 // Policy item 5: it also refuses a sign-up without the form's age confirmation at
-// or above the hub's minimum age (18 by default), with a plain message. The
-// database checks the same again when the account is created.
+// or above the hub's minimum age (18 by default), with a plain message. It
+// refuses a sign-up unless accepted_terms is the boolean true or the exact
+// string "true" (AOE-SIGNUP-01). The database checks the same again when the
+// account is created. Accounts the hub's own server creates skip both checks.
 // Nothing about the person is stored or logged here.
 export async function POST(request: Request) {
   const body = await request.text();
@@ -22,6 +24,7 @@ export async function POST(request: Request) {
   }
   let email = "";
   let attested: number | null = null;
+  let termsAccepted = false;
   let serverCreated = false;
   let ipAddress: string | null = null;
   try {
@@ -33,6 +36,8 @@ export async function POST(request: Request) {
     email = typeof event.user?.email === "string" ? event.user.email : "";
     const raw = event.user?.user_metadata?.age_attested_min;
     attested = typeof raw === "number" ? raw : typeof raw === "string" && /^[0-9]{1,3}$/.test(raw) ? Number(raw) : null;
+    const rawTerms = event.user?.user_metadata?.accepted_terms;
+    termsAccepted = rawTerms === true || rawTerms === "true";
     serverCreated = event.user?.app_metadata?.aoe_created_by_server === true;
     // Supabase sends the request address on the hook payload as metadata.ip_address,
     // not in user_metadata or app_metadata (those could be set by the client).
@@ -48,6 +53,9 @@ export async function POST(request: Request) {
     const min = typeof minAge === "number" && minAge >= 18 ? minAge : 18;
     if (attested === null || attested < min) {
       return NextResponse.json({ error: { http_code: 403, message: `Accounts are only for people aged ${min} or older.` } }, { status: 403 });
+    }
+    if (!termsAccepted) {
+      return NextResponse.json({ error: { http_code: 400, message: "terms_not_accepted" } }, { status: 400 });
     }
   }
   if (!email) return NextResponse.json({});
