@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { aiProvider, type AISource } from "@/lib/ai";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,25 +9,7 @@ import { friendlyWriteError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { UiKey } from "@/lib/i18n/strings";
 import { otherAisFor } from "@/lib/ai/other-ais";
-import { turnstileEnabled, useTurnstile } from "@/components/ui/Turnstile";
-
-interface GuestCheckState {
-  ready: boolean;
-  token: string | undefined;
-  reset: () => void;
-}
-
-// The "are you a person?" box for signed-out visitors (AOE-SEC-24). Its own component, so
-// it is set up when it appears (for example after signing out) and removed when it goes.
-function GuestCheck({ onChange }: { onChange: (s: GuestCheckState | null) => void }) {
-  const ts = useTurnstile();
-  const { ready, token, reset, widget } = ts;
-  useEffect(() => {
-    onChange({ ready, token, reset });
-  }, [ready, token, reset, onChange]);
-  useEffect(() => () => onChange(null), [onChange]);
-  return <div style={{ padding: "0 12px" }}>{widget}</div>;
-}
+import { Button } from "@/components/ui/Button";
 
 interface ChatMessage {
   id: number;
@@ -51,7 +33,7 @@ const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(
 
 export function AiFab() {
   const { lang, t } = useLanguage();
-  const { user, openSignInModal } = useAuth();
+  const { user, hydrated, openSignInModal } = useAuth();
   const fabRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -67,11 +49,6 @@ export function AiFab() {
   ]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
-  // Signed-out visitors pass the "are you a person?" check for each question, once
-  // Turnstile is set up (AOE-SEC-24). Members never see it.
-  const needsCheck = !user && turnstileEnabled;
-  const [check, setCheck] = useState<GuestCheckState | null>(null);
-  const checkReady = !needsCheck || !!check?.ready;
   // A random id for this chat window: the server signs its answers for this chat only (AOE-INF-09).
   const [chatId] = useState(() =>
     typeof crypto.randomUUID === "function"
@@ -140,15 +117,13 @@ export function AiFab() {
 
   async function sendChat() {
     const text = input.trim();
-    if (!text || thinking || !checkReady) return;
+    if (!user || !text || thinking) return;
     const history = messages.filter((m) => !m.isError && !m.key).map((m) => ({ from: m.from, text: m.text, sig: m.sig, ts: m.ts }));
     setMessages((m) => [...m, { id: Date.now(), from: "user", text }]);
     setInput("");
     setThinking(true);
     try {
-      const captchaToken = needsCheck ? check?.token : undefined;
-      if (needsCheck) check?.reset(); // a token works only once
-      const reply = await aiProvider.reply(text, lang, history, chatId, captchaToken);
+      const reply = await aiProvider.reply(text, lang, history, chatId);
       setMessages((m) => [
         ...m,
         {
@@ -234,6 +209,18 @@ export function AiFab() {
             ×
           </button>
         </div>
+        {!hydrated ? (
+          <div className="chat-messages" />
+        ) : !user ? (
+          <div className="chat-messages">
+            <p className="muted" style={{ margin: "12px 12px 10px" }}>{t("ai.signInPrompt")}</p>
+            <div className="row" style={{ gap: 8, padding: "0 12px 12px", flexWrap: "wrap" }}>
+              <Button variant="primary" size="small" onClick={() => openSignInModal()}>{t("ai.signIn")}</Button>
+              <Link href="/signup" className="btn small">{t("ai.createAccount")}</Link>
+            </div>
+          </div>
+        ) : (
+          <>
         <div className="chat-messages">
           {messages.map((m) => (
             <div key={m.id} className={`chat-msg ${m.from}`}>
@@ -261,7 +248,7 @@ export function AiFab() {
               )}
               {m.escalateQuestion && (
                 <button className="btn small" style={{ marginTop: 8 }} onClick={() => postQuestion(m.id, m.escalateQuestion!)}>
-                  {user ? t("ai.postYes") : t("ai.postSignIn")}
+                  {t("ai.postYes")}
                 </button>
               )}
               {m.postHref && (
@@ -273,7 +260,6 @@ export function AiFab() {
           ))}
           {thinking && <div className="chat-msg ai">{t("ai.thinking")}</div>}
         </div>
-        {needsCheck && <GuestCheck onChange={setCheck} />}
         <div className="chat-input-row">
           <input
             placeholder={t("ai.placeholder")}
@@ -281,10 +267,12 @@ export function AiFab() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && sendChat()}
           />
-          <button className="btn primary small" onClick={sendChat} disabled={!checkReady}>
+          <button className="btn primary small" onClick={sendChat} disabled={!user}>
             {t("ai.send")}
           </button>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

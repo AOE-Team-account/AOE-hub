@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Markdown } from "./Markdown";
 import { BackLink } from "@/components/ui/BackLink";
 
@@ -24,11 +25,13 @@ export interface PolicyViewDoc {
 // click away).
 export function PolicyView({ doc }: { doc: PolicyViewDoc }) {
   const { t, lang } = useLanguage();
+  const { requireAuth } = useAuth();
   const [state, setState] = useState<"idle" | "busy" | "paused" | "error" | "done">("idle");
   const [translated, setTranslated] = useState<{ title: string; text: string } | null>(null);
   const [showOfficial, setShowOfficial] = useState(false);
 
   async function translate() {
+    if (!requireAuth()) return;
     setState("busy");
     try {
       const res = await fetch("/api/policy-translate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug: doc.slug, lang }) });
