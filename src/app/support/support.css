@@ -352,3 +352,19 @@ html:lang(zh-TW) .thankyou-page {
 /* v2: locked crypto copy buttons */
 :is(.support-page, .thankyou-page) .addr .copy.is-off { background: #E3E7DA; color: #6A6C61; border-color: #D6DACB; }
 :is(.support-page, .thankyou-page) .copy-locked { font-size: 13.5px; color: var(--accent); margin: 8px 0 2px; font-weight: 500; }
+
+/* --- Job 2 (Task N) additions --- */
+/* Real <button> elements need the font reset the design's divs didn't. */
+:is(.support-page, .thankyou-page) button.age,
+:is(.support-page, .thankyou-page) button.copy { font-family: inherit; }
+/* PayPal CTA is now a real link: no underline, same look as the design div. */
+:is(.support-page, .thankyou-page) .pick a.cta { text-decoration: none; }
+/* Custom-amount field inside tile 4 (design showed static "Amount" text). */
+:is(.support-page, .thankyou-page) .tile .own input.val { display: block; width: 100%; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; color: var(--text); }
+:is(.support-page, .thankyou-page) .tile .own input.val::placeholder { color: var(--text-secondary); }
+:is(.support-page, .thankyou-page) .tile .own input.val:disabled { color: #6F7166; }
+:is(.support-page, .thankyou-page) .tile .own input.val:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+/* Long real wallet addresses must wrap instead of overflowing the box. */
+:is(.support-page, .thankyou-page) .addr .box .v { overflow-wrap: anywhere; }
+/* Brief "Copied" confirmation on a Copy button. */
+:is(.support-page, .thankyou-page) .addr .copy.is-copied { background: #EAF0E7; border-color: var(--accent); color: var(--accent); }
