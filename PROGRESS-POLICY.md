@@ -157,8 +157,9 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   server makes (the AOEhub system account) carry app_metadata `aoe_created_by_server: true`
   and are exempt; an account added by hand in the dashboard needs user metadata
   `{"age_attested_min": 18}`. Only the confirmed age and time are stored, no birth date.
-  Existing accounts keep their 13+ record. Existing age logic before this: 13+ only (sign-up
-  sends 13, `profiles` check >= 13, 13+ wording in `signup.agree`); no country-specific or UK
+  Existing accounts keep their 13+ record. Before this change, sign-up sent 13, the
+  `profiles` check was >= 13, and `signup.agree` said 13+; the sign-up form now uses one
+  18+ agreement box and sends `age_attested_min: 18`. No country-specific or UK
   age check exists anywhere in code or schema. Checks: section 14 (test users now confirm 18).
 
 - Item 9, Canadian notice and notice (migration `20261127_18_policy9_canadian_notice_and_notice.sql`):
@@ -238,7 +239,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   deploy as (or before) the hook change, and migration 17 runs only after that deploy;
   otherwise every sign-up is refused. If migration 11 is ever re-run, run 17 again.
 - Item 5, Carita: existing members confirmed 13+, not 18+; ask them to re-confirm or not?
-  `signup.agree` (old wording, "I am 13 or older") should be retired once task A is in.
+  `signup.agree` is now the single 18+ agreement box (Carita, 29 Nov); the old 13+ wording is gone.
   Dropping the UK age check (Leo section 0) waits for her yes; there is none in code today.
 - Item 9, UI: task I DONE (28 Nov, built by Muse (Meta AI): b104031 as returned + 3b2052d
   the 2 CreatorClient lines, after H). "Canadian notices" card in the Creator panel.
@@ -280,11 +281,16 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   Live Terms and Privacy still say 13+ (Leo will send the wording). Do not push
   until those go live together.
 
-- Sign-up wording (29 Nov, Carita approved 18+ everywhere): `signup.agree` and
-  `signup.ageBox` in en, zh-CN and zh-TW now say 18 or older (the [DRAFT]/[草稿]
-  prefix was removed from ageBox only). The live form already uses `signup.ageBox`
-  plus `signup.consentBox` and `signup.privacyNotice`, not `signup.agree`.
-  Terms and Privacy markdown still say 13+; waiting for Leo's wording. No push.
+- Sign-up wording (29 Nov, Carita approved 18+ everywhere, then one tick box):
+  the form now has one `signup.agree` checkbox (Leo's wording in en, zh-CN and
+  zh-TW, with clickable Terms and Copyright links) and a separate, non-tick
+  `signup.privacyNotice` line. `signup.ageBox` and `signup.consentBox` are no
+  longer used or present. Ticking the box still sends `age_attested_min: 18` and
+  `accepted_terms: true`; the button stays off until it is ticked. Server-side
+  18+ and consent checks are unchanged. `policyUpdate.consentBox` was not
+  touched. The [DRAFT] prefix on `signup.privacyNotice` was left, because Leo's
+  18+ notice is "Read our [Privacy Policy] to see how we use your information,"
+  which does not match the current key. Local only, no push.
 
 - DB-IP file and CC-BY credit (29 Nov, Carita approved, this computer only): see the
   note under the EU/EEA/UK country step. Local lookups: 8.8.8.8 → US, 193.99.144.80
