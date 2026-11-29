@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
+import { monthsLater } from "@/lib/moderation/appeal-window";
 
 interface ContentState {
   target_type: string;
@@ -66,15 +67,6 @@ const APPEAL_STATUS_KEYS = {
 const OPEN_COUNTER_NOTICE = ["received", "forwarded", "suit_reported"];
 const OPEN_APPEAL = ["open"];
 
-// Months after a date, using the hub's appeal window.
-function monthsLater(iso: string, months: number) {
-  const from = new Date(iso);
-  const target = new Date(from.getFullYear(), from.getMonth() + months, 1);
-  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  target.setDate(Math.min(from.getDate(), lastDay));
-  return target.toISOString();
-}
-
 // The member's own copyright cases: what happened to their items after a
 // notice, the timers both sides can see, and their copyright appeals. The
 // database only returns their rows and checks every deadline itself.
@@ -131,6 +123,11 @@ setStates((stateRes.data ?? []) as ContentState[]);
 
   const date = (value: string | null | undefined) =>
     value ? new Date(value).toLocaleDateString(lang, { year: "numeric", month: "long", day: "numeric" }) : "";
+  // Appeal deadlines are computed and shown in UTC, matching the database.
+  const utcDate = (value: string | null | undefined) =>
+    value
+      ? new Date(value).toLocaleDateString(lang, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })
+      : "";
 
   const newestNotice = (noticeId: string | null) => notices.find((n) => n.notice_id === noticeId);
   const hasOpenNotice = (noticeId: string | null) =>
@@ -233,7 +230,7 @@ setStates((stateRes.data ?? []) as ContentState[]);
             {st.state === "removed" && (
               <>
                 <p className="tiny" style={{ margin: "0 0 6px" }}>
-                  {t("cc.appealUntil", { date: date(monthsLater(st.changed_at, windowMonths)) })}
+                  {t("cc.appealUntil", { date: utcDate(monthsLater(st.changed_at, windowMonths)) })}
                 </p>
                 <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   {st.notice_id && !hasOpenNotice(st.notice_id) && (
@@ -259,7 +256,7 @@ setStates((stateRes.data ?? []) as ContentState[]);
         <div className="card" key={s.id}>
           <p style={{ fontWeight: 500, margin: "0 0 2px" }}>{t("cc.strike", { date: date(s.created_at) })}</p>
           <p className="tiny" style={{ margin: "0 0 6px" }}>
-            {t("cc.appealUntil", { date: date(monthsLater(s.created_at, windowMonths)) })}
+            {t("cc.appealUntil", { date: utcDate(monthsLater(s.created_at, windowMonths)) })}
           </p>
           {!openAppeal("strike", s.id) && box?.subject_id !== s.id && (
             <Button size="small" onClick={() => showBox("strike", s.id)}>{t("cc.appealStrike")}</Button>

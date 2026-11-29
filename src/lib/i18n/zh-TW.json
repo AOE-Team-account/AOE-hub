@@ -888,7 +888,7 @@
   "cc.state.removed": "因版權通知已隱藏",
   "cc.state.restored": "已恢復",
   "cc.since": "自 {date} 起",
-  "cc.appealUntil": "您可以在 {date} 之前申訴。",
+  "cc.appealUntil": "您可以在 {date}（UTC）之前申訴。",
   "cc.appealRemoval": "對此移除提出申訴",
   "cc.sendCounter": "提交反通知",
   "cc.cn.received": "反通知已於 {date} 收到。我們會將其轉交給通知發送者。",

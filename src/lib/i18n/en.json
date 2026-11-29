@@ -888,7 +888,7 @@
   "cc.state.removed": "Hidden after a copyright notice",
   "cc.state.restored": "Put back",
   "cc.since": "Since {date}",
-  "cc.appealUntil": "You can appeal until {date}.",
+  "cc.appealUntil": "You can appeal until {date} (UTC).",
   "cc.appealRemoval": "Appeal this removal",
   "cc.sendCounter": "Send a counter-notice",
   "cc.cn.received": "Counter-notice received on {date}. We will forward it to the notice sender.",
