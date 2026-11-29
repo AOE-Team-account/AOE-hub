@@ -646,13 +646,14 @@ grant execute on function public.list_notifier_misuse() to authenticated, servic
 --    would first need the parental-consent rules in Leo's section 5, which are
 --    UNDECIDED and not built).
 --  * Every new account must carry the sign-up form's age confirmation
---    (age_attested_min) at or above that age, or the database refuses to create
---    it. The Supabase "Before User Created" hook checks the same first, so the
+--    (age_attested_min) at or above that age, and accepted_terms as true or the
+--    exact string "true", or the database refuses to create it (AOE-SIGNUP-01).
+--    The Supabase "Before User Created" hook checks the same first, so the
 --    person sees a plain message (/api/auth-hooks/before-user-created).
 --  * Accounts the hub's own server creates (the AOEhub system account) are marked
 --    with app_metadata aoe_created_by_server = true, which only the server can set,
---    and are not checked. An account added by hand in the Supabase dashboard needs
---    user metadata {"age_attested_min": 18}.
+--    and skip the age and terms checks. An account added by hand in the Supabase
+--    dashboard needs user metadata {"age_attested_min": 18, "accepted_terms": true}.
 --  * Only the confirmed minimum and the time are stored (profiles.age_attested_min,
 --    age_attested_at): no birth date. Existing accounts keep their old 13+ value.
 -- ============================================================================
@@ -686,6 +687,10 @@ begin
   if coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') <> 'true'
      and (v_age is null or v_age < v_min) then
     raise exception 'Accounts are only for people aged % or older.', v_min using errcode = '22023';
+  end if;
+  if coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') <> 'true'
+     and (new.raw_user_meta_data ->> 'accepted_terms') is distinct from 'true' then
+    raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
   end if;
   if v_age is not null and v_age < 13 then v_age := null; end if;
 

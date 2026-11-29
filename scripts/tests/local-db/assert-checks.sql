@@ -1505,4 +1505,57 @@ begin
 end $$;
 rollback;
 
+
+-- 18. AOE-SIGNUP-01: a sign-up without accepted_terms as true (boolean or the
+--     exact string "true") is refused; missing, false, 1 and "True" do not pass.
+--     Server-created accounts still skip the check. The normal form value works.
+begin;
+do $$
+begin
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('5f100000-0000-4000-8000-000000000001', 'noterms@example.com', '{"name":"T","age_attested_min":18}');
+    raise exception 'a sign-up without accepted_terms was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('5f100000-0000-4000-8000-000000000002', 'termsfalse@example.com', '{"name":"T","accepted_terms":false,"age_attested_min":18}');
+    raise exception 'a sign-up with accepted_terms false was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('5f100000-0000-4000-8000-000000000003', 'terms1@example.com', '{"name":"T","accepted_terms":1,"age_attested_min":18}');
+    raise exception 'a sign-up with accepted_terms 1 was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('5f100000-0000-4000-8000-000000000004', 'termstruecase@example.com', '{"name":"T","accepted_terms":"True","age_attested_min":18}');
+    raise exception 'a sign-up with accepted_terms "True" was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('5f100000-0000-4000-8000-000000000005', 'termstrue@example.com', '{"name":"T","accepted_terms":true,"age_attested_min":18}');
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('5f100000-0000-4000-8000-000000000006', 'termstruestr@example.com', '{"name":"T","accepted_terms":"true","age_attested_min":18}');
+  insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+    ('5f100000-0000-4000-8000-000000000007', 'terms-system@example.com', '{"name":"AOEhub"}', '{"aoe_created_by_server":true}');
+  if not exists (select 1 from public.profiles where id = '5f100000-0000-4000-8000-000000000005')
+     or not exists (select 1 from public.profiles where id = '5f100000-0000-4000-8000-000000000006')
+     or not exists (select 1 from public.profiles where id = '5f100000-0000-4000-8000-000000000007') then
+    raise exception 'a valid or server-created sign-up was not created properly';
+  end if;
+  if not exists (select 1 from public.consent_records where user_id = '5f100000-0000-4000-8000-000000000005' and method = 'signup')
+     or not exists (select 1 from public.consent_records where user_id = '5f100000-0000-4000-8000-000000000006' and method = 'signup') then
+    raise exception 'a valid sign-up did not write a consent record';
+  end if;
+  if exists (select 1 from public.consent_records where user_id = '5f100000-0000-4000-8000-000000000007') then
+    raise exception 'a server-created account unexpectedly wrote a consent record';
+  end if;
+  raise notice 'ok: sign-ups need accepted_terms true (boolean or the string "true"); server-created accounts are exempt';
+end $$;
+rollback;
+
 \echo ALL HARD CHECKS PASSED
