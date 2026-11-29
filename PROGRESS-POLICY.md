@@ -291,6 +291,16 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   (heise.de) → DE, 212.58.244.26 (bbc.co.uk) → GB; private and unknown addresses
   return null (allow). The live hook, migrations and push still wait for Carita's yes.
 
+- Terms and Privacy (29 Nov, Leo's wording, Carita approved 18+): the short live
+  `content/policies/terms.en.md` / `terms.zh-CN.md` now say accounts are 18 or
+  older (parent/guardian wording removed) and open the guest/public-page lines
+  with Leo's §2.4 text (adults only; no pages made for children; guests cannot
+  post, download or use AI). Privacy lines 13 and 52 now say "I am 18 or older"
+  and do not offer child or parent-managed accounts. Official-site comment
+  examples use play.aoe.ai; contact email stays info@aoe.name. Sign-up is still
+  two boxes (ageBox + consentBox); merging them and renaming policy titles
+  wait for Carita. Local only, no push.
+
 ## Next
 
 - Thomas tests the Muse cards (Notice senders, Canadian notices), the appeal window,
