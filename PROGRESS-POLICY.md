@@ -316,6 +316,14 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   and bare `https://` autolinks; no raw HTML). AOE-GEO-01 is info only; no code
   change (design to confirm with Carita). Local only, no push.
 
+- Hub AI is members-only (29 Nov, Carita, to match Leo's Terms §2.4): signed-out
+  requests to `/api/ai/chat`, `/api/translate`, `/api/policy-translate` and
+  `/api/i18n/add` return 401 `sign_in_required` before any provider call.
+  The chat bubble shows a sign-in prompt instead of the guest Turnstile/chat.
+  Language add and policy "translate into my language" also ask for sign-in
+  first. `/api/ai/key` was already members-only; `/api/i18n/languages` and
+  `/api/i18n/strings` only read stored strings (no AI call). Local only, no push.
+
 ## Next
 
 - Thomas tests the Muse cards (Notice senders, Canadian notices), the appeal window,
