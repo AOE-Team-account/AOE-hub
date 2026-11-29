@@ -25,6 +25,7 @@
   "tabs.files": "資源板",
   "nav.profile": "個人資料",
   "nav.settings": "設定",
+  "nav.optionalSupport": "自願支持",
   "nav.create": "新建",
   "nav.notifications": "通知",
   "nav.noNotifications": "還沒有通知。",
@@ -1202,5 +1203,13 @@
   "contact.followTitle": "關注 AOEhub",
   "contact.scanToFollow": "掃碼在{name}關注我們",
   "contact.qrAlt": "AOEhub 的{name}二維碼",
-  "ai.otherAis": "其他 AI 助手"
+  "ai.otherAis": "其他 AI 助手",
+  "support.eyebrow": "自願支持",
+  "support.title": "澆一顆種子 · 自願支持 · AOEhub",
+  "support.h1": "澆一顆種子",
+  "support.back": "設定",
+  "support.logoAlt": "AOEhub 標誌：兩棵樹和一本打開的書上長出的小嫩芽，色彩明亮",
+  "thankyou.title": "謝謝你 · AOEhub",
+  "thankyou.h1": "謝謝你！",
+  "thankyou.back": "回到 AOEhub"
 }

@@ -160,6 +160,9 @@ export function TopBar() {
                   <Link href="/settings" onClick={() => setOpenDropdown(null)}>
                     {t("nav.settings")}
                   </Link>
+                  <Link href="/support" onClick={() => setOpenDropdown(null)}>
+                    {t("nav.optionalSupport")}
+                  </Link>
                   <hr />
                   <button onClick={signOut}>{t("common.signOut")}</button>
                 </div>

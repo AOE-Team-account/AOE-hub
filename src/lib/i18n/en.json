@@ -25,6 +25,7 @@
   "tabs.files": "File board",
   "nav.profile": "Profile",
   "nav.settings": "Settings",
+  "nav.optionalSupport": "Optional support",
   "nav.create": "Create",
   "nav.notifications": "Notifications",
   "nav.noNotifications": "No notifications yet.",
@@ -1202,5 +1203,13 @@
   "contact.followTitle": "Follow AOEhub",
   "contact.scanToFollow": "Scan to follow on {name}",
   "contact.qrAlt": "QR code for AOEhub on {name}",
-  "ai.otherAis": "Other AI assistants"
+  "ai.otherAis": "Other AI assistants",
+  "support.eyebrow": "Optional support",
+  "support.title": "Water a seed · Optional support · AOEhub",
+  "support.h1": "Water a seed",
+  "support.back": "Settings",
+  "support.logoAlt": "AOEhub logo: two trees and a little sprout growing from an open book, in bright paint",
+  "thankyou.title": "Thank you · AOEhub",
+  "thankyou.h1": "Thank you!",
+  "thankyou.back": "Back to AOEhub"
 }

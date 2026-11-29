@@ -138,6 +138,14 @@ export default function SettingsPage() {
         </section>
       )}
 
+      {status === "authed" && (
+        <section className="settings-block">
+          <Link href="/support" className="tiny">
+            {t("nav.optionalSupport")}
+          </Link>
+        </section>
+      )}
+
       <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)}>
         <p role="heading" aria-level={2} className="title">{t("settings.deleteConfirmTitle")}</p>
         <p className="muted">{rich(t("settings.deleteConfirmBody"), { b: (c) => <strong>{c}</strong> })}</p>

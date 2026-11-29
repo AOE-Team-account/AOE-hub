@@ -25,6 +25,7 @@
   "tabs.files": "资源板",
   "nav.profile": "个人资料",
   "nav.settings": "设置",
+  "nav.optionalSupport": "自愿支持",
   "nav.create": "新建",
   "nav.notifications": "通知",
   "nav.noNotifications": "还没有通知。",
@@ -1202,5 +1203,13 @@
   "contact.followTitle": "关注 AOEhub",
   "contact.scanToFollow": "扫码在{name}关注我们",
   "contact.qrAlt": "AOEhub 的{name}二维码",
-  "ai.otherAis": "其他 AI 助手"
+  "ai.otherAis": "其他 AI 助手",
+  "support.eyebrow": "自愿支持",
+  "support.title": "浇一颗种子 · 自愿支持 · AOEhub",
+  "support.h1": "浇一颗种子",
+  "support.back": "设置",
+  "support.logoAlt": "AOEhub 标志：两棵树和一本打开的书上长出的小嫩芽，色彩明亮",
+  "thankyou.title": "谢谢你 · AOEhub",
+  "thankyou.h1": "谢谢你！",
+  "thankyou.back": "回到 AOEhub"
 }
