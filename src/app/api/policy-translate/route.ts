@@ -9,6 +9,7 @@ import { contentCap, refundBudget, takeBudget } from "@/lib/translate/budget";
 import { loadEnglishPolicy, splitPolicy } from "@/lib/policies/load";
 import { isPolicySlug } from "@/lib/policies/slugs";
 import { clientIp } from "@/lib/client-ip";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,12 @@ export const runtime = "nodejs";
 // (per language and per version), so a page is translated once for everyone.
 // The result is shown as an unofficial translation.
 export async function POST(request: Request) {
+  const supabaseAuth = await createClient();
+  const { data: { user } } = await supabaseAuth.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Please sign in to translate this page.", code: "sign_in_required" }, { status: 401 });
+  }
+
   let body: { slug?: unknown; lang?: unknown };
   try {
     body = await request.json();
