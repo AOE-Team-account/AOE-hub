@@ -275,6 +275,12 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   Live Terms and Privacy still say 13+ (Leo will send the wording). Do not push
   until those go live together.
 
+- Sign-up wording (29 Nov, Carita approved 18+ everywhere): `signup.agree` and
+  `signup.ageBox` in en, zh-CN and zh-TW now say 18 or older (the [DRAFT]/[草稿]
+  prefix was removed from ageBox only). The live form already uses `signup.ageBox`
+  plus `signup.consentBox` and `signup.privacyNotice`, not `signup.agree`.
+  Terms and Privacy markdown still say 13+; waiting for Leo's wording. No push.
+
 ## Next
 
 - Download the DB-IP "IP to Country Lite" file onto this computer (not Carita's Mac) and add
