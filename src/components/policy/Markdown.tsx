@@ -2,13 +2,43 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
 // A tiny, safe renderer for the policy texts: ## / ### headings, paragraphs,
-// "-" lists, "|" tables, ">" notes, **bold**, `code`, [text](/path or https://…)
-// and [[placeholders]] (shown highlighted: they still need an answer).
+// "-" lists, "|" tables, ">" notes, **bold**, *italic*, `code`,
+// [text](/path or https://…), bare https://… addresses, and [[placeholders]]
+// (shown highlighted: they still need an answer).
 // Nothing is ever inserted as HTML, so machine-translated text is safe too.
+
+const MAIL_OR_URL = /([A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})|(https:\/\/(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?::[0-9]{1,5})?(?:\/[^\s<*[\]()'"<>]*)?)/g;
+
+function linkifyPlain(part: string, keyBase: string, i: number): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let n = 0;
+  MAIL_OR_URL.lastIndex = 0;
+  while ((m = MAIL_OR_URL.exec(part))) {
+    if (m.index > last) out.push(<Fragment key={`${keyBase}-t${i}-${n++}`}>{part.slice(last, m.index)}</Fragment>);
+    if (m[1] != null) {
+      out.push(<a key={`${keyBase}-m${i}-${n++}`} href={`mailto:${m[1]}`} style={{ color: "var(--accent-link)" }}>{m[1]}</a>);
+    } else {
+      let url = m[2];
+      let trail = "";
+      while (url.length > "https://x.y".length && /[.,;:!?]$/.test(url)) {
+        trail = url.slice(-1) + trail;
+        url = url.slice(0, -1);
+      }
+      out.push(<a key={`${keyBase}-u${i}-${n++}`} href={url} rel="noopener noreferrer" target="_blank" style={{ color: "var(--accent-link)" }}>{url}</a>);
+      if (trail) out.push(<Fragment key={`${keyBase}-p${i}-${n++}`}>{trail}</Fragment>);
+    }
+    last = m.index + m[0].length;
+  }
+  if (last < part.length) out.push(<Fragment key={`${keyBase}-t${i}-${n}`}>{part.slice(last)}</Fragment>);
+  return out.length ? out : [<Fragment key={`${keyBase}-t${i}-0`}>{part}</Fragment>];
+}
 
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\[\[([^\]]+)\]\]|\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  // Bold is matched before italic so **bold** is not treated as two italic stars.
+  const re = /\[\[([^\]]+)\]\]|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let n = 0;
@@ -17,23 +47,20 @@ function inline(text: string, keyBase: string): ReactNode[] {
     const key = `${keyBase}-${n++}`;
     if (m[1] != null) out.push(<mark key={key} className="policy-todo">{m[1]}</mark>);
     else if (m[2] != null) out.push(<strong key={key}>{m[2]}</strong>);
-    else if (m[3] != null) out.push(<code key={key}>{m[3]}</code>);
+    else if (m[3] != null) out.push(<em key={key}>{m[3]}</em>);
+    else if (m[4] != null) out.push(<code key={key}>{m[4]}</code>);
     else {
-      const href = m[5];
-      if (/^\/[^/]/.test(href) || href === "/") out.push(<Link key={key} href={href} style={{ color: "var(--accent-link)" }}>{m[4]}</Link>);
-      else if (/^https:\/\//.test(href)) out.push(<a key={key} href={href} rel="noopener noreferrer" target="_blank" style={{ color: "var(--accent-link)" }}>{m[4]}</a>);
-      else out.push(m[4]);
+      const href = m[6];
+      if (/^\/[^/]/.test(href) || href === "/") out.push(<Link key={key} href={href} style={{ color: "var(--accent-link)" }}>{m[5]}</Link>);
+      else if (/^https:\/\//.test(href)) out.push(<a key={key} href={href} rel="noopener noreferrer" target="_blank" style={{ color: "var(--accent-link)" }}>{m[5]}</a>);
+      else out.push(m[5]);
     }
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push(text.slice(last));
-  // Bare email addresses become mail links.
+  // Bare email addresses and https://… URLs become links. Other schemes are ignored.
   return out.flatMap<ReactNode>((part, i) =>
-    typeof part !== "string"
-      ? [part]
-      : part.split(/([A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/).map((seg, j) =>
-          j % 2 === 1 ? <a key={`${keyBase}-m${i}-${j}`} href={`mailto:${seg}`} style={{ color: "var(--accent-link)" }}>{seg}</a> : <Fragment key={`${keyBase}-t${i}-${j}`}>{seg}</Fragment>
-        )
+    typeof part !== "string" ? [part] : linkifyPlain(part, keyBase, i)
   );
 }
 
