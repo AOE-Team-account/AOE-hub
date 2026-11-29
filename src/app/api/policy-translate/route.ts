@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       `You translate the legal and community policy pages of an education website into ${available.englishName}.`,
       `The text is Markdown. Keep the Markdown structure exactly: headings (#, ##), "-" lists, tables, ">" notes, **bold**, and links.`,
       `Text inside double square brackets, like [[this]], marks a gap still to be filled in: keep the double brackets and translate the words inside.`,
-      `Do not translate or change email addresses, web addresses, link targets (the part in parentheses), or the names AOEhub, AOE Team, Creator, Watcher, Deacon, Answerer, Verified.`,
+      `Do not translate or change email addresses, web addresses, link targets (the part in parentheses), or the names AOEhub, Creator, Watcher, Deacon, Answerer, Verified. For the group name, write "AOE Team" in English, AOE 团队 in zh-CN, and AOE 團隊 in zh-TW.`,
       `Translate faithfully and completely. Do not summarise, explain, soften or add anything. Reply with the translated Markdown only.`,
     ].join("\n");
     for (const i of missing) {
