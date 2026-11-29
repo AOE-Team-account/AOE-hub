@@ -134,12 +134,35 @@ function QrDialog({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
   }, []);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      // Focus trap (Job 3): Tab / Shift+Tab cycle inside the dialog.
+      if (e.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute("disabled"));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -147,7 +170,13 @@ function QrDialog({
   return (
     <div className="dialog-root is-open" id={`${id}-dialog`}>
       <div className="dialog-scrim" onClick={onClose} />
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
+      <div
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        ref={dialogRef}
+      >
         <button type="button" className="x" aria-label={closeLabel} onClick={onClose} ref={closeRef}>
           <CloseIcon />
         </button>
@@ -167,85 +196,135 @@ function QrDialog({
   );
 }
 
+function WatercolourDefs() {
+  return (
+<svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
+ <defs>
+  <filter id="cw-wc" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
+   <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="4" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+   <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="9" result="g"/>
+   <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.9 1.18" result="ga"/>
+   <feComposite in="d" in2="ga" operator="in" result="tex"/>
+   <feMorphology in="d" operator="erode" radius="1.6" result="er"/>
+   <feComposite in="d" in2="er" operator="out" result="rim"/>
+   <feGaussianBlur in="rim" stdDeviation="0.7" result="rimb"/>
+   <feComponentTransfer in="rimb" result="rimc"><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+   <feMerge><feMergeNode in="tex"/><feMergeNode in="rimc"/></feMerge>
+  </filter>
+  <filter id="cw-bloom" x="-30%" y="-30%" width="160%" height="160%" colorInterpolationFilters="sRGB">
+   <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="2" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="40" xChannelSelector="R" yChannelSelector="G" result="d"/>
+   <feGaussianBlur in="d" stdDeviation="6" result="b"/>
+   <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="5" result="g"/>
+   <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.7 1.12" result="ga"/>
+   <feComposite in="b" in2="ga" operator="in"/>
+  </filter>
+  <filter id="cw-soft" x="-40%" y="-40%" width="180%" height="180%" colorInterpolationFilters="sRGB">
+   <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="11" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="22" xChannelSelector="R" yChannelSelector="G" result="d"/>
+   <feGaussianBlur in="d" stdDeviation="5" result="b"/>
+   <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="3" result="g"/>
+   <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.8 1.15" result="ga"/>
+   <feComposite in="b" in2="ga" operator="in"/>
+  </filter>
+  <filter id="cw-ink" x="-10%" y="-10%" width="120%" height="120%">
+   <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="7" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <radialGradient id="cw-sun" cx="50%" cy="50%" r="50%">
+   <stop offset="0" stopColor="#F6E7B8" stopOpacity="0.95"/>
+   <stop offset="0.55" stopColor="#F6E7B8" stopOpacity="0.45"/>
+   <stop offset="1" stopColor="#F6E7B8" stopOpacity="0"/>
+  </radialGradient>
+ </defs>
+</svg>
+  );
+}
+
 function HeroArt() {
   return (
-    /* HeroArt — golden-hour wash. Simplified from the design HTML:
-       watercolour filter defs (wc / bloom / soft / ink) and the fade mask are
-       NOT copied here — see the notes; re-add them verbatim from the design
-       HTML if the visual pass wants the exact watercolour texture. */
-    <svg className="hero-bg" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      
-      
-      <circle cx="720" cy="260" r="360" fill="#F6E7B8" fillOpacity={0.45}/>
-      <ellipse cx="590" cy="240" rx="230" ry="150" fill="#CDD68E" fillOpacity="0.34"/>
-      <ellipse cx="790" cy="200" rx="260" ry="160" fill="#F2DC98" fillOpacity="0.5"/>
-      <ellipse cx="905" cy="270" rx="120" ry="90" fill="#C9DCEC" fillOpacity="0.38"/>
-      <path d="M-80,478 C200,430 430,446 720,456 C1010,446 1240,428 1520,476 L1520,560 L-80,560Z" fill="#E1E8CF" fillOpacity="0.95"/>
-      <path d="M-80,508 C260,480 520,494 760,500 C1000,492 1220,478 1520,506 L1520,560 L-80,560Z" fill="#D6E0C0" fillOpacity="0.7"/>
-      <ellipse cx="722" cy="470" rx="270" ry="20" fill="#B98F5E" fillOpacity="0.22"/>
-      <ellipse cx="722" cy="476" rx="330" ry="26" fill="#F2DC98" fillOpacity="0.45"/>
-      <path d="M120,482 C290,456 420,458 512,462 M926,456 C1030,450 1170,452 1320,478" stroke="#2E2D27" strokeOpacity="0.38" strokeWidth="1.7" fill="none" strokeLinecap="round"/>
-      
-      <path transform="translate(470,190) scale(1.2)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/><path transform="translate(1000,160) scale(1.0)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/><path transform="translate(1060,320) scale(0.7)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/><path transform="translate(410,330) scale(0.7)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/>
+    <svg className="hero-bg" width="1440" height="560" viewBox="0 0 1440 560" aria-hidden="true">
+
+  <defs>
+   <linearGradient id="cw-fadeG" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stopColor="#fff"/><stop offset="0.78" stopColor="#fff"/><stop offset="0.97" stopColor="#000"/>
+   </linearGradient>
+   <mask id="cw-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="1440" height="560"><rect x="-200" y="0" width="1840" height="560" fill="url(#cw-fadeG)"/></mask>
+  </defs>
+  <g mask="url(#cw-fade)">
+  <circle cx="720" cy="260" r="360" fill="url(#cw-sun)"/>
+  <ellipse filter="url(#cw-bloom)" cx="590" cy="240" rx="230" ry="150" fill="#CDD68E" fillOpacity="0.34"/>
+  <ellipse filter="url(#cw-bloom)" cx="790" cy="200" rx="260" ry="160" fill="#F2DC98" fillOpacity="0.5"/>
+  <ellipse filter="url(#cw-bloom)" cx="905" cy="270" rx="120" ry="90" fill="#C9DCEC" fillOpacity="0.38"/>
+  <path filter="url(#cw-bloom)" d="M-80,478 C200,430 430,446 720,456 C1010,446 1240,428 1520,476 L1520,560 L-80,560Z" fill="#E1E8CF" fillOpacity="0.95"/>
+  <path filter="url(#cw-bloom)" d="M-80,508 C260,480 520,494 760,500 C1000,492 1220,478 1520,506 L1520,560 L-80,560Z" fill="#D6E0C0" fillOpacity="0.7"/>
+  <ellipse filter="url(#cw-wc)" cx="722" cy="470" rx="270" ry="20" fill="#B98F5E" fillOpacity="0.22"/>
+  <ellipse filter="url(#cw-soft)" cx="722" cy="476" rx="330" ry="26" fill="#F2DC98" fillOpacity="0.45"/>
+  <path filter="url(#cw-ink)" d="M120,482 C290,456 420,458 512,462 M926,456 C1030,450 1170,452 1320,478" stroke="#2E2D27" strokeOpacity="0.38" strokeWidth="1.7" fill="none" strokeLinecap="round"/>
+  </g>
+  <path transform="translate(470,190) scale(1.2)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/><path transform="translate(1000,160) scale(1.0)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/><path transform="translate(1060,320) scale(0.7)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/><path transform="translate(410,330) scale(0.7)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/>
+
     </svg>
   );
 }
 
 function VineDivider() {
   return (
-    /* VineDivider — geometry verbatim from the design HTML, filters omitted. */
-    <svg viewBox="0 0 360 48" className="divider" aria-hidden="true">
-      <path d="M6,34 C60,28 110,38 160,33 M200,33 C250,38 300,28 354,34" stroke="#2E2D27" strokeOpacity="0.45" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
-      <path d="M180,36 C179,28 181,20 180,10" stroke="#3F6B4F" strokeWidth="2.2" fill="none" strokeLinecap="round"/>
-      <g transform="translate(180,26) rotate(205) scale(0.85)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.85"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g>
-      <g transform="translate(180,20) rotate(-25) scale(0.9)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.75"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g>
-      <path d="M168,37 Q174,31 180,35 Q186,31 192,37 Q180,41 168,37Z" fill="#B98F5E" fillOpacity="0.35"/>
-      <path transform="translate(212,18) scale(0.5)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/>
+    <svg className="divider" width="360" height="48" viewBox="0 0 360 48" aria-hidden="true">
+
+  <path filter="url(#cw-ink)" d="M6,34 C60,28 110,38 160,33 M200,33 C250,38 300,28 354,34" stroke="#2E2D27" strokeOpacity="0.45" strokeWidth="1.6" fill="none" strokeLinecap="round"/>
+  <path filter="url(#cw-ink)" d="M180,36 C179,28 181,20 180,10" stroke="#3F6B4F" strokeWidth="2.2" fill="none" strokeLinecap="round"/>
+  <g transform="translate(180,26) rotate(205) scale(0.85)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.85"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g>
+  <g transform="translate(180,20) rotate(-25) scale(0.9)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.75"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g>
+  <path filter="url(#cw-wc)" d="M168,37 Q174,31 180,35 Q186,31 192,37 Q180,41 168,37Z" fill="#B98F5E" fillOpacity="0.35"/>
+  <path transform="translate(212,18) scale(0.5)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/>
+
     </svg>
   );
 }
 
 function LeafyBandArt() {
   return (
-    /* LeafyBandArt — leafy band washes + leaves, verbatim from the design
-       HTML, watercolour filters omitted (flat fills). */
-    <svg className="leafy-bg" viewBox="0 0 1440 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <ellipse cx="720" cy="150" rx="520" ry="140" fill="#E1E8CF" fillOpacity="0.95"/>
-      <ellipse cx="500" cy="160" rx="260" ry="110" fill="#CDD68E" fillOpacity="0.40"/>
-      <ellipse cx="960" cy="130" rx="280" ry="120" fill="#F2DC98" fillOpacity="0.38"/>
-      <ellipse cx="720" cy="80" rx="200" ry="80" fill="#F6E7B8" fillOpacity="0.45"/>
-      <ellipse cx="200" cy="200" rx="220" ry="100" fill="#6F9A5C" fillOpacity="0.18"/>
-      <ellipse cx="1240" cy="200" rx="220" ry="100" fill="#6F9A5C" fillOpacity="0.18"/>
-      <g transform="translate(80,190) rotate(-28) scale(3.2)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.5"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(40,160) rotate(40) scale(2.8)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.5"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(130,200) rotate(18) scale(2.6)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#4E7A4A" fillOpacity="0.45"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(200,200) rotate(-50) scale(2.2)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#CDD68E" fillOpacity="0.6"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(70,90) rotate(12) scale(2.0)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.4"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(1360,185) rotate(200) scale(3.0)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.5"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(1400,150) rotate(-150) scale(2.7)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.5"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(1280,195) rotate(160) scale(2.5)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#4E7A4A" fillOpacity="0.45"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(1220,190) rotate(-200) scale(2.2)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#CDD68E" fillOpacity="0.55"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(1340,80) rotate(210) scale(1.8)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.4"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(250,40) rotate(30) scale(1.6)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.35"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(1180,40) rotate(-20) scale(1.5)">
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.35"/>
-        <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g>
-      <path transform="translate(300,70) scale(0.9)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/><path transform="translate(1120,60) scale(0.8)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/><path transform="translate(180,80) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/><path transform="translate(1260,90) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/>
+    <svg className="leafy-bg" width="1440" height="330" viewBox="0 0 1440 330" aria-hidden="true">
+
+  <ellipse filter="url(#cw-bloom)" cx="720" cy="150" rx="520" ry="140" fill="#E1E8CF" fillOpacity="0.95"/>
+  <ellipse filter="url(#cw-bloom)" cx="500" cy="160" rx="260" ry="110" fill="#CDD68E" fillOpacity="0.40"/>
+  <ellipse filter="url(#cw-bloom)" cx="960" cy="130" rx="280" ry="120" fill="#F2DC98" fillOpacity="0.38"/>
+  <ellipse filter="url(#cw-soft)" cx="720" cy="80" rx="200" ry="80" fill="#F6E7B8" fillOpacity="0.45"/>
+  <ellipse filter="url(#cw-bloom)" cx="200" cy="200" rx="220" ry="100" fill="#6F9A5C" fillOpacity="0.18"/>
+  <ellipse filter="url(#cw-bloom)" cx="1240" cy="200" rx="220" ry="100" fill="#6F9A5C" fillOpacity="0.18"/>
+  <g transform="translate(80,190) rotate(-28) scale(3.2)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.5"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(40,160) rotate(40) scale(2.8)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.5"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(130,200) rotate(18) scale(2.6)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#4E7A4A" fillOpacity="0.45"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(200,200) rotate(-50) scale(2.2)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#CDD68E" fillOpacity="0.6"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(70,90) rotate(12) scale(2.0)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.4"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(1360,185) rotate(200) scale(3.0)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.5"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(1400,150) rotate(-150) scale(2.7)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.5"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(1280,195) rotate(160) scale(2.5)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#4E7A4A" fillOpacity="0.45"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(1220,190) rotate(-200) scale(2.2)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#CDD68E" fillOpacity="0.55"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><g transform="translate(1340,80) rotate(210) scale(1.8)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.4"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(250,40) rotate(30) scale(1.6)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.35"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g><g transform="translate(1180,40) rotate(-20) scale(1.5)">
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.35"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/></g>
+  <path transform="translate(300,70) scale(0.9)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/><path transform="translate(1120,60) scale(0.8)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/><path transform="translate(180,80) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#F2DC98" opacity="0.9"/><path transform="translate(1260,90) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/>
+
     </svg>
   );
 }
@@ -271,6 +350,7 @@ export function ContactWarmTop() {
 
   return (
     <div className="contact-warm">
+      <WatercolourDefs />
       <div className="scene">
         <div className="hero">
           <HeroArt />
@@ -284,13 +364,13 @@ export function ContactWarmTop() {
           <div className="letter">
             <div className="drift d1">
 <svg viewBox="0 0 70 50" className="drift-svg" aria-hidden="true"><g transform="translate(10,30) rotate(-30) scale(1.6)">
-                  <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.8"/>
-                  <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><path transform="translate(56,12) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/></svg>
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#A9B84A" fillOpacity="0.8"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><path transform="translate(56,12) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/></svg>
             </div>
             <div className="drift d2">
 <svg viewBox="0 0 70 50" className="drift-svg" aria-hidden="true"><g transform="translate(62,30) rotate(160) scale(1.6)">
-                  <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.8"/>
-                  <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><path transform="translate(4,12) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/></svg>
+    <path filter="url(#cw-wc)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.8"/>
+    <path filter="url(#cw-ink)" d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><path transform="translate(4,12) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/></svg>
             </div>
             <p className="l">{nowrapPhrases(t("contact.letter"))}</p>
             <p className="hi">{t("contact.welcomeClose")}</p>

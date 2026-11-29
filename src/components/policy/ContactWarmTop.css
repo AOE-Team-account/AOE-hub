@@ -194,7 +194,7 @@ html:lang(zh-TW) .contact-warm {
   :lang(zh-CN) .contact-warm .find h2, :lang(zh-TW) .contact-warm .find h2,
   :lang(zh-CN) .contact-warm .email h2, :lang(zh-TW) .contact-warm .email h2 { font-size: 26px; }
   .contact-warm .icon-row { gap: 14px 4px; }
-  .contact-warm .soc { width: 84px; padding: 2px 0 4px; }
+  .contact-warm .soc { width: 80px; padding: 2px 0 4px; }
   .contact-warm .soc .disc { width: 56px; height: 56px; }
   .contact-warm .soc .disc svg { width: 26px; height: 26px; }
   .contact-warm .soc[data-id="xiaohongshu"] .disc svg { width: 32px; height: 32px; }
@@ -206,3 +206,10 @@ html:lang(zh-TW) .contact-warm {
 @media (prefers-reduced-motion: reduce) {
   .contact-warm * { transition: none !important; }
 }
+
+/* --- Job 3 (Task R) additions --- */
+/* Hover on the visible address and the dialog close. The design CSS defines
+   no hover for either (only :focus-visible); both follow the design's hover
+   token, #345A42, the same forest the discs and the email button darken to. */
+.contact-warm .email .addr:hover { color: var(--icon-hover); }
+.contact-warm .dialog .x:hover { color: var(--icon-hover); }
