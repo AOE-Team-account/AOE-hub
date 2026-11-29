@@ -301,6 +301,15 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   two boxes (ageBox + consentBox); merging them and renaming policy titles
   wait for Carita. Local only, no push.
 
+- Thomas retest 4 (29 Nov): AOE-APP-01 fixed — `/appeal` CopyrightCasesCard now
+  adds months in UTC (`src/lib/moderation/appeal-window.ts`), matching
+  `private.appeal_window_end()` / `make_interval`, and shows the date as UTC
+  with a (UTC) label in en, zh-CN and zh-TW. The server does not already return
+  the end date to this page. Tests: `node --test scripts/tests/appeal-window.test.mjs`.
+  AOE-POL-01 and AOE-POL-02 fixed in the policy markdown renderer (`*italic*`
+  and bare `https://` autolinks; no raw HTML). AOE-GEO-01 is info only; no code
+  change (design to confirm with Carita). Local only, no push.
+
 ## Next
 
 - Thomas tests the Muse cards (Notice senders, Canadian notices), the appeal window,
