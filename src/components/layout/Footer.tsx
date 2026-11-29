@@ -14,6 +14,9 @@ export function Footer() {
         ))}
       </nav>
       <p style={{ margin: "6px 0 0" }}>{t("footer.line")}</p>
+      <p style={{ margin: "6px 0 0" }}>
+        <a href="https://db-ip.com">{t("footer.geoCredit")}</a>
+      </p>
     </footer>
   );
 }

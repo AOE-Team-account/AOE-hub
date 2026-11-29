@@ -1003,6 +1003,7 @@
   "policy.error": "抱歉，翻译没有成功，请重试。",
   "footer.label": "政策与联系方式",
   "footer.line": "AOEhub（Alpha Omega Education）· 由 AOE Team 运营",
+  "footer.geoCredit": "IP 地理位置数据由 DB-IP 提供",
   "game.signInToPlay": "登录后开始玩",
   "game.error": "抱歉，游戏无法启动，请重试。",
   "cookie.label": "Cookie 与浏览器存储",

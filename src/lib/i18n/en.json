@@ -1003,6 +1003,7 @@
   "policy.error": "Sorry, the translation did not work. Please try again.",
   "footer.label": "Policies and contact",
   "footer.line": "AOEhub (Alpha Omega Education) · run by AOE Team",
+  "footer.geoCredit": "IP Geolocation by DB-IP",
   "game.signInToPlay": "Sign in to play",
   "game.error": "Sorry, the game could not start. Please try again.",
   "cookie.label": "Cookies and browser storage",
