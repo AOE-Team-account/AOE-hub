@@ -1,18 +1,21 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
+import { shownAccounts, type SocialAccount } from "@/lib/social";
+import { nowrapPhrases } from "@/app/support/nowrapPhrases";
 import "./ContactWarmTop.css";
 
 /** AOEhub logo, already in the repo at public/brand/logo.png (this pack's
  * taskPQR-aoe-logo.png is that file, sha256 7d3b14e6…). No redraw, no white card. */
 const LOGO_SRC = "/brand/logo.png";
 
-/** Icon buttons, display order — WeChat first, never hidden. */
-const ICON_ORDER = ["wechat", "instagram", "facebook", "youtube", "bilibili", "douyin", "xiaohongshu"] as const;
-type IconId = (typeof ICON_ORDER)[number];
-/** The two icons that open a QR dialog (Job 2) instead of an outbound link. */
-const DIALOG_ICONS: ReadonlySet<IconId> = new Set(["wechat", "instagram"]);
+/** QR images, copied to public/social/ (see the reply). Do not crop or redraw. */
+const WECHAT_QR = "/social/wechat-qr-WX63309749.png";
+const INSTAGRAM_QR = "/social/instagram-qr-ivanaoe.ai.png";
+
+type IconId = SocialAccount["id"];
 
 /** Simple Icons 16.38.1 paths (CC0), as in the design HTML / icons/.
  * Xiaohongshu is the official simplified 小红书 wordmark in every language;
@@ -84,6 +87,84 @@ function IconGlyph({ id }: { id: IconId }) {
     case "xiaohongshu":
       return <XiaohongshuIcon />;
   }
+}
+
+/** Mail icon for the email button (design HTML). */
+function MailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5.5" width="18" height="13" rx="2" />
+      <path d="M4 7l8 6 8-6" />
+    </svg>
+  );
+}
+
+/** Close (X) icon for the dialogs (design HTML). */
+function CloseIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
+
+/** One QR dialog (WeChat / Instagram). Focus moves to the close button on
+ * open; Esc and scrim clicks close; focus returns to the opener (the parent's
+ * closeDialog). Job 3 adds the focus trap. */
+function QrDialog({
+  id,
+  title,
+  qr,
+  qrAlt,
+  account,
+  hint,
+  openLink,
+  closeLabel,
+  onClose,
+}: {
+  id: "wechat" | "instagram";
+  title: string;
+  qr: string;
+  qrAlt: string;
+  account: string;
+  hint: string;
+  openLink?: { href: string; label: string };
+  closeLabel: string;
+  onClose: () => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="dialog-root is-open" id={`${id}-dialog`}>
+      <div className="dialog-scrim" onClick={onClose} />
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
+        <button type="button" className="x" aria-label={closeLabel} onClick={onClose} ref={closeRef}>
+          <CloseIcon />
+        </button>
+        <h2 id={`${id}-title`}>{title}</h2>
+        {/* Plain <img> is deliberate: QR files are pre-sized; do not use next/image here. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="qr" src={qr} alt={qrAlt} width={598} height={816} />
+        <p className="acct">{account}</p>
+        <p className="hint">{hint}</p>
+        {openLink && (
+          <a className="open-link" href={openLink.href} target="_blank" rel="noopener noreferrer">
+            {openLink.label}
+          </a>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function HeroArt() {
@@ -171,10 +252,23 @@ function LeafyBandArt() {
 
 /** Warm top of the public Contact page: hero, welcome letter, email, and the
  * seven-icon leafy band. Sits above the formal policy card (rendered by
- * PolicyView below it). One H1, in this top. Inner text, links, QR dialogs
- * and icon actions are empty slots for Job 2 (Task Q) — see the TODO markers. */
+ * PolicyView below it). One H1, in this top. Icon buttons come from
+ * src/lib/social.ts (shownAccounts, WeChat first); WeChat and Instagram open
+ * QR dialogs, the other five are outbound links. No raw URL is shown. */
 export function ContactWarmTop() {
   const { t } = useLanguage();
+  const accounts = shownAccounts();
+  const [openDialog, setOpenDialog] = useState<"wechat" | "instagram" | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  const closeDialog = useCallback(() => {
+    setOpenDialog(null);
+    openerRef.current?.focus();
+  }, []);
+
+  const wechat = accounts.find((a) => a.id === "wechat");
+  const instagram = accounts.find((a) => a.id === "instagram");
+
   return (
     <div className="contact-warm">
       <div className="scene">
@@ -198,15 +292,9 @@ export function ContactWarmTop() {
                   <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="#6F9A5C" fillOpacity="0.8"/>
                   <path d="M0,0 C6,-11 20,-11 26,-2 C19,6 7,7 0,0Z" fill="none" stroke="#2E2D27" strokeWidth="1.5" strokeLinejoin="round"/><path d="M0,0 Q9,-3 17,-1" stroke="#2E2D27" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity="0.7"/></g><path transform="translate(4,12) scale(0.6)" d="M0,-7 C1,-2 2,-1 7,0 C2,1 1,2 0,7 C-1,2 -2,1 -7,0 C-2,-1 -1,-2 0,-7Z" fill="#E2BC52" opacity="0.9"/></svg>
             </div>
-            <div className="contact-slot" data-slot="letter-text">
-              [TODO — Job 2: welcome letter, exact wording from taskPQR-strings.json / taskPQR-public-links.md — key contact.letter]
-            </div>
-            <div className="contact-slot" data-slot="letter-close">
-              [TODO — Job 2: welcome close — key contact.welcomeClose. Keep on one line with the sign-off rule in the notes.]
-            </div>
-            <div className="contact-slot" data-slot="letter-sign">
-              [TODO — Job 2: sign-off — AOE Team / AOE 团队 / AOE 團隊, one line — key contact.sign]
-            </div>
+            <p className="l">{nowrapPhrases(t("contact.letter"))}</p>
+            <p className="hi">{t("contact.welcomeClose")}</p>
+            <p className="sign"><span className="nowrap">{t("contact.sign")}</span></p>
           </div>
         </section>
 
@@ -214,12 +302,14 @@ export function ContactWarmTop() {
 
         <section className="email" aria-labelledby="email-h">
           <h2 id="email-h">{t("contact.emailHeading")}</h2>
-          <div className="contact-slot" data-slot="email-cta">
-            [TODO — Job 2: mailto button — keys contact.emailBtn / contact.emailAria, href mailto:info@aoe.name]
-          </div>
-          <div className="contact-slot" data-slot="email-address">
-            [TODO — Job 2: visible address info@aoe.name as a mailto link, on one line]
-          </div>
+          <a className="cta" href={`mailto:${t("contact.email")}`} aria-label={t("contact.emailAria")}>
+            <MailIcon />
+            {t("contact.emailBtn")}
+          </a>
+          <br />
+          <a className="addr" href={`mailto:${t("contact.email")}`}>
+            <span className="nowrap">{t("contact.email")}</span>
+          </a>
         </section>
 
         <section className="find" aria-labelledby="find-h">
@@ -227,35 +317,93 @@ export function ContactWarmTop() {
           <div className="find-inner">
             <h2 id="find-h">{t("contact.findHeading")}</h2>
             <ul className="icon-row">
-              {ICON_ORDER.map((id) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    className="soc"
-                    data-id={id}
-                    data-slot={`icon-action-${id}`}
-                    title={t(`contact.icon.${id}.label` as UiKey)}
-                    aria-label={t(`contact.icon.${id}.aria` as UiKey)}
-                    aria-haspopup={DIALOG_ICONS.has(id) ? "dialog" : undefined}
-                    aria-controls={DIALOG_ICONS.has(id) ? `${id}-dialog` : undefined}
-                  >
-                    <span className="disc">
-                      <IconGlyph id={id} />
-                    </span>
-                    <span className="name">{t(`contact.icon.${id}.label` as UiKey)}</span>
-                  </button>
-                  {/* TODO — Job 2 (Task Q): wire this disc. WeChat / Instagram open their QR dialog; the other five are outbound links from taskPQR-public-links.md (target _blank, rel noopener noreferrer). Do not ship an unwired button. */}
-                </li>
-              ))}
+              {accounts.map((a) => {
+                const label = t(`contact.icon.${a.id}.label` as UiKey);
+                const aria = t(`contact.icon.${a.id}.aria` as UiKey);
+                const disc = (
+                  <span className="disc">
+                    <IconGlyph id={a.id} />
+                  </span>
+                );
+                const name = <span className="name">{label}</span>;
+                if (a.qr) {
+                  // Only WeChat and Instagram have a QR code (see src/lib/social.ts).
+                  const dialogId = a.id as "wechat" | "instagram";
+                  return (
+                    <li key={a.id}>
+                      <button
+                        type="button"
+                        className="soc"
+                        data-id={a.id}
+                        title={label}
+                        aria-label={aria}
+                        aria-haspopup="dialog"
+                        aria-controls={`${a.id}-dialog`}
+                        onClick={(e) => {
+                          openerRef.current = e.currentTarget;
+                          setOpenDialog(dialogId);
+                        }}
+                      >
+                        {disc}
+                        {name}
+                      </button>
+                    </li>
+                  );
+                }
+                if (a.url && /^https:\/\//.test(a.url)) {
+                  return (
+                    <li key={a.id}>
+                      <a
+                        className="soc"
+                        data-id={a.id}
+                        href={a.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={label}
+                        aria-label={aria}
+                      >
+                        {disc}
+                        {name}
+                      </a>
+                    </li>
+                  );
+                }
+                return null;
+              })}
             </ul>
           </div>
         </section>
       </div>
 
-      {/* TODO — Job 2 (Task Q): WeChat QR dialog — shell + QR /social/wechat-qr-WX63309749.png, 艾文 · WX63309749, hint, close. Mount point only in this job; the dialog CSS is already in ContactWarmTop.css. */}
-      <div className="dialog-root" id="wechat-dialog" data-slot="dialog-wechat" />
-      {/* TODO — Job 2 (Task Q): Instagram QR dialog — shell + QR /social/instagram-qr-ivanaoe.ai.png, @ivanaoe.ai, hint, Open Instagram. Mount point only in this job. */}
-      <div className="dialog-root" id="instagram-dialog" data-slot="dialog-instagram" />
+      {openDialog === "wechat" && wechat?.qr && (
+        <QrDialog
+          id="wechat"
+          title={t("contact.dialog.wechat.title")}
+          qr={WECHAT_QR}
+          qrAlt={t("contact.dialog.wechat.qrAlt")}
+          account={t("contact.dialog.wechat.account")}
+          hint={t("contact.dialog.wechat.hint")}
+          closeLabel={t("contact.dialogClose")}
+          onClose={closeDialog}
+        />
+      )}
+      {openDialog === "instagram" && instagram?.qr && (
+        <QrDialog
+          id="instagram"
+          title={t("contact.dialog.instagram.title")}
+          qr={INSTAGRAM_QR}
+          qrAlt={t("contact.dialog.instagram.qrAlt")}
+          account={t("contact.dialog.instagram.account")}
+          hint={t("contact.dialog.instagram.hint")}
+          openLink={
+            instagram.url && /^https:\/\//.test(instagram.url)
+              ? { href: instagram.url, label: t("contact.openInstagram") }
+              : undefined
+          }
+          closeLabel={t("contact.dialogClose")}
+          onClose={closeDialog}
+        />
+      )}
     </div>
   );
 }

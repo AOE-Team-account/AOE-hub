@@ -1301,5 +1301,22 @@
   "contact.icon.xiaohongshu.label": "小紅書",
   "contact.icon.youtube.aria": "AOEhub 的 YouTube",
   "contact.icon.youtube.label": "YouTube",
-  "contact.logoAlt": "AOEhub 標誌：兩棵樹和一本打開的書上長出的小嫩芽，色彩明亮"
+  "contact.logoAlt": "AOEhub 標誌：兩棵樹和一本打開的書上長出的小嫩芽，色彩明亮",
+  "contact.dialog.instagram.account": "@ivanaoe.ai",
+  "contact.dialog.instagram.hint": "請用 Instagram 掃一掃，或打開主頁",
+  "contact.dialog.instagram.qrAlt": "AOEhub 的 Instagram QR",
+  "contact.dialog.instagram.title": "AOEhub 的 Instagram",
+  "contact.dialog.wechat.account": "艾文 · WX63309749",
+  "contact.dialog.wechat.hint": "請用微信掃一掃，加我們為好友",
+  "contact.dialog.wechat.qrAlt": "AOEhub 的微信 QR",
+  "contact.dialog.wechat.title": "AOEhub 的微信",
+  "contact.dialogClose": "關閉",
+  "contact.email": "info@aoe.name",
+  "contact.emailAria": "寄信給 AOEhub：info@aoe.name",
+  "contact.emailBtn": "寄信給 AOEhub",
+  "contact.letter": "我們想要那些教育理念和三觀與我們同頻的朋友與我們交流，讓我們一起創造一個屬於我們頻率的世界。",
+  "contact.letterKeep": "屬於我們頻率的世界。",
+  "contact.openInstagram": "打開 Instagram",
+  "contact.sign": "—— AOE 團隊",
+  "contact.welcomeClose": "歡迎你，同頻的朋友！"
 }

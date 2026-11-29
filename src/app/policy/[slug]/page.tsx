@@ -4,7 +4,6 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { loadPolicy } from "@/lib/policies/load";
 import { POLICY_SLUGS } from "@/lib/policies/slugs";
 import { PolicyView } from "@/components/policy/PolicyView";
-import { SocialLinks } from "@/components/policy/SocialLinks";
 import { ContactWarmTop } from "@/components/policy/ContactWarmTop";
 
 export function generateStaticParams() {
@@ -23,10 +22,5 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
   const doc = loadPolicy(slug, lang);
   if (!doc) notFound();
   const isContact = slug === "contact";
-  return (
-    <>
-      <PolicyView doc={doc} hideTitle={isContact} top={isContact ? <ContactWarmTop /> : undefined} />
-      {slug === "contact" && <SocialLinks />}
-    </>
-  );
+  return <PolicyView doc={doc} hideTitle={isContact} top={isContact ? <ContactWarmTop /> : undefined} />;
 }

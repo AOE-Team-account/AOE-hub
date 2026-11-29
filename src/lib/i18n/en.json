@@ -1301,5 +1301,22 @@
   "contact.icon.xiaohongshu.label": "Xiaohongshu",
   "contact.icon.youtube.aria": "AOEhub on YouTube",
   "contact.icon.youtube.label": "YouTube",
-  "contact.logoAlt": "AOEhub logo: two trees and a little sprout growing from an open book, in bright paint"
+  "contact.logoAlt": "AOEhub logo: two trees and a little sprout growing from an open book, in bright paint",
+  "contact.dialog.instagram.account": "@ivanaoe.ai",
+  "contact.dialog.instagram.hint": "Scan with Instagram, or open the profile",
+  "contact.dialog.instagram.qrAlt": "AOEhub on Instagram QR",
+  "contact.dialog.instagram.title": "AOEhub on Instagram",
+  "contact.dialog.wechat.account": "艾文 · WX63309749",
+  "contact.dialog.wechat.hint": "Scan with WeChat to add us",
+  "contact.dialog.wechat.qrAlt": "AOEhub on WeChat QR",
+  "contact.dialog.wechat.title": "AOEhub on WeChat",
+  "contact.dialogClose": "Close",
+  "contact.email": "info@aoe.name",
+  "contact.emailAria": "Email AOEhub at info@aoe.name",
+  "contact.emailBtn": "Email AOEhub",
+  "contact.letter": "We'd love to hear from friends whose ideas about education and life are on the same wavelength as ours. Let's build a world on our wavelength, together.",
+  "contact.letterKeep": "wavelength, together.",
+  "contact.openInstagram": "Open Instagram",
+  "contact.sign": "— AOE Team",
+  "contact.welcomeClose": "Welcome, friend on the same wavelength!"
 }
