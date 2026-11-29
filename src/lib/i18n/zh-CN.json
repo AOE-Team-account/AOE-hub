@@ -1282,5 +1282,6 @@
   "thankyou.lead": "如果你刚刚送出了礼物，你就浇灌了一样美好的东西。",
   "thankyou.paras.1": "这个页面只是我们的感谢，不是税务收据，也不能用于报税。PayPal 会显示或发送它自己的付款确认。我们看不到你的卡号。",
   "thankyou.paras.2": "AOEhub 不是注册慈善机构，你的礼物不能抵扣税款。",
-  "thankyou.sign": "—— AOE 团队"
+  "thankyou.sign": "—— AOE 团队",
+  "support.copyFailed": "无法自动复制——地址已选中，请按 Ctrl+C（Mac 上按 Cmd+C）复制。"
 }

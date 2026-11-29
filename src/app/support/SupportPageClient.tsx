@@ -502,6 +502,9 @@ export default function SupportPageClient() {
   const [selected, setSelected] = useState<number | null>(null);
   const [customAmount, setCustomAmount] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  // Shown under a row when BOTH copy methods fail: the address text has been
+  // selected on the page for manual copy, and this key's message says so.
+  const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Address lines, for the manual-copy fallback (select the visible text).
   const addrRefs = useRef<Record<string, HTMLSpanElement | null>>({});
@@ -513,6 +516,7 @@ export default function SupportPageClient() {
       setAgeOk(false);
       setSelected(null);
       setCopiedKey(null);
+      setCopyFailedKey(null);
     } else {
       setAgeOk(true);
       // The design's ticked mockup has "A sprout" (CA$10) selected by default.
@@ -530,7 +534,8 @@ export default function SupportPageClient() {
     // 1) Clipboard API. 2) Fallback: hidden textarea + document.execCommand.
     // 3) If both fail, select the address text already shown on the page so
     // the user can copy it by hand (Cmd/Ctrl+C). The address is always
-    // visible in the .v line, so manual copy is always possible.
+    // visible in the .v line, so manual copy is always possible — and the
+    // support.copyFailed note rendered under the box now says so on screen.
     let ok = false;
     try {
       await navigator.clipboard.writeText(address);
@@ -555,6 +560,7 @@ export default function SupportPageClient() {
     }
     if (ok) {
       setCopiedKey(key);
+      setCopyFailedKey(null);
       if (copyTimer.current) clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopiedKey(null), 2000);
     } else {
@@ -566,6 +572,8 @@ export default function SupportPageClient() {
         range.selectNodeContents(el);
         sel?.addRange(range);
       }
+      setCopiedKey(null);
+      setCopyFailedKey(key);
     }
   }
 
@@ -837,6 +845,7 @@ export default function SupportPageClient() {
               : undefined
           }
           aria-disabled={ageOk ? undefined : true}
+          tabIndex={ageOk ? undefined : -1}
           onClick={
             ageOk && !PAYPAL_ME_URL.includes("[PLACEHOLDER:")
               ? undefined
@@ -913,6 +922,7 @@ export default function SupportPageClient() {
                         type="button"
                         className={`copy${ageOk ? "" : " is-off"}${copiedKey === row.key ? " is-copied" : ""}`}
                         aria-disabled={ageOk ? undefined : true}
+                        aria-live="polite"
                         disabled={!ageOk}
                         onClick={() => copyAddress(row.address, row.key)}
                       >
@@ -922,6 +932,11 @@ export default function SupportPageClient() {
                           : t("support.copy")}
                       </button>
                     </div>
+                    {copyFailedKey === row.key && (
+                      <p className="copy-failed" role="status">
+                        {t("support.copyFailed")}
+                      </p>
+                    )}
                     {row.note && (
                       <p className="only">{nowrapPhrases(row.note)}</p>
                     )}

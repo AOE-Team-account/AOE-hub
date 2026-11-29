@@ -1282,5 +1282,6 @@
   "thankyou.lead": "If you just sent a gift, you watered something good.",
   "thankyou.paras.1": "This page is just our thank-you. It’s not a tax receipt, and it can’t be used for your taxes. PayPal will show or email its own payment confirmation. We don’t see your card number.",
   "thankyou.paras.2": "AOEhub isn’t a registered charity, and your gift isn’t tax-deductible.",
-  "thankyou.sign": "— AOE Team"
+  "thankyou.sign": "— AOE Team",
+  "support.copyFailed": "Couldn't copy automatically — the address is selected. Press Ctrl+C (Cmd+C on a Mac) to copy it."
 }

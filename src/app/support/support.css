@@ -368,3 +368,26 @@ html:lang(zh-TW) .thankyou-page {
 :is(.support-page, .thankyou-page) .addr .box .v { overflow-wrap: anywhere; }
 /* Brief "Copied" confirmation on a Copy button. */
 :is(.support-page, .thankyou-page) .addr .copy.is-copied { background: #EAF0E7; border-color: var(--accent); color: var(--accent); }
+
+/* --- Job 3 (Task O) additions --- */
+/* 18+ box focus ring (focus mockup): the ring sits on the inner .box, not
+   around the whole pill. This button is a real <button>, so the browser
+   would also draw its own outline around the pill — suppress that and draw
+   the designed ring on .box instead, via :focus-visible. The .is-focus
+   class rule from Job 1 (.age.is-focus .box) stays as the fallback, driven
+   by onFocus/onBlur. Never outline:none without this replacement. */
+:is(.support-page, .thankyou-page) .age:focus-visible { outline: none; }
+:is(.support-page, .thankyou-page) .age:focus-visible .box { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* Keyboard focus rings on the other operable controls (same green). */
+:is(.support-page, .thankyou-page) .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 18px; }
+:is(.support-page, .thankyou-page) .pick a.cta:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+:is(.support-page, .thankyou-page) .addr .copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Long addresses must shrink inside the flex row on narrow phones.
+   Job 2's overflow-wrap: anywhere handles the text; min-width: 0 lets the
+   .v flex item itself shrink below its content width, and the placeholder
+   token inside it may wrap (the base .todo rule is white-space: nowrap). */
+:is(.support-page, .thankyou-page) .addr .box .v { min-width: 0; }
+:is(.support-page, .thankyou-page) .addr .box .v .todo { white-space: normal; overflow-wrap: anywhere; }
+/* Copy-failure note (Job 3, §1b): under the address box when both copy
+   methods fail and the address text has been selected for manual copy. */
+:is(.support-page, .thankyou-page) .copy-failed { font-size: 13.5px; color: var(--pin-text); margin: 8px 0 2px; font-weight: 500; }
