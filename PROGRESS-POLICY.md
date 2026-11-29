@@ -265,7 +265,12 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   (between the age check and the ban check; server-created accounts skip it). Coco changed
   the hook to read the address only from Supabase's `metadata.ip_address`, not from
   `user_metadata` or `app_metadata` (a client could set those). The live hook stays off.
-  The DB-IP file (on this computer only) and the CC-BY credit line are still Coco's to add.
+  DB-IP "IP to Country Lite" (November 2026 CSV) is on this computer only, outside the
+  git tree, at `/workspace/aoe-hub-data/dbip-country-lite.csv.gz` (symlink to the dated
+  file). `GEO_COUNTRY_FILE` is set in `.env.local` (not committed); the path is
+  documented as a comment in `.env.example`. The site footer now shows the CC-BY 4.0
+  credit ("IP Geolocation by DB-IP", linked to https://db-ip.com) in en, zh-CN and
+  zh-TW. The live hook stays off until Carita says yes. No push.
 
 - About page (29 Nov, Carita approved Peter's final text): placeholder replaced in
   `content/policies/about.en.md` and `about.zh-CN.md`; added `about.zh-TW.md`.
@@ -281,10 +286,15 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   plus `signup.consentBox` and `signup.privacyNotice`, not `signup.agree`.
   Terms and Privacy markdown still say 13+; waiting for Leo's wording. No push.
 
+- DB-IP file and CC-BY credit (29 Nov, Carita approved, this computer only): see the
+  note under the EU/EEA/UK country step. Local lookups: 8.8.8.8 → US, 193.99.144.80
+  (heise.de) → DE, 212.58.244.26 (bbc.co.uk) → GB; private and unknown addresses
+  return null (allow). The live hook, migrations and push still wait for Carita's yes.
+
 ## Next
 
-- Download the DB-IP "IP to Country Lite" file onto this computer (not Carita's Mac) and add
-  the CC-BY credit line on the site. The live hook stays off until Carita says yes. Then
-  Thomas tests the new cards and the EU/UK block.
+- Thomas tests the Muse cards (Notice senders, Canadian notices), the appeal window,
+  the EU/UK block and the country step, all locally only. The live hook stays off
+  until Carita says yes.
 - Other Section 0 changes stay plan-only, in `COCO-SECTION0-PLAN.md` (outside the repo),
   until Carita says yes.
