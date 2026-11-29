@@ -324,6 +324,17 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   first. `/api/ai/key` was already members-only; `/api/i18n/languages` and
   `/api/i18n/strings` only read stored strings (no AI call). Local only, no push.
 
+- AOE-SIGNUP-01 (29 Nov, Thomas, Low): a crafted sign-up with age 18 but
+  accepted_terms missing, false, 1 or "True" no longer creates an account
+  without a consent record. The Before User Created hook returns 400
+  `terms_not_accepted` unless accepted_terms is the boolean true or the exact
+  string "true" (server-created accounts still skip this, like the age check).
+  Migration 23 makes `handle_new_user` raise the same way; mirrored in
+  schema.sql and the parts; assert-checks.sql section 18 covers the cases
+  inside begin/rollback. The normal sign-up page already sends
+  accepted_terms: true. The migration is local only and was not applied live.
+  No push.
+
 ## Next
 
 - Thomas tests the Muse cards (Notice senders, Canadian notices), the appeal window,
