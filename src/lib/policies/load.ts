@@ -5,8 +5,9 @@ import * as OpenCC from "opencc-js";
 import { isPolicySlug, type PolicySlug } from "./slugs";
 
 // Reads the policy texts written by the team. English and Simplified Chinese
-// are the official versions. Traditional Chinese is converted from Simplified
-// (OpenCC, Taiwan wording). Every other language is shown the English text
+// are the official versions. Traditional Chinese uses {slug}.zh-TW.md when that
+// file exists; otherwise it is converted from Simplified (OpenCC, Taiwan wording).
+// Every other language is shown the English text
 // with a button that machine-translates it, labelled unofficial.
 
 export interface PolicyDoc {
@@ -17,7 +18,7 @@ export interface PolicyDoc {
   draft: boolean;
   body: string;
   /** Which written language the body is in. */
-  written: "en" | "zh-CN";
+  written: "en" | "zh-CN" | "zh-TW";
   /** True when the body was converted from Simplified to Traditional. */
   converted: boolean;
   /** True when the reader's language has no official text (they see English, with the translate button). */
@@ -34,7 +35,7 @@ function parse(raw: string) {
   return { meta, body: (m ? m[2] : raw).trim() };
 }
 
-function read(slug: PolicySlug, written: "en" | "zh-CN") {
+function read(slug: PolicySlug, written: "en" | "zh-CN" | "zh-TW") {
   const file = path.join(DIR, `${slug}.${written}.md`);
   if (!fs.existsSync(file)) return null;
   return parse(fs.readFileSync(file, "utf8"));
@@ -43,6 +44,22 @@ function read(slug: PolicySlug, written: "en" | "zh-CN") {
 export function loadPolicy(slugIn: string, lang: string): PolicyDoc | null {
   if (!isPolicySlug(slugIn)) return null;
   const slug = slugIn;
+  if (lang === "zh-TW") {
+    const tw = read(slug, "zh-TW");
+    if (tw) {
+      return {
+        slug,
+        title: tw.meta.title ?? slug,
+        version: tw.meta.version ?? "0",
+        updated: tw.meta.updated ?? "",
+        draft: (tw.meta.status ?? "draft") !== "final",
+        body: tw.body,
+        written: "zh-TW",
+        converted: false,
+        needsTranslation: false,
+      };
+    }
+  }
   const zh = lang === "zh-CN" || lang === "zh-TW";
   const written: "en" | "zh-CN" = zh && read(slug, "zh-CN") ? "zh-CN" : "en";
   const doc = read(slug, written) ?? read(slug, "en");

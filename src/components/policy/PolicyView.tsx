@@ -12,13 +12,14 @@ export interface PolicyViewDoc {
   updated: string;
   draft: boolean;
   body: string;
-  written: "en" | "zh-CN";
+  written: "en" | "zh-CN" | "zh-TW";
   converted: boolean;
   needsTranslation: boolean;
 }
 
-// One policy page. English and Chinese are official; Traditional Chinese is
-// converted automatically; any other language sees English first, with a
+// One policy page. English and Chinese are official; Traditional Chinese uses
+// a written zh-TW file when one exists, otherwise it is converted automatically;
+// any other language sees English first, with a
 // button that machine-translates it (labelled unofficial, official text one
 // click away).
 export function PolicyView({ doc }: { doc: PolicyViewDoc }) {
