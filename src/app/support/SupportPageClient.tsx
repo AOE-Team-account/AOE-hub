@@ -6,21 +6,7 @@ import { useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LOGO_SRC, PAYPAL_ME_URL, SHOW_TRON_ROW } from "./placeholders";
 import "./support.css";
-
-/** Keep "AOE Team" and "aoe.ai" on one line, as the design does (it wraps
- * them in white-space:nowrap spans). Splits the string on those phrases and
- * wraps each occurrence; anything else passes through unchanged. */
-function rich(text: string) {
-  return text.split(/(AOE Team|aoe\.ai)/g).map((part, i) =>
-    part === "AOE Team" || part === "aoe.ai" ? (
-      <span key={i} style={{ whiteSpace: "nowrap" }}>
-        {part}
-      </span>
-    ) : (
-      <span key={i}>{part}</span>
-    ),
-  );
-}
+import { nowrapPhrases } from "./nowrapPhrases";
 
 function sanitizeAmount(raw: string): string {
   const cleaned = raw.replace(/[^0-9.]/g, "");
@@ -723,11 +709,11 @@ export default function SupportPageClient() {
         <DriftLeaf side="d1" />
         <DriftLeaf side="d2" />
         <p className="hi">{t("support.letter.hi")}</p>
-        <p className="l">{rich(t("support.letter.1"))}</p>
-        <p className="l">{rich(t("support.letter.2"))}</p>
-        <p className="l">{rich(t("support.letter.3"))}</p>
-        <p className="l">{rich(t("support.letter.4"))}</p>
-        <p className="sign">{rich(t("support.letter.sign"))}</p>
+        <p className="l">{nowrapPhrases(t("support.letter.1"))}</p>
+        <p className="l">{nowrapPhrases(t("support.letter.2"))}</p>
+        <p className="l">{nowrapPhrases(t("support.letter.3"))}</p>
+        <p className="l">{nowrapPhrases(t("support.letter.4"))}</p>
+        <p className="sign">{nowrapPhrases(t("support.letter.sign"))}</p>
       </div>
 
       <VineDivider />
@@ -742,7 +728,7 @@ export default function SupportPageClient() {
             <li key={i}>
               <LeafBullet />
               <p>
-                <b>{item.title}</b> {rich(item.text)}
+                <b>{item.title}</b> {nowrapPhrases(item.text)}
               </p>
             </li>
           ))}
@@ -833,7 +819,7 @@ export default function SupportPageClient() {
             );
           })}
         </div>
-        <p className="names-note">{rich(t("support.namesNote"))}</p>
+        <p className="names-note">{nowrapPhrases(t("support.namesNote"))}</p>
         {/* PayPal CTA is a link to PAYPAL_ME_URL ("[PLACEHOLDER: PayPal.Me URL]")
         only. The selected tile / custom amount is NOT appended to the URL:
         PAYPAL_ME_URL is still the placeholder token, and no amount-passing
@@ -886,13 +872,15 @@ export default function SupportPageClient() {
               {t("support.crypto.h")}{" "}
               <span className="tag">{t("support.crypto.tag")}</span>
             </h3>
-            <p className="intro-p">{rich(t("support.crypto.intro"))}</p>
+            <p className="intro-p">
+              {nowrapPhrases(t("support.crypto.intro"))}
+            </p>
             <p className="age-note">{t("support.crypto.ageNote")}</p>
             <div className="band-grid">
               <div>
                 <p className="small">
                   <b>{t("support.wallet.label")}</b>{" "}
-                  {rich(t("support.wallet.text"))}
+                  {nowrapPhrases(t("support.wallet.text"))}
                 </p>
                 <p className="small" style={{ marginTop: 14 }}>
                   <b>{t("support.sendOnly")}</b>
@@ -934,7 +922,9 @@ export default function SupportPageClient() {
                           : t("support.copy")}
                       </button>
                     </div>
-                    {row.note && <p className="only">{rich(row.note)}</p>}
+                    {row.note && (
+                      <p className="only">{nowrapPhrases(row.note)}</p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -943,7 +933,7 @@ export default function SupportPageClient() {
                   <WarnIcon />
                   <div>
                     <h4>{t("support.warn.h")}</h4>
-                    <p>{rich(t("support.warn.text"))}</p>
+                    <p>{nowrapPhrases(t("support.warn.text"))}</p>
                   </div>
                 </div>
                 <ul className="facts">
@@ -956,7 +946,7 @@ export default function SupportPageClient() {
                             <b>{fact.title}</b>{" "}
                           </>
                         )}
-                        {rich(fact.text)}
+                        {nowrapPhrases(fact.text)}
                       </span>
                     </li>
                   ))}

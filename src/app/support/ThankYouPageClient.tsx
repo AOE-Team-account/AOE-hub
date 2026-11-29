@@ -4,21 +4,7 @@ import Link from "next/link";
 import { useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import "./support.css";
-
-/** Same helper as SupportPageClient: keep "AOE Team" on one line.
- * (Small duplication across the two sibling clients, kept so each file stays
- * self-contained; Job 3 may move it to a shared module if it prefers.) */
-function rich(text: string) {
-  return text.split(/(AOE Team|aoe\.ai)/g).map((part, i) =>
-    part === "AOE Team" || part === "aoe.ai" ? (
-      <span key={i} style={{ whiteSpace: "nowrap" }}>
-        {part}
-      </span>
-    ) : (
-      <span key={i}>{part}</span>
-    ),
-  );
-}
+import { nowrapPhrases } from "./nowrapPhrases";
 
 /** Grown sapling being watered, simplified from taskMNO-html-thankyou-*.html.
  * Same note as HeroArt: geometry follows the design; watercolour filter
@@ -158,10 +144,10 @@ export default function ThankYouPageClient() {
         </svg>
 
         <div className="paras">
-          <p>{rich(t("thankyou.paras.1"))}</p>
-          <p>{rich(t("thankyou.paras.2"))}</p>
+          <p>{nowrapPhrases(t("thankyou.paras.1"))}</p>
+          <p>{nowrapPhrases(t("thankyou.paras.2"))}</p>
         </div>
-        <p className="sign">{rich(t("thankyou.sign"))}</p>
+        <p className="sign">{nowrapPhrases(t("thankyou.sign"))}</p>
 
         <Link href="/" className="btn">
           {t("thankyou.back")}
