@@ -267,6 +267,14 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
   `user_metadata` or `app_metadata` (a client could set those). The live hook stays off.
   The DB-IP file (on this computer only) and the CC-BY credit line are still Coco's to add.
 
+- About page (29 Nov, Carita approved Peter's final text): placeholder replaced in
+  `content/policies/about.en.md` and `about.zh-CN.md`; added `about.zh-TW.md`.
+  The loader uses `{slug}.zh-TW.md` when that file exists; other slugs still
+  convert from zh-CN. Local only, no push. The page says accounts are 18+ and
+  the public site is https://aoe.ai; the contact email stays info@aoe.name.
+  Live Terms and Privacy still say 13+ (Leo will send the wording). Do not push
+  until those go live together.
+
 ## Next
 
 - Download the DB-IP "IP to Country Lite" file onto this computer (not Carita's Mac) and add
