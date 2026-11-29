@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 version: 0.1
-updated: 2026-10-23
+updated: 2026-11-29
 status: draft
 ---
 > Draft text for Clara to edit and a lawyer to review. Parts in [[double brackets]] still need an answer.
@@ -10,7 +10,7 @@ status: draft
 AOE Team runs AOEhub. Questions about your data: info@aoe.name.
 
 ## 2. What we hold
-- **Your account:** email address, password (stored scrambled by the sign-in service), name, optional display name, a yes to "I am 13 or older" (not a birth date), and which version of the Terms you accepted and when.
+- **Your account:** email address, password (stored scrambled by the sign-in service), name, optional display name, a yes to "I am 18 or older" (we keep the 18+ result, not a birth date), and which version of the Terms you accepted and when.
 - **Your answers** to the optional questions when you first sign in, and the region and language you chose.
 - **What you post:** experience posts, comments, files and their labels, previews, your profile picture and look, reports and appeals you send, notifications, and who you follow.
 - **Views and downloads** of posts and files, once per person per day, for counts.
@@ -49,7 +49,7 @@ To run your account, show your posts, keep the hub safe, answer questions with t
 You can see and correct your data, delete your account, and download a copy in Settings ("Download my data"). You can also write to us. [[Lawyer: rights under the laws that apply to your members.]]
 
 ## 7. Children
-You must be 13 or older. A younger child's account should be created and managed by a parent or guardian. Please do not use a photo of a child as a profile picture.
+You must be 18 or older. We do not offer child or parent-managed accounts. Please do not use a photo of a child as a profile picture.
 
 ## 8. Cookies and similar storage
 We use cookies for your sign-in and for your chosen language (`aoehub.lang`), and your browser's storage for theme, text size and a one-time welcome card. We do not use advertising or tracking cookies.
