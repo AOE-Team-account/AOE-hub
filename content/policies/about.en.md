@@ -1,20 +1,38 @@
 ---
 title: About AOEhub
 version: 0.1
-updated: 2026-10-23
+updated: 2026-11-29
 status: draft
 ---
-> Draft for Clara to write.
 
-Education isn't something you copy. It's something you walk.
+*Education isn't something you copy. It's something you walk.*
 
-AOEhub (Alpha Omega Education) is a free home for the philosophy, the honest experience and the curriculum behind education, shared by families who started the walk before you, for families just starting now. It is for homeschool, unschool and school families alike.
+Welcome to AOEhub (Alpha Omega Education). This is a free home for the ideas, the honest experiences, and the learning materials behind education.
 
-## What is free
-The Experience Board and the File Board are free to read and, with an account, free to use. A marketplace is planned for later; we cannot promise what will happen.
+Whether you homeschool, unschool, go to school, teach, or you're simply curious about learning, you're welcome here.
 
-## How it is run
-A small review team keeps the hub safe. Their roles are kept private. [[How much to say about who is behind the hub.]]
+## What's here
 
-## Contact
-info@aoe.name
+AOEhub is free. You can look around without an account. If you'd like to post, download, or join the conversation, you can sign up — also free. Accounts are for grown-ups, 18 and over.
+
+**AOE Experience Board.** A place for real experiences, questions, and different ways of thinking about learning.
+
+**File Board.** Free curricula, books, worksheets, and other educational resources. Find something useful, or share something you've made.
+
+**Buzzora Board.** News about homeschooling and unschooling law, policy, and funding around the world. Short AI-written summaries link back to the original sources. They can be wrong, and they aren't legal advice, so please check the linked source.
+
+**AI assistant.** Helps signed-in adult members search and understand educational material. It can be wrong too, so please check anything important.
+
+## Who we are
+
+We're AOE Team — four people who made this site. We're not a company, and we're not a registered charity.
+
+The operator is Carita.
+
+If you'd like to write to us, our email is info@aoe.name. Our website is https://aoe.ai. A real person reads every message.
+
+AOEhub gives the space. You help make it a kind place to learn from one another.
+
+*Sharing knowledge. Exploring education. Learning together.*
+
+*From Alpha to Omega — learning never stops.*
