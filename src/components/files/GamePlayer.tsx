@@ -24,7 +24,7 @@ export function GamePlayer({ assetId }: { assetId: string }) {
     const res = await fetch("/api/game-token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ assetId }) }).catch(() => null);
     const data = res?.ok ? await res.json().catch(() => null) : null;
     if (!data?.token) return setError(true);
-    // play.<this site's address>, e.g. play.aoe.name (or play.localhost:3100 in development)
+    // play.<this site's address>, e.g. play.aoe.ai (or play.localhost:3100 in development)
     const host = window.location.host.replace(/^www\./, "");
     setSrc(`${window.location.protocol}//play.${host}/${assetId}/${data.token}/index.html`);
   }

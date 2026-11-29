@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // Hides Next's dev-only "N" badge (its hide button is easy to lose); errors still show.
   devIndicators: false,
   // Hosted games are served from a separate address ("play." in front of the
-  // hub's own, e.g. play.aoe.name). Requests there are mapped to the game
+  // hub's own, e.g. play.aoe.ai). Requests there are mapped to the game
   // file route; the route itself refuses anything not on a "play." address.
   // The Content, Community and Safety policies are now part of the Terms and Conditions.
   async redirects() {
