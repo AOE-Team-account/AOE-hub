@@ -1,7 +1,7 @@
 ---
 title: Terms of Service
 version: 0.1
-updated: 2026-10-23
+updated: 2026-11-29
 status: draft
 ---
 > Draft text for Clara to edit and a lawyer to review. Parts in [[double brackets]] still need an answer.
@@ -10,7 +10,18 @@ status: draft
 AOEhub (Alpha Omega Education) is a free education hub run by AOE Team. You can reach us at info@aoe.name. [[Operator name and address, only if a law or registration needs them.]]
 
 ## 2. Who may use the hub
-You must be 13 or older. If you are younger, a parent or guardian should create and manage the account. By signing up you confirm this and agree to these Terms and to the Community, Content and Safety Policies, which are part of them.
+You must be 18 or older to create an account. By signing up you confirm this and agree to these Terms and to the Community, Content and Safety Policies, which are part of them.
+
+Anyone may read public pages without an account. AOEhub is made for adults and has no pages made for children.
+
+Guests cannot:
+
+- post, comment, upload or message anyone;
+- download any resource or file;
+- use the AI assistant or AI translation;
+- create a profile.
+
+Public pages viewed without an account collect no names or emails, use no tracking or advertising cookies, and do not send anything to an AI service. Our Privacy Policy explains this.
 
 ## 3. The hub is free
 The Experience Board and the File Board are free for everyone to read, and free to use with an account. A marketplace is planned for later. We cannot promise what the future will bring. If these Terms change in a way that matters, we will tell you and ask you to accept the new version before you use a new feature.
