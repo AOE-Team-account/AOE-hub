@@ -108,7 +108,7 @@ html:lang(zh-TW) .contact-warm {
 :lang(zh-CN) .contact-warm .find h2, :lang(zh-TW) .contact-warm .find h2 { font-size: 26px; letter-spacing: .04em; }
 
 .contact-warm .icon-row {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 22px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 12px;
   list-style: none; margin: 0; padding: 0;
 }
 .contact-warm .icon-row > li { margin: 0; padding: 0; }

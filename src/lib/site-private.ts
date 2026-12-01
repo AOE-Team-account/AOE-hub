@@ -1,8 +1,8 @@
-// The hub runs in two places: the test site (aoe.name) and the official one
-// (aoe.ai). SITE_PRIVATE=true keeps the test site out of search engines
+// The public official site is aoe.name (aoe.ai may also be used).
+// SITE_PRIVATE=true keeps a private/unlisted deployment out of search engines
 // (noindex tag, X-Robots-Tag header, robots.txt that refuses everything).
-// Leave it unset (or false) on the official site, which also turns on the
-// normal robots.txt and sitemap.
+// Leave it unset (or false) on the public official site, which also turns on
+// the normal robots.txt and sitemap.
 export function isPrivateSite(): boolean {
   const v = (process.env.SITE_PRIVATE ?? "").trim().toLowerCase();
   return v === "true" || v === "1" || v === "yes";

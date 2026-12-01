@@ -11,7 +11,7 @@ import { isStaticLanguage, textDirection } from "@/lib/i18n/strings";
 import { getUiStrings } from "@/lib/translate/ui-languages";
 import { isPrivateSite, siteUrl } from "@/lib/site-private";
 
-// On the test site (SITE_PRIVATE) every page tells search engines not to list it.
+// When SITE_PRIVATE is on, every page tells search engines not to list it.
 export function generateMetadata(): Metadata {
   const title = "AOEhub — Alpha Omega Education";
   const description =

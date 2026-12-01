@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Checks that a running copy of the hub sends every security header.
-//   node scripts/check-headers.mjs https://aoe.name            (test site: must be noindex)
-//   node scripts/check-headers.mjs https://aoe.ai --public     (official site: must NOT be noindex)
+//   node scripts/check-headers.mjs https://aoe.name --public   (official site: must NOT be noindex)
+//   node scripts/check-headers.mjs https://aoe.ai --public
 //   node scripts/check-headers.mjs http://localhost:3100 --private
-// Run it again after every deploy, on the test site and on the official site.
+// Run it again after every deploy, on a private/unlisted deploy and on the official site.
 const [base, mode] = [process.argv[2], process.argv[3]];
 if (!base) { console.error("Usage: node scripts/check-headers.mjs <address> [--private|--public]"); process.exit(2); }
 const root = base.replace(/\/+$/, "");
@@ -29,13 +29,13 @@ for (const path of ["/", "/login", "/policy/terms", "/no-such-page-xyz", "/api/m
   ok(/camera=\(\)/.test(h("permissions-policy")) && /microphone=\(\)/.test(h("permissions-policy")) && /geolocation=\(\)/.test(h("permissions-policy")), "Permissions-Policy: camera, microphone, location off");
   ok(!h("x-powered-by"), "No X-Powered-By (framework not announced)");
   const noindex = /noindex/i.test(h("x-robots-tag"));
-  if (mode === "--private") ok(noindex, "X-Robots-Tag: noindex (test site)", h("x-robots-tag"));
+  if (mode === "--private") ok(noindex, "X-Robots-Tag: noindex (private/unlisted deploy)", h("x-robots-tag"));
   if (mode === "--public") ok(!noindex, "Not marked noindex (official site)");
 }
 
 const robots = await (await head("/robots.txt")).text();
 console.log("\n/robots.txt");
-if (mode === "--private") ok(/Disallow:\s*\/\s*$/m.test(robots), "robots.txt refuses everything (test site)");
+if (mode === "--private") ok(/Disallow:\s*\/\s*$/m.test(robots), "robots.txt refuses everything (private/unlisted deploy)");
 if (mode === "--public") ok(/Allow:\s*\//.test(robots) && !/Disallow:\s*\/\s*$/m.test(robots), "robots.txt allows the public pages (official site)");
 
 // A forged address must not be able to add rules to the policy.
