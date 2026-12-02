@@ -108,13 +108,13 @@ html:lang(zh-TW) .contact-warm {
 :lang(zh-CN) .contact-warm .find h2, :lang(zh-TW) .contact-warm .find h2 { font-size: 26px; letter-spacing: .04em; }
 
 .contact-warm .icon-row {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 12px;
-  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; gap: 18px 12px;
+  max-width: 460px; margin: 0 auto; list-style: none; padding: 0;
 }
 .contact-warm .icon-row > li { margin: 0; padding: 0; }
 .contact-warm .soc {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  gap: 8px; width: 100px; min-height: 48px; padding: 4px 2px 2px;
+  gap: 8px; width: 100px; max-width: 100%; min-height: 48px; padding: 4px 2px 2px;
   text-decoration: none; color: var(--text); background: none; border: 0;
   font: inherit; cursor: pointer; border-radius: 12px;
 }
@@ -194,7 +194,7 @@ html:lang(zh-TW) .contact-warm {
   :lang(zh-CN) .contact-warm .find h2, :lang(zh-TW) .contact-warm .find h2,
   :lang(zh-CN) .contact-warm .email h2, :lang(zh-TW) .contact-warm .email h2 { font-size: 26px; }
   .contact-warm .icon-row { gap: 14px 4px; }
-  .contact-warm .soc { width: 80px; padding: 2px 0 4px; }
+  .contact-warm .soc { width: 80px; max-width: 100%; padding: 2px 0 4px; }
   .contact-warm .soc .disc { width: 56px; height: 56px; }
   .contact-warm .soc .disc svg { width: 26px; height: 26px; }
   .contact-warm .soc[data-id="xiaohongshu"] .disc svg { width: 32px; height: 32px; }
