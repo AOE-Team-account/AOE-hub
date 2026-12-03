@@ -45,14 +45,14 @@ test("SITE_PRIVATE unset or unknown is private; only explicit false is public", 
 test("siteUrl prefers SITE_URL, strips a trailing slash, and falls back", () => {
   try {
     delete process.env.NEXT_PUBLIC_SITE_URL;
-    process.env.SITE_URL = "https://aoe.ai/";
-    assert.equal(siteUrl(), "https://aoe.ai");
-    delete process.env.SITE_URL;
-    process.env.NEXT_PUBLIC_SITE_URL = "https://aoe.name/";
+    process.env.SITE_URL = "https://aoe.name/";
     assert.equal(siteUrl(), "https://aoe.name");
-    process.env.SITE_URL = "https://aoe.ai";
+    delete process.env.SITE_URL;
+    process.env.NEXT_PUBLIC_SITE_URL = "https://aoe.ai/";
     assert.equal(siteUrl(), "https://aoe.ai");
-    assert.equal(siteBotUserAgent(), "AOEhubBot/1.0 (+https://aoe.ai)");
+    process.env.SITE_URL = "https://aoe.name";
+    assert.equal(siteUrl(), "https://aoe.name");
+    assert.equal(siteBotUserAgent(), "AOEhubBot/1.0 (+https://aoe.name)");
   } finally {
     restore();
   }

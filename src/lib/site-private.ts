@@ -1,6 +1,6 @@
 // Host and listing are switched by env vars only; no code edit between hosts.
-//   Test first:  SITE_URL=https://aoe.ai   SITE_PRIVATE=true   (private, noindex)
-//   Official:    SITE_URL=https://aoe.name SITE_PRIVATE=false  (indexable)
+//   Test first:  SITE_URL=https://aoe.name SITE_PRIVATE=true   (private, noindex)
+//   Official later: SITE_URL=https://aoe.ai SITE_PRIVATE=false (indexable)
 // If SITE_PRIVATE is unset, the site is treated as private (safe default).
 // These are server env vars, read at request time — not NEXT_PUBLIC_ — so the
 // same build can serve either host when the process env changes.
