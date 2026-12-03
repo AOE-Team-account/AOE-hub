@@ -4,6 +4,7 @@ import net from "node:net";
 import https from "node:https";
 import zlib from "node:zlib";
 import type { Readable } from "node:stream";
+import { siteBotUserAgent } from "@/lib/site-private";
 
 // Fetching a page whose address came from the internet is a classic attack
 // route (making the server call something inside its own network). Every
@@ -84,7 +85,7 @@ export async function safeFetchText(
   for (let hop = 0; hop < 4; hop++) {
     const { url: u, address, family } = await assertSafe(current, allowHost);
     const res = await getPinned(u, address, family, {
-      "user-agent": "AOEhubBot/1.0 (+https://aoe.ai)",
+      "user-agent": siteBotUserAgent(),
       accept: opts.accept ?? "text/html,application/xhtml+xml,application/json;q=0.8,*/*;q=0.5",
       "accept-encoding": "gzip, deflate, br",
     }, timeoutMs);

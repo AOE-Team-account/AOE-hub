@@ -5,7 +5,8 @@ import { POLICY_SLUGS } from "@/lib/policies/slugs";
 export const dynamic = "force-dynamic";
 
 // Only the pages anyone can open without an account. Empty when SITE_PRIVATE
-// is on, and until the official address is set in NEXT_PUBLIC_SITE_URL.
+// is on (the default if unset), and until SITE_URL is set. force-dynamic so
+// this follows the process env at request time.
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
   if (isPrivateSite() || !base) return [];

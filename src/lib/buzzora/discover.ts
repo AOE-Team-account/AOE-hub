@@ -1,4 +1,5 @@
 import "server-only";
+import { siteBotUserAgent } from "@/lib/site-private";
 
 // Finds candidate news items about homeschooling and unschooling law and
 // policy from two free sources that need no key:
@@ -37,7 +38,6 @@ const BING_QUERIES: { q: string; mkt: string }[] = [
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const UA = "AOEhubBot/1.0 (+https://aoe.ai)";
 
 function gdeltDate(v?: string): string | undefined {
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(v ?? "");
@@ -47,8 +47,8 @@ function gdeltDate(v?: string): string | undefined {
 async function gdelt(query: string): Promise<Candidate[]> {
   const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=ArtList&maxrecords=40&format=json&timespan=3d&sort=DateDesc`;
   let res: Response;
-  try { res = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(25_000) }); }
-  catch { await sleep(6_000); res = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(25_000) }); } // GDELT often times out once
+  try { res = await fetch(url, { headers: { "user-agent": siteBotUserAgent() }, signal: AbortSignal.timeout(25_000) }); }
+  catch { await sleep(6_000); res = await fetch(url, { headers: { "user-agent": siteBotUserAgent() }, signal: AbortSignal.timeout(25_000) }); } // GDELT often times out once
   if (!res.ok) return [];
   let data: { articles?: { url: string; title: string; domain: string; language?: string; sourcecountry?: string; seendate?: string }[] };
   try { data = await res.json(); } catch { return []; } // GDELT answers with plain text when it is busy

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks that a running copy of the hub sends every security header.
+//   node scripts/check-headers.mjs https://aoe.ai --private    (test site: must be noindex)
 //   node scripts/check-headers.mjs https://aoe.name --public   (official site: must NOT be noindex)
-//   node scripts/check-headers.mjs https://aoe.ai --public
 //   node scripts/check-headers.mjs http://localhost:3100 --private
 // Run it again after every deploy, on a private/unlisted deploy and on the official site.
 const [base, mode] = [process.argv[2], process.argv[3]];
