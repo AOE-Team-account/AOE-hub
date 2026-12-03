@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { LOGO_SRC, PAYPAL_ME_URL, SHOW_TRON_ROW } from "./placeholders";
+import { LOGO_SRC, PAYPAL_ME_URL, SHOW_TRON_ROW, WALLET_ADDRESS, WALLET_HOLDER } from "./placeholders";
 import "./support.css";
 import { nowrapPhrases } from "./nowrapPhrases";
 
@@ -646,14 +646,14 @@ export default function SupportPageClient() {
       key: "usdc-sol",
       coin: t("support.rows.1.coin"),
       network: t("support.rows.1.network"),
-      address: t("support.rows.1.address"),
+      address: WALLET_ADDRESS,
       note: null,
     },
     {
       key: "usdt-sol",
       coin: t("support.rows.2.coin"),
       network: t("support.rows.2.network"),
-      address: t("support.rows.2.address"),
+      address: WALLET_ADDRESS,
       note: null,
     },
     // Tron row renders ONLY when SHOW_TRON_ROW is true; when false it is not
@@ -889,7 +889,7 @@ export default function SupportPageClient() {
               <div>
                 <p className="small">
                   <b>{t("support.wallet.label")}</b>{" "}
-                  {nowrapPhrases(t("support.wallet.text"))}
+                  {nowrapPhrases(t("support.wallet.text", { holder: WALLET_HOLDER }))}
                 </p>
                 <p className="small" style={{ marginTop: 14 }}>
                   <b>{t("support.sendOnly")}</b>

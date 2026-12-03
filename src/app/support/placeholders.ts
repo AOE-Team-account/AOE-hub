@@ -10,4 +10,11 @@ export const LOGO_SRC = "/aoe-logo.png"; // [PLACEHOLDER: bigger logo file]
 export const PAYPAL_ME_URL = "[PLACEHOLDER: PayPal.Me URL]";
 
 // USDT-on-Tron (TRC-20) row switch (Job 2). Set false to hide the Tron row.
-export const SHOW_TRON_ROW = true; // set false to hide the Tron row
+// Hidden: Carita's gifts use one Solana address for USDC and USDT; no Tron.
+export const SHOW_TRON_ROW = false; // set false to hide the Tron row
+
+// Hot wallet on Solana (USDC and USDT share this same address).
+// Address is copied from Carita's given-details note — never retyped by hand.
+export const WALLET_NETWORK = "Solana";
+export const WALLET_HOLDER = "Carita"; // one of AOE Team, Canada
+export const WALLET_ADDRESS = "4BEjQhSeP8dh55DrgxopnXjbsHai7G21BXnbiERsp2rn";
