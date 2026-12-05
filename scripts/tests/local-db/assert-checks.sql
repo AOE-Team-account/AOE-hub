@@ -1400,8 +1400,8 @@ rollback;
 begin;
 do $$
 begin
-  if array_length(public.signup_blocked_countries(), 1) is distinct from 36 then
-    raise exception 'default list is not 36 codes';
+  if array_length(public.signup_blocked_countries(), 1) is distinct from 43 then
+    raise exception 'default list is not 43 codes';
   end if;
   if not ('FR' = any(public.signup_blocked_countries())) then
     raise exception 'default list is missing FR';
@@ -1435,6 +1435,27 @@ begin
   end if;
   if not ('GI' = any(public.signup_blocked_countries())) then
     raise exception 'default list is missing GI';
+  end if;
+  if not ('AX' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing AX';
+  end if;
+  if not ('GF' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing GF';
+  end if;
+  if not ('GP' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing GP';
+  end if;
+  if not ('MQ' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing MQ';
+  end if;
+  if not ('RE' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing RE';
+  end if;
+  if not ('YT' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing YT';
+  end if;
+  if not ('MF' = any(public.signup_blocked_countries())) then
+    raise exception 'default list is missing MF';
   end if;
   if ('UK' = any(public.signup_blocked_countries())) then
     raise exception 'default list contains UK (must be GB)';

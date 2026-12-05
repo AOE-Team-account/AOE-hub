@@ -1,7 +1,9 @@
 -- 20261204_24_signup_blocked_countries_add_ch_gg_je_im_gi.sql
--- Carita's Dec 4, 2026 decision: the sign-up region block also covers
--- Switzerland (CH) and the Crown Dependencies / Gibraltar: Guernsey (GG), Jersey (JE),
--- Isle of Man (IM) and Gibraltar (GI). The United Kingdom is always the code GB, never UK.
+-- Carita's Dec 4–5, 2026 decisions: the sign-up region block also covers
+-- Switzerland (CH); the Crown Dependencies / Gibraltar: Guernsey (GG), Jersey (JE),
+-- Isle of Man (IM) and Gibraltar (GI); the EU areas with their own ISO codes:
+-- Åland (AX), French Guiana (GF), Guadeloupe (GP), Martinique (MQ), Réunion (RE),
+-- Mayotte (YT) and Saint-Martin (MF). The United Kingdom is always the code GB, never UK.
 -- Safe to run more than once. File only: never applied live from this branch.
 -- Must run AFTER 21 (which created the setting and the function).
 --
@@ -11,7 +13,7 @@
 -- already there, and (3) re-creates the function with the same security settings.
 -- A setting that is not an array is left alone (the function returns an empty list for it).
 
-insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH","GG","JE","IM","GI"]'::jsonb)
+insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH","GG","JE","IM","GI","AX","GF","GP","MQ","RE","YT","MF"]'::jsonb)
 on conflict (key) do nothing;
 
 update public.hub_settings
@@ -22,7 +24,7 @@ set value = (
     from (
       select jsonb_array_elements_text(value) as x
       union all
-      select unnest(array['CH','GG','JE','IM','GI'])
+      select unnest(array['CH','GG','JE','IM','GI','AX','GF','GP','MQ','RE','YT','MF'])
     ) elems
     where upper(btrim(x)) ~ '^[A-Z]{2}$'
   ) codes
@@ -59,5 +61,5 @@ revoke execute on function public.signup_blocked_countries() from public, anon, 
 grant execute on function public.signup_blocked_countries() to service_role;
 
 -- Checks:
---   select public.signup_blocked_countries();   -- 36 codes, includes CH GG JE IM GI GB, no UK
+--   select public.signup_blocked_countries();   -- 43 codes, includes CH GG JE IM GI AX GF GP MQ RE YT MF GB, no UK
 --   select has_function_privilege('anon', 'public.signup_blocked_countries()', 'execute');  -- false
