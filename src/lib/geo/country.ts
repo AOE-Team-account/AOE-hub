@@ -228,6 +228,9 @@ export async function signupRegionStatus(
   ip: string | null | undefined,
   blockedCodes: readonly string[],
 ): Promise<SignupRegionStatus> {
+  // An empty list of blocked countries blocks everyone (fail closed): it never
+  // switches the check off, and the test bypass does not apply to it.
+  if (!blockedCodes.some((c) => typeof c === "string" && c.trim() !== "")) return "unknown";
   try {
     const data = await getData();
     if (data === null) return "unknown"; // no usable country file: block everyone

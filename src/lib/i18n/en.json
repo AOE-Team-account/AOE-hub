@@ -1148,7 +1148,6 @@
   "a11y.skip": "Skip to main content",
   "signup.passwordHint": "At least 8 characters.",
   "signup.failed": "Sign-up didn't work. Please check your details and try again in a few minutes.",
-  "signup.regionBlocked": "[DRAFT] Sorry, new accounts can't be created from the EU, the EEA or the UK. You can still browse AOEhub without an account.",
   "turnstile.failed": "The safety check could not load. Check your connection or ad blocker, or try another network. Still stuck? Write to {email}.",
   "tabs.buzzora": "Buzzora Board",
   "buzz.intro": "Big developments in homeschooling and unschooling law, regulation and policy around the world, collected from government sites and major news outlets.",

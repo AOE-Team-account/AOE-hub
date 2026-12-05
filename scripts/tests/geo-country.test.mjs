@@ -216,3 +216,21 @@ test("sign-up status: bypass turns unknown into allowed, never blocked, never co
   env.NODE_ENV = "production";
   assert.equal(await signupRegionStatus("127.0.0.1", BLOCKED), "unknown");
 });
+
+test("sign-up: an EMPTY list of blocked countries blocks everyone as unknown (fail closed), bypass or not", async (t) => {
+  await signupFixture(t);
+  for (const list of [[], [""], ["  "]]) {
+    for (const ip of ["192.0.2.1", "198.51.100.1", "2001:db8::1", "127.0.0.1", null]) {
+      assert.equal(await signupRegionStatus(ip, list), "unknown", `list ${JSON.stringify(list)} ip ${String(ip)}`);
+      assert.equal(await isSignupRegionBlocked(ip, list), true);
+    }
+  }
+  // The test bypass must not turn an empty list into allowed.
+  env.NODE_ENV = "test";
+  env[BYPASS] = "1";
+  assert.equal(await signupRegionStatus("127.0.0.1", []), "unknown");
+  assert.equal(await signupRegionStatus("198.51.100.1", []), "unknown");
+  assert.equal(await isSignupRegionBlocked(null, []), true);
+  // A real list still works with the bypass on.
+  assert.equal(await signupRegionStatus("198.51.100.1", BLOCKED), "allowed");
+});

@@ -66,8 +66,9 @@ export async function POST(request: Request) {
   // country. region_unknown means we cannot tell (missing file, lookup error, or a
   // missing, unknown, private, loopback or reserved address) so the page must not
   // say the visitor appears to be in a blocked country. Neither code puts the
-  // address or country in the URL. If the list of blocked countries itself cannot
-  // be read, the sign-up is refused as "not available".
+  // address or country in the URL. An empty list of blocked countries blocks
+  // everyone as region_unknown. If the list itself cannot be read (database error),
+  // the sign-up is refused as "not available" (500).
   if (!serverCreated) {
     try {
       const { data: blocked, error: blockedError } = await svc.rpc("signup_blocked_countries");
@@ -75,14 +76,14 @@ export async function POST(request: Request) {
         console.error("before-user-created: blocked-countries lookup failed:", blockedError?.message ?? "unexpected answer");
         return NextResponse.json({ error: { http_code: 500, message: "Sign-up is not available right now. Please try again later." } }, { status: 500 });
       }
-      if (blocked.length > 0) {
-        const status = await signupRegionStatus(ipAddress, blocked as string[]);
-        if (status === "blocked") {
-          return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
-        }
-        if (status === "unknown") {
-          return NextResponse.json({ error: { http_code: 403, message: "region_unknown" } }, { status: 403 });
-        }
+      // An empty list is not "check off": signupRegionStatus answers "unknown" for it,
+      // so everyone gets region_unknown (fail closed).
+      const status = await signupRegionStatus(ipAddress, blocked as string[]);
+      if (status === "blocked") {
+        return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
+      }
+      if (status === "unknown") {
+        return NextResponse.json({ error: { http_code: 403, message: "region_unknown" } }, { status: 403 });
       }
     } catch {
       return NextResponse.json({ error: { http_code: 403, message: "region_unknown" } }, { status: 403 });

@@ -8,9 +8,11 @@
 -- Must run AFTER 21 (which created the setting and the function).
 --
 -- The list lives in the hub_settings row 'signup_blocked_countries' and the function
--- below reads it. So this migration (1) inserts the full default list if the row is
--- missing, (2) adds the five codes to an existing array without removing any code
--- already there, and (3) re-creates the function with the same security settings.
+-- below reads it. So this migration (1) inserts the full default list (43 codes) if the
+-- row is missing, (2) adds the twelve new codes (CH, GG, JE, IM, GI, AX, GF, GP, MQ, RE,
+-- YT, MF) to an existing array without removing any code already there, so the list
+-- ends with 43 codes in total, and (3) re-creates the function with the same security
+-- settings.
 -- A setting that is not an array is left alone (the function returns an empty list for it).
 
 insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH","GG","JE","IM","GI","AX","GF","GP","MQ","RE","YT","MF"]'::jsonb)

@@ -9,7 +9,7 @@ import { useTurnstile } from "@/components/ui/Turnstile";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
-import { storeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
+import { clearBlockedUnknownReason, storeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -27,6 +27,8 @@ export default function SignupPage() {
     e.preventDefault();
     // One tick covers the 18+ attestation and agreement to the Terms and Copyright Policy.
     if (!agreed) return;
+    // Every new attempt starts clean: an old cannot-tell flag must not outlive it.
+    clearBlockedUnknownReason();
     setError(null);
     setLoading(true);
     const supabase = createClient();
