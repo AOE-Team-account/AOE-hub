@@ -7,7 +7,7 @@ type LoadedData = { v4: V4Range[]; v6: V6Range[] };
 type ParsedIp = { kind: "v4"; value: number } | { kind: "v6"; value: bigint };
 
 let loaded: LoadedData | null = null;
-let loading: Promise<LoadedData> | null = null;
+let loading: Promise<LoadedData | null> | null = null;
 
 function parseIpv4(text: string): number | null {
   const parts = text.split(".");
@@ -86,6 +86,10 @@ function isPrivateV4(n: number): boolean {
     (n >>> 16) === 0xa9fe || // 169.254.0.0/16 link-local
     (n >>> 20) === 0xac1 || // 172.16.0.0/12 private
     (n >>> 16) === 0xc0a8 || // 192.168.0.0/16 private
+    (n >>> 22) === 0x191 || // 100.64.0.0/10 carrier-grade NAT (shared address space)
+    (n >>> 8) === 0xc00000 || // 192.0.0.0/24 IETF protocol assignments
+    (n >>> 17) === 0x6309 || // 198.18.0.0/15 network benchmark testing
+    (n >>> 28) >= 0xe || // 224.0.0.0/4 multicast and 240.0.0.0/4 reserved (includes broadcast)
     n === 0xffffffff // 255.255.255.255 broadcast
   );
 }
@@ -95,14 +99,17 @@ function isNonPublicV6(v: bigint): boolean {
   if (v === BigInt(1)) return true; // ::1 loopback
   if ((v >> BigInt(118)) === BigInt(0x3fa)) return true; // fe80::/10 link-local
   if ((v >> BigInt(121)) === BigInt(0x7e)) return true; // fc00::/7 unique local
+  if ((v >> BigInt(120)) === BigInt(0xff)) return true; // ff00::/8 multicast
   return false;
 }
 
-async function loadData(): Promise<LoadedData> {
-  const empty: LoadedData = { v4: [], v6: [] };
+// Returns null when the country file cannot be used: GEO_COUNTRY_FILE unset,
+// file missing or unreadable, or no valid line in it. Callers must treat null
+// as "unavailable", never as "no country found".
+async function loadData(): Promise<LoadedData | null> {
   try {
     const path = process.env.GEO_COUNTRY_FILE;
-    if (!path) return empty;
+    if (!path) return null;
     const raw = await readFile(path);
     const text = path.endsWith(".gz") ? gunzipSync(raw).toString("utf8") : raw.toString("utf8");
     const v4: V4Range[] = [];
@@ -128,10 +135,25 @@ async function loadData(): Promise<LoadedData> {
     }
     v4.sort((a, b) => a.start - b.start);
     v6.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+    if (v4.length === 0 && v6.length === 0) return null;
     return { v4, v6 };
   } catch {
-    return empty;
+    return null;
   }
+}
+
+// The loaded file, or null when it is unavailable. A failure is not kept, so a
+// file that appears or is fixed later is picked up without a restart.
+async function getData(): Promise<LoadedData | null> {
+  if (loaded !== null) return loaded;
+  if (loading === null) loading = loadData();
+  const data = await loading;
+  if (data === null) {
+    loading = null;
+    return null;
+  }
+  loaded = data;
+  return data;
 }
 
 function findV4(ranges: V4Range[], ip: number): string | null {
@@ -170,16 +192,50 @@ export async function countryForIp(ip: string | null | undefined): Promise<strin
     } else if (isNonPublicV6(parsed.value)) {
       return null;
     }
-    if (loaded === null) {
-      if (loading === null) {
-        loading = loadData();
-      }
-      loaded = await loading;
-    }
-    if (parsed.kind === "v4") return findV4(loaded.v4, parsed.value);
-    return findV6(loaded.v6, parsed.value);
+    const data = await getData();
+    if (data === null) return null;
+    if (parsed.kind === "v4") return findV4(data.v4, parsed.value);
+    return findV6(data.v6, parsed.value);
   } catch {
     return null;
+  }
+}
+
+// TEST-ONLY bypass. Lets a local test sign-up through when the address is missing,
+// unknown, private, loopback or reserved (as on localhost). It is OFF unless the
+// variable is exactly "1", and it is ignored whenever NODE_ENV is "production".
+// It never covers a missing or unreadable country file, and never lets a blocked
+// country through. Must never be set on the real site.
+export const GEO_TEST_BYPASS_ENV = "GEO_TEST_ALLOW_UNKNOWN_IP_TEST_ONLY";
+
+export function geoTestBypassOn(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env[GEO_TEST_BYPASS_ENV] === "1";
+}
+
+/**
+ * Sign-up region check, fail-closed. Returns true (block) when the address is in a
+ * blocked country AND in every case where we cannot tell: country file unset,
+ * missing or unreadable; lookup error; address missing, unparseable, private,
+ * loopback, reserved or not found in the file. Returns false only when the file
+ * says the address is in a country that is not in blockedCodes (or, in tests only,
+ * when the bypass above covers an unknown address).
+ */
+export async function isSignupRegionBlocked(
+  ip: string | null | undefined,
+  blockedCodes: readonly string[],
+): Promise<boolean> {
+  try {
+    const data = await getData();
+    if (data === null) return true; // no usable country file: block everyone
+    const parsed = typeof ip === "string" && ip.trim() !== "" ? parseIp(ip.trim()) : null;
+    const unknownAddress = geoTestBypassOn() ? false : true;
+    if (parsed === null) return unknownAddress;
+    if (parsed.kind === "v4" ? isPrivateV4(parsed.value) : isNonPublicV6(parsed.value)) return unknownAddress;
+    const code = parsed.kind === "v4" ? findV4(data.v4, parsed.value) : findV6(data.v6, parsed.value);
+    if (code === null) return unknownAddress;
+    return blockedCodes.includes(code);
+  } catch {
+    return true;
   }
 }
 
