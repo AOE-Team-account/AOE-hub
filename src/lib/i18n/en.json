@@ -1325,5 +1325,5 @@
   "blocked.browse": "You can still browse our public pages without an account.",
   "blocked.browseLink": "Go to the home page",
   "blocked.mistake": "If you think this is a mistake, email {email}",
-  "blocked.unavailable": "Sign-in and sign-up are not available right now."
+  "blocked.unavailable": "Sign-up is not available right now."
 }

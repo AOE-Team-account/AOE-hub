@@ -1325,5 +1325,5 @@
   "blocked.browse": "您无需账号，仍可浏览公开页面。",
   "blocked.browseLink": "前往首页",
   "blocked.mistake": "如果您认为这是误判，请发邮件至 {email}",
-  "blocked.unavailable": "[Leo 待写]"
+  "blocked.unavailable": "目前无法注册新账号。"
 }
