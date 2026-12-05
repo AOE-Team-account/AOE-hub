@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, verifyStandardWebhook } from "@/lib/moderation/ban-hash";
-import { countryForIp } from "@/lib/geo/country";
+import { isSignupRegionBlocked } from "@/lib/geo/country";
 
 export const runtime = "nodejs";
 
@@ -61,19 +61,22 @@ export async function POST(request: Request) {
   if (!email) return NextResponse.json({});
 
   // Block sign-ups from blocked regions (server-created accounts skip this step).
+  // Fail-closed: when the country file is missing, the lookup fails, or the address
+  // is missing, unknown, private, loopback or reserved, the sign-up is refused with the
+  // same region_blocked answer (the sign-up page then opens /blocked). If the list of
+  // blocked countries itself cannot be read, the sign-up is refused as "not available".
   if (!serverCreated) {
     try {
       const { data: blocked, error: blockedError } = await svc.rpc("signup_blocked_countries");
-      if (blockedError) {
-        console.error("before-user-created: blocked-countries lookup failed:", blockedError.message);
-      } else if (Array.isArray(blocked) && blocked.length > 0) {
-        const country = await countryForIp(ipAddress);
-        if (country !== null && blocked.includes(country)) {
-          return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
-        }
+      if (blockedError || !Array.isArray(blocked)) {
+        console.error("before-user-created: blocked-countries lookup failed:", blockedError?.message ?? "unexpected answer");
+        return NextResponse.json({ error: { http_code: 500, message: "Sign-up is not available right now. Please try again later." } }, { status: 500 });
+      }
+      if (blocked.length > 0 && (await isSignupRegionBlocked(ipAddress, blocked as string[]))) {
+        return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
       }
     } catch {
-      // Unknown country or lookup failure: let the sign-up continue.
+      return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
     }
   }
 
