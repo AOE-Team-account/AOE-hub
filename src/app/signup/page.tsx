@@ -9,6 +9,7 @@ import { useTurnstile } from "@/components/ui/Turnstile";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
+import { storeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -44,8 +45,12 @@ export default function SignupPage() {
     if (signUpError) {
       // Never say whether an email already has an account (AOE-SEC-19): that case looks
       // exactly like a new sign-up ("check your email"). Password rules are still shown.
-      if (signUpError.message.includes("region_blocked")) {
-        // Plain /blocked address: nothing about the visitor goes in the URL.
+      if (signUpError.message.includes("region_unknown")) {
+        // Plain /blocked address: the cannot-tell flag is kept in sessionStorage,
+        // not in the URL (no reason, country or address).
+        storeBlockedUnknownReason();
+        router.push("/blocked");
+      } else if (signUpError.message.includes("region_blocked")) {
         router.push("/blocked");
       } else if (/already (been )?registered|already exists/i.test(signUpError.message)) {
         setNeedsEmailConfirmation(true);

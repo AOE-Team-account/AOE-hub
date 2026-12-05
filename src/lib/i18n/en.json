@@ -1319,10 +1319,11 @@
   "contact.openInstagram": "Open Instagram",
   "contact.sign": "— AOE Team",
   "contact.welcomeClose": "Welcome, friend on the same wavelength!",
-  "blocked.title": "[Leo to write: heading]",
-  "blocked.line": "[Leo to write: one line saying you are blocked]",
-  "blocked.law": "[Leo to write: short explanation of the law]",
-  "blocked.browse": "[Leo to write: you can still browse without an account]",
-  "blocked.browseLink": "[Leo to write: browse link text]",
-  "blocked.mistake": "If you think this is a mistake, email {email}"
+  "blocked.title": "Sign-up is not available",
+  "blocked.line": "New accounts are not available because your IP address appears to be in the United Kingdom, the European Union or the European Economic Area, Switzerland, Guernsey, Jersey, the Isle of Man, or Gibraltar.",
+  "blocked.law": "AOEhub is not directed at people in the United Kingdom, the European Union, or the European Economic Area. We have chosen not to offer accounts there for now. We have also chosen not to offer accounts in Switzerland, Guernsey, Jersey, the Isle of Man, or Gibraltar for now.",
+  "blocked.browse": "You can still browse our public pages without an account.",
+  "blocked.browseLink": "Go to the home page",
+  "blocked.mistake": "If you think this is a mistake, email {email}",
+  "blocked.unavailable": "Sign-in and sign-up are not available right now."
 }

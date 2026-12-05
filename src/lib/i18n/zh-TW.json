@@ -1319,10 +1319,11 @@
   "contact.openInstagram": "打開 Instagram",
   "contact.sign": "—— AOE 團隊",
   "contact.welcomeClose": "歡迎你，同頻的朋友！",
-  "blocked.title": "[Leo 待寫：標題]",
-  "blocked.line": "[Leo 待寫：說明已被限制的一句話]",
-  "blocked.law": "[Leo 待寫：法律簡短說明]",
-  "blocked.browse": "[Leo 待寫：無需帳戶仍可瀏覽]",
-  "blocked.browseLink": "[Leo 待寫：瀏覽連結文字]",
-  "blocked.mistake": "[佔位] 如果您認為這是誤判，請寄電子郵件至 {email}"
+  "blocked.title": "註冊暫不可用",
+  "blocked.line": "目前無法註冊新帳戶，因為您的 IP 位址看起來位於英國、歐盟或歐洲經濟區、瑞士、根西、澤西、馬恩島或直布羅陀。",
+  "blocked.law": "AOEhub 並非面向英國、歐盟或歐洲經濟區的使用者。我們目前選擇不在這些地區提供帳戶。對於瑞士、根西、澤西、馬恩島和直布羅陀，我們也選擇暫時不提供帳戶。",
+  "blocked.browse": "您無需帳戶，仍可瀏覽公開頁面。",
+  "blocked.browseLink": "前往首頁",
+  "blocked.mistake": "如果您認為這是誤判，請寄信至 {email}",
+  "blocked.unavailable": "[Leo 待寫]"
 }
