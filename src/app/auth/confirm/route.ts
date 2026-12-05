@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { safeReturnPath } from "@/lib/safe-return-path";
 
 // Where the links in the hub's emails land (password reset, email
 // confirmation). It exchanges the link's one-time token for a sign-in, then
@@ -12,8 +13,9 @@ export async function GET(request: NextRequest) {
   const type = searchParams.get("type") as EmailOtpType | null;
   const code = searchParams.get("code");
   const nextParam = searchParams.get("next") ?? "/";
-  // Only ever go to a page on this site.
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+  // Only ever go to a safe same-site path. Confirm's own fallback is "/"
+  // (kept unless that value itself were unsafe).
+  const next = safeReturnPath(nextParam, "/");
 
   const supabase = await createClient();
   let ok = false;

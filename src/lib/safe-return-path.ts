@@ -16,6 +16,7 @@ const ALLOWED_FIRST_SEGMENTS = new Set([
   "appeal",
   "copyright",
   "onboarding",
+  "reset-password",
   "security",
   "policies-update",
   "creator",

@@ -7,6 +7,17 @@ test("good paths are kept", () => {
   assert.equal(isSafeReturnPath("/support"), "/support");
   assert.equal(safeReturnPath("/experience"), "/experience");
   assert.equal(safeReturnPath("/support/thank-you"), "/support/thank-you");
+  assert.equal(isSafeReturnPath("/support/thank-you"), "/support/thank-you");
+});
+
+test("confirm-route return paths are kept, with confirm's default fallback", () => {
+  assert.equal(safeReturnPath("/onboarding", "/"), "/onboarding");
+  assert.equal(isSafeReturnPath("/onboarding"), "/onboarding");
+  assert.equal(safeReturnPath("/reset-password", "/"), "/reset-password");
+  assert.equal(isSafeReturnPath("/reset-password"), "/reset-password");
+  assert.equal(safeReturnPath("/", "/"), "/");
+  assert.equal(isSafeReturnPath("/"), "/");
+  assert.equal(safeReturnPath("//evil.com", "/"), "/");
 });
 
 test("unsafe paths are rejected", () => {
