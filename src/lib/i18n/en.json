@@ -1318,5 +1318,11 @@
   "contact.letterKeep": "wavelength, together.",
   "contact.openInstagram": "Open Instagram",
   "contact.sign": "— AOE Team",
-  "contact.welcomeClose": "Welcome, friend on the same wavelength!"
+  "contact.welcomeClose": "Welcome, friend on the same wavelength!",
+  "blocked.title": "[Leo to write: heading]",
+  "blocked.line": "[Leo to write: one line saying you are blocked]",
+  "blocked.law": "[Leo to write: short explanation of the law]",
+  "blocked.browse": "[Leo to write: you can still browse without an account]",
+  "blocked.browseLink": "[Leo to write: browse link text]",
+  "blocked.mistake": "If you think this is a mistake, email {email}"
 }

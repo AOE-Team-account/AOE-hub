@@ -1318,5 +1318,11 @@
   "contact.letterKeep": "属于我们频率的世界。",
   "contact.openInstagram": "打开 Instagram",
   "contact.sign": "—— AOE 团队",
-  "contact.welcomeClose": "欢迎你，同频的朋友！"
+  "contact.welcomeClose": "欢迎你，同频的朋友！",
+  "blocked.title": "[Leo 待写：标题]",
+  "blocked.line": "[Leo 待写：说明已被限制的一句话]",
+  "blocked.law": "[Leo 待写：法律简短说明]",
+  "blocked.browse": "[Leo 待写：无需账户仍可浏览]",
+  "blocked.browseLink": "[Leo 待写：浏览链接文字]",
+  "blocked.mistake": "[占位] 如果您认为这是误判，请发邮件至 {email}"
 }
