@@ -5,7 +5,7 @@ import { STATIC_LANGUAGES, isStaticLanguage } from "@/lib/i18n/strings";
 import en from "@/lib/i18n/en.json";
 import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget, uiFillCap } from "./budget";
 import { LANG_PATTERN, englishNameOf } from "./languages";
-import { CHUNK, fillMissingStep, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
+import { CHUNK, fillMissingStep, normalizeLangCode, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
 
 // Languages beyond the three written ones. A visitor names a language; the AI
 // identifies it, then translates every interface string of the hub into it, a
@@ -55,15 +55,32 @@ export async function listReadyLanguages(): Promise<{ code: string; label: strin
   return ((data ?? []) as { code: string; native_name: string }[]).map((r) => ({ code: r.code, label: r.native_name }));
 }
 
+/** Every row of a per-language table, a page at a time (the API returns at most 1000 rows per request). Throws on a read error. */
+async function allRows<T>(table: "ui_strings" | "ui_string_tries", columns: string, lang: string): Promise<T[]> {
+  const svc = createServiceRoleClient();
+  const out: T[] = [];
+  const PAGE = 1000;
+  for (let from = 0; from < 50 * PAGE; from += PAGE) {
+    const { data, error } = await svc.from(table).select(columns).eq("lang", lang).order("key").range(from, from + PAGE - 1);
+    if (error) throw new Error("Could not read the interface strings.");
+    const rows = (data ?? []) as unknown as T[];
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
+
 export async function getUiStrings(lang: string): Promise<Record<string, string> | null> {
   if (!LANG_PATTERN.test(lang) || isStaticLanguage(lang)) return null;
   const svc = createServiceRoleClient();
   const { data: row } = await svc.from("ui_languages").select("status").eq("code", lang).maybeSingle();
   if (!row || row.status !== "ready") return null;
   const out: Record<string, string> = {};
-  // 1000 rows is the API's page size; the interface has a few hundred strings.
-  const { data } = await svc.from("ui_strings").select("key, value").eq("lang", lang).limit(5000);
-  for (const r of (data ?? []) as { key: string; value: string }[]) out[r.key] = r.value;
+  try {
+    for (const r of await allRows<{ key: string; value: string }>("ui_strings", "key, value", lang)) out[r.key] = r.value;
+  } catch {
+    return null; // readers see English rather than a half-filled language
+  }
   return out;
 }
 
@@ -114,9 +131,11 @@ export async function addLanguage(rawName: string): Promise<AddResult> {
   } catch {
     return { ok: false, error: "I could not recognise that language. Please check the spelling.", reason: "unrecognised" };
   }
-  if (code.toLowerCase() === "zh") code = "zh-CN";
+  // zh-cn, ZH-CN, zh-Hans, zh-HK, en-GB and so on are the built-in languages, never AI ones.
+  const normal = normalizeLangCode(code);
+  if (!normal) return { ok: false, error: "I could not recognise that language. Please check the spelling.", reason: "unrecognised" };
+  code = normal;
   if (isStaticLanguage(code)) return { ok: false, error: "That language is already available.", code, reason: "already" };
-  if (code.toLowerCase().startsWith("en")) return { ok: false, error: "That language is already available.", code: "en", reason: "already" };
 
   const { data: existing } = await svc.from("ui_languages").select("*").eq("code", code).maybeSingle();
   if (existing) {
@@ -173,17 +192,11 @@ async function translateChunk(code: string, englishName: string, input: Record<s
   return parseJson(reply.text) as Record<string, unknown> | null;
 }
 
-/** Counts one more failed check for each key (a key given up on is left in English). */
+/** Counts one more failed check for each key (a key given up on is left in English). One atomic SQL step. */
 async function recordFailures(code: string, keys: string[]): Promise<void> {
   if (keys.length === 0) return;
-  const svc = createServiceRoleClient();
   try {
-    const { data } = await svc.from("ui_string_tries").select("key, tries").eq("lang", code).in("key", keys);
-    const have = new Map(((data ?? []) as { key: string; tries: number }[]).map((r) => [r.key, r.tries]));
-    await svc.from("ui_string_tries").upsert(
-      keys.map((key) => ({ lang: code, key, tries: (have.get(key) ?? 0) + 1, last_try: new Date().toISOString() })),
-      { onConflict: "lang,key" }
-    );
+    await createServiceRoleClient().rpc("bump_ui_string_tries", { p_lang: code, p_keys: keys });
   } catch {
     // Not being able to count only means a key may be tried once more later.
   }
@@ -235,12 +248,10 @@ function fillDeps(): FillDeps {
       return data ? { englishName: data.english_name as string, status: data.status as string } : null;
     },
     async haveKeys(code) {
-      const { data } = await svc.from("ui_strings").select("key").eq("lang", code).limit(5000);
-      return new Set(((data ?? []) as { key: string }[]).map((r) => r.key));
+      return new Set((await allRows<{ key: string }>("ui_strings", "key", code)).map((r) => r.key));
     },
     async triesFor(code) {
-      const { data } = await svc.from("ui_string_tries").select("key, tries").eq("lang", code).limit(5000);
-      return new Map(((data ?? []) as { key: string; tries: number }[]).map((r) => [r.key, r.tries]));
+      return new Map((await allRows<{ key: string; tries: number }>("ui_string_tries", "key, tries", code)).map((r) => [r.key, r.tries]));
     },
     translate: translateChunk,
     async save(code, good) {
@@ -251,6 +262,18 @@ function fillDeps(): FillDeps {
       return true;
     },
     recordFailures,
+    async resting(code) {
+      const { data } = await svc.from("ui_fill_rest").select("rest_until").eq("lang", code).maybeSingle();
+      const until = data?.rest_until ? Date.parse(data.rest_until as string) : 0;
+      return until > Date.now();
+    },
+    async noteOutcome(code, usable) {
+      try {
+        await svc.rpc("note_ui_fill_outcome", { p_lang: code, p_usable: usable });
+      } catch {
+        // Not noted: the daily allowance still limits the cost.
+      }
+    },
     takeBudget: async () => takeBudget("ui", 1, await uiFillCap()),
     refundBudget: () => refundBudget("ui", 1),
   };

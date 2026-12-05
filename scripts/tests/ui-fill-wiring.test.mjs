@@ -26,7 +26,18 @@ test("the failure table is in the migration, schema.sql and a parts copy, closed
   for (const text of [migration, schema, parts]) {
     assert.match(text, /create table if not exists public\.ui_string_tries/);
     assert.match(text, /alter table public\.ui_string_tries enable row level security/);
-    assert.match(text, /revoke all on public\.ui_string_tries from anon, authenticated/);
+    assert.match(text, /revoke all on public\.ui_string_tries, public\.ui_fill_rest from anon, authenticated/);
+    assert.match(text, /create table if not exists public\.ui_fill_rest/);
+    assert.match(text, /alter table public\.ui_fill_rest enable row level security/);
+    assert.match(text, /function public\.bump_ui_string_tries/);
+    assert.match(text, /function public\.note_ui_fill_outcome/);
+    assert.match(text, /revoke all on function public\.note_ui_fill_outcome\(text, boolean\) from public, anon, authenticated/);
     assert.match(text, /ui_fill_daily_cap/);
   }
+});
+
+test("the AI-language routes accept only the canonical code, and the add step maps look-alikes to the built-in languages", () => {
+  assert.match(read("src/app/api/i18n/fill/route.ts"), /normalizeLangCode\(lang\) !== lang/);
+  assert.match(read("src/app/api/i18n/add/route.ts"), /normalizeLangCode\(body\.lang\) !== body\.lang/);
+  assert.match(read("src/lib/translate/ui-languages.ts"), /normalizeLangCode\(code\)/);
 });

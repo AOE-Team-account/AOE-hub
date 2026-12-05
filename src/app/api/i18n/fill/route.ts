@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { fillMissing } from "@/lib/translate/ui-languages";
 import { LANG_PATTERN } from "@/lib/translate/languages";
+import { normalizeLangCode } from "@/lib/translate/ui-fill";
 import { isStaticLanguage } from "@/lib/i18n/strings";
 
 export const runtime = "nodejs";
@@ -27,7 +28,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
   }
   const lang = typeof body.lang === "string" ? body.lang : "";
-  if (!LANG_PATTERN.test(lang) || isStaticLanguage(lang)) {
+  // Only the one canonical spelling is accepted (zh-cn, ZH-CN, zh-Hant... are never AI languages).
+  if (!LANG_PATTERN.test(lang) || isStaticLanguage(lang) || normalizeLangCode(lang) !== lang) {
     return NextResponse.json({ ok: false, error: "Invalid language." }, { status: 400 });
   }
 

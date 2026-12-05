@@ -39,6 +39,15 @@ create table if not exists public.ui_string_tries (
 );
 alter table public.ui_string_tries enable row level security;
 
+-- Rest period for a language whose AI answers keep being unusable: after 3 unusable
+-- answers in a row the mending step leaves that language alone for 30 minutes.
+create table if not exists public.ui_fill_rest (
+  lang text primary key references public.ui_languages (code) on delete cascade,
+  bad_runs integer not null default 0,
+  rest_until timestamptz
+);
+alter table public.ui_fill_rest enable row level security;
+
 -- One row per translated field of a post, comment, notice or notification.
 -- source_hash changes when the author edits the text, which makes the row
 -- stale. translated is NULL when the text is already in the target language.
@@ -96,6 +105,40 @@ set search_path = public
 as $$
   update public.translation_usage set used = greatest(0, used - p_n) where day = current_date and kind = p_kind;
 $$;
+
+-- Adds one failed check to each key in one statement (parallel calls cannot lose a count).
+create or replace function public.bump_ui_string_tries(p_lang text, p_keys text[])
+returns void
+language sql
+volatile
+set search_path = public
+as $$
+  insert into public.ui_string_tries (lang, key, tries, last_try)
+  select p_lang, k, 1, now() from unnest(p_keys) as k
+  on conflict (lang, key) do update set tries = public.ui_string_tries.tries + 1, last_try = now();
+$$;
+
+-- Notes whether the AI's answer for a language was usable. Three unusable answers in a
+-- row start a 30 minute rest; a usable answer clears the count. Atomic.
+create or replace function public.note_ui_fill_outcome(p_lang text, p_usable boolean)
+returns void
+language sql
+volatile
+set search_path = public
+as $$
+  insert into public.ui_fill_rest (lang, bad_runs, rest_until)
+  values (p_lang, case when p_usable then 0 else 1 end, null)
+  on conflict (lang) do update set
+    bad_runs = case when p_usable then 0
+                    when public.ui_fill_rest.bad_runs + 1 >= 3 then 0
+                    else public.ui_fill_rest.bad_runs + 1 end,
+    rest_until = case when p_usable then null
+                      when public.ui_fill_rest.bad_runs + 1 >= 3 then now() + interval '30 minutes'
+                      else public.ui_fill_rest.rest_until end;
+$$;
+
+revoke all on function public.bump_ui_string_tries(text, text[]) from public, anon, authenticated;
+revoke all on function public.note_ui_fill_outcome(text, boolean) from public, anon, authenticated;
 
 -- A translation is deleted together with the text it translates (promised in
 -- the Terms and Privacy Policy). Notices are keyed "<kind>:<item id>".

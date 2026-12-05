@@ -14,6 +14,23 @@ export const MAX_FILL_TRIES = 3;
 /** Interface strings translated per AI call. */
 export const CHUNK = 40;
 
+/**
+ * The one spelling of a language code the hub uses. zh-cn, ZH-CN, zh-Hans, zh-SG and
+ * plain zh are zh-CN; zh-tw, zh-Hant, zh-HK, zh-MO are zh-TW; en-GB etc. are en. Any
+ * other code gets the standard casing (pt-br becomes pt-BR). Null when it is not a code.
+ */
+export function normalizeLangCode(raw: string): string | null {
+  const tag = raw.trim().toLowerCase();
+  if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(tag)) return null;
+  if (tag === "en" || tag.startsWith("en-")) return "en";
+  if (tag === "zh" || tag.startsWith("zh-")) return /(^|-)(hant|tw|hk|mo)(-|$)/.test(tag) ? "zh-TW" : "zh-CN";
+  try {
+    return Intl.getCanonicalLocales(tag)[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function isAiKey(key: string): boolean {
   return !key.startsWith(CREATOR_PREFIX) || AI_CREATOR_ALLOWLIST.has(key);
 }
@@ -25,6 +42,11 @@ export function uiKeysForAi(en: Record<string, string>): string[] {
 
 const PLACEHOLDERS = /\{\w+\}/g;
 const TAGS = /<\/?\w+>/g;
+// Anything that opens like a tag but is not a bare <b> / </b> (attributes, <!--, <?...) is refused.
+const ODD_TAG = /<(?!\/?\w+>)[A-Za-z\/!?]/;
+const SCRIPT_URL = /j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:/i;
+/** A translation may be longer than its English, but not without limit. */
+export const maxTranslatedLength = (source: string) => Math.max(source.length * 4, 2000);
 const sameSet = (a: string | null, b: string | null, re: RegExp) => {
   const x = (a?.match(re) ?? []).sort().join("|");
   const y = (b?.match(re) ?? []).sort().join("|");
@@ -45,7 +67,11 @@ export function validateTranslations(
   const bad: string[] = [];
   for (const key of keys) {
     const v = out?.[key];
-    if (typeof v !== "string" || !v.trim() || !sameSet(en[key], v, PLACEHOLDERS) || !sameSet(en[key], v, TAGS)) {
+    if (
+      typeof v !== "string" || !v.trim() || v.length > maxTranslatedLength(en[key] ?? "") ||
+      ODD_TAG.test(v) || (SCRIPT_URL.test(v) && !SCRIPT_URL.test(en[key] ?? "")) ||
+      !sameSet(en[key], v, PLACEHOLDERS) || !sameSet(en[key], v, TAGS)
+    ) {
       bad.push(key);
       continue;
     }
@@ -84,9 +110,13 @@ export interface FillDeps {
   save(code: string, good: { key: string; value: string }[]): Promise<boolean>;
   /** Adds one to the failure count of each key. */
   recordFailures(code: string, keys: string[]): Promise<void>;
+  /** True while the language is resting after too many unusable AI answers. */
+  resting(code: string): Promise<boolean>;
+  /** Notes whether the AI's answer was usable (3 unusable in a row start a rest). */
+  noteOutcome(code: string, usable: boolean): Promise<void>;
   /** Takes one chunk from today's interface allowance; false when it is used up. */
   takeBudget(): Promise<boolean>;
-  /** Gives the chunk back (the AI call or the save failed). */
+  /** Gives the chunk back (the AI service gave no answer at all, or the save failed). */
   refundBudget(): Promise<void>;
 }
 
@@ -106,6 +136,9 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
   // A language still being built is finished by the build, not here.
   if (row.status !== "ready") return { ok: true, filled: 0, remaining: 0 };
 
+  // Resting after repeated unusable answers: no AI call, and the caller stops looping.
+  if (await deps.resting(code)) return { ok: true, filled: 0, remaining: 0, paused: true };
+
   const keys = uiKeysForAi(en);
   const [have, tries] = await Promise.all([deps.haveKeys(code), deps.triesFor(code)]);
   const { pick, fillable } = pickMissing(keys, have, tries, CHUNK);
@@ -124,8 +157,10 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
     return { ok: false, error: "The translation service is busy right now. It will carry on later." };
   }
   if (!out) {
-    // An unusable answer is the service's fault, not the keys': nothing is counted against them.
-    await deps.refundBudget();
+    // The AI answered but not with usable JSON: the call was paid for, so it keeps
+    // counting against the allowance and the keys, and repeated ones rest the language.
+    await deps.recordFailures(code, pick);
+    await deps.noteOutcome(code, false);
     return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
   }
 
@@ -135,6 +170,7 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
     return { ok: false, error: "Could not save the translation. It will try again." };
   }
   if (bad.length) await deps.recordFailures(code, bad);
+  await deps.noteOutcome(code, good.length > 0);
   const done = new Set(pick);
   return { ok: true, filled: good.length, remaining: untried(fillable.filter((k) => !done.has(k))) };
 }

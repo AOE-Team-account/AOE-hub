@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { addLanguage, buildStep } from "@/lib/translate/ui-languages";
 import { LANG_PATTERN } from "@/lib/translate/languages";
+import { normalizeLangCode } from "@/lib/translate/ui-fill";
+import { isStaticLanguage } from "@/lib/i18n/strings";
 
 export const runtime = "nodejs";
 
@@ -26,7 +28,7 @@ export async function POST(request: Request) {
   const who = `u:${user.id}`;
 
   if (typeof body.lang === "string") {
-    if (!LANG_PATTERN.test(body.lang)) return NextResponse.json({ error: "Invalid language." }, { status: 400 });
+    if (!LANG_PATTERN.test(body.lang) || isStaticLanguage(body.lang) || normalizeLangCode(body.lang) !== body.lang) return NextResponse.json({ error: "Invalid language." }, { status: 400 });
     if (await rateLimitedShared(`i18nbuild:${who}`, 60, 10 * 60_000)) {
       return NextResponse.json({ error: "Please wait a few minutes and try again." }, { status: 429 });
     }

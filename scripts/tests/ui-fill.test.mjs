@@ -6,6 +6,8 @@ import {
   CHUNK,
   MAX_FILL_TRIES,
   fillMissingStep,
+  maxTranslatedLength,
+  normalizeLangCode,
   pickMissing,
   uiKeysForAi,
   validateTranslations,
@@ -64,7 +66,10 @@ test("pickMissing skips stored keys and keys given up on, tries fresh keys first
 });
 
 function makeDeps(over = {}) {
-  const calls = { translate: [], save: [], failures: [], taken: 0, refunded: 0 };
+  const calls = { translate: [], save: [], failures: [], outcomes: [], taken: 0, refunded: 0 };
+  // Stand-in for the rest period kept in the database: 3 unusable answers in a row.
+  let badRuns = 0;
+  let rest = over.resting === true;
   const stored = new Set(over.have ?? []);
   const deps = {
     async language() { return "language" in over ? over.language : { englishName: "Spanish", status: "ready" }; },
@@ -82,6 +87,12 @@ function makeDeps(over = {}) {
       return true;
     },
     async recordFailures(code, keys) { calls.failures.push(keys); },
+    async resting() { return rest; },
+    async noteOutcome(code, usable) {
+      calls.outcomes.push(usable);
+      badRuns = usable ? 0 : badRuns + 1;
+      if (badRuns >= 3) { rest = true; badRuns = 0; }
+    },
     async takeBudget() { calls.taken++; return over.budget !== false; },
     async refundBudget() { calls.refunded++; },
   };
@@ -140,17 +151,73 @@ test("fill: a key that already failed MAX_FILL_TRIES times is never asked for ag
   assert.deepEqual(second.calls.failures, [["a.hello"]]);
 });
 
-test("fill: a busy or unusable AI answer gives the budget back and counts nothing against the keys", async () => {
+test("fill: a provider that is down (no answer) gives the budget back and counts nothing", async () => {
   const busy = makeDeps({ translate: () => { throw new Error("429"); } });
   const r1 = await fillMissingStep(busy.deps, "es", EN);
   assert.equal(r1.ok, false);
   assert.equal(busy.calls.refunded, 1);
   assert.equal(busy.calls.failures.length, 0);
+  assert.equal(busy.calls.outcomes.length, 0);
   assert.equal(busy.calls.save.length, 0);
-  const unusable = makeDeps({ translate: () => null });
-  assert.equal((await fillMissingStep(unusable.deps, "es", EN)).ok, false);
-  assert.equal(unusable.calls.refunded, 1);
-  assert.equal(unusable.calls.failures.length, 0);
+});
+
+test("fill: an answer that arrives but is unusable keeps the budget spent and counts against the keys", async () => {
+  for (const answer of [null, {}, { "a.hello": "Sorry, I cannot help" }]) {
+    const { deps, calls } = makeDeps({ translate: () => answer });
+    const res = await fillMissingStep(deps, "es", EN);
+    assert.equal(calls.taken, 1);
+    assert.equal(calls.refunded, 0); // paid for, so it stays counted against the daily allowance
+    assert.equal(calls.save.length, 0);
+    assert.deepEqual(calls.outcomes, [false]);
+    assert.ok(calls.failures.length === 1 && calls.failures[0].length > 0, "the keys are counted");
+    if (answer === null) assert.equal(res.ok, false);
+  }
+});
+
+test("fill: three unusable answers in a row rest the language; no AI call or budget while resting", async () => {
+  const { deps, calls } = makeDeps({ translate: () => null });
+  for (let i = 0; i < 3; i++) await fillMissingStep(deps, "es", EN);
+  assert.equal(calls.translate.length, 3);
+  const res = await fillMissingStep(deps, "es", EN);
+  assert.deepEqual(res, { ok: true, filled: 0, remaining: 0, paused: true });
+  assert.equal(calls.translate.length, 3);
+  assert.equal(calls.taken, 3);
+  const resting = makeDeps({ resting: true });
+  assert.equal((await fillMissingStep(resting.deps, "es", EN)).paused, true);
+  assert.equal(resting.calls.translate.length, 0);
+});
+
+test("fill: a usable answer in between resets the run of unusable ones", async () => {
+  let n = 0;
+  const { deps, calls } = makeDeps({ translate: (input) => (++n === 3 ? Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v])) : null) });
+  for (let i = 0; i < 3; i++) await fillMissingStep(deps, "es", EN);
+  assert.deepEqual(calls.outcomes, [false, false, true]);
+  assert.equal((await fillMissingStep(deps, "es", EN)).paused, undefined); // not resting
+});
+
+test("validate: tags with attributes, javascript: links and over-long values are refused", () => {
+  const E = { a: "Press <b>here</b>", b: "Save", c: "Go" };
+  const bad = (k, v) => assert.deepEqual(validateTranslations(E, [k], { [k]: v }).bad, [k], v);
+  bad("a", "Pulsa <b onclick=x>aquí</b>");
+  bad("a", "Pulsa <b>aquí</b><img src=x onerror=alert(1)>");
+  bad("b", "<a href=\"javascript:alert(1)\">Guardar</a>");
+  bad("b", "JavaScript:alert(1)");
+  bad("b", "java script:alert(1)");
+  bad("b", "<!-- x -->Guardar");
+  bad("b", "x".repeat(maxTranslatedLength("Save") + 1));
+  assert.equal(maxTranslatedLength("x".repeat(1000)), 4000);
+  assert.deepEqual(validateTranslations(E, ["a"], { a: "Pulsa <b>aquí</b>" }).good.length, 1);
+  assert.deepEqual(validateTranslations(E, ["b"], { b: "Guardar si 2 < 3" }).good.length, 1);
+});
+
+test("normalizeLangCode maps look-alike codes to the built-in languages and fixes casing", () => {
+  for (const c of ["zh", "zh-cn", "ZH-CN", "zh-Hans", "zh-hans-cn", "zh-SG"]) assert.equal(normalizeLangCode(c), "zh-CN", c);
+  for (const c of ["zh-tw", "ZH-TW", "zh-Hant", "zh-HK", "zh-hant-tw", "zh-MO"]) assert.equal(normalizeLangCode(c), "zh-TW", c);
+  for (const c of ["en", "EN", "en-GB", "en-us"]) assert.equal(normalizeLangCode(c), "en", c);
+  assert.equal(normalizeLangCode("pt-br"), "pt-BR");
+  assert.equal(normalizeLangCode("ja"), "ja");
+  assert.equal(normalizeLangCode("not a code"), null);
+  assert.equal(normalizeLangCode("../x"), null);
 });
 
 test("fill: a failed save gives the budget back", async () => {
