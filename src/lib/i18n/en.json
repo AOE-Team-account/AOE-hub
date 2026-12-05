@@ -354,6 +354,8 @@
   "translate.showOriginal": "Show original",
   "translate.showTranslation": "Show translation",
   "translate.paused": "Translation is paused for today, so this is shown in its original language.",
+  "translate.machine": "Machine translation. It may contain mistakes.",
+  "translate.machineShort": "(machine-translated)",
   "lang.add": "+ Add another language…",
   "lang.addTitle": "Add a language",
   "lang.addHelp": "Type the name of a language, in any spelling. The hub's text will be translated by AI, which can make mistakes. It takes about a minute.",

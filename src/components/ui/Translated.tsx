@@ -22,10 +22,12 @@ function languageLabel(code: string, ui: string): string {
  * written in another. Nothing shows while it works (the original is there
  * first); when it is already in the reader's language nothing is added at all.
  * Several fields of one item share one "Show original" switch; only the field
- * with `note` draws the "Translated from …" line.
+ * with `note` draws the "Translated from …" line, which also says the
+ * translation is by machine and may contain mistakes. Texts without a note
+ * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, noteWhenPaused = false,
+  type, id, field, text, as: Tag = "p", className, style, note = false, noteWhenPaused = false, marker = false,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal";
   id: string;
@@ -36,6 +38,8 @@ export function Translated({
   style?: React.CSSProperties;
   note?: boolean;
   noteWhenPaused?: boolean;
+  /** For short texts with no note line (notifications, notices): a small "(machine-translated)" mark after a translation. */
+  marker?: boolean;
 }) {
   const { lang, t } = useLanguage();
   const req = { type, id, field };
@@ -64,6 +68,9 @@ export function Translated({
   return (
     <>
       <Tag className={className} style={style}>{shown}</Tag>
+      {marker && !note && translated && !showOriginal && (
+        <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4 }}>{t("translate.machineShort")}</span>
+      )}
       {note && translated && (
         <p className="tiny" style={{ margin: "2px 0 8px" }}>
           {t("translate.from", { language: result?.source ? languageLabel(result.source, lang) : "…" })}
@@ -75,6 +82,7 @@ export function Translated({
           >
             {showOriginal ? t("translate.showTranslation") : t("translate.showOriginal")}
           </button>
+          {!showOriginal && <>{" · "}{t("translate.machine")}</>}
         </p>
       )}
       {note && noteWhenPaused && result?.status === "paused" && <p className="tiny" style={{ margin: "2px 0 8px" }}>{t("translate.paused")}</p>}

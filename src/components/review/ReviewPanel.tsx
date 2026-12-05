@@ -159,7 +159,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
         {item.notice && (
           <p className="tiny" style={{ margin: "0 0 6px" }}>
             {t("notice.from", { tier: t(TIER_KEY[item.notice.tier] ?? "notice.tier.reviewer") })}{" "}
-            <Translated type="notice" id={`${item.kind}:${item.id}`} field="body" text={item.notice.body} as="span" />
+            <Translated type="notice" id={`${item.kind}:${item.id}`} field="body" text={item.notice.body} as="span" marker />
             {locked ? ` ${t("staff.lockedNotice")}` : ""}
           </p>
         )}

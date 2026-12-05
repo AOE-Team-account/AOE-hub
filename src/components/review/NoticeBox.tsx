@@ -18,7 +18,7 @@ export function NoticeBox({ notice, itemKey }: { notice: { tier: string; body: s
   return (
     <div className="banner-box" role="note" style={{ margin: "0 0 10px", display: "block" }}>
       <strong>{t("notice.from", { tier: t(TIER[notice.tier] ?? "notice.tier.reviewer") })}</strong>{" "}
-      {itemKey ? <Translated type="notice" id={itemKey} field="body" text={notice.body} as="span" /> : notice.body}
+      {itemKey ? <Translated type="notice" id={itemKey} field="body" text={notice.body} as="span" marker /> : notice.body}
     </div>
   );
 }

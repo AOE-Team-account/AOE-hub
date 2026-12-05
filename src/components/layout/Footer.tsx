@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { POLICY_NAME_KEYS, POLICY_SLUGS } from "@/lib/policies/slugs";
 
 export function Footer() {
-  const { t } = useLanguage();
+  const { t, machineTranslated } = useLanguage();
   return (
     <footer className="site-footer">
       <nav aria-label={t("footer.label")}>
@@ -13,6 +13,7 @@ export function Footer() {
           <Link key={slug} href={`/policy/${slug}`}>{t(POLICY_NAME_KEYS[slug])}</Link>
         ))}
       </nav>
+      {machineTranslated && <p style={{ margin: "6px 0 0" }}>(AI) {t("common.machineTranslated")}</p>}
       <p style={{ margin: "6px 0 0" }}>{t("footer.line")}</p>
       <p style={{ margin: "6px 0 0" }}>
         <a href="https://db-ip.com">{t("footer.geoCredit")}</a>

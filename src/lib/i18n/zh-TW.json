@@ -354,6 +354,8 @@
   "translate.showOriginal": "檢視原文",
   "translate.showTranslation": "檢視譯文",
   "translate.paused": "今天的翻譯額度已用完，因此這裡顯示原文。",
+  "translate.machine": "機器翻譯，可能有錯誤。",
+  "translate.machineShort": "（機器翻譯）",
   "lang.add": "+ 新增其他語言……",
   "lang.addTitle": "新增語言",
   "lang.addHelp": "輸入語言的名稱，寫法不限。本站的文字將由 AI 翻譯，可能會有錯誤。大約需要一分鐘。",

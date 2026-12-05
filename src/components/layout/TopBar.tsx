@@ -136,7 +136,7 @@ export function TopBar() {
                   {notifications.length === 0 && <div className="notif-item">{t("nav.noNotifications")}</div>}
                   {notifications.map((n, i) => (
                     <div key={n.id}>
-                      <div className="notif-item"><Translated type="notification" id={n.id} field="body" text={n.body} as="span" /></div>
+                      <div className="notif-item"><Translated type="notification" id={n.id} field="body" text={n.body} as="span" marker /></div>
                       {i < notifications.length - 1 && <hr />}
                     </div>
                   ))}
