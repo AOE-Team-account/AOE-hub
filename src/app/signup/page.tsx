@@ -45,7 +45,8 @@ export default function SignupPage() {
       // Never say whether an email already has an account (AOE-SEC-19): that case looks
       // exactly like a new sign-up ("check your email"). Password rules are still shown.
       if (signUpError.message.includes("region_blocked")) {
-        setError(t("signup.regionBlocked"));
+        // Plain /blocked address: nothing about the visitor goes in the URL.
+        router.push("/blocked");
       } else if (/already (been )?registered|already exists/i.test(signUpError.message)) {
         setNeedsEmailConfirmation(true);
       } else if (/password/i.test(signUpError.message)) {
