@@ -57,7 +57,7 @@ export default function SignupPage() {
       } else if (/already (been )?registered|already exists/i.test(signUpError.message)) {
         setNeedsEmailConfirmation(true);
       } else if (/password/i.test(signUpError.message)) {
-        setError(signUpError.message);
+        setError(t("signup.passwordWeak"));
       } else {
         setError(t("signup.failed"));
       }

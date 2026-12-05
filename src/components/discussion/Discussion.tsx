@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import { useAuth } from "@/contexts/AuthContext";
-import { friendlyWriteError } from "@/lib/errors";
+import { friendlyWriteMessage } from "@/lib/i18n/friendly-error";
 import { createClient } from "@/lib/supabase/client";
 import type { Comment, CommentType, User } from "@/lib/types";
 import { AuthorLink } from "@/components/ui/AuthorLink";
@@ -73,7 +73,7 @@ export function Discussion({
       .insert({ parent_type: parentType, parent_id: parentId, author_id: user.id, type, body: body.trim() });
     setSubmitting(false);
     if (insertError) {
-      setError(friendlyWriteError(insertError));
+      setError(friendlyWriteMessage(t, insertError));
       return;
     }
     setBody("");
@@ -153,7 +153,7 @@ function CommentRow({
       .insert({ parent_type: parentType, parent_id: parentId, parent_comment_id: comment.id, author_id: user.id, type: comment.type, body: replyBody.trim() });
     setReplying(false);
     if (error) {
-      setReplyError(friendlyWriteError(error));
+      setReplyError(friendlyWriteMessage(t, error));
       return;
     }
     setReplyBody("");

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { friendlyError, friendlyErrorKey } from "../../src/lib/i18n/friendly-error.ts";
+import { friendlyError, friendlyErrorKey, friendlyWriteMessage } from "../../src/lib/i18n/friendly-error.ts";
 
 const read = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const en = JSON.parse(read("src/lib/i18n/en.json"));
@@ -81,4 +81,15 @@ test("the AI marker uses the lang.aiMark key in the footer and the language menu
 test("the add-language route sends a reason the page can translate", () => {
   const src = read("src/lib/translate/ui-languages.ts");
   for (const reason of ["name", "unrecognised", "busy", "already", "limit", "daily", "failed"]) assert.match(src, new RegExp(`reason: "${reason}"`));
+});
+
+test("a refused database write says the account can't post, in the reader's language, never the raw text", () => {
+  const t = (key) => `[${key}]`;
+  assert.equal(friendlyWriteMessage(t, { code: "42501", message: "new row violates row-level security policy for table \"comments\"" }), "[error.accountCantPost]");
+  assert.equal(friendlyWriteMessage(t, { message: "permission denied for table x" }), "[error.accountCantPost]");
+  assert.equal(friendlyWriteMessage(t, { message: "duplicate key value violates unique constraint" }), "[error.already]");
+  assert.equal(friendlyWriteMessage(t, null), "[error.generic]");
+  for (const k of ["error.accountCantPost", "login.badCredentials", "login.notConfirmed", "signup.passwordWeak"]) {
+    assert.ok(en[k] && zhCN[k] && zhTW[k], k);
+  }
 });

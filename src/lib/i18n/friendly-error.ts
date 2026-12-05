@@ -39,3 +39,9 @@ export function friendlyErrorKey(raw: unknown, opts: FriendlyOptions = {}): UiKe
 export function friendlyError(t: T, raw: unknown, opts: FriendlyOptions = {}): string {
   return t(friendlyErrorKey(raw, opts));
 }
+
+/** For a failed database write (post, comment, upload): a row-level-security refusal means the account can't post right now. */
+export function friendlyWriteMessage(t: T, error: { code?: string; message?: string } | null | undefined, opts: FriendlyOptions = {}): string {
+  if (error?.code === "42501") return t("error.accountCantPost");
+  return friendlyError(t, error, { ...opts, extra: [[/row-level security|permission denied/i, "error.accountCantPost"], ...(opts.extra ?? [])] });
+}

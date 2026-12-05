@@ -5,7 +5,7 @@ import Link from "next/link";
 import { aiProvider, type AISource } from "@/lib/ai";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { friendlyWriteError } from "@/lib/errors";
+import { friendlyError, friendlyWriteMessage } from "@/lib/i18n/friendly-error";
 import { createClient } from "@/lib/supabase/client";
 import type { UiKey } from "@/lib/i18n/strings";
 import { otherAisFor } from "@/lib/ai/other-ais";
@@ -140,7 +140,7 @@ export function AiFab() {
     } catch (err) {
       setMessages((m) => [
         ...m,
-        { id: Date.now() + 1, from: "ai", text: err instanceof Error ? err.message : t("ai.error"), isError: true },
+        { id: Date.now() + 1, from: "ai", text: err instanceof Error ? friendlyError(t, err.message) : t("ai.error"), isError: true },
       ]);
     } finally {
       setThinking(false);
@@ -167,7 +167,7 @@ export function AiFab() {
         id: Date.now(),
         from: "ai" as const,
         text: error
-          ? friendlyWriteError(error)
+          ? friendlyWriteMessage(t, error)
           : t("ai.posted"),
         isError: !!error,
         postHref: data ? `/experience/${data.id}` : undefined,

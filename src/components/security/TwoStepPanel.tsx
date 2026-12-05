@@ -63,7 +63,7 @@ export function TwoStepPanel({ onVerified }: { onVerified?: () => void }) {
     const { data: ch, error: chErr } = await supabase.auth.mfa.challenge({ factorId });
     if (chErr || !ch) {
       setBusy(false);
-      return setError(chErr?.message ?? "Could not check the code.");
+      return setError(chErr ? friendlyError(t, chErr.message) : t("error.generic"));
     }
     const { error: vErr } = await supabase.auth.mfa.verify({ factorId, challengeId: ch.id, code: code.trim() });
     setBusy(false);

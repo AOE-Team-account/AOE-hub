@@ -8,6 +8,7 @@ import { formatBytes } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { UiKey } from "@/lib/i18n/strings";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { GAME_MAX_BYTES } from "@/lib/games";
@@ -161,7 +162,7 @@ export default function UploadFilePage() {
               : t("upload.limitNone")
           );
         }
-        return fail(data.error || t("upload.sendFailed", { email: contactEmail }));
+        return fail(res.status === 429 ? friendlyError(t, "", { status: 429 }) : t("upload.sendFailed", { email: contactEmail }));
       }
 
       // 2. Send each file straight to private storage.
@@ -186,7 +187,7 @@ export default function UploadFilePage() {
         const doneData = await done.json().catch(() => ({}));
         const failed = ((doneData.results ?? []) as { status: string; code?: string; error?: string }[]).find((r) => r.status === "failed");
         if (!done.ok || failed) {
-          if (failed?.code === "game-invalid") return fail(t("upload.gameInvalid", { reason: failed.error ?? "" }));
+          if (failed?.code === "game-invalid") return fail(t("upload.gameInvalid"));
           return fail(t("upload.sendFailed", { email: contactEmail }));
         }
       }

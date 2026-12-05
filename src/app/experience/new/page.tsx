@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
-import { friendlyWriteError } from "@/lib/errors";
+import { friendlyWriteMessage } from "@/lib/i18n/friendly-error";
 import { createClient } from "@/lib/supabase/client";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { uploadPreviews } from "@/lib/media-client";
@@ -51,7 +51,7 @@ export default function NewExperiencePostPage() {
       .single();
     if (insertError || !created) {
       setSubmitting(false);
-      setError(friendlyWriteError(insertError ?? { message: "Could not post." }));
+      setError(friendlyWriteMessage(t, insertError));
       return;
     }
     if (previewImages.length > 0) {

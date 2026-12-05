@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 import { contactSentence } from "@/lib/site";
 import { Button } from "@/components/ui/Button";
 import { useTurnstile } from "@/components/ui/Turnstile";
@@ -43,7 +44,11 @@ function LoginForm() {
       setError(
         /banned/i.test(signInError.message)
           ? `${t("login.banned")} ${contactSentence(t)}`
-          : signInError.message
+          : /invalid login credentials/i.test(signInError.message)
+            ? t("login.badCredentials")
+            : /not confirmed/i.test(signInError.message)
+              ? t("login.notConfirmed")
+              : friendlyError(t, signInError.message, { status: signInError.status })
       );
       return;
     }

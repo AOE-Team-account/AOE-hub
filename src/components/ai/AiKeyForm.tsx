@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { BYO_PROVIDERS, providersForRegion, type ByoProviderId } from "@/lib/ai/byo-providers";
 import { createClient } from "@/lib/supabase/client";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
 import type { Region } from "@/lib/types";
@@ -78,7 +79,7 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data?.error || t("aiKey.errorSave"));
+        setError(res.status === 429 || res.status === 401 ? friendlyError(t, data?.error, { status: res.status }) : t("aiKey.errorSave"));
         return false;
       }
       setSaved(data);
