@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { countryForIp, isSignupRegionBlocked, resetCountryCacheForTests } from "../../src/lib/geo/country.ts";
+import { countryForIp, isSignupRegionBlocked, signupRegionStatus, resetCountryCacheForTests } from "../../src/lib/geo/country.ts";
 
 const CSV = [
   "192.0.2.0,192.0.2.255,FR",
@@ -182,4 +182,37 @@ test("sign-up: the test bypass is ignored in production", async (t) => {
     assert.equal(await isSignupRegionBlocked(ip, BLOCKED), true, `production must block ${String(ip)}`);
   }
   assert.equal(await isSignupRegionBlocked("198.51.100.1", BLOCKED), false); // normal allowed country still works
+});
+
+test("sign-up status: blocked country vs allowed country vs cannot tell", async (t) => {
+  await signupFixture(t);
+  assert.equal(await signupRegionStatus("192.0.2.1", BLOCKED), "blocked"); // FR
+  assert.equal(await signupRegionStatus("2001:db8::1", BLOCKED), "blocked"); // GB
+  assert.equal(await signupRegionStatus("198.51.100.1", BLOCKED), "allowed"); // DE
+  assert.equal(await signupRegionStatus("198.51.100.1", ["DE", "AX", "GF", "GP", "MQ", "RE", "YT", "MF"]), "blocked");
+  for (const ip of UNKNOWN_ADDRESSES) {
+    assert.equal(await signupRegionStatus(ip, BLOCKED), "unknown", `should be unknown for ${String(ip)}`);
+    assert.equal(await isSignupRegionBlocked(ip, BLOCKED), true);
+  }
+  delete env.GEO_COUNTRY_FILE;
+  resetCountryCacheForTests();
+  assert.equal(await signupRegionStatus("198.51.100.1", BLOCKED), "unknown"); // missing file
+  assert.equal(await isSignupRegionBlocked("198.51.100.1", BLOCKED), true);
+});
+
+test("sign-up status: bypass turns unknown into allowed, never blocked, never covers a missing file", async (t) => {
+  await signupFixture(t);
+  env.NODE_ENV = "test";
+  env[BYPASS] = "1";
+  assert.equal(await signupRegionStatus("127.0.0.1", BLOCKED), "allowed");
+  assert.equal(await signupRegionStatus(null, BLOCKED), "allowed");
+  assert.equal(await signupRegionStatus("192.0.2.1", BLOCKED), "blocked");
+  const good = env.GEO_COUNTRY_FILE;
+  delete env.GEO_COUNTRY_FILE;
+  resetCountryCacheForTests();
+  assert.equal(await signupRegionStatus("198.51.100.1", BLOCKED), "unknown");
+  env.GEO_COUNTRY_FILE = good;
+  resetCountryCacheForTests();
+  env.NODE_ENV = "production";
+  assert.equal(await signupRegionStatus("127.0.0.1", BLOCKED), "unknown");
 });

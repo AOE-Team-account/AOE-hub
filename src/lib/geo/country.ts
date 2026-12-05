@@ -212,31 +212,43 @@ export function geoTestBypassOn(): boolean {
   return process.env.NODE_ENV !== "production" && process.env[GEO_TEST_BYPASS_ENV] === "1";
 }
 
+export type SignupRegionStatus = "allowed" | "blocked" | "unknown";
+
 /**
- * Sign-up region check, fail-closed. Returns true (block) when the address is in a
- * blocked country AND in every case where we cannot tell: country file unset,
- * missing or unreadable; lookup error; address missing, unparseable, private,
- * loopback, reserved or not found in the file. Returns false only when the file
- * says the address is in a country that is not in blockedCodes (or, in tests only,
- * when the bypass above covers an unknown address).
+ * Sign-up region check, fail-closed.
+ * - "blocked": the file says the address is in a country on the blocked list.
+ * - "unknown": we cannot tell (country file unset, missing or unreadable; lookup
+ *   error; address missing, unparseable, private, loopback, reserved or not in
+ *   the file). The sign-up is still refused, but the /blocked page must not say
+ *   the visitor appears to be in a blocked country.
+ * - "allowed": the file says the address is in a country that is not on the list
+ *   (or, in tests only, the bypass above covers an unknown address).
  */
+export async function signupRegionStatus(
+  ip: string | null | undefined,
+  blockedCodes: readonly string[],
+): Promise<SignupRegionStatus> {
+  try {
+    const data = await getData();
+    if (data === null) return "unknown"; // no usable country file: block everyone
+    const parsed = typeof ip === "string" && ip.trim() !== "" ? parseIp(ip.trim()) : null;
+    if (parsed === null) return geoTestBypassOn() ? "allowed" : "unknown";
+    if (parsed.kind === "v4" ? isPrivateV4(parsed.value) : isNonPublicV6(parsed.value)) {
+      return geoTestBypassOn() ? "allowed" : "unknown";
+    }
+    const code = parsed.kind === "v4" ? findV4(data.v4, parsed.value) : findV6(data.v6, parsed.value);
+    if (code === null) return geoTestBypassOn() ? "allowed" : "unknown";
+    return blockedCodes.includes(code) ? "blocked" : "allowed";
+  } catch {
+    return "unknown";
+  }
+}
+
 export async function isSignupRegionBlocked(
   ip: string | null | undefined,
   blockedCodes: readonly string[],
 ): Promise<boolean> {
-  try {
-    const data = await getData();
-    if (data === null) return true; // no usable country file: block everyone
-    const parsed = typeof ip === "string" && ip.trim() !== "" ? parseIp(ip.trim()) : null;
-    const unknownAddress = geoTestBypassOn() ? false : true;
-    if (parsed === null) return unknownAddress;
-    if (parsed.kind === "v4" ? isPrivateV4(parsed.value) : isNonPublicV6(parsed.value)) return unknownAddress;
-    const code = parsed.kind === "v4" ? findV4(data.v4, parsed.value) : findV6(data.v6, parsed.value);
-    if (code === null) return unknownAddress;
-    return blockedCodes.includes(code);
-  } catch {
-    return true;
-  }
+  return (await signupRegionStatus(ip, blockedCodes)) !== "allowed";
 }
 
 export function resetCountryCacheForTests(): void {

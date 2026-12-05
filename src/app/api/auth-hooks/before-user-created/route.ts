@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, verifyStandardWebhook } from "@/lib/moderation/ban-hash";
-import { isSignupRegionBlocked } from "@/lib/geo/country";
+import { signupRegionStatus } from "@/lib/geo/country";
 
 export const runtime = "nodejs";
 
@@ -61,10 +61,13 @@ export async function POST(request: Request) {
   if (!email) return NextResponse.json({});
 
   // Block sign-ups from blocked regions (server-created accounts skip this step).
-  // Fail-closed: when the country file is missing, the lookup fails, or the address
-  // is missing, unknown, private, loopback or reserved, the sign-up is refused with the
-  // same region_blocked answer (the sign-up page then opens /blocked). If the list of
-  // blocked countries itself cannot be read, the sign-up is refused as "not available".
+  // Fail-closed: the sign-up is refused in both cases below (the sign-up page then
+  // opens /blocked). region_blocked means the file placed the address in a blocked
+  // country. region_unknown means we cannot tell (missing file, lookup error, or a
+  // missing, unknown, private, loopback or reserved address) so the page must not
+  // say the visitor appears to be in a blocked country. Neither code puts the
+  // address or country in the URL. If the list of blocked countries itself cannot
+  // be read, the sign-up is refused as "not available".
   if (!serverCreated) {
     try {
       const { data: blocked, error: blockedError } = await svc.rpc("signup_blocked_countries");
@@ -72,11 +75,17 @@ export async function POST(request: Request) {
         console.error("before-user-created: blocked-countries lookup failed:", blockedError?.message ?? "unexpected answer");
         return NextResponse.json({ error: { http_code: 500, message: "Sign-up is not available right now. Please try again later." } }, { status: 500 });
       }
-      if (blocked.length > 0 && (await isSignupRegionBlocked(ipAddress, blocked as string[]))) {
-        return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
+      if (blocked.length > 0) {
+        const status = await signupRegionStatus(ipAddress, blocked as string[]);
+        if (status === "blocked") {
+          return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
+        }
+        if (status === "unknown") {
+          return NextResponse.json({ error: { http_code: 403, message: "region_unknown" } }, { status: 403 });
+        }
       }
     } catch {
-      return NextResponse.json({ error: { http_code: 403, message: "region_blocked" } }, { status: 403 });
+      return NextResponse.json({ error: { http_code: 403, message: "region_unknown" } }, { status: 403 });
     }
   }
 
