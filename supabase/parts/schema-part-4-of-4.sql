@@ -1478,11 +1478,10 @@ grant execute on function public.policy_decision_reminders() to service_role;
 
 
 -- ============================================================================
--- Sign-up country list (migration 21). Default: 31 EU, EEA and UK codes.
--- Isle of Man, Jersey and Guernsey are left off the list on purpose.
+-- Sign-up country list (migration 21). Default: 36 codes (31 EU, EEA and UK codes, plus CH, GG, JE, IM, GI from migration 24).
 -- The live sign-up hook stays off until Carita says yes.
 -- ============================================================================
-insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB"]'::jsonb)
+insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH","GG","JE","IM","GI"]'::jsonb)
 on conflict (key) do nothing;
 
 create or replace function public.signup_blocked_countries()
