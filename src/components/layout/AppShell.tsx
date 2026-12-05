@@ -9,6 +9,7 @@ import { SignInModal } from "./SignInModal";
 import { ReportModal } from "./ReportModal";
 import { RoleMessageModal } from "./RoleMessageModal";
 import { LanguageSync } from "./LanguageSync";
+import { UiLanguageFill } from "./UiLanguageFill";
 import { StandingBanner } from "./StandingBanner";
 import { Footer } from "./Footer";
 import { CookieNotice } from "./CookieNotice";
@@ -41,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <PolicyGate />
       <A11yFixes />
       <LanguageSync />
+      <UiLanguageFill />
     </div>
   );
 }

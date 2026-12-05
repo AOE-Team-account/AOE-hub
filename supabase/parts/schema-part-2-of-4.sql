@@ -28,6 +28,17 @@ create table if not exists public.ui_strings (
 );
 alter table public.ui_strings enable row level security;
 
+-- Failed checks per interface string of an AI-added language, so a key is retried
+-- a limited number of times (3) and then left in English (the mending step).
+create table if not exists public.ui_string_tries (
+  lang text not null references public.ui_languages (code) on delete cascade,
+  key text not null,
+  tries integer not null default 0,
+  last_try timestamptz not null default now(),
+  primary key (lang, key)
+);
+alter table public.ui_string_tries enable row level security;
+
 -- One row per translated field of a post, comment, notice or notification.
 -- source_hash changes when the author edits the text, which makes the row
 -- stale. translated is NULL when the text is already in the target language.
@@ -126,7 +137,8 @@ create trigger drop_translations_notice after delete on public.item_notices
 insert into public.hub_settings (key, value) values
   ('translation_daily_cap', '2000'::jsonb),
   ('new_language_daily_cap', '3'::jsonb),
-  ('max_ai_languages', '30'::jsonb)
+  ('max_ai_languages', '30'::jsonb),
+  ('ui_fill_daily_cap', '60'::jsonb)
 on conflict (key) do nothing;
 
 -- ---- Questions: "I don't know" posts a question to the Experience Board ----

@@ -30,6 +30,8 @@ interface LanguageContextValue {
   refreshLanguages: () => Promise<void>;
   /** True when the current language is machine-translated, not written by a person. */
   machineTranslated: boolean;
+  /** Fetches the strings of the current AI-added language again (after missing ones were filled in). */
+  reloadStrings: () => Promise<void>;
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -89,6 +91,17 @@ export function LanguageProvider({
     };
   }, [lang, aiTables]);
 
+  const reloadStrings = useCallback(async () => {
+    if (isStaticLanguage(lang)) return;
+    try {
+      const r = await fetch(`/api/i18n/strings?lang=${encodeURIComponent(lang)}`, { cache: "no-store" });
+      const d = r.ok ? await r.json() : null;
+      if (d?.strings && Object.keys(d.strings).length > 0) setAiTables((all) => ({ ...all, [lang]: d.strings }));
+    } catch {
+      /* the strings just stay as they were */
+    }
+  }, [lang]);
+
   const setLang = useCallback((next: string) => {
     setLangState(next);
     try {
@@ -112,8 +125,9 @@ export function LanguageProvider({
       languages,
       refreshLanguages,
       machineTranslated: !isStaticLanguage(lang),
+      reloadStrings,
     };
-  }, [lang, setLang, aiTables, languages, refreshLanguages]);
+  }, [lang, setLang, aiTables, languages, refreshLanguages, reloadStrings]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

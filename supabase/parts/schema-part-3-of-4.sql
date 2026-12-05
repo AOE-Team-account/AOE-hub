@@ -700,6 +700,7 @@ revoke all on public.kb_documents, public.kb_chunks, public.post_views from anon
 revoke all on public.warnings, public.account_referrals from anon, authenticated;
 revoke all on public.kb_document_models, public.ai_provider_state from anon, authenticated;
 revoke all on public.ui_languages, public.ui_strings, public.content_translations, public.translation_usage from anon, authenticated;
+revoke all on public.ui_string_tries from anon, authenticated;
 revoke all on public.upload_usage, public.member_upload_limits from anon, authenticated;
 revoke all on public.hub_ai_keys from anon, authenticated;
 revoke insert, update, delete on public.takedown_notices, public.appeals from anon, authenticated;

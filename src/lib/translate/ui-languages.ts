@@ -3,8 +3,9 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { hubChat } from "@/lib/ai/server/hub-ai";
 import { STATIC_LANGUAGES, isStaticLanguage } from "@/lib/i18n/strings";
 import en from "@/lib/i18n/en.json";
-import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget } from "./budget";
+import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget, uiFillCap } from "./budget";
 import { LANG_PATTERN, englishNameOf } from "./languages";
+import { CHUNK, fillMissingStep, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
 
 // Languages beyond the three written ones. A visitor names a language; the AI
 // identifies it, then translates every interface string of the hub into it, a
@@ -14,9 +15,9 @@ import { LANG_PATTERN, englishNameOf } from "./languages";
 
 const EN = en as Record<string, string>;
 // Wording used only inside the Creator panel is kept in English and Chinese; AI-added languages
-// translate everything else (including the Watcher and Deacon panels).
-const KEYS = Object.keys(EN).filter((k) => !k.startsWith("creator."));
-const CHUNK = 40;
+// translate everything else (including the Watcher and Deacon panels, and the few
+// creator.* keys that others also see: see AI_CREATOR_ALLOWLIST in ui-fill.ts).
+const KEYS = uiKeysForAi(EN);
 
 export interface LanguageState {
   code: string;
@@ -68,12 +69,15 @@ export async function getUiStrings(lang: string): Promise<Record<string, string>
 
 export type AddResult =
   | { ok: true; language: LanguageState; existing: boolean }
-  | { ok: false; error: string; code?: string };
+  | { ok: false; error: string; code?: string; reason?: AddFailReason };
+
+/** Why adding a language failed, so the page can show it in the reader's own language. */
+export type AddFailReason = "name" | "unrecognised" | "busy" | "already" | "limit" | "daily" | "failed";
 
 /** Identify the language a visitor named, and start building it. */
 export async function addLanguage(rawName: string): Promise<AddResult> {
   const name = rawName.trim().slice(0, 60);
-  if (name.length < 2 || !/\p{L}/u.test(name)) return { ok: false, error: "Please type the name of a language." };
+  if (name.length < 2 || !/\p{L}/u.test(name)) return { ok: false, error: "Please type the name of a language.", reason: "name" };
 
   const svc = createServiceRoleClient();
 
@@ -98,21 +102,21 @@ export async function addLanguage(rawName: string): Promise<AddResult> {
     );
     ident = parseJson(reply.text) as Ident | null;
   } catch {
-    return { ok: false, error: "The translation service is busy right now. Please try again in a little while." };
+    return { ok: false, error: "The translation service is busy right now. Please try again in a little while.", reason: "busy" };
   }
   if (!ident?.valid || typeof ident.code !== "string" || !LANG_PATTERN.test(ident.code)) {
-    return { ok: false, error: "I could not recognise that language. Please check the spelling." };
+    return { ok: false, error: "I could not recognise that language. Please check the spelling.", reason: "unrecognised" };
   }
   let code = ident.code;
   // The runtime must also know the code, as a check on the AI's answer.
   try {
     if (new Intl.DisplayNames(["en"], { type: "language" }).of(code) === code) throw new Error("unknown");
   } catch {
-    return { ok: false, error: "I could not recognise that language. Please check the spelling." };
+    return { ok: false, error: "I could not recognise that language. Please check the spelling.", reason: "unrecognised" };
   }
   if (code.toLowerCase() === "zh") code = "zh-CN";
-  if (isStaticLanguage(code)) return { ok: false, error: "That language is already available.", code };
-  if (code.toLowerCase().startsWith("en")) return { ok: false, error: "That language is already available.", code: "en" };
+  if (isStaticLanguage(code)) return { ok: false, error: "That language is already available.", code, reason: "already" };
+  if (code.toLowerCase().startsWith("en")) return { ok: false, error: "That language is already available.", code: "en", reason: "already" };
 
   const { data: existing } = await svc.from("ui_languages").select("*").eq("code", code).maybeSingle();
   if (existing) {
@@ -125,10 +129,10 @@ export async function addLanguage(rawName: string): Promise<AddResult> {
 
   const { count } = await svc.from("ui_languages").select("code", { count: "exact", head: true });
   if ((count ?? 0) >= (await maxAiLanguages())) {
-    return { ok: false, error: "The hub already has as many extra languages as it can keep for now." };
+    return { ok: false, error: "The hub already has as many extra languages as it can keep for now.", reason: "limit" };
   }
   if (!(await takeBudget("language", 1, await newLanguageCap()))) {
-    return { ok: false, error: "Too many new languages have been added today. Please try again tomorrow." };
+    return { ok: false, error: "Too many new languages have been added today. Please try again tomorrow.", reason: "daily" };
   }
 
   const row = {
@@ -145,18 +149,45 @@ export async function addLanguage(rawName: string): Promise<AddResult> {
     // Lost a race with someone adding the same language: use theirs.
     const { data: again } = await svc.from("ui_languages").select("*").eq("code", code).maybeSingle();
     if (again) return { ok: true, language: rowToState(again), existing: true };
-    return { ok: false, error: "Could not add that language. Please try again." };
+    return { ok: false, error: "Could not add that language. Please try again.", reason: "failed" };
   }
   return { ok: true, language: rowToState({ ...row }), existing: false };
 }
 
-const PLACEHOLDERS = /\{\w+\}/g;
-const TAGS = /<\/?\w+>/g;
-const sameSet = (a: string | null, b: string | null, re: RegExp) => {
-  const x = (a?.match(re) ?? []).sort().join("|");
-  const y = (b?.match(re) ?? []).sort().join("|");
-  return x === y;
-};
+/** One AI call translating the given English strings. Throws when the service fails; null for an unusable answer. */
+async function translateChunk(code: string, englishName: string, input: Record<string, string>): Promise<Record<string, unknown> | null> {
+  const reply = await hubChat(
+    [
+      {
+        role: "system",
+        content: [
+          `You translate the interface text of an education community website from English into ${englishName} (${code}).`,
+          "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
+          "Rules: keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOEhub) and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
+        ].join("\n"),
+      },
+      { role: "user", content: JSON.stringify(input) },
+    ],
+    { maxTokens: 6000, temperature: 0.2 }
+  );
+  return parseJson(reply.text) as Record<string, unknown> | null;
+}
+
+/** Counts one more failed check for each key (a key given up on is left in English). */
+async function recordFailures(code: string, keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const svc = createServiceRoleClient();
+  try {
+    const { data } = await svc.from("ui_string_tries").select("key, tries").eq("lang", code).in("key", keys);
+    const have = new Map(((data ?? []) as { key: string; tries: number }[]).map((r) => [r.key, r.tries]));
+    await svc.from("ui_string_tries").upsert(
+      keys.map((key) => ({ lang: code, key, tries: (have.get(key) ?? 0) + 1, last_try: new Date().toISOString() })),
+      { onConflict: "lang,key" }
+    );
+  } catch {
+    // Not being able to count only means a key may be tried once more later.
+  }
+}
 
 /** Translates the next block of interface strings. Returns the new state. */
 export async function buildStep(code: string): Promise<{ ok: true; language: LanguageState } | { ok: false; error: string }> {
@@ -176,41 +207,62 @@ export async function buildStep(code: string): Promise<{ ok: true; language: Lan
   for (const k of keys) input[k] = EN[k];
   let out: Record<string, unknown> | null = null;
   try {
-    const reply = await hubChat(
-      [
-        {
-          role: "system",
-          content: [
-            `You translate the interface text of an education community website from English into ${row.english_name} (${code}).`,
-            "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
-            "Rules: keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOEhub) and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
-          ].join("\n"),
-        },
-        { role: "user", content: JSON.stringify(input) },
-      ],
-      { maxTokens: 6000, temperature: 0.2 }
-    );
-    out = parseJson(reply.text) as Record<string, unknown> | null;
+    out = await translateChunk(code, row.english_name as string, input);
   } catch {
     return { ok: false, error: "The translation service is busy right now. It will carry on in a moment." };
   }
   if (!out) return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
 
-  const good: { lang: string; key: string; value: string }[] = [];
-  for (const k of keys) {
-    const v = out[k];
-    if (typeof v !== "string" || !v.trim()) continue;
-    if (!sameSet(EN[k], v, PLACEHOLDERS) || !sameSet(EN[k], v, TAGS)) continue; // keep English for this one
-    good.push({ lang: code, key: k, value: v });
-  }
+  // Keys that fail the check keep English for now; they are counted and mended later (see fillMissing).
+  const { good, bad } = validateTranslations(EN, keys, out);
   if (good.length) {
-    const { error } = await svc.from("ui_strings").upsert(good, { onConflict: "lang,key" });
+    const { error } = await svc.from("ui_strings").upsert(good.map((g) => ({ lang: code, key: g.key, value: g.value })), { onConflict: "lang,key" });
     if (error) return { ok: false, error: "Could not save the translation. It will try again." };
   }
+  await recordFailures(code, bad);
   const done = start + keys.length;
   const status = done >= KEYS.length ? "ready" : "building";
   await svc.from("ui_languages").update({ done_keys: Math.max(done, start), status }).eq("code", code);
   return { ok: true, language: { ...rowToState(row), done, status } };
+}
+
+/** The real database and AI behind the fill-in step. */
+function fillDeps(): FillDeps {
+  const svc = createServiceRoleClient();
+  return {
+    async language(code) {
+      const { data } = await svc.from("ui_languages").select("english_name, status").eq("code", code).maybeSingle();
+      return data ? { englishName: data.english_name as string, status: data.status as string } : null;
+    },
+    async haveKeys(code) {
+      const { data } = await svc.from("ui_strings").select("key").eq("lang", code).limit(5000);
+      return new Set(((data ?? []) as { key: string }[]).map((r) => r.key));
+    },
+    async triesFor(code) {
+      const { data } = await svc.from("ui_string_tries").select("key, tries").eq("lang", code).limit(5000);
+      return new Map(((data ?? []) as { key: string; tries: number }[]).map((r) => [r.key, r.tries]));
+    },
+    translate: translateChunk,
+    async save(code, good) {
+      const { error } = await svc.from("ui_strings").upsert(good.map((g) => ({ lang: code, key: g.key, value: g.value })), { onConflict: "lang,key" });
+      if (error) return false;
+      // A stored translation clears its failure count.
+      await svc.from("ui_string_tries").delete().eq("lang", code).in("key", good.map((g) => g.key));
+      return true;
+    },
+    recordFailures,
+    takeBudget: async () => takeBudget("ui", 1, await uiFillCap()),
+    refundBudget: () => refundBudget("ui", 1),
+  };
+}
+
+/**
+ * Mends an AI-added language that is already ready: translates the next block of
+ * keys it is missing (new keys added to the hub later, or keys that failed
+ * before). Uses the interface allowance (kind "ui") and the same check as the build.
+ */
+export function fillMissing(code: string): Promise<FillResult> {
+  return fillMissingStep(fillDeps(), code, EN);
 }
 
 export { STATIC_LANGUAGES };
