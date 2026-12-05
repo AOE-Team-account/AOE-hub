@@ -12,6 +12,13 @@ import { Button } from "@/components/ui/Button";
 import { useTurnstile } from "@/components/ui/Turnstile";
 import { safeReturnPath } from "@/lib/safe-return-path";
 
+const loginHelpLinkStyle = {
+  color: "var(--accent-link)",
+  display: "inline-flex",
+  alignItems: "center",
+  minHeight: 24,
+} as const;
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -71,11 +78,11 @@ function LoginForm() {
         </Button>
       </form>
       <p className="tiny" style={{ marginTop: 14 }}>
-        <Link href="/forgot-password" style={{ color: "var(--accent-link)" }}>{t("login.forgot")}</Link>
+        <Link href="/forgot-password" style={loginHelpLinkStyle}>{t("login.forgot")}</Link>
       </p>
       <p className="tiny" style={{ marginTop: 6 }}>
         {t("login.newHere")}{" "}
-        <Link href="/signup" style={{ color: "var(--accent-link)" }}>
+        <Link href="/signup" style={loginHelpLinkStyle}>
           {t("common.signUpFree")}
         </Link>
       </p>
