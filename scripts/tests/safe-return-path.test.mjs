@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSafeReturnPath, safeReturnPath, DEFAULT_RETURN_PATH } from "../../src/lib/safe-return-path.ts";
+import { isSafeReturnPath, safeReturnPath, DEFAULT_RETURN_PATH, MAX_RETURN_PATH_LENGTH } from "../../src/lib/safe-return-path.ts";
 
 test("good paths are kept", () => {
   assert.equal(safeReturnPath("/support"), "/support");
@@ -27,3 +27,16 @@ test("unsafe paths are rejected", () => {
     assert.equal(safeReturnPath(value, DEFAULT_RETURN_PATH), DEFAULT_RETURN_PATH);
   }
 });
+
+test("paths of 2048 characters are kept when otherwise valid, 2049 or longer are rejected", () => {
+  const prefix = "/support/";
+  const allowed = prefix + "a".repeat(MAX_RETURN_PATH_LENGTH - prefix.length);
+  const tooLong = allowed + "a";
+  assert.equal(allowed.length, 2048);
+  assert.equal(tooLong.length, 2049);
+  assert.equal(isSafeReturnPath(allowed), allowed);
+  assert.equal(safeReturnPath(allowed), allowed);
+  assert.equal(isSafeReturnPath(tooLong), null);
+  assert.equal(safeReturnPath(tooLong), DEFAULT_RETURN_PATH);
+});
+

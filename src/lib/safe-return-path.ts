@@ -3,6 +3,9 @@
 
 export const DEFAULT_RETURN_PATH = "/experience";
 
+/** Next values longer than this fall back to the default page. */
+export const MAX_RETURN_PATH_LENGTH = 2048;
+
 /** First path segments that may be used as a post-sign-in return. */
 const ALLOWED_FIRST_SEGMENTS = new Set([
   "support",
@@ -46,12 +49,15 @@ function fullyDecode(raw: string): string | null {
 /** Returns the path if it is a safe same-site relative path, otherwise null. */
 export function isSafeReturnPath(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
+  if (raw.length > MAX_RETURN_PATH_LENGTH) return null;
   const trimmed = raw.trim();
   if (trimmed === "") return null;
+  if (trimmed.length > MAX_RETURN_PATH_LENGTH) return null;
   if (CONTROL.test(trimmed) || trimmed.includes("\\")) return null;
 
   const decoded = fullyDecode(trimmed);
   if (decoded === null) return null;
+  if (decoded.length > MAX_RETURN_PATH_LENGTH) return null;
   if (CONTROL.test(decoded) || decoded.includes("\\")) return null;
   if (decoded.includes("?") || decoded.includes("#")) return null;
   if (decoded.includes(":")) return null;
