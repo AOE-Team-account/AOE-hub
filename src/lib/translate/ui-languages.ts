@@ -5,7 +5,7 @@ import { STATIC_LANGUAGES, isStaticLanguage } from "@/lib/i18n/strings";
 import en from "@/lib/i18n/en.json";
 import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget, uiFillCap } from "./budget";
 import { LANG_PATTERN, englishNameOf } from "./languages";
-import { CHUNK, fillMissingStep, normalizeLangCode, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
+import { CHUNK, fillMissingStep, normalizeLangCode, readAllPages, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
 
 // Languages beyond the three written ones. A visitor names a language; the AI
 // identifies it, then translates every interface string of the hub into it, a
@@ -55,19 +55,14 @@ export async function listReadyLanguages(): Promise<{ code: string; label: strin
   return ((data ?? []) as { code: string; native_name: string }[]).map((r) => ({ code: r.code, label: r.native_name }));
 }
 
-/** Every row of a per-language table, a page at a time (the API returns at most 1000 rows per request). Throws on a read error. */
+/** Every row of a per-language table, a page at a time. Stops only on an empty page (not a short one). Throws on a read error. */
 async function allRows<T>(table: "ui_strings" | "ui_string_tries", columns: string, lang: string): Promise<T[]> {
   const svc = createServiceRoleClient();
-  const out: T[] = [];
-  const PAGE = 1000;
-  for (let from = 0; from < 50 * PAGE; from += PAGE) {
-    const { data, error } = await svc.from(table).select(columns).eq("lang", lang).order("key").range(from, from + PAGE - 1);
+  return readAllPages(async (from, to) => {
+    const { data, error } = await svc.from(table).select(columns).eq("lang", lang).order("key").range(from, to);
     if (error) throw new Error("Could not read the interface strings.");
-    const rows = (data ?? []) as unknown as T[];
-    out.push(...rows);
-    if (rows.length < PAGE) break;
-  }
-  return out;
+    return (data ?? []) as unknown as T[];
+  });
 }
 
 export async function getUiStrings(lang: string): Promise<Record<string, string> | null> {
@@ -175,20 +170,27 @@ export async function addLanguage(rawName: string): Promise<AddResult> {
 
 /** One AI call translating the given English strings. Throws when the service fails; null for an unusable answer. */
 async function translateChunk(code: string, englishName: string, input: Record<string, string>): Promise<Record<string, unknown> | null> {
-  const reply = await hubChat(
-    [
-      {
-        role: "system",
-        content: [
-          `You translate the interface text of an education community website from English into ${englishName} (${code}).`,
-          "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
-          "Rules: keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOEhub) and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
-        ].join("\n"),
-      },
-      { role: "user", content: JSON.stringify(input) },
-    ],
-    { maxTokens: 6000, temperature: 0.2 }
-  );
+  let reply: { text: string };
+  try {
+    reply = await hubChat(
+      [
+        {
+          role: "system",
+          content: [
+            `You translate the interface text of an education community website from English into ${englishName} (${code}).`,
+            "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
+            "Rules: keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOEhub) and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
+          ].join("\n"),
+        },
+        { role: "user", content: JSON.stringify(input) },
+      ],
+      { maxTokens: 6000, temperature: 0.2 },
+    );
+  } catch (err) {
+    // An HTTP 200 with no text is an unusable answer (charged), not a down provider.
+    if (err instanceof Error && /empty answer/i.test(err.message)) return null;
+    throw err;
+  }
   return parseJson(reply.text) as Record<string, unknown> | null;
 }
 
@@ -263,7 +265,9 @@ function fillDeps(): FillDeps {
     },
     recordFailures,
     async resting(code) {
-      const { data } = await svc.from("ui_fill_rest").select("rest_until").eq("lang", code).maybeSingle();
+      const { data, error } = await svc.from("ui_fill_rest").select("rest_until").eq("lang", code).maybeSingle();
+      // If the rest table cannot be read, fail closed (no AI call) — fillMissingStep treats a throw as paused.
+      if (error) throw new Error("Could not read the rest state.");
       const until = data?.rest_until ? Date.parse(data.rest_until as string) : 0;
       return until > Date.now();
     },

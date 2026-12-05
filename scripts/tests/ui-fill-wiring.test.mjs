@@ -41,3 +41,15 @@ test("the AI-language routes accept only the canonical code, and the add step ma
   assert.match(read("src/app/api/i18n/add/route.ts"), /normalizeLangCode\(body\.lang\) !== body\.lang/);
   assert.match(read("src/lib/translate/ui-languages.ts"), /normalizeLangCode\(code\)/);
 });
+
+test("an empty AI answer is caught as unusable, paging stops on an empty page, and a rest-table read error fails closed", () => {
+  const fill = read("src/lib/translate/ui-fill.ts");
+  const langs = read("src/lib/translate/ui-languages.ts");
+  assert.match(fill, /empty answer/i);
+  assert.match(fill, /isProviderUnreachable/);
+  assert.match(fill, /from \+= rows\.length/);
+  assert.match(fill, /if \(rows\.length === 0\) break/);
+  assert.match(langs, /if \(error\) throw new Error\("Could not read the rest state."\)/);
+  assert.match(langs, /empty answer/i);
+  assert.match(langs, /readAllPages/);
+});

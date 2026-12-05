@@ -15,36 +15,74 @@ export const MAX_FILL_TRIES = 3;
 export const CHUNK = 40;
 
 /**
- * The one spelling of a language code the hub uses. zh-cn, ZH-CN, zh-Hans, zh-SG and
- * plain zh are zh-CN; zh-tw, zh-Hant, zh-HK, zh-MO are zh-TW; en-GB etc. are en. Any
- * other code gets the standard casing (pt-br becomes pt-BR). Null when it is not a code.
+ * The one spelling of a language code the hub uses. zh-cn, ZH-CN, zh-Hans, zh-SG,
+ * plain zh, and the three-letter codes zho, cmn and chi are zh-CN; zh-tw, zh-Hant,
+ * zh-HK, zh-MO and cmn-Hant are zh-TW; en-GB, eng and so on are en. Any other
+ * code gets the standard casing (pt-br becomes pt-BR). Null when it is not a code.
+ *
+ * Canonicalise first (including 3-letter to 2-letter), then apply the zh/en
+ * rules, and repeat until the code stops changing.
  */
 export function normalizeLangCode(raw: string): string | null {
-  const tag = raw.trim().toLowerCase();
+  let tag = raw.trim().toLowerCase();
   if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(tag)) return null;
-  if (tag === "en" || tag.startsWith("en-")) return "en";
-  if (tag === "zh" || tag.startsWith("zh-")) return /(^|-)(hant|tw|hk|mo)(-|$)/.test(tag) ? "zh-TW" : "zh-CN";
-  try {
-    return Intl.getCanonicalLocales(tag)[0] ?? null;
-  } catch {
-    return null;
+  for (let i = 0; i < 8; i++) {
+    const next = canonicalStep(tag);
+    if (!next) return null;
+    if (next === tag) return tag;
+    tag = next;
   }
+  return tag;
 }
 
-export function isAiKey(key: string): boolean {
-  return !key.startsWith(CREATOR_PREFIX) || AI_CREATOR_ALLOWLIST.has(key);
+function canonicalStep(tag: string): string | null {
+  let next = tag;
+  try {
+    const [canonical] = Intl.getCanonicalLocales(tag);
+    if (canonical) next = canonical;
+  } catch {
+    // Keep the tag and still apply the zh/en rules below.
+  }
+  const lower = next.toLowerCase();
+  if (lower === "en" || lower.startsWith("en-")) return "en";
+  if (lower === "zh" || lower.startsWith("zh-")) return /(^|-)(hant|tw|hk|mo)(-|$)/.test(lower) ? "zh-TW" : "zh-CN";
+  return next;
 }
 
-/** The keys an AI-added language covers: all interface keys except the Creator-only ones. */
+const EMAIL = /\b[\w.+-]+@[\w.-]+\.\w+/;
+const HANDLE = /(^|[^\w.])@[\w][\w.-]*\w/;
+const URL_HOST = /\bhttps?:\/\/[a-z0-9]/i;
+
+/**
+ * A key that carries an address, handle or URL must stay in English: the AI
+ * is not asked to translate it. Account keys (*.account, contact.email) are
+ * always included, and so is any key whose English value contains an email,
+ * @handle or http(s) address.
+ */
+export function isPinnedFactKey(key: string, english: string = ""): boolean {
+  if (key === "contact.email" || /\.account$/.test(key)) return true;
+  return EMAIL.test(english) || HANDLE.test(english) || URL_HOST.test(english);
+}
+
+export function isAiKey(key: string, english: string = ""): boolean {
+  if (key.startsWith(CREATOR_PREFIX) && !AI_CREATOR_ALLOWLIST.has(key)) return false;
+  if (isPinnedFactKey(key, english)) return false;
+  return true;
+}
+
+/** The keys an AI-added language covers: all interface keys except the Creator-only ones and pinned fact keys. */
 export function uiKeysForAi(en: Record<string, string>): string[] {
-  return Object.keys(en).filter(isAiKey);
+  return Object.keys(en).filter((k) => isAiKey(k, en[k]));
 }
 
 const PLACEHOLDERS = /\{\w+\}/g;
 const TAGS = /<\/?\w+>/g;
 // Anything that opens like a tag but is not a bare <b> / </b> (attributes, <!--, <?...) is refused.
 const ODD_TAG = /<(?!\/?\w+>)[A-Za-z\/!?]/;
-const SCRIPT_URL = /j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:/i;
+/** Named or numeric HTML entities. */
+const ENTITY = /&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);/;
+/** Zero-width, soft-hyphen, and bidirectional format characters. */
+const INVISIBLE = /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/u;
 /** A translation may be longer than its English, but not without limit. */
 export const maxTranslatedLength = (source: string) => Math.max(source.length * 4, 2000);
 const sameSet = (a: string | null, b: string | null, re: RegExp) => {
@@ -53,10 +91,49 @@ const sameSet = (a: string | null, b: string | null, re: RegExp) => {
   return x === y;
 };
 
+const ALLOWED_SCHEMES = new Set(["https:", "mailto:"]);
+const NAMED_SCHEME = /(?:javascript|vbscript|data|file|blob|about|view-source|tel|sms|intent|shell|smb):/g;
+const SLASH_SCHEME = /[a-z][a-z0-9+.-]*:\/\//g;
+const SAFE_SCHEME = /\b(?:https?|mailto|ftp|ws|wss):/g;
+
+/** NFKC, decode percent-encoded letters, drop format characters. Regular spaces stay, so "Visit https://…" is not read as one word. */
+function forSchemeCheck(s: string): string {
+  const nfkc = s.normalize("NFKC");
+  const decoded = nfkc.replace(/%([0-9a-fA-F]{2})/g, (_, h) => {
+    const n = parseInt(h, 16);
+    if ((n >= 65 && n <= 90) || (n >= 97 && n <= 122) || n === 58 || n === 47) return String.fromCharCode(n);
+    return `%${h}`;
+  });
+  return decoded.replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/gu, "").toLowerCase();
+}
+
+function namesOf(re: RegExp, text: string): string[] {
+  return [...text.matchAll(re)].map((m) => {
+    const t = m[0].toLowerCase();
+    const colon = t.indexOf(":");
+    return colon >= 0 ? t.slice(0, colon + 1) : t;
+  });
+}
+
+function schemesIn(s: string): string[] {
+  const text = forSchemeCheck(s);
+  // Packed copy is only for disguised names such as "java script:".
+  return [...new Set([...namesOf(SAFE_SCHEME, text), ...namesOf(SLASH_SCHEME, text), ...namesOf(NAMED_SCHEME, text.replace(/\s+/g, ""))])];
+}
+
+function hasDisallowedScheme(value: string, source: string): boolean {
+  const allowedFromSource = new Set(schemesIn(source));
+  for (const scheme of schemesIn(value)) {
+    if (!ALLOWED_SCHEMES.has(scheme) && !allowedFromSource.has(scheme)) return true;
+  }
+  return false;
+}
+
 /**
  * Checks the AI's answer for the asked keys. A translation is kept only when it
  * is a non-empty string with exactly the English text's {placeholders} and tags.
- * Everything else is "bad" and stays English.
+ * Everything else is "bad" and stays English. Pinned fact keys must keep the
+ * exact English value if they are ever sent.
  */
 export function validateTranslations(
   en: Record<string, string>,
@@ -66,11 +143,18 @@ export function validateTranslations(
   const good: { key: string; value: string }[] = [];
   const bad: string[] = [];
   for (const key of keys) {
+    const source = en[key] ?? "";
     const v = out?.[key];
+    if (isPinnedFactKey(key, source)) {
+      if (typeof v !== "string" || v !== source) bad.push(key);
+      else good.push({ key, value: v });
+      continue;
+    }
     if (
-      typeof v !== "string" || !v.trim() || v.length > maxTranslatedLength(en[key] ?? "") ||
-      ODD_TAG.test(v) || (SCRIPT_URL.test(v) && !SCRIPT_URL.test(en[key] ?? "")) ||
-      !sameSet(en[key], v, PLACEHOLDERS) || !sameSet(en[key], v, TAGS)
+      typeof v !== "string" || !v.trim() || v.length > maxTranslatedLength(source) ||
+      ODD_TAG.test(v) || (ENTITY.test(v) && !ENTITY.test(source)) ||
+      (INVISIBLE.test(v) && !INVISIBLE.test(source)) || hasDisallowedScheme(v, source) ||
+      !sameSet(source, v, PLACEHOLDERS) || !sameSet(source, v, TAGS)
     ) {
       bad.push(key);
       continue;
@@ -97,6 +181,49 @@ export function pickMissing(
   return { pick: ordered.slice(0, limit), fillable, givenUp: missing.length - fillable.length };
 }
 
+/**
+ * Reads every row of a paged list. Stops only on an empty page (not on a short
+ * one), so a server whose own page size is below `pageSize` is still fully read.
+ * Throws if a page cannot be read.
+ */
+export async function readAllPages<T>(
+  fetchPage: (from: number, to: number) => Promise<T[]>,
+  pageSize: number = 1000,
+  maxPages: number = 50,
+): Promise<T[]> {
+  const out: T[] = [];
+  let from = 0;
+  for (let i = 0; i < maxPages; i++) {
+    const rows = await fetchPage(from, from + pageSize - 1);
+    if (rows.length === 0) break;
+    out.push(...rows);
+    from += rows.length;
+  }
+  return out;
+}
+
+/**
+ * True when the AI was not reached or the provider was down: those calls are
+ * refunded. False for an unusable answer, including an HTTP 200 with empty text
+ * ("empty answer"). Only 429, 5xx and network errors are treated as unreachable.
+ */
+export function isProviderUnreachable(err: unknown): boolean {
+  const status =
+    err && typeof err === "object" && "status" in err && typeof (err as { status: unknown }).status === "number"
+      ? (err as { status: number }).status
+      : undefined;
+  const msg =
+    err instanceof Error
+      ? err.message
+      : err && typeof err === "object" && "message" in err
+        ? String((err as { message: unknown }).message)
+        : "";
+  if (/empty answer/i.test(msg)) return false;
+  if (status === 429 || (status !== undefined && status >= 500)) return true;
+  if (status !== undefined) return false;
+  return true;
+}
+
 export interface FillDeps {
   /** The language's row, or null when unknown. */
   language(code: string): Promise<{ englishName: string; status: string } | null>;
@@ -110,13 +237,13 @@ export interface FillDeps {
   save(code: string, good: { key: string; value: string }[]): Promise<boolean>;
   /** Adds one to the failure count of each key. */
   recordFailures(code: string, keys: string[]): Promise<void>;
-  /** True while the language is resting after too many unusable AI answers. */
+  /** True while the language is resting after too many unusable AI answers. Throws if the rest state cannot be read. */
   resting(code: string): Promise<boolean>;
   /** Notes whether the AI's answer was usable (3 unusable in a row start a rest). */
   noteOutcome(code: string, usable: boolean): Promise<void>;
   /** Takes one chunk from today's interface allowance; false when it is used up. */
   takeBudget(): Promise<boolean>;
-  /** Gives the chunk back (the AI service gave no answer at all, or the save failed). */
+  /** Gives the chunk back (the AI service was down or unreachable, or the save failed). */
   refundBudget(): Promise<void>;
 }
 
@@ -136,8 +263,13 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
   // A language still being built is finished by the build, not here.
   if (row.status !== "ready") return { ok: true, filled: 0, remaining: 0 };
 
-  // Resting after repeated unusable answers: no AI call, and the caller stops looping.
-  if (await deps.resting(code)) return { ok: true, filled: 0, remaining: 0, paused: true };
+  // Resting after repeated unusable answers, or the rest table could not be
+  // read: no AI call, and the caller stops looping (fail closed).
+  try {
+    if (await deps.resting(code)) return { ok: true, filled: 0, remaining: 0, paused: true };
+  } catch {
+    return { ok: true, filled: 0, remaining: 0, paused: true };
+  }
 
   const keys = uiKeysForAi(en);
   const [have, tries] = await Promise.all([deps.haveKeys(code), deps.triesFor(code)]);
@@ -152,7 +284,13 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
   let out: Record<string, unknown> | null;
   try {
     out = await deps.translate(code, row.englishName, input);
-  } catch {
+  } catch (err) {
+    if (!isProviderUnreachable(err)) {
+      // The provider answered (including an empty body) but not usefully: paid for, so charged.
+      await deps.recordFailures(code, pick);
+      await deps.noteOutcome(code, false);
+      return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
+    }
     await deps.refundBudget();
     return { ok: false, error: "The translation service is busy right now. It will carry on later." };
   }

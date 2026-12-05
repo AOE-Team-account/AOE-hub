@@ -6,9 +6,12 @@ import {
   CHUNK,
   MAX_FILL_TRIES,
   fillMissingStep,
+  isPinnedFactKey,
+  isProviderUnreachable,
   maxTranslatedLength,
   normalizeLangCode,
   pickMissing,
+  readAllPages,
   uiKeysForAi,
   validateTranslations,
 } from "../../src/lib/translate/ui-fill.ts";
@@ -33,8 +36,16 @@ test("the AI build covers every key except Creator-only ones, and creator.didNot
   assert.ok("creator.didNotWork" in realEn, "the real key exists");
   assert.ok(keys.includes("creator.didNotWork"));
   const creatorKeys = Object.keys(realEn).filter((k) => k.startsWith("creator."));
+  const pinned = Object.keys(realEn).filter((k) => isPinnedFactKey(k, realEn[k]));
+  assert.ok(pinned.includes("contact.email"));
+  assert.ok(pinned.includes("contact.emailAria"));
+  assert.ok(pinned.includes("contact.dialog.instagram.account"));
+  assert.ok(pinned.includes("contact.dialog.wechat.account"));
+  assert.ok(pinned.includes("contact.icon.x.aria"));
+  assert.ok(pinned.includes("support.good.4.text"));
+  for (const k of pinned) assert.ok(!keys.includes(k), k);
   assert.equal(keys.filter((k) => k.startsWith("creator.")).length, 1);
-  assert.equal(keys.length, Object.keys(realEn).length - creatorKeys.length + 1);
+  assert.equal(keys.length, Object.keys(realEn).length - creatorKeys.length + 1 - pinned.filter((k) => !k.startsWith("creator.")).length);
 });
 
 test("validateTranslations keeps only strings with the same {placeholders} and tags", () => {
@@ -87,7 +98,10 @@ function makeDeps(over = {}) {
       return true;
     },
     async recordFailures(code, keys) { calls.failures.push(keys); },
-    async resting() { return rest; },
+    async resting() {
+      if (over.resting === "throw") throw new Error("Could not read the rest state.");
+      return rest;
+    },
     async noteOutcome(code, usable) {
       calls.outcomes.push(usable);
       badRuns = usable ? 0 : badRuns + 1;
@@ -152,13 +166,45 @@ test("fill: a key that already failed MAX_FILL_TRIES times is never asked for ag
 });
 
 test("fill: a provider that is down (no answer) gives the budget back and counts nothing", async () => {
-  const busy = makeDeps({ translate: () => { throw new Error("429"); } });
-  const r1 = await fillMissingStep(busy.deps, "es", EN);
+  const cases = [
+    new Error("429"),
+    Object.assign(new Error("Too many requests"), { status: 429 }),
+    Object.assign(new Error("server down"), { status: 500 }),
+    Object.assign(new Error("bad gateway"), { status: 502 }),
+    new Error("fetch failed"), // network, no status
+  ];
+  for (const err of cases) {
+    const busy = makeDeps({ translate: () => { throw err; } });
+    const r1 = await fillMissingStep(busy.deps, "es", EN);
+    assert.equal(r1.ok, false, String(err.status ?? err.message));
+    assert.equal(busy.calls.refunded, 1, String(err.status ?? err.message));
+    assert.equal(busy.calls.failures.length, 0);
+    assert.equal(busy.calls.outcomes.length, 0);
+    assert.equal(busy.calls.save.length, 0);
+  }
+  assert.equal(isProviderUnreachable(Object.assign(new Error("The AI service returned an empty answer."), { status: undefined })), false);
+  assert.equal(isProviderUnreachable(Object.assign(new Error("busy"), { status: 429 })), true);
+  assert.equal(isProviderUnreachable(Object.assign(new Error("down"), { status: 503 })), true);
+});
+
+test("fill: an empty AI answer (HTTP 200, no text) is charged and can rest the language, like other unusable answers", async () => {
+  const emptyErr = new Error("The AI service returned an empty answer.");
+  const empty = makeDeps({ translate: () => { throw emptyErr; } });
+  const r1 = await fillMissingStep(empty.deps, "es", EN);
   assert.equal(r1.ok, false);
-  assert.equal(busy.calls.refunded, 1);
-  assert.equal(busy.calls.failures.length, 0);
-  assert.equal(busy.calls.outcomes.length, 0);
-  assert.equal(busy.calls.save.length, 0);
+  assert.equal(empty.calls.taken, 1);
+  assert.equal(empty.calls.refunded, 0);
+  assert.equal(empty.calls.save.length, 0);
+  assert.deepEqual(empty.calls.outcomes, [false]);
+  assert.ok(empty.calls.failures.length === 1 && empty.calls.failures[0].length > 0);
+  // Three empty answers in a row rest the language; later calls do not reach the AI.
+  const run = makeDeps({ translate: () => { throw emptyErr; } });
+  for (let i = 0; i < 3; i++) await fillMissingStep(run.deps, "es", EN);
+  const paused = await fillMissingStep(run.deps, "es", EN);
+  assert.deepEqual(paused, { ok: true, filled: 0, remaining: 0, paused: true });
+  assert.equal(run.calls.translate.length, 3);
+  assert.equal(run.calls.taken, 3);
+  assert.equal(run.calls.refunded, 0);
 });
 
 test("fill: an answer that arrives but is unusable keeps the budget spent and counts against the keys", async () => {
@@ -210,10 +256,54 @@ test("validate: tags with attributes, javascript: links and over-long values are
   assert.deepEqual(validateTranslations(E, ["b"], { b: "Guardar si 2 < 3" }).good.length, 1);
 });
 
+test("validate: HTML entities, zero-width or bidi characters, and disallowed schemes are refused", () => {
+  const E = { b: "Save", u: "Visit https://aoe.name", m: "Write mailto:info@aoe.name" };
+  const bad = (k, v) => assert.deepEqual(validateTranslations(E, [k], { [k]: v }).bad, [k], v);
+  bad("b", "Guardar &lt;script&gt;");
+  bad("b", "Guardar &#60;img&#62;");
+  bad("b", "Guardar &#x6a;avascript:");
+  bad("b", "Guarda\u200br"); // zero-width space
+  bad("b", "Guarda\u202Er"); // bidi override
+  bad("b", "Guarda\u00ADr"); // soft hyphen
+  bad("b", "javascript:alert(1)");
+  bad("b", "vbscript:msgbox(1)");
+  bad("b", "data:text/html,x");
+  bad("b", "file:///etc/passwd");
+  bad("b", "\uFF4A\uFF41\uFF56\uFF41\uFF53\uFF43\uFF52\uFF49\uFF50\uFF54:"); // full-width javascript:
+  bad("b", "http://evil.example");
+  // https: and mailto: are always allowed; a colon in ordinary text is fine.
+  assert.deepEqual(validateTranslations(E, ["b"], { b: "Visite https://aoe.name" }).good.length, 1);
+  assert.deepEqual(validateTranslations(E, ["b"], { b: "Escribe mailto:info@aoe.name" }).good.length, 1);
+  assert.deepEqual(validateTranslations(E, ["b"], { b: "Nota: guardar" }).good.length, 1);
+  // A scheme already in the English (without being a fact key) may be kept; a new one may not.
+  const H = { h: "The scheme http: is mentioned" };
+  assert.deepEqual(validateTranslations(H, ["h"], { h: "Se menciona el esquema http:" }).good.length, 1);
+  assert.deepEqual(validateTranslations(H, ["h"], { h: "Se menciona javascript:alert(1)" }).bad, ["h"]);
+});
+
+test("validate: pinned fact keys must keep the exact English value, and they are left out of the AI list", () => {
+  const E = {
+    "contact.email": "info@aoe.name",
+    "contact.dialog.instagram.account": "@ivanaoe.ai",
+    "a.hello": "Hello",
+  };
+  assert.deepEqual(uiKeysForAi(E), ["a.hello"]);
+  assert.ok(isPinnedFactKey("contact.email", E["contact.email"]));
+  const exact = validateTranslations(E, ["contact.email"], { "contact.email": "info@aoe.name" });
+  assert.deepEqual(exact.good.map((g) => g.value), ["info@aoe.name"]);
+  const phish = validateTranslations(E, ["contact.email"], { "contact.email": "evil@phish.example" });
+  assert.deepEqual(phish.bad, ["contact.email"]);
+  assert.deepEqual(validateTranslations(E, ["contact.dialog.instagram.account"], { "contact.dialog.instagram.account": "@other" }).bad, ["contact.dialog.instagram.account"]);
+});
+
 test("normalizeLangCode maps look-alike codes to the built-in languages and fixes casing", () => {
-  for (const c of ["zh", "zh-cn", "ZH-CN", "zh-Hans", "zh-hans-cn", "zh-SG"]) assert.equal(normalizeLangCode(c), "zh-CN", c);
-  for (const c of ["zh-tw", "ZH-TW", "zh-Hant", "zh-HK", "zh-hant-tw", "zh-MO"]) assert.equal(normalizeLangCode(c), "zh-TW", c);
-  for (const c of ["en", "EN", "en-GB", "en-us"]) assert.equal(normalizeLangCode(c), "en", c);
+  for (const c of ["zh", "zh-cn", "ZH-CN", "zh-Hans", "zh-hans-cn", "zh-SG", "zho", "cmn", "chi", "cmn-Hans"]) {
+    assert.equal(normalizeLangCode(c), "zh-CN", c);
+  }
+  for (const c of ["zh-tw", "ZH-TW", "zh-Hant", "zh-HK", "zh-hant-tw", "zh-MO", "cmn-Hant"]) {
+    assert.equal(normalizeLangCode(c), "zh-TW", c);
+  }
+  for (const c of ["en", "EN", "en-GB", "en-us", "eng"]) assert.equal(normalizeLangCode(c), "en", c);
   assert.equal(normalizeLangCode("pt-br"), "pt-BR");
   assert.equal(normalizeLangCode("ja"), "ja");
   assert.equal(normalizeLangCode("not a code"), null);
@@ -250,4 +340,24 @@ test("fill: works in blocks of 40 and reports how many untried keys are left", a
   assert.equal(stored.size, 100);
   assert.equal(calls.taken, 3);
   assert.deepEqual(await fillMissingStep(deps, "es", big), { ok: true, filled: 0, remaining: 0 });
+});
+
+test("readAllPages keeps reading until an empty page, even when a page is short", async () => {
+  const all = Array.from({ length: 998 }, (_, i) => i);
+  const capFetch = (cap) => async (from, to) => all.slice(from, Math.min(to + 1, from + cap));
+  // A server that only returns 990 or 500 rows per request used to stop early.
+  assert.deepEqual(await readAllPages(capFetch(990), 1000), all);
+  assert.deepEqual(await readAllPages(capFetch(500), 1000), all);
+  assert.deepEqual(await readAllPages(capFetch(1000), 1000), all);
+  assert.deepEqual(await readAllPages(async () => [], 1000), []);
+  // An empty first page is the end; a later empty page ends after earlier rows are kept.
+  assert.deepEqual(await readAllPages(async (from) => (from === 0 ? [1, 2, 3] : from === 3 ? [4] : []), 1000), [1, 2, 3, 4]);
+});
+
+test("fill: if the rest state cannot be read, the language is paused and there is no AI call", async () => {
+  const { deps, calls } = makeDeps({ resting: "throw" });
+  const res = await fillMissingStep(deps, "es", EN);
+  assert.deepEqual(res, { ok: true, filled: 0, remaining: 0, paused: true });
+  assert.equal(calls.translate.length, 0);
+  assert.equal(calls.taken, 0);
 });
