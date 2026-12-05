@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRequireAuthPage } from "@/contexts/AuthContext";
+import { loginUrlWithReturn } from "@/lib/safe-return-path";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LOGO_SRC, PAYPAL_ME_URL, SHOW_TRON_ROW, WALLET_ADDRESS, WALLET_HOLDER } from "./placeholders";
 import "./support.css";
@@ -492,7 +493,7 @@ function VineDivider() {
 
 export default function SupportPageClient() {
   // Signed-in only: guests are redirected to "/" once auth has hydrated.
-  const ready = useRequireAuthPage("/");
+  const ready = useRequireAuthPage(loginUrlWithReturn("/support"), undefined, { openSignInModal: false });
   const { t } = useLanguage();
 
   // The 18+ checkbox gates everything below it. Unticked (initial state):

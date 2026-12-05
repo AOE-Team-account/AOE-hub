@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -10,9 +10,11 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { contactSentence } from "@/lib/site";
 import { Button } from "@/components/ui/Button";
 import { useTurnstile } from "@/components/ui/Turnstile";
+import { safeReturnPath } from "@/lib/safe-return-path";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { consumePendingReturn } = useAuth();
   const { t } = useLanguage();
   const [email, setEmail] = useState("");
@@ -38,8 +40,11 @@ export default function LoginPage() {
       );
       return;
     }
-    // Existing user path — skips onboarding, returns to wherever they were.
-    router.push(consumePendingReturn());
+    const nextParam = searchParams.get("next");
+    const target = nextParam !== null && nextParam !== ""
+      ? safeReturnPath(nextParam)
+      : safeReturnPath(consumePendingReturn());
+    router.push(target);
   }
 
   return (
@@ -75,5 +80,13 @@ export default function LoginPage() {
         </Link>
       </p>
     </>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

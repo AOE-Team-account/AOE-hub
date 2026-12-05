@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import type { User } from "@/lib/types";
+import { DEFAULT_RETURN_PATH } from "@/lib/safe-return-path";
 
 // Real Supabase auth (Phase 2). Session lives in cookies (via @supabase/ssr)
 // so it's readable both client- and server-side; this context just mirrors
@@ -35,7 +36,7 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const DEFAULT_RETURN = "/experience";
+const DEFAULT_RETURN = DEFAULT_RETURN_PATH;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<"guest" | "authed">("guest");
@@ -157,14 +158,19 @@ export function useAuth() {
  *  if the visitor turns out to be a guest, a page can pass `extraCheck`
  *  (e.g. `(user) => user.isCreator`) to also gate on that. Waits
  *  for `hydrated` first — see the note on AuthContextValue.hydrated. */
-export function useRequireAuthPage(redirectTo: string, extraCheck?: (user: User) => boolean): boolean {
+export function useRequireAuthPage(
+  redirectTo: string,
+  extraCheck?: (user: User) => boolean,
+  options?: { openSignInModal?: boolean }
+): boolean {
   const { hydrated, status, user, requireAuth } = useAuth();
   const router = useRouter();
   const allowed = hydrated && status === "authed" && (!extraCheck || (user !== null && extraCheck(user)));
+  const openSignInModal = options?.openSignInModal !== false;
 
   useEffect(() => {
     if (!hydrated) return;
-    const signedIn = requireAuth();
+    const signedIn = openSignInModal ? requireAuth() : status === "authed";
     if (!signedIn || (extraCheck && user && !extraCheck(user))) {
       router.replace(redirectTo);
     }

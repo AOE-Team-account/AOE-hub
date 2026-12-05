@@ -1,0 +1,18 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { isSafeReturnPath, safeReturnPath, DEFAULT_RETURN_PATH } from "../../src/lib/safe-return-path.ts";
+
+test("good paths are kept", () => {
+  assert.equal(safeReturnPath("/support"), "/support");
+  assert.equal(isSafeReturnPath("/support"), "/support");
+  assert.equal(safeReturnPath("/experience"), "/experience");
+  assert.equal(safeReturnPath("/support/thank-you"), "/support/thank-you");
+});
+
+test("unsafe paths are rejected", () => {
+  const bad = ["//evil.com", "https://evil.com", "/\\evil.com", "%2F%2Fevil.com", "javascript:", ""];
+  for (const value of bad) {
+    assert.equal(isSafeReturnPath(value), null, `should reject ${JSON.stringify(value)}`);
+    assert.equal(safeReturnPath(value, DEFAULT_RETURN_PATH), DEFAULT_RETURN_PATH);
+  }
+});
