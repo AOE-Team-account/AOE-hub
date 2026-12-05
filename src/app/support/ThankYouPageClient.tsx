@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRequireAuthPage } from "@/contexts/AuthContext";
+import { loginUrlWithReturn } from "@/lib/safe-return-path";
 import { useLanguage } from "@/contexts/LanguageContext";
 import "./support.css";
 import { nowrapPhrases } from "./nowrapPhrases";
@@ -110,7 +111,7 @@ function ThankYouScene() {
 
 export default function ThankYouPageClient() {
   // Signed-in only, same gate as /support.
-  const ready = useRequireAuthPage("/");
+  const ready = useRequireAuthPage(loginUrlWithReturn("/support/thank-you"), undefined, { openSignInModal: false });
   const { t } = useLanguage();
   if (!ready) return null;
 
