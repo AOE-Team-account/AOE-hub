@@ -41,7 +41,7 @@ export function GamePlayer({ assetId }: { assetId: string }) {
           <iframe
             ref={frame}
             src={src}
-            title="game"
+            title={t("game.frameTitle")}
             sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-modals"
             allow="fullscreen; gamepad; autoplay"
             referrerPolicy="no-referrer"

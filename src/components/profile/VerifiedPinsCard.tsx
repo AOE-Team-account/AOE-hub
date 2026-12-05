@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 interface Option {
   id: string;
@@ -52,7 +53,7 @@ export function VerifiedPinsCard() {
   async function pin(board: "post" | "file") {
     setMessage(null);
     const { error } = await createClient().rpc("pin_my_item", { p_board: board, p_item_id: choice[board] });
-    if (error) return setMessage(error.message);
+    if (error) return setMessage(friendlyError(t, error.message, { extra: [[/pinned|not available/i, "pins.cannotPin"]] }));
     await load();
   }
   async function unpin(board: "post" | "file") {

@@ -13,7 +13,7 @@ export function Footer() {
           <Link key={slug} href={`/policy/${slug}`}>{t(POLICY_NAME_KEYS[slug])}</Link>
         ))}
       </nav>
-      {machineTranslated && <p style={{ margin: "6px 0 0" }}>(AI) {t("common.machineTranslated")}</p>}
+      {machineTranslated && <p style={{ margin: "6px 0 0" }}>{t("lang.aiMark")} {t("common.machineTranslated")}</p>}
       <p style={{ margin: "6px 0 0" }}>{t("footer.line")}</p>
       <p style={{ margin: "6px 0 0" }}>
         <a href="https://db-ip.com">{t("footer.geoCredit")}</a>

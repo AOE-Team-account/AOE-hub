@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { monthsLater } from "@/lib/moderation/appeal-window";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 interface ContentState {
   target_type: string;
@@ -182,7 +183,7 @@ setStates((stateRes.data ?? []) as ContentState[]);
       await load();
       return;
     }
-    setError(t("cc.failed", { error: d.error || String(res.status) }));
+    setError(t("cc.failed", { error: friendlyError(t, d.error, { status: res.status }) }));
   }
 
   const boxFor = (subject: "strike" | "removal", id: string) =>

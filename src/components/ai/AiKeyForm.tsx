@@ -138,7 +138,7 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
         value={model}
         onChange={(e) => setModelChoice(e.target.value)}
         style={{ marginTop: 8 }}
-        aria-label="Model name"
+        aria-label={t("aiKey.modelLabel")}
       />
       <p className="tiny" style={{ marginTop: 6 }}>
         {t("aiKey.checkedOnce")}

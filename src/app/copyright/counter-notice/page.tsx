@@ -6,6 +6,7 @@ import { useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { BackLink } from "@/components/ui/BackLink";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 export default function CounterNoticePage() {
   return (
@@ -77,7 +78,7 @@ function CounterNoticeForm() {
       setSent({ from: d.result.restore_earliest_at, to: d.result.restore_latest_at });
       return;
     }
-    setError(t("cn.failed", { error: d.error || String(res.status) }));
+    setError(t("cn.failed", { error: friendlyError(t, d.error, { status: res.status }) }));
   }
 
   if (sent) {

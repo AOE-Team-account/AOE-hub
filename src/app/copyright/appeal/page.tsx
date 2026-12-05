@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 function Inner() {
   const { t } = useLanguage();
@@ -33,10 +34,10 @@ function Inner() {
       if (res.ok) {
         setSent(true);
       } else {
-        setError(String(d.error || res.status));
+        setError(friendlyError(t, d.error, { status: res.status }));
       }
     } catch {
-      setError("network");
+      setError(t("error.network"));
     } finally {
       setSending(false);
     }

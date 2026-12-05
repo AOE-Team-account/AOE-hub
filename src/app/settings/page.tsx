@@ -17,6 +17,7 @@ import { RegionPicker } from "@/components/ai/RegionPicker";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 const ZOOM_FONT_SIZE: Record<TextZoom, number> = { 0.9: 12, 1: 15, 1.15: 18, 1.3: 21 };
 
@@ -37,7 +38,7 @@ export default function SettingsPage() {
     const { error } = await createClient().rpc("delete_my_account");
     setDeleting(false);
     if (error) {
-      setDeleteError(error.message);
+      setDeleteError(friendlyError(t, error.message, { extra: [[/Creator account/i, "settings.deleteCreator"]] }));
       return;
     }
     await signOut();

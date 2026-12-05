@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 type Phase = "loading" | "off" | "enrolling" | "challenge" | "on";
 
@@ -48,7 +49,7 @@ export function TwoStepPanel({ onVerified }: { onVerified?: () => void }) {
     }
     const { data, error: err } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `AOEhub ${new Date().toISOString().slice(0, 10)}` });
     setBusy(false);
-    if (err || !data) return setError(err?.message ?? "Could not start. Please try again.");
+    if (err || !data) return setError(err ? friendlyError(t, err.message) : t("twoStep.startFailed"));
     setFactorId(data.id);
     setQr(data.totp.qr_code);
     setSecret(data.totp.secret);
@@ -79,7 +80,7 @@ export function TwoStepPanel({ onVerified }: { onVerified?: () => void }) {
     setBusy(true);
     const { error: err } = await supabase.auth.mfa.unenroll({ factorId });
     setBusy(false);
-    if (err) return setError(err.message);
+    if (err) return setError(friendlyError(t, err.message));
     await refresh();
   }
 

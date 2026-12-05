@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { platformName } from "@/lib/buzzora/platforms";
 import type { BuzzKind, VideoPlatform } from "@/lib/types";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 /** True for the Creator and Watchers (the only people who may post to the Buzzora Board or add a video link). */
 export function useIsBuzzStaff(): boolean {
@@ -122,7 +123,7 @@ export function VideoLinkTool() {
     const res = await fetch("/api/video-link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, title, note }) });
     setBusy(false);
     const j = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) return setMsg(j.error ?? t("video.add.error"));
+    if (!res.ok) return setMsg(friendlyError(t, j.error, { status: res.status, extra: [[/https link/i, "video.add.error"], [/type a title/i, "video.add.needTitle"], [/already been posted/i, "video.add.duplicate"]] }));
     setMsg(t("video.add.done")); setUrl(""); setFound(null); setTitle(""); setNote(""); setOpen(false);
     router.refresh();
   }

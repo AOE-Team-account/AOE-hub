@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Translated } from "@/components/ui/Translated";
 import { ChipRow } from "@/components/ui/ChipRow";
 import type { ReviewData, ReviewItem, ReviewReport, Summary } from "@/lib/data/review";
+import { friendlyError } from "@/lib/i18n/friendly-error";
 
 type ActionType = "notice" | "warn" | "delete" | "dismiss" | "suspend";
 
@@ -75,7 +76,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     const { error: err } = await fn();
     setBusy(false);
     if (err) {
-      setError(err.message);
+      setError(friendlyError(t, err.message));
       return false;
     }
     setFlash(done);
@@ -111,7 +112,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     });
     const d = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setFlash(d?.error ?? t("creator.didNotWork"));
+    if (!res.ok) return setFlash(d?.error ? friendlyError(t, d.error, { status: res.status }) : t("creator.didNotWork"));
     setFlash(t("staff.done.pictureRemoved"));
     router.refresh();
   }

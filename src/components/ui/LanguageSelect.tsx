@@ -5,8 +5,21 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { friendlyError } from "@/lib/i18n/friendly-error";
+import type { UiKey } from "@/lib/i18n/strings";
 
 const ADD = "__add__";
+
+// Why adding a language failed (sent by /api/i18n/add), shown in the reader's own language.
+const ADD_FAIL_KEYS: Record<string, UiKey> = {
+  name: "lang.err.name",
+  unrecognised: "lang.err.unrecognised",
+  busy: "lang.err.busy",
+  already: "lang.err.already",
+  limit: "lang.err.limit",
+  daily: "lang.err.daily",
+  failed: "lang.err.failed",
+};
 
 /**
  * The language menu: the three written languages, any the AI has added, and
@@ -30,13 +43,15 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
     setBusy(true);
     setMessage(null);
     try {
-      const first = await fetch("/api/i18n/add", {
+      const firstRes = await fetch("/api/i18n/add", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name }),
-      }).then((r) => r.json());
+      });
+      const first = await firstRes.json().catch(() => ({}));
       if (!first.ok) {
-        setMessage(first.error ?? t("lang.failed"));
+        // Never the server's own English text: a known reason, else a general translated message.
+        setMessage(ADD_FAIL_KEYS[first.reason] ? t(ADD_FAIL_KEYS[first.reason]) : friendlyError(t, first.error, { status: firstRes.status }));
         if (first.code) {
           setLang(first.code);
           close();
@@ -96,7 +111,7 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
         style={style}
       >
         {languages.map((l) => (
-          <option key={l.code} value={l.code}>{l.label}{l.source === "ai" ? " (AI)" : ""}</option>
+          <option key={l.code} value={l.code}>{l.label}{l.source === "ai" ? ` ${t("lang.aiMark")}` : ""}</option>
         ))}
         <option value={ADD}>{t("lang.add")}</option>
       </select>
