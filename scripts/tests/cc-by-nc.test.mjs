@@ -44,9 +44,28 @@ test("the final Terms already carry CC BY-NC 4.0 and the old remix bullet is gon
 test("the upload confirmation quoted in the Terms equals upload.freeNotice in en, zh-CN and zh-TW", () => {
   const quote = (file, start) => {
     const line = read(`content/policies/${file}`).split("\n").find((l) => l.startsWith(start));
-    return line.match(/\*"([^*]+)"\*/)[1];
+    return line.match(/\*"([^"]+)"/)[1];
   };
   assert.equal(quote("terms.en.md", "Before each upload you confirm"), i18n.en["upload.freeNotice"]);
   assert.equal(quote("terms.zh-CN.md", "每次上传前"), i18n["zh-CN"]["upload.freeNotice"]);
   assert.equal(quote("terms.zh-TW.md", "每次上傳前"), i18n["zh-TW"]["upload.freeNotice"]);
+});
+
+test("the licence URL in Terms 5.5 is its own link in en, zh-CN and zh-TW and does not take in the text around it", () => {
+  const lit = read("src/components/policy/Markdown.tsx").match(/const MAIL_OR_URL = (\/.*\/g);/)[1];
+  const re = new RegExp(lit.slice(1, lit.lastIndexOf("/")), "g");
+  for (const l of ["en", "zh-CN", "zh-TW"]) {
+    const text = read(`content/policies/terms.${l}.md`);
+    const found = [...text.matchAll(re)].map((m) => m[0]).filter((u) => u.includes("creativecommons.org"));
+    assert.ok(found.includes("https://creativecommons.org/licenses/by-nc/4.0/"), `${l} link`);
+    for (const u of found) assert.match(u, /^[\x21-\x7e]+$/, `${l} link is plain ASCII`);
+  }
+});
+
+test("the 5.4 sentence follows the upload confirmation quote in all three languages", () => {
+  const want = { en: "Uploading also gives us the licence in section 5.4.", "zh-CN": "上传即同时授予我们第 5.4 条所述的许可。", "zh-TW": "上傳即同時授予我們第 5.4 條所述的許可。" };
+  for (const [l, s] of Object.entries(want)) {
+    const line = read(`content/policies/terms.${l}.md`).split("\n").find((x) => /^(Before each upload you confirm|每次上传前|每次上傳前)/.test(x));
+    assert.ok(line.includes(`" ${s}*`) || line.includes(`"${s}*`), l);
+  }
 });
