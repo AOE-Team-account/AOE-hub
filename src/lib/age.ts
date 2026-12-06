@@ -2,11 +2,13 @@
 // month and year only. The age limit lives in ONE place (below) and is never
 // shown to the visitor.
 
+import { MAX_BIRTH_YEARS_BACK } from "./birth-year-range.js";
+
+export { MAX_BIRTH_YEARS_BACK };
+
 export const MIN_SIGNUP_AGE = 13;
 export const AGE_GATE_COOKIE = "aoe_age_gate";
 export const AGE_GATE_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 365; // 1 year
-/** How far back the year list goes (and the oldest birth year accepted). */
-export const MAX_BIRTH_YEARS_BACK = 120;
 
 /**
  * The age limit for a sign-up. `region` is reserved for a regional rule (for
@@ -18,14 +20,30 @@ export function minSignupAge(region?: string | null): number {
   return MIN_SIGNUP_AGE;
 }
 
+/**
+ * The age used for a check: at least 13, or the hub setting if it is higher.
+ * Returns null when the setting is missing or not a whole number, so the caller
+ * can fail closed (the same way the blocked-countries lookup does).
+ */
+export function effectiveMinSignupAge(raw: unknown): number | null {
+  if (typeof raw !== "number" || !Number.isInteger(raw)) return null;
+  return Math.max(minSignupAge(), raw);
+}
+
 export type Birth = { month: number; year: number };
+
+/** Whole numbers only, matching the database: month 1-2 digits, year 4 digits. Rejects "0001" and "6.0". */
+function parseExactInt(value: unknown, minDigits: number, maxDigits: number): number | null {
+  if (typeof value === "number") return Number.isInteger(value) ? value : null;
+  if (typeof value === "string" && new RegExp(`^[0-9]{${minDigits},${maxDigits}}$`).test(value)) return Number(value);
+  return null;
+}
 
 /** A valid birth month (1-12) and year (up to 120 years back, not in the future), or null. */
 export function parseBirth(month: unknown, year: unknown, now: Date = new Date()): Birth | null {
-  const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && /^[0-9]{1,4}$/.test(v) ? Number(v) : NaN);
-  const m = num(month);
-  const y = num(year);
-  if (!Number.isInteger(m) || !Number.isInteger(y) || m < 1 || m > 12) return null;
+  const m = parseExactInt(month, 1, 2);
+  const y = parseExactInt(year, 4, 4);
+  if (m === null || y === null || m < 1 || m > 12) return null;
   const ny = now.getUTCFullYear();
   if (y > ny || y < ny - MAX_BIRTH_YEARS_BACK) return null;
   if (y === ny && m > now.getUTCMonth() + 1) return null; // a future date
@@ -48,18 +66,73 @@ export function passesAgeFromMetadata(meta: Record<string, unknown> | undefined,
   return passesAgeScreen(meta?.birth_month, meta?.birth_year, minAge, now);
 }
 
+export type AgeCheckInput = {
+  cookieHeader?: string | null;
+  secFetchSite?: string | null;
+  origin?: string | null;
+  referer?: string | null;
+  host?: string | null;
+  month?: unknown;
+  year?: unknown;
+};
+
+/**
+ * A different site must not be able to set the lockout cookie. `Sec-Fetch-Site:
+ * cross-site` is always refused. When that header is missing, Origin (or
+ * Referer if there is no Origin) is compared with the request host; a different
+ * or opaque origin is treated the same way. No Origin and no Referer keeps the
+ * previous behaviour (not treated as cross-site).
+ */
+export function isCrossSiteRequest(input: {
+  secFetchSite?: string | null;
+  origin?: string | null;
+  referer?: string | null;
+  host?: string | null;
+}): boolean {
+  if (input.secFetchSite === "cross-site") return true;
+  if (input.secFetchSite) return false;
+  const remote = (input.origin && input.origin.trim()) || (input.referer && input.referer.trim()) || "";
+  if (!remote) return false;
+  const expected = (input.host ?? "").toLowerCase();
+  if (!expected || remote === "null") return true;
+  try {
+    return new URL(remote).host.toLowerCase() !== expected;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * What the sign-up page's age check answers. `ok` lets the page go on; `setCookie`
  * says the refusal must also leave the one-year cookie. A cross-site request is
  * refused without a cookie (another site must not lock a visitor out).
  */
 export function ageCheckDecision(
-  input: { cookieHeader?: string | null; secFetchSite?: string | null; month?: unknown; year?: unknown },
+  input: AgeCheckInput,
   minAge: number = minSignupAge(),
   now: Date = new Date(),
 ): { ok: boolean; setCookie: boolean } {
-  if (input.secFetchSite === "cross-site") return { ok: false, setCookie: false };
+  if (isCrossSiteRequest(input)) return { ok: false, setCookie: false };
   if (input.cookieHeader?.split(/;\s*/).some((c) => c === `${AGE_GATE_COOKIE}=1`)) return { ok: false, setCookie: true };
   const ok = passesAgeScreen(input.month, input.year, minAge, now);
   return { ok, setCookie: !ok };
+}
+
+export type AgeCheckOutcome = { status: 200 } | { status: 403; setCookie: boolean } | { status: 500 };
+
+/**
+ * The age-check route and the Before-User-Created hook share this: read the hub
+ * setting the same way, and fail closed with 500 when it is missing, not a
+ * number, or the lookup itself failed.
+ */
+export function ageCheckOutcome(
+  input: AgeCheckInput,
+  setting: { data: unknown; error?: unknown },
+  now: Date = new Date(),
+): AgeCheckOutcome {
+  if (setting.error) return { status: 500 };
+  const min = effectiveMinSignupAge(setting.data);
+  if (min === null) return { status: 500 };
+  const { ok, setCookie } = ageCheckDecision(input, min, now);
+  return ok ? { status: 200 } : { status: 403, setCookie };
 }

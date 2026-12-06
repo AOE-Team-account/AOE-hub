@@ -9,7 +9,7 @@ import { useTurnstile } from "@/components/ui/Turnstile";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
-import { MAX_BIRTH_YEARS_BACK } from "@/lib/age";
+import { MAX_BIRTH_YEARS_BACK } from "@/lib/birth-year-range.js";
 import { clearBlockedUnknownReason, storeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 
 export default function SignupPage() {
@@ -51,6 +51,11 @@ export default function SignupPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month: Number(birthMonth), year: Number(birthYear) }),
       });
+      if (res.status === 500) {
+        setLoading(false);
+        setError(t("signup.failed"));
+        return;
+      }
       ageOk = res.ok;
     } catch {
       // Network trouble: no account without the check.

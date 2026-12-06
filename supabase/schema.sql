@@ -8511,6 +8511,16 @@ begin
     v_age := v_min;
   end if;
 
+  -- Birth month and year were only needed for the check above. Drop them so they
+  -- are not kept in sign-up metadata, the access token, or later account updates.
+  -- Safe here: this trigger is AFTER INSERT, so the update does not run it again.
+  if new.raw_user_meta_data ? 'birth_month' or new.raw_user_meta_data ? 'birth_year' then
+    update auth.users
+       set raw_user_meta_data = raw_user_meta_data - 'birth_month' - 'birth_year'
+     where id = new.id;
+    new.raw_user_meta_data := new.raw_user_meta_data - 'birth_month' - 'birth_year';
+  end if;
+
   insert into public.profiles (id, name, age_attested_min, age_attested_at)
   values (new.id, coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
           v_age, case when v_age is not null then now() end);

@@ -2,8 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AGE_GATE_COOKIE, AGE_GATE_COOKIE_MAX_AGE_S, MIN_SIGNUP_AGE, ageCheckDecision,
-  minSignupAge, parseBirth, passesAgeFromMetadata, passesAgeScreen,
+  ageCheckOutcome, effectiveMinSignupAge, isCrossSiteRequest, minSignupAge,
+  parseBirth, passesAgeFromMetadata, passesAgeScreen,
 } from "../../src/lib/age.ts";
+import { MAX_BIRTH_YEARS_BACK } from "../../src/lib/birth-year-range.js";
 import { readFileSync } from "node:fs";
 
 const NOW = new Date(Date.UTC(2026, 11, 6, 12)); // 6 Dec 2026
@@ -39,6 +41,7 @@ test("missing, invalid, future and absurd dates are refused", () => {
     [undefined, undefined], [null, 2000], [5, undefined], ["", ""], ["abc", "2000"], [0, 2000], [13, 2000],
     [1.5, 2000], [-1, 2000], [5, 20000], [5, 1800], [5, 1900], [1, 2027], [12, 2026 + 1], [5, {}], [[5], [2000]],
     [NaN, 2000], [Infinity, 2000], ["5 ", "2000"], ["5e0", "2000"],
+    ["0001", 2000], ["01", "02000"], ["6.0", 2000], [6.5, 2000], [5, "2000.0"],
   ]) assert.equal(passesAgeScreen(m, y, 13, NOW), false, JSON.stringify([m, y]));
   assert.equal(parseBirth(12, 2026, NOW) !== null, true);
   assert.equal(parseBirth(1, 2027, NOW), null); // future
@@ -49,6 +52,7 @@ test("missing, invalid, future and absurd dates are refused", () => {
 test("strings and numbers both work (form and metadata)", () => {
   assert.equal(passesAgeScreen("5", "2000", 13, NOW), true);
   assert.equal(passesAgeScreen(5, 2000, 13, NOW), true);
+  assert.equal(passesAgeScreen("05", "2000", 13, NOW), true); // 1-2 digit month, same as the database
 });
 
 test("hook: metadata without the fields, or with an under-13 date, is refused", () => {
@@ -114,4 +118,69 @@ test("the sign-up form shows no age limit and starts blank (all three languages)
   const page = readFileSync(new URL("../../src/app/signup/page.tsx", import.meta.url), "utf8");
   assert.match(page, /useState\(""\);\n\s*const \[birthYear, setBirthYear\] = useState\(""\)/);
   assert.match(page, /now - i/); // years run from this year backwards
+  assert.match(page, /from "@\/lib\/birth-year-range.js"/);
+  assert.doesNotMatch(page, /from "@\/lib\/age"/);
+});
+
+test("padded and decimal values are refused, matching the database", () => {
+  assert.equal(parseBirth("0001", 2000, NOW), null);
+  assert.equal(parseBirth("6.0", 2000, NOW), null);
+  assert.equal(parseBirth(6.5, 2000, NOW), null);
+  assert.equal(parseBirth(6, "2000.0", NOW), null);
+  assert.equal(parseBirth(6, 2000, NOW) !== null, true);
+});
+
+test("the route and the hook use max(13, setting) and fail closed on a bad read", () => {
+  assert.equal(effectiveMinSignupAge(13), 13);
+  assert.equal(effectiveMinSignupAge(16), 16);
+  assert.equal(effectiveMinSignupAge(1), 13);
+  assert.equal(effectiveMinSignupAge("16"), null);
+  assert.equal(effectiveMinSignupAge(16.5), null);
+  assert.equal(effectiveMinSignupAge(null), null);
+  assert.equal(effectiveMinSignupAge(undefined), null);
+  // setting 16: a 14-year-old is refused and the cookie is set
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2010 }, { data: 16 }, NOW), { status: 200 });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2011 }, { data: 16 }, NOW), { status: 403, setCookie: true });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2012 }, { data: 13 }, NOW), { status: 200 });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2013 }, { data: 13 }, NOW), { status: 200 });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2010 }, { data: 16, error: { message: "down" } }, NOW), { status: 500 });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2010 }, { data: "16" }, NOW), { status: 500 });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2010 }, { data: null }, NOW), { status: 500 });
+  const hook = readFileSync(new URL("../../src/app/api/auth-hooks/before-user-created/route.ts", import.meta.url), "utf8");
+  assert.match(hook, /effectiveMinSignupAge\(minAge\)/);
+  assert.match(hook, /http_code: 500/);
+  const route = readFileSync(new URL("../../src/app/api/signup/age-check/route.ts", import.meta.url), "utf8");
+  assert.match(route, /ageCheckOutcome\(/);
+  assert.match(route, /rpc\("minimum_signup_age"\)/);
+  assert.match(route, /status === 500/);
+});
+
+test("when Sec-Fetch-Site is missing, a different Origin or Referer is cross-site (no cookie)", () => {
+  const host = "aoe.ai";
+  const okDate = { month: 1, year: 1990, host };
+  assert.equal(isCrossSiteRequest({ secFetchSite: "cross-site", host }), true);
+  assert.equal(isCrossSiteRequest({ secFetchSite: "same-origin", origin: "https://evil.example", host }), false);
+  assert.equal(isCrossSiteRequest({ origin: "https://evil.example", host }), true);
+  assert.equal(isCrossSiteRequest({ origin: "null", host }), true);
+  assert.equal(isCrossSiteRequest({ origin: "https://aoe.ai", host }), false);
+  assert.equal(isCrossSiteRequest({ referer: "https://evil.example/x", host }), true);
+  assert.equal(isCrossSiteRequest({ referer: "https://aoe.ai/signup", host }), false);
+  // Origin wins over Referer
+  assert.equal(isCrossSiteRequest({ origin: "https://evil.example", referer: "https://aoe.ai/signup", host }), true);
+  assert.equal(isCrossSiteRequest({ origin: "https://aoe.ai", referer: "https://evil.example/x", host }), false);
+  // no Origin and no Referer: keep the previous behaviour
+  assert.equal(isCrossSiteRequest({ host }), false);
+  assert.deepEqual(ageCheckOutcome({ ...okDate, origin: "https://evil.example" }, { data: 13 }, NOW), { status: 403, setCookie: false });
+  assert.deepEqual(ageCheckOutcome({ ...okDate, origin: "null" }, { data: 13 }, NOW), { status: 403, setCookie: false });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2014, host, origin: "https://evil.example" }, { data: 13 }, NOW), { status: 403, setCookie: false });
+  assert.deepEqual(ageCheckOutcome({ month: 12, year: 2014, host }, { data: 13 }, NOW), { status: 403, setCookie: true });
+});
+
+test("the 120-year range is shared, and the sign-up page does not import the age-limit module", () => {
+  assert.equal(MAX_BIRTH_YEARS_BACK, 120);
+  const range = readFileSync(new URL("../../src/lib/birth-year-range.js", import.meta.url), "utf8");
+  assert.match(range, /export const MAX_BIRTH_YEARS_BACK = 120/);
+  assert.doesNotMatch(range, /\b13\b|MIN_SIGNUP_AGE/);
+  const mig = readFileSync(new URL("../../supabase/migrations/20261206_26_signup_birth_month_year.sql", import.meta.url), "utf8");
+  assert.match(mig, /raw_user_meta_data - 'birth_month' - 'birth_year'/);
 });

@@ -8,7 +8,7 @@
 --    or more-than-120-years-back dates are refused, and so is anyone who has not reached the
 --    minimum age (the whole birthday month counts). Only "old enough" is kept: profiles.
 --    age_attested_min gets the minimum age and age_attested_at the time. The birth month and
---    year stay in the account's sign-up metadata (auth.users) and nowhere else.
+--    year are then removed from sign-up metadata, so they are not kept.
 --  * minimum_signup_age (hub setting) now defaults to 13 with a floor of 13. A stored 18 (the
 --    old default) is changed to 13; any other value Carita set is kept.
 --  * Accounts the hub's own server creates (aoe_created_by_server = true) are exempt, as before.
@@ -55,6 +55,16 @@ begin
       raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
     end if;
     v_age := v_min;
+  end if;
+
+  -- Birth month and year were only needed for the check above. Drop them so they
+  -- are not kept in sign-up metadata, the access token, or later account updates.
+  -- Safe here: this trigger is AFTER INSERT, so the update does not run it again.
+  if new.raw_user_meta_data ? 'birth_month' or new.raw_user_meta_data ? 'birth_year' then
+    update auth.users
+       set raw_user_meta_data = raw_user_meta_data - 'birth_month' - 'birth_year'
+     where id = new.id;
+    new.raw_user_meta_data := new.raw_user_meta_data - 'birth_month' - 'birth_year';
   end if;
 
   insert into public.profiles (id, name, age_attested_min, age_attested_at)

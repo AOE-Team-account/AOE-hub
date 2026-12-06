@@ -1109,6 +1109,10 @@ begin
      or not exists (select 1 from public.profiles where id = '5f000000-0000-4000-8000-000000000006') then
     raise exception 'a 13th-birthday-month or server-created account was not created properly';
   end if;
+  if (select (raw_user_meta_data ? 'birth_month') or (raw_user_meta_data ? 'birth_year')
+        from auth.users where id = '5f000000-0000-4000-8000-000000000005') then
+    raise exception 'birth month and year were left in sign-up metadata';
+  end if;
   update public.hub_settings set value = '5' where key = 'minimum_signup_age';
   if private.int_setting('minimum_signup_age', 13, 13, 120) <> 13 then raise exception 'the minimum age can be set under 13'; end if;
   update public.hub_settings set value = '21' where key = 'minimum_signup_age';

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, verifyStandardWebhook } from "@/lib/moderation/ban-hash";
 import { signupRegionStatus } from "@/lib/geo/country";
-import { minSignupAge, passesAgeFromMetadata } from "@/lib/age";
+import { effectiveMinSignupAge, passesAgeFromMetadata } from "@/lib/age";
 
 export const runtime = "nodejs";
 
@@ -51,8 +51,12 @@ export async function POST(request: Request) {
 
   const svc = createServiceRoleClient();
   if (!serverCreated) {
-    const { data: minAge } = await svc.rpc("minimum_signup_age");
-    const min = Math.max(minSignupAge(), typeof minAge === "number" ? minAge : 0);
+    const { data: minAge, error: minAgeError } = await svc.rpc("minimum_signup_age");
+    const min = minAgeError ? null : effectiveMinSignupAge(minAge);
+    if (min === null) {
+      console.error("before-user-created: minimum-signup-age lookup failed:", minAgeError?.message ?? "unexpected answer");
+      return NextResponse.json({ error: { http_code: 500, message: "Sign-up is not available right now. Please try again later." } }, { status: 500 });
+    }
     if (!passesAgeFromMetadata(meta, min)) {
       return NextResponse.json({ error: { http_code: 403, message: "age_refused" } }, { status: 403 });
     }

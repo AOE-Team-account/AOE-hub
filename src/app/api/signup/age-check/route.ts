@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { AGE_GATE_COOKIE, AGE_GATE_COOKIE_MAX_AGE_S, ageCheckDecision } from "@/lib/age";
+import { createServiceRoleClient } from "@/lib/supabase/service";
+import { AGE_GATE_COOKIE, AGE_GATE_COOKIE_MAX_AGE_S, ageCheckOutcome } from "@/lib/age";
 
 export const runtime = "nodejs";
 
@@ -8,8 +9,10 @@ export const runtime = "nodejs";
 // or sending a missing, invalid or future date, gets a refusal that does not say
 // what the limit is, plus an httpOnly cookie that refuses every later try from the
 // same browser for a year (so going back and typing another date does not help).
-// Nothing is stored or logged here. The Supabase Before-User-Created hook checks
-// the same date again (src/app/api/auth-hooks/before-user-created).
+// The limit is max(13, the hub setting minimum_signup_age), the same as the
+// Before-User-Created hook. If that setting cannot be read, the check fails
+// closed with 500 (no cookie). A request from another site is refused without a
+// cookie. Nothing is stored or logged here.
 const refuse = (setCookie: boolean) => {
   const res = NextResponse.json({ error: "age_refused" }, { status: 403 });
   if (setCookie) {
@@ -24,6 +27,9 @@ const refuse = (setCookie: boolean) => {
   return res;
 };
 
+const unavailable = () =>
+  NextResponse.json({ error: "Sign-up is not available right now. Please try again later." }, { status: 500 });
+
 export async function POST(request: Request) {
   let body: { month?: unknown; year?: unknown } | null = null;
   try {
@@ -31,11 +37,17 @@ export async function POST(request: Request) {
   } catch {
     // Unreadable body: treated as a missing date.
   }
-  const { ok, setCookie } = ageCheckDecision({
+  const { data, error } = await createServiceRoleClient().rpc("minimum_signup_age");
+  const result = ageCheckOutcome({
     cookieHeader: request.headers.get("cookie"),
     secFetchSite: request.headers.get("sec-fetch-site"),
+    origin: request.headers.get("origin"),
+    referer: request.headers.get("referer"),
+    host: request.headers.get("host"),
     month: body?.month,
     year: body?.year,
-  });
-  return ok ? NextResponse.json({ ok: true }) : refuse(setCookie);
+  }, { data, error });
+  if (result.status === 200) return NextResponse.json({ ok: true });
+  if (result.status === 500) return unavailable();
+  return refuse(result.setCookie);
 }
