@@ -5,9 +5,10 @@ import * as OpenCC from "opencc-js";
 import { isPolicySlug, type PolicySlug } from "./slugs";
 
 // Reads the policy texts written by the team. English and Simplified Chinese
-// are the official versions. Traditional Chinese uses {slug}.zh-TW.md when that
-// file exists; otherwise it is converted from Simplified one character at a time
-// (OpenCC "tw": characters only, never rewording the text).
+// are the official versions. Traditional Chinese is served from the committed
+// {slug}.zh-TW.md when that file exists (no "converted automatically" note then);
+// only when it is missing is the Simplified text converted live, one character at a
+// time (OpenCC "tw": characters only, never rewording the text).
 // Every other language is shown the English text
 // with a button that machine-translates it, labelled unofficial.
 

@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// Makes content/policies/{terms,privacy,copyright}.zh-TW.md from the final zh-CN files:
+// OpenCC "s2tw" (opencc-js from "cn" to "tw": characters only, no Taiwan phrase rewording),
+// then 周 meaning an age ("周岁") or a week ("每周", "一周", "周内", "N周") becomes 週.
+// Every other 周 (周到, 四周, 周期 …) is left as it is. Contains no policy text.
+//
+// Usage: node scripts/policies/make-zh-tw.mjs          writes the three zh-TW files
+//        node scripts/policies/make-zh-tw.mjs --check  checks them against zh-CN (exit 1 on a problem)
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import * as OpenCC from "opencc-js";
+import { parseFrontmatter, blocksFromMd } from "./check-md-vs-docx.mjs";
+
+export const SLUGS = ["terms", "privacy", "copyright"];
+const tw = OpenCC.Converter({ from: "cn", to: "tw" });
+
+/** 周 that means an age or a week becomes 週 (also on text that is still, or already, converted). */
+export function fixWeeks(s) {
+  return s
+    .replace(/周(岁|歲)/g, "週歲")
+    .replace(/(每|一|上|下|本|这|這|該|该)周/g, "$1週")
+    .replace(/周(内|內)/g, "週內")
+    .replace(/(\d+\s*)周(?![岁歲])/g, "$1週");
+}
+
+export function toZhTW(zhCnText) {
+  return fixWeeks(tw(zhCnText));
+}
+
+const rel = (slug, lang) => path.join("content", "policies", `${slug}.${lang}.md`);
+
+export function checkZhTw(root) {
+  const problems = [];
+  for (const slug of SLUGS) {
+    const cnFile = path.join(root, rel(slug, "zh-CN"));
+    const twFile = path.join(root, rel(slug, "zh-TW"));
+    if (!fs.existsSync(cnFile) || !fs.existsSync(twFile)) { problems.push(`missing ${rel(slug, fs.existsSync(cnFile) ? "zh-TW" : "zh-CN")}`); continue; }
+    const cn = fs.readFileSync(cnFile, "utf8");
+    const t = fs.readFileSync(twFile, "utf8");
+    const a = parseFrontmatter(cn), b = parseFrontmatter(t);
+    for (const k of ["version", "updated", "effective", "status"]) {
+      if (a.meta[k] !== b.meta[k]) problems.push(`${slug}.zh-TW: ${k} is ${JSON.stringify(b.meta[k])}, zh-CN has ${JSON.stringify(a.meta[k])}`);
+    }
+    if (b.meta.title !== toZhTW(a.meta.title)) problems.push(`${slug}.zh-TW: title is not the converted zh-CN title`);
+    const ba = blocksFromMd(a.body), bb = blocksFromMd(b.body);
+    if (ba.length !== bb.length) problems.push(`${slug}.zh-TW: ${bb.length} blocks, zh-CN has ${ba.length}`);
+    else ba.forEach((x, i) => {
+      if (x.kind !== bb[i].kind || x.bold.length !== bb[i].bold.length) problems.push(`${slug}.zh-TW: block ${i + 1} has a different shape from zh-CN`);
+    });
+    if (t.length !== cn.length) problems.push(`${slug}.zh-TW: ${t.length} characters, zh-CN has ${cn.length} (a character-only conversion keeps the length)`);
+    if (t !== toZhTW(cn)) problems.push(`${slug}.zh-TW is not exactly the s2tw conversion of zh-CN (plus the 週 rule)`);
+  }
+  return problems;
+}
+
+const isMain = Boolean(process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url));
+if (isMain) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  if (process.argv.includes("--check")) {
+    const problems = checkZhTw(root);
+    if (problems.length) { problems.forEach((p) => console.error(p)); process.exitCode = 1; }
+    else console.log("ok: each zh-TW policy is the character-only conversion of its zh-CN file, with the same blocks, version and date");
+  } else {
+    for (const slug of SLUGS) {
+      fs.writeFileSync(path.join(root, rel(slug, "zh-TW")), toZhTW(fs.readFileSync(path.join(root, rel(slug, "zh-CN")), "utf8")));
+      console.log(`wrote ${rel(slug, "zh-TW")}`);
+    }
+  }
+}
