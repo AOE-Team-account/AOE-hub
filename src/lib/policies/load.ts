@@ -6,7 +6,8 @@ import { isPolicySlug, type PolicySlug } from "./slugs";
 
 // Reads the policy texts written by the team. English and Simplified Chinese
 // are the official versions. Traditional Chinese uses {slug}.zh-TW.md when that
-// file exists; otherwise it is converted from Simplified (OpenCC, Taiwan wording).
+// file exists; otherwise it is converted from Simplified one character at a time
+// (OpenCC "tw": characters only, never rewording the text).
 // Every other language is shown the English text
 // with a button that machine-translates it, labelled unofficial.
 
@@ -26,7 +27,7 @@ export interface PolicyDoc {
 }
 
 const DIR = path.join(process.cwd(), "content", "policies");
-const toTW = OpenCC.Converter({ from: "cn", to: "twp" });
+const toTW = OpenCC.Converter({ from: "cn", to: "tw" });
 
 function parse(raw: string) {
   const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
