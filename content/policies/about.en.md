@@ -13,7 +13,7 @@ Whether you homeschool, unschool, go to school, teach, or you're simply curious 
 
 ## What's here
 
-AOEhub is free. You can look around without an account. If you'd like to post, download, or join the conversation, you can sign up — also free. Accounts are for grown-ups, 18 and over.
+AOEhub is free. You can look around without an account. If you'd like to post, download, or join the conversation, you can sign up — also free. Accounts are for people 13 and over, and you must also follow the minimum age where you live if it is higher (for example, 14 in Quebec).
 
 **AOE Experience Board.** A place for real experiences, questions, and different ways of thinking about learning.
 
@@ -21,7 +21,7 @@ AOEhub is free. You can look around without an account. If you'd like to post, d
 
 **Buzzora Board.** News about homeschooling and unschooling law, policy, and funding around the world. Short AI-written summaries link back to the original sources. They can be wrong, and they aren't legal advice, so please check the linked source.
 
-**AI assistant.** Helps signed-in adult members search and understand educational material. It can be wrong too, so please check anything important.
+**AI assistant.** Helps signed-in members search and understand educational material. It can be wrong too, so please check anything important.
 
 ## Who we are
 
