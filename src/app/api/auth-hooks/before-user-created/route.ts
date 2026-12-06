@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, verifyStandardWebhook } from "@/lib/moderation/ban-hash";
 import { signupRegionStatus } from "@/lib/geo/country";
+import { minSignupAge, passesAgeFromMetadata } from "@/lib/age";
 
 export const runtime = "nodejs";
 
@@ -11,8 +12,10 @@ export const runtime = "nodejs";
 // hash of the email is on the banned list (an account closed for repeated
 // copyright infringement whose ban has not ended). Only Supabase can call it: the
 // request must carry a valid signature made with BEFORE_USER_CREATED_HOOK_SECRET.
-// Policy item 5: it also refuses a sign-up without the form's age confirmation at
-// or above the hub's minimum age (18 by default), with a plain message. It
+// Age screen: it also refuses a sign-up unless user metadata carries a valid birth
+// month and year (birth_month, birth_year) that reach the minimum age (src/lib/age.ts,
+// raised by the hub setting minimum_signup_age if that is higher). A missing,
+// invalid or future date is refused, and the message never says the limit. It
 // refuses a sign-up unless accepted_terms is the boolean true or the exact
 // string "true" (AOE-SIGNUP-01). The database checks the same again when the
 // account is created. Accounts the hub's own server creates skip both checks.
@@ -23,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: { http_code: 401, message: "Invalid signature." } }, { status: 401 });
   }
   let email = "";
-  let attested: number | null = null;
+  let meta: Record<string, unknown> | undefined;
   let termsAccepted = false;
   let serverCreated = false;
   let ipAddress: string | null = null;
@@ -34,8 +37,7 @@ export async function POST(request: Request) {
       user?: { email?: unknown; user_metadata?: Meta; app_metadata?: Meta };
     };
     email = typeof event.user?.email === "string" ? event.user.email : "";
-    const raw = event.user?.user_metadata?.age_attested_min;
-    attested = typeof raw === "number" ? raw : typeof raw === "string" && /^[0-9]{1,3}$/.test(raw) ? Number(raw) : null;
+    meta = event.user?.user_metadata;
     const rawTerms = event.user?.user_metadata?.accepted_terms;
     termsAccepted = rawTerms === true || rawTerms === "true";
     serverCreated = event.user?.app_metadata?.aoe_created_by_server === true;
@@ -50,9 +52,9 @@ export async function POST(request: Request) {
   const svc = createServiceRoleClient();
   if (!serverCreated) {
     const { data: minAge } = await svc.rpc("minimum_signup_age");
-    const min = typeof minAge === "number" && minAge >= 18 ? minAge : 18;
-    if (attested === null || attested < min) {
-      return NextResponse.json({ error: { http_code: 403, message: `Accounts are only for people aged ${min} or older.` } }, { status: 403 });
+    const min = Math.max(minSignupAge(), typeof minAge === "number" ? minAge : 0);
+    if (!passesAgeFromMetadata(meta, min)) {
+      return NextResponse.json({ error: { http_code: 403, message: "age_refused" } }, { status: 403 });
     }
     if (!termsAccepted) {
       return NextResponse.json({ error: { http_code: 400, message: "terms_not_accepted" } }, { status: 400 });

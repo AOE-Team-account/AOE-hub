@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,7 @@ import { useTurnstile } from "@/components/ui/Turnstile";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
+import { MAX_BIRTH_YEARS_BACK } from "@/lib/age";
 import { clearBlockedUnknownReason, storeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 
 export default function SignupPage() {
@@ -18,6 +19,16 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
+  // Both start blank (placeholder only). The year list runs from this year back 120 years.
+  const [birthMonth, setBirthMonth] = useState("");
+  const [birthYear, setBirthYear] = useState("");
+  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => {
+    try { return new Date(2000, i, 1).toLocaleString(lang, { month: "long" }); } catch { return String(i + 1); }
+  }), [lang]);
+  const years = useMemo(() => {
+    const now = new Date().getFullYear();
+    return Array.from({ length: MAX_BIRTH_YEARS_BACK + 1 }, (_, i) => now - i);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
@@ -25,29 +36,50 @@ export default function SignupPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    // One tick covers the 18+ attestation and agreement to the Terms and Copyright Policy.
-    if (!agreed) return;
+    // One tick covers agreement to the Terms and Copyright Policy.
+    if (!agreed || !birthMonth || !birthYear) return;
     // Every new attempt starts clean: an old cannot-tell flag must not outlive it.
     clearBlockedUnknownReason();
     setError(null);
     setLoading(true);
+    // Neutral age screen first. The server answers yes/no (and remembers a "no" in a
+    // cookie); the same date is checked again when the account is created.
+    let ageOk = false;
+    try {
+      const res = await fetch("/api/signup/age-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month: Number(birthMonth), year: Number(birthYear) }),
+      });
+      ageOk = res.ok;
+    } catch {
+      // Network trouble: no account without the check.
+    }
+    if (!ageOk) {
+      setLoading(false);
+      setError(t("signup.ageRefused"));
+      return;
+    }
     const supabase = createClient();
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
-      // Recorded by the database when the account is created: the age attestation
+      // Recorded by the database when the account is created: the age check passed
+      // (only "old enough" is kept in the profile, never the birth month or year)
       // and ONE consent record (current Terms + Copyright Policy versions, the
       // screen language; policy item 1). The Privacy Policy is shown, not agreed to.
       // The link in the confirmation email signs the person in and opens the first-time questions
       // on whichever address this page is on (test or real).
-      options: { captchaToken: ts.token, data: { name, age_attested_min: 18, accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
+      options: { captchaToken: ts.token, data: { name, birth_month: Number(birthMonth), birth_year: Number(birthYear), accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
     });
     setLoading(false);
     ts.reset();
     if (signUpError) {
       // Never say whether an email already has an account (AOE-SEC-19): that case looks
       // exactly like a new sign-up ("check your email"). Password rules are still shown.
-      if (signUpError.message.includes("region_unknown")) {
+      if (signUpError.message.includes("age_refused")) {
+        setError(t("signup.ageRefused"));
+      } else if (signUpError.message.includes("region_unknown")) {
         // Plain /blocked address: the cannot-tell flag is kept in sessionStorage,
         // not in the URL (no reason, country or address).
         storeBlockedUnknownReason();
@@ -103,6 +135,17 @@ export default function SignupPage() {
           autoComplete="new-password"
         />
         <p className="tiny" style={{ margin: "4px 0 0" }}>{t("signup.passwordHint")}</p>
+        <label className="field-label" htmlFor="birth-month">{t("signup.birthLabel")}</label>
+        <div className="row" style={{ gap: 8 }}>
+          <select id="birth-month" required value={birthMonth} onChange={(e) => setBirthMonth(e.target.value)}>
+            <option value="">{t("signup.birthMonth")}</option>
+            {months.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+          </select>
+          <select id="birth-year" required aria-label={t("signup.birthYear")} value={birthYear} onChange={(e) => setBirthYear(e.target.value)}>
+            <option value="">{t("signup.birthYear")}</option>
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
         <label className="row" style={{ gap: 8, marginTop: 14, alignItems: "flex-start", cursor: "pointer" }}>
           <input
             type="checkbox"
@@ -112,7 +155,7 @@ export default function SignupPage() {
             style={{ width: "auto", marginTop: 3 }}
           />
           <span className="tiny">
-            {rich(t("signup.agree"), {
+            {rich(t("signup.agreeTerms"), {
               t: (c) => <Link href="/policy/terms" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
               y: (c) => <Link href="/policy/copyright" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
             })}
@@ -129,7 +172,7 @@ export default function SignupPage() {
           </p>
         )}
         {ts.widget}
-        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !agreed || !ts.ready}>
+        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !agreed || !birthMonth || !birthYear || !ts.ready}>
           {loading ? t("signup.submitting") : t("common.signUpFree")}
         </Button>
       </form>
