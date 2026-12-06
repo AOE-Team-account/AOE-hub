@@ -10,7 +10,7 @@ import { hubAiDailyCap, hubAiMemberDailyCap, takeBudget } from "@/lib/translate/
 
 export const runtime = "nodejs";
 
-// The hub AI is for signed-in adult members only (Terms §2.4). A signed-out
+// The hub AI is for signed-in members only (sign-up is 13+). A signed-out
 // request is refused before the body is read, so the question is not logged
 // and no provider or Turnstile call is made.
 

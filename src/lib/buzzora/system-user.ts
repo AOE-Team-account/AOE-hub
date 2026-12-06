@@ -22,7 +22,7 @@ export async function ensureSystemUser(): Promise<string> {
     email_confirm: true,
     ban_duration: "876000h",
     user_metadata: { name: "AOEhub" },
-    // Marks an account the hub's own server made, so the 18+ sign-up check (policy
+    // Marks an account the hub's own server made, so the 13+ sign-up check (policy
     // item 5) does not apply. Only the server can set app_metadata.
     app_metadata: { aoe_created_by_server: true },
   });
