@@ -106,3 +106,15 @@ test("migration 27 adds the 1.0 rows (material for the Terms and the Copyright P
   assert.match(mig, /on conflict \(kind, version\) do nothing/);
   for (const f of ["supabase/schema.sql", "supabase/parts/schema-part-4-of-4.sql"]) assert.ok(read(f).includes(mig), `${f} contains migration 27`);
 });
+
+test("migration 28 renames the moderation reasons, only where the old text is, and is mirrored after 27", () => {
+  const mig = read("supabase/migrations/20261206_28_moderation_reasons_terms_of_use.sql");
+  assert.match(mig, /replace\(label, 'Terms and Conditions', 'Terms of Use'\)/);
+  assert.match(mig, /replace\(note, 'Terms and Conditions', 'Terms of Use'\)/);
+  assert.match(mig, /where label like '%Terms and Conditions%' or note like '%Terms and Conditions%'/);
+  for (const f of ["supabase/schema.sql", "supabase/parts/schema-part-4-of-4.sql"]) {
+    const s = read(f);
+    assert.ok(s.includes(mig), `${f} contains migration 28`);
+    assert.ok(s.lastIndexOf(mig) > s.lastIndexOf(read("supabase/migrations/20261206_27_policy_version_1_0.sql")), `${f}: 28 comes after 27`);
+  }
+});
