@@ -1,8 +1,9 @@
 ---
 title: 關於 AOEhub
-version: 0.1
-updated: 2026-11-29
-status: draft
+version: 1.0
+updated: 2026年12月6日
+effective: 2026-12-06
+status: final
 ---
 
 *教育不是複製，而是一段需要親自走的路。*

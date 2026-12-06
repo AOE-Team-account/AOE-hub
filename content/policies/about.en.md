@@ -1,8 +1,9 @@
 ---
 title: About AOEhub
-version: 0.1
-updated: 2026-11-29
-status: draft
+version: 1.0
+updated: December 6, 2026
+effective: 2026-12-06
+status: final
 ---
 
 *Education isn't something you copy. It's something you walk.*
