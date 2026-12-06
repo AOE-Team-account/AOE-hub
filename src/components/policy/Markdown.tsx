@@ -5,9 +5,10 @@ import { Fragment, type ReactNode } from "react";
 // "-" lists, "|" tables, ">" notes, **bold**, *italic*, `code`,
 // [text](/path or https://…), bare https://… addresses, and [[placeholders]]
 // (shown highlighted: they still need an answer).
+// A web address ends at Chinese characters and full-width punctuation (（https://aoe.ai/x）是…).
 // Nothing is ever inserted as HTML, so machine-translated text is safe too.
 
-const MAIL_OR_URL = /([A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})|(https:\/\/(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?::[0-9]{1,5})?(?:\/[^\s<*[\]()'"<>]*)?)/g;
+const MAIL_OR_URL = /([A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})|(https:\/\/(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?::[0-9]{1,5})?(?:\/[^\s<*[\]()'"<>\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]*)?)/g;
 
 function linkifyPlain(part: string, keyBase: string, i: number): ReactNode[] {
   const out: ReactNode[] = [];

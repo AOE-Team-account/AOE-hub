@@ -19,7 +19,7 @@ export interface PolicyViewDoc {
 }
 
 // One policy page. English and Chinese are official; Traditional Chinese uses
-// a written zh-TW file when one exists, otherwise it is converted automatically;
+// a written zh-TW file when one exists, otherwise it is converted automatically (characters only);
 // any other language sees English first, with a
 // button that machine-translates it (labelled unofficial, official text one
 // click away).
@@ -52,7 +52,7 @@ export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTi
     {top}
     <article className="card" aria-label={hideTitle ? shown.title : undefined}>
       {!hideTitle && <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>{shown.title}</h1>}
-      <p className="tiny" style={{ marginBottom: 12 }}>{t("policy.version", { version: doc.version, date: doc.updated })}</p>
+      <p className="tiny" style={{ marginBottom: 12 }}>{t(doc.draft ? "policy.version" : "policy.versionEffective", { version: doc.version, date: doc.updated })}</p>
 
       {doc.draft && <p className="policy-note"><strong>{t("policy.draft")}</strong></p>}
       {doc.converted && <p className="tiny" style={{ marginBottom: 10 }}>{t("policy.converted")}</p>}
