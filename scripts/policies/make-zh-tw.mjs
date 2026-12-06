@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Makes content/policies/{terms,privacy,copyright}.zh-TW.md from the final zh-CN files:
 // OpenCC "s2tw" (opencc-js from "cn" to "tw": characters only, no Taiwan phrase rewording),
-// then 周 meaning an age ("周岁") or a week ("每周", "一周", "周内", "N周") becomes 週.
+// then fixSlips (采用, 天后 after a number …), then 周 meaning an age ("周岁") or a week ("每周", "一周", "周内", "N周") becomes 週.
 // Every other 周 (周到, 四周, 周期 …) is left as it is. Contains no policy text.
 //
 // Usage: node scripts/policies/make-zh-tw.mjs          writes the three zh-TW files
@@ -25,8 +25,20 @@ export function fixWeeks(s) {
     .replace(/(\d+\s*)周(?![岁歲])/g, "$1週");
 }
 
+/**
+ * Slips that the character-only conversion leaves for Taiwan usage (Leo's review, 6 Dec 2026).
+ * No blanket 后 to 後 rule: 皇后 and 王后 must stay 后.
+ */
+export function fixSlips(s) {
+  return s
+    .replace(/采(用|取|集|纳|納|访|訪|购|購)/g, "採$1") // 采用 is 採用 (general rule); 采取, 采集 …
+    .replace(/(\d\s*|[几幾數数一二两兩三四五六七八九十百千]\s*)天后/g, "$1天後") // "after 30 days"
+    .replace(/(之|以|然|最)后/g, "$1後") // 之后 以后 然后 最后
+    .replace(/后(来|來|果)/g, "後$1"); // 后来 后果
+}
+
 export function toZhTW(zhCnText) {
-  return fixWeeks(tw(zhCnText));
+  return fixSlips(fixWeeks(tw(zhCnText)));
 }
 
 const rel = (slug, lang) => path.join("content", "policies", `${slug}.${lang}.md`);

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checkZhTw, fixWeeks, SLUGS } from "../policies/make-zh-tw.mjs";
+import { checkZhTw, fixWeeks, fixSlips, toZhTW, SLUGS } from "../policies/make-zh-tw.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (rel) => fs.readFileSync(`${root}/${rel}`, "utf8");
@@ -34,4 +34,21 @@ test("the loader serves a committed zh-TW file (no converted note) and converts 
   assert.match(src, /const converted = lang === "zh-TW" && written === "zh-CN";/);
   assert.match(src, /OpenCC\.Converter\(\{ from: "cn", to: "tw" \}\)/);
   assert.match(read("src/components/policy/PolicyView.tsx"), /doc\.converted && /);
+});
+
+test("采用 is 採用 and 天后 after a number is 天後, without touching 皇后 or 王后", () => {
+  assert.equal(fixSlips("加拿大采用通知，采取行动，采集数据，采纳"), "加拿大採用通知，採取行动，採集数据，採纳");
+  assert.equal(fixSlips("30 天后删除；几天后；數天后；三天后"), "30 天後删除；几天後；數天後；三天後");
+  assert.equal(fixSlips("之后 以后 然后 最后 后来 后果"), "之後 以後 然後 最後 後来 後果");
+  for (const keep of ["皇后", "王后", "风采", "神采", "后天"]) assert.equal(fixSlips(keep), keep);
+  assert.equal(toZhTW("加拿大采用，30 天后删除"), "加拿大採用，30 天後刪除");
+});
+
+test("no 采 or 后 is left in the zh-TW policies or About (they are 採 and 後 in Taiwan usage)", () => {
+  for (const f of [...SLUGS.map((x) => `${x}.zh-TW.md`), "about.zh-TW.md"]) {
+    assert.doesNotMatch(read(`content/policies/${f}`), /[采后]/, f);
+  }
+  assert.match(read("content/policies/copyright.zh-TW.md"), /加拿大採用/);
+  assert.match(read("content/policies/terms.zh-TW.md"), /30 天後從在用系統/);
+  assert.match(read("content/policies/privacy.zh-TW.md"), /30 天後從在用系統/);
 });
