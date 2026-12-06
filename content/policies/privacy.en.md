@@ -1,58 +1,155 @@
 ---
-title: Privacy Policy
-version: 0.1
-updated: 2026-11-29
-status: draft
+title: AOEhub Privacy Policy
+version: 1.0
+updated: December 6, 2026
+effective: 2026-12-06
+status: final
 ---
-> Draft text for Clara to edit and a lawyer to review. Parts in [[double brackets]] still need an answer.
 
-## 1. Who is responsible
-AOE Team runs AOEhub. Questions about your data: info@aoe.name.
+**Alpha Omega Education · https://aoe.ai**
 
-## 2. What we hold
-- **Your account:** email address, password (stored scrambled by the sign-in service), name, optional display name, a yes to "I am 18 or older" (we keep the 18+ result, not a birth date), and which version of the Terms you accepted and when.
-- **Your answers** to the optional questions when you first sign in, and the region and language you chose.
-- **What you post:** experience posts, comments, files and their labels, previews, your profile picture and look, reports and appeals you send, notifications, and who you follow.
-- **Views and downloads** of posts and files, once per person per day, for counts.
-- **Safety records:** warnings (with a copy of the content at the time), restrictions, who acted and when, kept as evidence.
-- **Your own AI key,** if you add one: stored encrypted and never shown again.
-- **Technical data:** your IP address appears in the logs of our hosting and database companies and is used to limit abuse.
+This Policy is provided in English and Simplified Chinese. English, Simplified Chinese and Traditional Chinese are the official versions, and the Traditional Chinese version may be converted automatically from the Simplified Chinese version. If they differ, the English version prevails, to the extent permitted by law. AI translations may contain mistakes. Please read it with our Terms of Use and Copyright and Takedown Policy.
 
-## 3. Why
-To run your account, show your posts, keep the hub safe, answer questions with the hub AI, translate content, and meet legal duties.
+## 1. Who we are
 
-## 4. Who else receives data
-- **Supabase** (database and sign-in) holds all account data.
-- **Cloudflare R2** stores uploaded files, pictures and hosted games. A new upload first waits in a private area of R2 while it is checked for viruses, and is removed from there as soon as the check is done (at the latest within about two days).
-- **Internet Archive** stores large files. **Files there are public and permanent and cannot be removed by us.**
-- **Backblaze B2** holds nightly backups of the database.
-- **Google** (Gemini) answers questions and translates text, and makes the search data for the AI. **Groq** does the same when Google is full. You cannot tell which one answered. **On the free plans these companies may use what is sent and people may read it.** Do not put private information into the hub AI. If you add your own AI key, that company receives your questions instead.
-- **Names of languages** you ask for, and text to be translated, are also sent to Google or Groq.
-- **Google Cloud** runs our virus scanner. Each uploaded file and preview video is passed through it once to be checked; it is not kept there. No outside scanning company receives your files.
-- **Brevo** sends our emails (sign-up confirmation, password reset).
-- **Namecheap** hosts the website and domain.
-- [[Add any service added later.]]
+AOEhub is a free, non-commercial homeschool education website run from British Columbia, Canada by Carita Yi Huang, an individual, who is responsible for your personal information (the "controller"). "AOE Team" is the name of the volunteers who built the Site; it is not a company or charity. Contact: info@aoe.name.
 
-## 5. How long we keep things
-| What | How long |
+**We do not sell personal information, and we do not use it for advertising, profiling or marketing.** How we use AI services is explained in section 7.
+
+## 2. Who this Policy covers
+
+Members (people who have an account under the Terms of Use); visitors reading public pages without signing in; and anyone who contacts us or sends a report or notice. AOEhub is not directed at the EU, EEA, UK, Switzerland, Guernsey, Jersey, the Isle of Man or Gibraltar and new accounts cannot be created from there; if we cannot tell which country you are in, sign-up is refused (if you think we got it wrong, email info@aoe.name); existing members there are fully covered and keep any rights their local law gives them.
+
+## 3. What we collect
+
+| **Category** | **Examples** | **Source** |
+|---|---|---|
+| Account | email, name and optional display name, password (stored hashed by our sign-in provider), age-check results (whether you meet the minimum age; whether you are under 18 or the local age of majority, if higher; and the date of the check — **not your birth date**), versions of the Terms you agreed to and when | you |
+| Sign-up country check | the country your IP address points to, used only to block sign-up from the EU/EEA/UK/Switzerland/Guernsey/Jersey/Isle of Man/Gibraltar (if the country cannot be told, sign-up is refused); not stored with your account | automatic |
+| Preferences | interface language; your own answer on whether you use AOEhub from mainland China; optional onboarding answers (e.g. homeschool / unschool, how you found us) | you |
+| Profile and content | profile picture, posts, comments, questions and answers, files, titles, descriptions, authorship labels, remix links, edit and deletion records | you |
+| Community activity | items you view or download (counted at most once a day), follows, notifications; your own history is not public | automatic |
+| Reports, notices and moderation | reports, copyright notices and counter-notices (including names, addresses, phone numbers and statements in them), decisions, warnings, strikes, appeals, flags raised by an automated check of new posts and comments | you or third parties |
+| Security and technical | IP address, browser and device, sign-in times, security and error logs, rate-limit records, upload metadata | automatic |
+| Information processed for the site search AI | site-search questions; members' uploads and other site material indexed for the site search AI | you and us; processed only on our own servers |
+| Public source text used for Buzzora | public news and similar public sources used to write Buzzora summaries | public sources; processed with third-party AI services. Members' personal information is not sent to those services |
+
+Please do not upload sensitive information (health, ID documents) or anything that identifies a child.
+
+## 4. Why we use it, and our legal bases
+
+| **Purpose** | **Legal basis (where the law asks for one)** |
 |---|---|
-| An upload waiting for its virus check | Removed as soon as the check is done; a file with a virus is deleted straight away |
-| Deleted posts, files and comments | 30 days in the trash, then erased |
-| A deleted account (by you or by the Creator) | Switched off at once, erased after 30 days; until then it can be restored |
-| Warnings, restrictions, reports and safety records about that account | Erased with the account on day 30 |
-| Backups | Daily for 30 days, then weekly for up to a year, so older copies can still hold data you deleted |
-| The AI's copy of your content | Removed when you delete the content |
-| Files on the Internet Archive | Public and permanent |
-| Translations of your text | Removed with the text |
+| Creating and running accounts; hosting and showing your content | performing our agreement with you |
+| Checking the minimum age and whether you are under 18 | legal obligation where required; otherwise legitimate interest in applying the age rules in the Terms |
+| Moderation, safety, reports, copyright notices, strike records, legal claims | legal obligation and legitimate interest in a safe, lawful service |
+| Security, abuse prevention, fixing errors | legitimate interest; legal obligation for security |
+| Replying to you; telling you about important changes | legitimate interest; our agreement with you |
+| Indexing members' uploads and other site material for the site search AI, and answering search questions | our agreement with you (the required upload licence in section 5.4 of the Terms includes indexing, search and AI-generated answers on the Site); otherwise legitimate interest in operating the Site |
+| Generating Buzzora summaries from public news with third-party AI services | legitimate interest in operating the Site; we do not send members' personal information to those services |
+| Optional cookies or similar tools, if we ever use any | consent, which you may withdraw at any time |
 
-## 6. Your rights
-You can see and correct your data, delete your account, and download a copy in Settings ("Download my data"). You can also write to us. [[Lawyer: rights under the laws that apply to your members.]]
+Where we rely on legitimate interests you may object (section 12). Onboarding answers are optional. We may use anonymous, combined statistics to understand how the Site is used.
 
-## 7. Children
-You must be 18 or older. We do not offer child or parent-managed accounts. Please do not use a photo of a child as a profile picture.
+## 5. What other people can see
 
-## 8. Cookies and similar storage
-We use cookies for your sign-in and for your chosen language (`aoehub.lang`), and your browser's storage for theme, text size and a one-time welcome card. We do not use advertising or tracking cookies.
+**Public:** display name, profile picture, public posts, comments, files, the licence shown with each upload, authorship and remix information, badges and public view and download counts — some of this is visible without an account. **Not public:** your email, password, viewing and download history, onboarding answers, reports and moderation notices. Authorized staff and providers access information only as needed.
 
-## 9. Changes
-The version and date are shown on each page. If we change this policy in a way that matters, we will tell you.
+**Copyright notices are an exception:** we send a copy of a copyright notice, including the sender's name and contact details, to the member concerned, and a counter-notice to the person who sent the original notice, so they can respond. Canadian notices are forwarded as Canada's Copyright Act requires.
+
+**Public content can be viewed and may be copied.** Others may download, screenshot or archive it; deleting it from AOEhub cannot remove their copies. What they may do with a copy is limited by the licence shown with the file and by the law.
+
+## 6. Service providers
+
+Each provider gets only what it needs for its job, under its terms and the law.
+
+| **Provider** | **What it does** | **Information** |
+|---|---|---|
+| Supabase | database and sign-in | account records, content, activity, moderation records |
+| Cloudflare R2 | file storage | uploaded files and metadata |
+| Backblaze B2 | database backups | copies of the database |
+| Namecheap | domain and web hosting | requests and server logs |
+| Google Cloud Run (USA) | malware scanning of uploads (no AI processing) | files sent for scanning |
+| Google / YouTube API Services | finding and showing public video links | public video details and request data; see the YouTube Terms and Google Privacy Policy |
+| Cloudflare Turnstile (if enabled) | bot checks at sign-up, sign-in and password reset | IP address, browser and device signals |
+| Brevo | sign-up, password-reset and system emails | email address and messages |
+| GitHub | source code | code only; no member content |
+| Internet Archive | public storage of files over 50 MB, only with your separate confirmation | the file and its description, possibly permanently |
+
+We do not use advertising networks or analytics trackers, and we do not use a third-party AI provider to run the site search AI (see section 7). Buzzora summaries are generated with third-party AI services from public news only; members' personal information is not sent to those services, so they are not listed above as recipients of personal information. If we add or change providers in a way that materially affects your information, we will update this Policy and give notice.
+
+## 7. AI services
+
+AOEhub uses AI for two main purposes:
+
+- **Site search AI.** A site-wide search assistant (similar to a notebook-style tool) that can answer questions about material on AOEhub, including content that members upload. **Search queries and the indexed content used to answer them are processed only on our own servers. They are not sent to a third-party AI service.** If you delete an upload, we remove it from the search index as well (copies may remain in backups for a limited time, as section 10 explains).
+- **Buzzora.** Short summaries of homeschooling law, policy and funding news. **Buzzora content is generated with third-party AI services from public news only. We do not send members' personal information to those services.** The summaries may be inaccurate, incomplete or out of date. They are not legal advice.
+
+Answers and summaries are for general reference only. They may be wrong. They are not professional or legal advice.
+
+We do not send passwords to any AI service, and we do not collect payment details. If we ever start sending members' personal information or site-search queries to an external AI provider, we will update this Policy first and tell you.
+
+## 8. Cookies
+
+We use only cookies and browser storage that are strictly necessary: sign-in cookies (members), the language cookie aoehub.lang, and browser storage for settings such as theme and text size. No advertising, analytics or cross-site tracking cookies. Public pages viewed without an account use only the necessary items above. If we ever want non-essential cookies, we will ask for consent first.
+
+## 9. Children and age
+
+The age rules are set out in full in the Terms of Use, section 2. In short:
+
+- **Minimum age for an account is 13; you must also follow the minimum age where you live if it is higher (for example, 14 in Quebec). At sign-up we ask for your month and year of birth as a neutral question (nothing is pre-filled, and we do not hint at the minimum age).** New accounts cannot be created from the EU, EEA, UK, Switzerland, Guernsey, Jersey, the Isle of Man or Gibraltar (Terms section 2.4), so the GDPR and UK ages of digital consent (13 to 16, depending on the country) do not currently apply to new sign-ups.
+- If you are **under 18**, or under the age of majority where you live if that is higher, you need a parent or legal guardian's permission, and that adult is responsible for supervising your use. Parents and guardians may ask us to review or delete a child's personal information at info@aoe.name.
+- Whether members under 18 (or under the local age of majority, if higher) may post publicly or upload follows the law where they live. Where that law requires it, a parent or legal guardian's consent is needed. Parents and guardians may ask us to remove a child's post or upload at info@aoe.name.
+- A person **below the minimum age** may use the Site only through a parent's or guardian's account, with that adult present and supervising. We do not offer accounts or personal profile pages below the minimum age, and we do no advertising or profiling of children.
+- **We do not knowingly collect personal information from anyone below the minimum age.** If we learn that an account was created by a person below that age, or that such a child has given us personal information, we close the account where applicable and delete that information promptly, except anything the law requires us to keep.
+- Members must not post information that identifies a child (Terms of Use section 6.4).
+
+## 10. How long we keep information
+
+| **Information** | **Kept for** |
+|---|---|
+| Account information and age-check result | while the account is open; erased from active systems 30 days after deletion |
+| Content in the deletion trash | up to 30 days |
+| Files rejected by the malware scanner | deleted promptly |
+| Moderation records (reports, decisions, warnings, appeals) | while the account is open and 1 year after it closes; for non-members, 1 year after our decision |
+| "I agree" records (Terms versions, date/time, method, language) | while the account is open and 3 years after it closes |
+| Copyright strike records; hashed record of accounts closed for repeat infringement | 3 years after the account closes (or after a ban ends, if later) |
+| Records to identify a member named in a Canadian copyright notice | 6 months, or 1 year if the sender starts court proceedings within that time |
+| Records of warnings for clearly baseless reports | As long as the law requires, or otherwise 1 year |
+| Child sexual abuse material reported to authorities | as long as the law requires (e.g. 1 year under US law), locked and separate |
+| Technical and security logs | As long as the law requires, or otherwise 1 year |
+| Emails with us | As long as the law requires, or otherwise 1 year after the last message |
+| Backups | daily backups 30 days; weekly backups up to 1 year (deletions are re-applied if a backup is restored) |
+| Internet Archive files | possibly permanently, under the archive's own policies |
+
+If you have made a request or complaint, we keep the related information until it is finished. Information under a legal hold is kept as long as the law requires.
+
+## 11. International transfers
+
+We are in Canada and our providers are in Canada, the United States and elsewhere, so your information may be processed outside your country. The site search AI is run on our own servers and is not sent to a third-party AI service (section 7). Public news text used to write Buzzora summaries may be processed by third-party AI services; we do not send members' personal information to those services. Where the law requires, we use the appropriate safeguards it requires (such as contract terms with our providers) or another lawful route. Where China's PIPL applies, we will tell you who receives the information abroad and obtain any separate consent and transfer route it requires before transferring.
+
+## 12. Your rights
+
+Depending on where you live, you may ask to access, correct, delete or receive a copy of your information, object to or restrict its use, and withdraw consent. Use Download my data in Settings. Email info@aoe.name; we may confirm your identity and will reply within about one month, or sooner if your local law requires. We will not treat you worse for using your rights. We do not make decisions with legal or similarly serious effects about you by automated means only.
+
+- **Canada:** we follow the fair information principles of PIPEDA whether or not it applies to this non-commercial Site. You may complain to the Office of the Privacy Commissioner of Canada (priv.gc.ca). As we are in British Columbia, you may also contact the Office of the Information and Privacy Commissioner for British Columbia (oipc.bc.ca). British Columbia's Personal Information Protection Act (PIPA) can apply to a person or a not-for-profit organization in British Columbia even if the site is free and non-commercial.
+- **United States:** we do not sell personal information or use it for targeted advertising.
+- **Hong Kong:** you may make data access and correction requests; complaints may go to the PCPD.
+- **Mainland China:** where PIPL applies, you have rights to know, decide, access, copy, correct and delete, and to ask us to explain our rules.
+- **Elsewhere:** you may complain to your local privacy regulator. Please contact us first so we can try to help.
+
+## 13. Security
+
+We use encrypted connections, hashed passwords through our sign-in provider, role-based staff access with two-step verification, file scanning, rate limits, restricted backups and logs of admin actions. No system is perfectly secure. If a security incident is likely to put you at risk, we will notify you and the authorities as the law requires.
+
+## 14. Automated tools
+
+We use automated tools for counting views and downloads, spotting suspicious activity, malware scanning and sorting reports by urgency. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (a local model on our own servers) and Buzzora (generated with third-party AI services from public news only) are described in section 7. People make moderation decisions. We do not use AI to decide whether to warn, restrict or remove a member. Urgent technical steps (such as quarantining malware) may happen before a person reviews them, and our decision notice says when a tool was involved.
+
+## 15. Outside websites
+
+Links may lead to sites such as YouTube, GitHub or creators' own sites, which have their own privacy policies. Content marked "Hosted outside AOEhub" is not stored or scanned by us.
+
+## 16. Changes and contact
+
+We may update this Policy and will post the new version with its date; for important changes we give notice, and ask for consent where the law requires. Questions and requests: Carita Yi Huang, info@aoe.name (English and Chinese).
