@@ -174,6 +174,21 @@ test("when Sec-Fetch-Site is missing, a different Origin or Referer is cross-sit
   assert.deepEqual(ageCheckOutcome({ ...okDate, origin: "null" }, { data: 13 }, NOW), { status: 403, setCookie: false });
   assert.deepEqual(ageCheckOutcome({ month: 12, year: 2014, host, origin: "https://evil.example" }, { data: 13 }, NOW), { status: 403, setCookie: false });
   assert.deepEqual(ageCheckOutcome({ month: 12, year: 2014, host }, { data: 13 }, NOW), { status: 403, setCookie: true });
+  // Default ports are the same host (R23-1): Host aoe.ai:443 vs https://aoe.ai, and the other way around.
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai:443", origin: "https://aoe.ai" }), false);
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai", origin: "https://aoe.ai:443" }), false);
+  assert.equal(isCrossSiteRequest({ host: "AOE.AI:443", origin: "https://AOE.AI" }), false);
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai:80", origin: "http://aoe.ai" }), false);
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai", origin: "http://aoe.ai:80" }), false);
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai:80", origin: "http://aoe.ai:80" }), false);
+  // A non-default port that does not match is still cross-site.
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai:3000", origin: "https://aoe.ai" }), true);
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai", origin: "https://aoe.ai:444" }), true);
+  assert.equal(isCrossSiteRequest({ host: "aoe.ai:3000", origin: "https://aoe.ai:3000" }), false);
+  assert.deepEqual(ageCheckOutcome({ month: 1, year: 1990, host: "aoe.ai:443", origin: "https://aoe.ai" }, { data: 13 }, NOW), { status: 200 });
+  assert.deepEqual(ageCheckOutcome({ month: 1, year: 1990, host: "aoe.ai", origin: "https://aoe.ai:443" }, { data: 13 }, NOW), { status: 200 });
+  assert.deepEqual(ageCheckOutcome({ month: 1, year: 1990, host: "aoe.ai:80", origin: "http://aoe.ai" }, { data: 13 }, NOW), { status: 200 });
+  assert.deepEqual(ageCheckOutcome({ month: 1, year: 1990, host: "aoe.ai:3000", origin: "https://aoe.ai" }, { data: 13 }, NOW), { status: 403, setCookie: false });
 });
 
 test("the 120-year range is shared, and the sign-up page does not import the age-limit module", () => {

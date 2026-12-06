@@ -83,6 +83,17 @@ export type AgeCheckInput = {
  * or opaque origin is treated the same way. No Origin and no Referer keeps the
  * previous behaviour (not treated as cross-site).
  */
+/** Lowercase, and drop a default port (:443 or :80) so Host aoe.ai:443 matches https://aoe.ai. */
+function normaliseHostHeader(host: string): string {
+  return host.trim().toLowerCase().replace(/:(?:80|443)$/, "");
+}
+
+function normaliseOriginHost(url: URL): string {
+  const host = url.host.toLowerCase();
+  const drop = url.protocol === "https:" ? "443" : url.protocol === "http:" ? "80" : "";
+  return drop && host.endsWith(`:${drop}`) ? host.slice(0, -(drop.length + 1)) : host;
+}
+
 export function isCrossSiteRequest(input: {
   secFetchSite?: string | null;
   origin?: string | null;
@@ -93,10 +104,10 @@ export function isCrossSiteRequest(input: {
   if (input.secFetchSite) return false;
   const remote = (input.origin && input.origin.trim()) || (input.referer && input.referer.trim()) || "";
   if (!remote) return false;
-  const expected = (input.host ?? "").toLowerCase();
+  const expected = normaliseHostHeader(input.host ?? "");
   if (!expected || remote === "null") return true;
   try {
-    return new URL(remote).host.toLowerCase() !== expected;
+    return normaliseOriginHost(new URL(remote)) !== expected;
   } catch {
     return true;
   }
