@@ -1558,3 +1558,76 @@ grant execute on function private.creator_unlocked(boolean) to anon, authenticat
 grant execute on function private.is_reviewer(uuid) to anon, authenticated;
 grant execute on function private.report_kind(text) to anon, authenticated;
 grant execute on function private.reviewer_can(uuid, text, text) to anon, authenticated;
+
+
+-- ============================================================================
+-- Sign-up age screen: birth month and year, minimum age 13 (supabase/migrations/20261206_26_signup_birth_month_year.sql).
+-- ============================================================================
+update public.hub_settings set value = '13'::jsonb where key = 'minimum_signup_age' and value = '18'::jsonb;
+insert into public.hub_settings (key, value) values ('minimum_signup_age', '13'::jsonb)
+on conflict (key) do nothing;
+
+create or replace function public.minimum_signup_age()
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select private.int_setting('minimum_signup_age', 13, 13, 120);
+$$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_age integer;
+  v_min integer := private.int_setting('minimum_signup_age', 13, 13, 120);
+  v_lang text;
+  v_server boolean := coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') = 'true';
+  v_m integer;
+  v_y integer;
+  v_now integer := extract(year from now() at time zone 'utc')::integer * 12 + extract(month from now() at time zone 'utc')::integer;
+begin
+  if not v_server then
+    -- The sign-up form records a birth month and year, and terms acceptance, as metadata.
+    v_m := case when (new.raw_user_meta_data ->> 'birth_month') ~ '^[0-9]{1,2}$' then (new.raw_user_meta_data ->> 'birth_month')::integer end;
+    v_y := case when (new.raw_user_meta_data ->> 'birth_year') ~ '^[0-9]{4}$' then (new.raw_user_meta_data ->> 'birth_year')::integer end;
+    if v_m is null or v_y is null or v_m < 1 or v_m > 12
+       or v_y * 12 + v_m > v_now                       -- a future date
+       or v_y < extract(year from now() at time zone 'utc')::integer - 120
+       or v_now < (v_y + v_min) * 12 + v_m then         -- not yet at the minimum age
+      raise exception 'Sorry, we can''t create an account for you right now.' using errcode = '22023';
+    end if;
+    if (new.raw_user_meta_data ->> 'accepted_terms') is distinct from 'true' then
+      raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
+    end if;
+    v_age := v_min;
+  end if;
+
+  insert into public.profiles (id, name, age_attested_min, age_attested_at)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
+          v_age, case when v_age is not null then now() end);
+
+  -- One "I agree" box at sign-up covers the Terms and the Copyright and Takedown
+  -- Policy (policy item 1). The CURRENT versions are recorded (never versions the
+  -- browser sends), with the screen language when the form sends a valid one.
+  if (new.raw_user_meta_data ->> 'accepted_terms') = 'true' then
+    v_lang := new.raw_user_meta_data ->> 'ui_language';
+    if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
+    insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
+    select new.id, t.v, c.v, 'signup', v_lang
+      from (select private.current_policy_version('terms') as v) t,
+           (select private.current_policy_version('copyright') as v) c
+     where t.v is not null and c.v is not null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.minimum_signup_age() from public, anon, authenticated;
+grant execute on function public.minimum_signup_age() to service_role;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;

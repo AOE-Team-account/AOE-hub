@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP 0
-insert into auth.users (id, email, raw_user_meta_data) values ('11111111-1111-4111-8111-111111111111','a@example.com','{"name":"Alice","age_attested_min":18,"accepted_terms":true,"age_attested_min":18}') on conflict do nothing;
+insert into auth.users (id, email, raw_user_meta_data) values ('11111111-1111-4111-8111-111111111111','a@example.com','{"name":"Alice","birth_month":1,"birth_year":1990,"accepted_terms":true,"birth_month":1,"birth_year":1990}') on conflict do nothing;
 update public.profiles set region='china', onboarding_experience='homeschooling' where id='11111111-1111-4111-8111-111111111111';
 -- anon
 set role anon; select set_config('request.jwt.claims','{"role":"anon"}',false);

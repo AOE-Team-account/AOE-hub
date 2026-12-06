@@ -1,7 +1,7 @@
 -- Round 2 checks (AOE-SEC-25, AOE-INF-08, AOE-INF-10). Local test database only.
 \set ON_ERROR_STOP 0
 -- Seed rows (as the database owner) so the row rules really run during the checks.
-insert into auth.users (id, email, raw_user_meta_data) values ('11111111-1111-4111-8111-111111111111','a@example.com','{"name":"Alice","age_attested_min":18,"accepted_terms":true,"age_attested_min":18}') on conflict do nothing;
+insert into auth.users (id, email, raw_user_meta_data) values ('11111111-1111-4111-8111-111111111111','a@example.com','{"name":"Alice","birth_month":1,"birth_year":1990,"accepted_terms":true,"birth_month":1,"birth_year":1990}') on conflict do nothing;
 do $$
 declare fp uuid; ep uuid;
 begin
