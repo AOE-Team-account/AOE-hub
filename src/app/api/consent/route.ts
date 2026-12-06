@@ -6,7 +6,7 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 
 export const runtime = "nodejs";
 
-// Policy item 1: a signed-in member agrees again to the Terms and Conditions and
+// Policy item 1: a signed-in member agrees again to the Terms of Use and
 // the Copyright and Takedown Policy after a material change ("We updated our
 // Terms", /policies-update). One record per agreement, written only by the
 // database function record_consent (server only), which checks that these are

@@ -8,7 +8,7 @@ import { cleanText, parseJson } from "@/lib/buzzora/text";
 
 // The daily automatic policy check. The AI reads NEW posts and comments
 // (never files, pictures or anything already checked) and compares them with
-// the Terms and Conditions. When it thinks something breaks them, it files an
+// the Terms of Use. When it thinks something breaks them, it files an
 // ordinary report for the review team (Deacons, Watchers and the Creator).
 // It NEVER deletes, hides or warns anyone; people decide. Each item is checked
 // once only (table auto_checks), so a dismissed report is never raised again.
@@ -20,7 +20,7 @@ const BATCH = 20;
 
 export interface AutoCheckReport { enabled: boolean; checked: number; reported: { type: ItemType; id: string; reason: string; why: string; urgent: boolean }[]; log: string[]; dry: boolean }
 
-/** The rules the AI compares against: the Terms and Conditions page (the final text once it is in). */
+/** The rules the AI compares against: the Terms of Use page (the final text once it is in). */
 function rulesText(): string {
   try {
     const raw = fs.readFileSync(path.join(process.cwd(), "content", "policies", "terms.en.md"), "utf8");
@@ -30,7 +30,7 @@ function rulesText(): string {
   }
 }
 
-const SYSTEM = (rules: string) => `You check posts and comments on AOEhub, a free education hub for homeschool, unschool and school families, against its Terms and Conditions (below).
+const SYSTEM = (rules: string) => `You check posts and comments on AOEhub, a free education hub for homeschool, unschool and school families, against its Terms of Use (below).
 Flag an item ONLY if it clearly breaks a rule. Disagreeing with an educational philosophy, criticising schools, or having unusual ideas is NOT a breach. When unsure, do not flag: a person reviews every flag, and too many false alarms waste their time.
 Reasons you may use: "scam" (asking for money, fraud, phishing), "inappropriate" (sexual, graphic, hateful, harassing, threatening, or unsafe for children), "off-topic" (spam or clearly unrelated to education), "paywalled" (selling or sending people to paid content in a way the rules forbid), "copyright" (clearly copied someone else's work), "other" (another clear breach).
 Set "urgent" to true only for a possible danger to a child or to someone's life.
@@ -97,7 +97,7 @@ export async function runAutoCheck(opts: { dry?: boolean; max?: number } = {}): 
     for (const f of flags) {
       if (typeof f.n !== "number" || f.n < 1 || f.n > batch.length) continue;
       const reason = REASONS.find((r) => r === f.reason) ?? "other";
-      flagged.set(f.n - 1, { reason, why: cleanText(f.why, 300) || "Possible breach of the Terms and Conditions.", urgent: f.urgent === true });
+      flagged.set(f.n - 1, { reason, why: cleanText(f.why, 300) || "Possible breach of the Terms of Use.", urgent: f.urgent === true });
     }
     report.checked += batch.length;
 
