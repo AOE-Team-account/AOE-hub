@@ -91,6 +91,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
           <Translated type="file" id={file.id} field="description" text={file.description} className="muted" note noteWhenPaused />
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
+            <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>{t("file.licence")}</a>
           </div>
         </div>
       </div>
