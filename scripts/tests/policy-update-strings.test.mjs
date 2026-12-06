@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { toZhTW } from "../policies/make-zh-tw.mjs";
+import { toZhTWUi as toZhTW } from "../policies/make-zh-tw.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const load = (l) => JSON.parse(fs.readFileSync(`${root}/src/lib/i18n/${l}.json`, "utf8"));
@@ -43,4 +43,11 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
     assert.equal(J["zh-CN"][k], cn[k], `zh-CN ${k}`);
     assert.equal(J["zh-TW"][k], toZhTW(cn[k]), `zh-TW ${k}`);
   }
+});
+
+test("the zh-TW summary's CC sentence uses the approved upload-notice wording (均依…分享)", () => {
+  const s = J["zh-TW"]["policyUpdate.summary"];
+  assert.ok(s.includes("從現在起，您上傳的所有內容均依 CC BY-NC 4.0 分享。"));
+  assert.ok(!s.includes("均按") && !s.includes("共享"));
+  assert.equal(toZhTW(J["zh-CN"]["policyUpdate.summary"]), s);
 });

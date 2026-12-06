@@ -43,22 +43,28 @@ const ROOT = path.resolve(HERE, "..", "..");
 // repeats one, the approved zh-TW sentence is used as it is, not the s2tw conversion of the zh-CN one.
 const SHARED_KEYS = ["upload.freeNotice"];
 
+/** Fixed phrases with approved zh-TW wording, for UI strings only, not the policy md files (the CC sentence in policyUpdate.summary uses the upload-notice words 均依…分享). */
+const PHRASES = [["均按 CC BY-NC 4.0 共享", "均依 CC BY-NC 4.0 分享"]];
+
 /** [zh-CN sentence, approved zh-TW sentence] pairs. */
-export function overrides(root = ROOT) {
+export function overrides(root = ROOT, withPhrases = false) {
   const load = (l) => JSON.parse(fs.readFileSync(path.join(root, "src", "lib", "i18n", `${l}.json`), "utf8"));
   const cn = load("zh-CN"), t = load("zh-TW");
-  return SHARED_KEYS.map((k) => [cn[k], t[k]]);
+  return [...SHARED_KEYS.map((k) => [cn[k], t[k]]), ...(withPhrases ? PHRASES : [])];
 }
 
-export function toZhTW(zhCnText, root = ROOT) {
+export function toZhTW(zhCnText, root = ROOT, withPhrases = false) {
   // Park each shared sentence behind a private-use token that OpenCC leaves alone, convert, then put the approved zh-TW sentence in.
-  const pairs = overrides(root);
+  const pairs = overrides(root, withPhrases);
   let text = zhCnText;
   pairs.forEach(([cn], i) => { text = text.split(cn).join(`\uE000${i}\uE001`); });
   text = fixSlips(fixWeeks(tw(text)));
   pairs.forEach(([, twText], i) => { text = text.split(`\uE000${i}\uE001`).join(twText); });
   return text;
 }
+
+/** For UI strings (i18n JSON): shared sentences plus the fixed phrases. */
+export const toZhTWUi = (zhCnText, root = ROOT) => toZhTW(zhCnText, root, true);
 
 const rel = (slug, lang) => path.join("content", "policies", `${slug}.${lang}.md`);
 
