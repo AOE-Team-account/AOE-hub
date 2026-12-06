@@ -122,6 +122,20 @@ begin
   raise notice 'ok: consent_records rights, server-only write/purge, retention setting';
 end $$;
 
+-- Policy version 1.0 rows (migration 27): the newest Terms, Copyright and Privacy versions are
+-- 1.0, and the Terms and Copyright rows are material so existing members must agree again.
+do $$ begin
+  if private.current_policy_version('terms') is distinct from '1.0'
+     or private.current_policy_version('copyright') is distinct from '1.0'
+     or private.current_policy_version('privacy') is distinct from '1.0' then
+    raise exception 'the newest policy versions are not 1.0';
+  end if;
+  if (select count(*) from public.terms_versions where version = '1.0' and kind in ('terms', 'copyright') and material and scope = 'hub') <> 2 then
+    raise exception 'the 1.0 Terms and Copyright rows must be material';
+  end if;
+  raise notice 'ok: policy version 1.0 rows';
+end $$;
+
 -- 8b. The same, with real rows (test data only; everything is rolled back).
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values

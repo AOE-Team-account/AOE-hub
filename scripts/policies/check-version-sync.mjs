@@ -43,10 +43,26 @@ function seedVersions(sql) {
   return out;
 }
 
-function setEqual(a, b) {
-  if (a.size !== b.size) return false;
-  for (const x of a) if (!b.has(x)) return false;
-  return true;
+/** "December 6, 2026" or "2026年12月6日" to "2026-12-06"; null when it is neither. */
+export function displayDateToIso(text) {
+  const pad = (n) => String(n).padStart(2, "0");
+  let m = text.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  m = text.match(/^([A-Z][a-z]+) (\d{1,2}), (\d{4})$/);
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  if (m && months.includes(m[1])) return `${m[3]}-${pad(months.indexOf(m[1]) + 1)}-${pad(m[2])}`;
+  return null;
+}
+
+function unionSeeds(dir, rx) {
+  const out = {};
+  if (!fs.existsSync(dir)) return out;
+  for (const f of fs.readdirSync(dir).filter((n) => rx.test(n) && !n.startsWith("._"))) {
+    for (const [kind, set] of Object.entries(seedVersions(fs.readFileSync(path.join(dir, f), "utf8")))) {
+      out[kind] = new Set([...(out[kind] ?? []), ...set]);
+    }
+  }
+  return out;
 }
 
 function readConstant(root) {
@@ -74,8 +90,11 @@ export function checkVersionSync(root) {
       }
       const meta = parseFrontmatter(fs.readFileSync(file, "utf8"));
       const version = meta.version ?? "";
-      const updated = meta.updated ?? "";
+      const updated = meta.effective || meta.updated || "";
       const status = meta.status ?? "";
+      if (meta.effective && meta.updated && displayDateToIso(meta.updated) !== meta.effective) {
+        problems.push(`${rel} date ${meta.updated} does not match effective ${meta.effective}`);
+      }
       if (!version) problems.push(`${rel} has no version in the frontmatter`);
       if (!updated) problems.push(`${rel} has no updated date in the frontmatter`);
       if (/^\[.*\]$/.test(version) || /^\[.*\]$/.test(updated)) {
@@ -109,19 +128,13 @@ export function checkVersionSync(root) {
         problems.push(`${schemaRel} has no terms_versions row for ${kind} version ${expectedVersion} (found: ${[...have].join(", ") || "none"})`);
       }
     }
-    for (const part of ["schema-part-1-of-4.sql", "schema-part-3-of-4.sql"]) {
-      const rel = path.join("supabase", "parts", part);
-      const p = path.join(root, rel);
-      if (!fs.existsSync(p)) continue;
-      const partSeeds = seedVersions(fs.readFileSync(p, "utf8"));
+    for (const [where, rel, rx] of [["the parts files", path.join("supabase", "parts"), /\.sql$/], ["the migrations", path.join("supabase", "migrations"), /\.sql$/]]) {
+      const dir = path.join(root, rel);
+      if (!fs.existsSync(dir)) continue;
+      const union = unionSeeds(dir, rx);
       for (const kind of SLUGS) {
-        const a = seeds[kind] ?? new Set();
-        const b = partSeeds[kind] ?? new Set();
-        if (a.size && !setEqual(a, b) && b.size) {
-          // A parts file may only repeat some rows; it must still include the expected version.
-          if (expectedVersion && !b.has(expectedVersion) && a.has(expectedVersion)) {
-            problems.push(`${rel} is missing the ${kind} version ${expectedVersion} row`);
-          }
+        if (expectedVersion && !(union[kind] ?? new Set()).has(expectedVersion)) {
+          problems.push(`${where} (${rel}) have no terms_versions row for ${kind} version ${expectedVersion}`);
         }
       }
     }
