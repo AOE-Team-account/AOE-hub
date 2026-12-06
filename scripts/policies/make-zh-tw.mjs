@@ -37,8 +37,27 @@ export function fixSlips(s) {
     .replace(/后(来|來|果)/g, "後$1"); // 后来 后果
 }
 
-export function toZhTW(zhCnText) {
-  return fixSlips(fixWeeks(tw(zhCnText)));
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..", "..");
+// Sentences that the app already has in approved zh-CN and zh-TW wording (src/lib/i18n). Where a policy
+// repeats one, the approved zh-TW sentence is used as it is, not the s2tw conversion of the zh-CN one.
+const SHARED_KEYS = ["upload.freeNotice"];
+
+/** [zh-CN sentence, approved zh-TW sentence] pairs. */
+export function overrides(root = ROOT) {
+  const load = (l) => JSON.parse(fs.readFileSync(path.join(root, "src", "lib", "i18n", `${l}.json`), "utf8"));
+  const cn = load("zh-CN"), t = load("zh-TW");
+  return SHARED_KEYS.map((k) => [cn[k], t[k]]);
+}
+
+export function toZhTW(zhCnText, root = ROOT) {
+  // Park each shared sentence behind a private-use token that OpenCC leaves alone, convert, then put the approved zh-TW sentence in.
+  const pairs = overrides(root);
+  let text = zhCnText;
+  pairs.forEach(([cn], i) => { text = text.split(cn).join(`\uE000${i}\uE001`); });
+  text = fixSlips(fixWeeks(tw(text)));
+  pairs.forEach(([, twText], i) => { text = text.split(`\uE000${i}\uE001`).join(twText); });
+  return text;
 }
 
 const rel = (slug, lang) => path.join("content", "policies", `${slug}.${lang}.md`);
@@ -55,14 +74,15 @@ export function checkZhTw(root) {
     for (const k of ["version", "updated", "effective", "status"]) {
       if (a.meta[k] !== b.meta[k]) problems.push(`${slug}.zh-TW: ${k} is ${JSON.stringify(b.meta[k])}, zh-CN has ${JSON.stringify(a.meta[k])}`);
     }
-    if (b.meta.title !== toZhTW(a.meta.title)) problems.push(`${slug}.zh-TW: title is not the converted zh-CN title`);
+    if (b.meta.title !== toZhTW(a.meta.title, root)) problems.push(`${slug}.zh-TW: title is not the converted zh-CN title`);
     const ba = blocksFromMd(a.body), bb = blocksFromMd(b.body);
     if (ba.length !== bb.length) problems.push(`${slug}.zh-TW: ${bb.length} blocks, zh-CN has ${ba.length}`);
     else ba.forEach((x, i) => {
       if (x.kind !== bb[i].kind || x.bold.length !== bb[i].bold.length) problems.push(`${slug}.zh-TW: block ${i + 1} has a different shape from zh-CN`);
     });
-    if (t.length !== cn.length) problems.push(`${slug}.zh-TW: ${t.length} characters, zh-CN has ${cn.length} (a character-only conversion keeps the length)`);
-    if (t !== toZhTW(cn)) problems.push(`${slug}.zh-TW is not exactly the s2tw conversion of zh-CN (plus the 週 rule)`);
+    const mask = (text, side) => overrides(root).reduce((acc, pair) => acc.split(pair[side]).join(""), text);
+    if (mask(t, 1).length !== mask(cn, 0).length) problems.push(`${slug}.zh-TW: ${mask(t, 1).length} characters, zh-CN has ${mask(cn, 0).length} (a character-only conversion keeps the length)`);
+    if (t !== toZhTW(cn, root)) problems.push(`${slug}.zh-TW is not exactly the s2tw conversion of zh-CN (plus the 週 rule)`);
   }
   return problems;
 }

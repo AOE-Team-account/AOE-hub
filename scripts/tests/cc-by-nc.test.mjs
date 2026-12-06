@@ -40,3 +40,13 @@ test("the final Terms already carry CC BY-NC 4.0 and the old remix bullet is gon
   assert.match(zh, /CC BY-NC 4\.0/);
   assert.doesNotMatch(en, /remix it \(with or without credit\)/);
 });
+
+test("the upload confirmation quoted in the Terms equals upload.freeNotice in en, zh-CN and zh-TW", () => {
+  const quote = (file, start) => {
+    const line = read(`content/policies/${file}`).split("\n").find((l) => l.startsWith(start));
+    return line.match(/\*"([^*]+)"\*/)[1];
+  };
+  assert.equal(quote("terms.en.md", "Before each upload you confirm"), i18n.en["upload.freeNotice"]);
+  assert.equal(quote("terms.zh-CN.md", "每次上传前"), i18n["zh-CN"]["upload.freeNotice"]);
+  assert.equal(quote("terms.zh-TW.md", "每次上傳前"), i18n["zh-TW"]["upload.freeNotice"]);
+});
