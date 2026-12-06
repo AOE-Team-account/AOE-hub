@@ -1,8 +1,8 @@
 ---
 title: Contact
-version: 0.1
-updated: 2026-10-23
-status: draft
+version: 1.0
+updated: 2026-12-06
+status: final
 ---
 Write to us at **info@aoe.name**. We read everything, but we may not be able to answer every message quickly.
 
@@ -10,4 +10,3 @@ Write to us at **info@aoe.name**. We read everything, but we may not be able to 
 - **A copyright concern:** use the Copyright page.
 - **A decision about your account:** open "My record and appeals" on your profile. If your account is suspended and you cannot sign in, write to us.
 - **Your data:** you can download it in Settings, or write to us.
-[[Separate role addresses, for example for safety, copyright and privacy, if you want them.]]

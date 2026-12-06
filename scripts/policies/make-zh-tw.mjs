@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes content/policies/{terms,privacy,copyright}.zh-TW.md from the final zh-CN files:
+// Makes content/policies/{terms,privacy,copyright,contact}.zh-TW.md from the final zh-CN files:
 // OpenCC "s2tw" (opencc-js from "cn" to "tw": characters only, no Taiwan phrase rewording),
 // then fixSlips (采用, 天后 after a number …), then 周 meaning an age ("周岁") or a week ("每周", "一周", "周内", "N周") becomes 週.
 // Every other 周 (周到, 四周, 周期 …) is left as it is. Contains no policy text.
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import * as OpenCC from "opencc-js";
 import { parseFrontmatter, blocksFromMd } from "./check-md-vs-docx.mjs";
 
-export const SLUGS = ["terms", "privacy", "copyright"];
+export const SLUGS = ["terms", "privacy", "copyright", "contact"];
 const tw = OpenCC.Converter({ from: "cn", to: "tw" });
 
 /** 周 that means an age or a week becomes 週 (also on text that is still, or already, converted). */
