@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const load = (l) => JSON.parse(fs.readFileSync(`${root}/src/lib/i18n/${l}.json`, "utf8"));
 const J = { en: load("en"), "zh-CN": load("zh-CN"), "zh-TW": load("zh-TW") };
 const keysOf = (j) => Object.keys(j).filter((k) => k.startsWith("policyUpdate."));
-const LEO = "/workspace/ivan-review-2026-12-06/reconsent-page-draft.md";
+const LEO = "/home/box/projects/AOE-Hub/files/ivan-policies-2026-12-06/leo-edits-2026-12-06/reconsent-page.md";
 
 test("no policyUpdate.* string has DRAFT, 草稿, a [ placeholder, or 'Terms and Conditions' (条款与条件)", () => {
   for (const [lang, j] of Object.entries(J)) {
@@ -33,7 +33,7 @@ test("the keys are the same in all three languages", () => {
   assert.deepEqual(keysOf(J["zh-TW"]).sort(), keysOf(J.en).sort());
 });
 
-test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of zh-CN", { skip: !fs.existsSync(LEO) && "Leo's draft is not on this computer" }, () => {
+test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of zh-CN", { skip: !fs.existsSync(LEO) && "Leo's final file is not on this computer" }, () => {
   const src = fs.readFileSync(LEO, "utf8");
   const block = (name) => src.split(`## ${name}\n`)[1].split("\n## ")[0];
   const parse = (b) => Object.fromEntries(b.split("\n").filter((l) => l.startsWith("policyUpdate.")).map((l) => { const i = l.indexOf(": "); return [l.slice(0, i), l.slice(i + 2).trim()]; }));
