@@ -329,6 +329,9 @@ export default function UploadFilePage() {
         <p className="muted" style={{ marginBottom: 10 }}>
           {t("upload.freeNotice")}
         </p>
+        <p className="tiny" style={{ marginBottom: 10 }}>
+          <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>https://creativecommons.org/licenses/by-nc/4.0/</a>
+        </p>
         <Button onClick={() => setAcknowledged(true)} disabled={acknowledged}>
           {acknowledged ? t("upload.acknowledged") : t("upload.aware")}
         </Button>
