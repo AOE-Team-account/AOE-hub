@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { loadPolicy } from "@/lib/policies/load";
 import { POLICY_SLUGS } from "@/lib/policies/slugs";
+import { policyTabTitle } from "@/lib/policies/title";
 import { PolicyView } from "@/components/policy/PolicyView";
 import { ContactWarmTop } from "@/components/policy/ContactWarmTop";
 
@@ -13,7 +14,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const doc = loadPolicy(slug, "en");
-  return { title: doc ? `${doc.title} — AOEhub` : "AOEhub" };
+  return { title: doc ? policyTabTitle(doc.title) : "AOEhub" };
 }
 
 export default async function PolicyPage({ params }: { params: Promise<{ slug: string }> }) {
