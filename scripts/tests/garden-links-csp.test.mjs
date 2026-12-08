@@ -90,6 +90,24 @@ test("signed-in members who open '/' are sent on to /experience (as the old home
   assert.match(proxy, /to\.pathname = "\/experience"/);
 });
 
+test("every AOEhub logo and home link goes to '/' (a plain link, so the garden page loads fresh)", () => {
+  assert.match(read("src/components/layout/TopBar.tsx"), /<a href="\/" className="brand">AOEhub<\/a>/);
+  assert.match(read("src/components/ui/ErrorPanel.tsx"), /<a href="\/" className=/);
+  assert.match(read("src/app/blocked/page.tsx"), /<a href="\/" /);
+  assert.match(read("src/app/support/ThankYouPageClient.tsx"), /<a href="\/" className="btn">/);
+  assert.match(read("src/components/ui/BackLink.tsx"), /href === "\/"\) window\.location\.href = "\/"/);
+  assert.match(read("src/contexts/AuthContext.tsx"), /window\.location\.href = "\/"/);
+  // No page still links to the old page's # anchors, e.g. href="/#how".
+  const found = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    if (e.name.startsWith("._")) continue;
+    const p = `${d}/${e.name}`;
+    if (e.isDirectory()) walk(p); else if (/\.(tsx?|md|html)$/.test(e.name) && /["'`]\/#[A-Za-z]/.test(fs.readFileSync(p, "utf8"))) found.push(p);
+  } };
+  for (const d of ["src", "content", "supabase/email-templates"]) walk(`${root}/${d}`);
+  assert.deepEqual(found, []);
+});
+
 test("the hub's own CSP builder is byte-for-byte the version before the garden work", () => {
   assert.ok(headersNow.startsWith(headersBefore), "existing security-headers.ts content changed");
   const added = headersNow.slice(headersBefore.length);

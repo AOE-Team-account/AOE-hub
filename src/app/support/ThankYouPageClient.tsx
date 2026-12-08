@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRequireAuthPage } from "@/contexts/AuthContext";
 import { loginUrlWithReturn } from "@/lib/safe-return-path";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -150,9 +149,9 @@ export default function ThankYouPageClient() {
         </div>
         <p className="sign">{nowrapPhrases(t("thankyou.sign"))}</p>
 
-        <Link href="/" className="btn">
+        <a href="/" className="btn">
           {t("thankyou.back")}
-        </Link>
+        </a>
       </section>
     </div>
   );

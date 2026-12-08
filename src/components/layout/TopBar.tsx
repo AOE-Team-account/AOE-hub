@@ -72,9 +72,12 @@ export function TopBar() {
   return (
     <div className="topbar" role="banner" ref={containerRef}>
       <div className="topbar-inner">
-        <Link href={status === "authed" ? "/experience" : "/"} className="brand">
-          AOEhub
-        </Link>
+        {/* Guests: "/" is the 3D garden (a plain page, so a plain <a>). Members go to their boards. */}
+        {status === "authed" ? (
+          <Link href="/experience" className="brand">AOEhub</Link>
+        ) : (
+          <a href="/" className="brand">AOEhub</a>
+        )}
 
         <div className="search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

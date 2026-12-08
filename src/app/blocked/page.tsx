@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { takeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -61,7 +60,7 @@ export default function BlockedPage() {
       ) : null}
       <p className="muted" style={{ marginTop: 14 }}>
         {t("blocked.browse")}{" "}
-        <Link href="/" style={linkStyle}>{t("blocked.browseLink")}</Link>
+        <a href="/" style={linkStyle}>{t("blocked.browseLink")}</a>
       </p>
       {CONTACT_EMAIL ? (
         <p className="muted" style={{ marginTop: 40, fontSize: "0.85em" }}>
