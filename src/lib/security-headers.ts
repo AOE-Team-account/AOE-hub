@@ -59,3 +59,21 @@ export function buildCsp(nonce: string, host: string, proto: string): string {
 export function newNonce(): string {
   return btoa(crypto.randomUUID());
 }
+
+// The 3D garden (public/garden, a plain HTML/JS site) has no Next.js scripts,
+// so it cannot carry the per-page nonce. It gets its own strict policy instead:
+// only files from our own site may load or run, nothing inline, no eval.
+// Only src/proxy.ts uses this, and only for /garden and /garden/*.
+export const GARDEN_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self'",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+export const isGardenPath = (pathname: string) => pathname === "/garden" || pathname.startsWith("/garden/");

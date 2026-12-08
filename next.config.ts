@@ -25,7 +25,12 @@ const nextConfig: NextConfig = {
       beforeFiles: [
         { source: "/:path*", has: [{ type: "host", value: "play\\..*" }], destination: "/play/:path*" },
       ],
-      afterFiles: [],
+      // The 3D garden is a plain file, public/garden/index.html. Next does not
+      // serve a folder's index.html by itself, so /garden and /garden/ are
+      // rewritten to it. afterFiles runs only when no real file matched.
+      afterFiles: [
+        { source: "/garden", destination: "/garden/index.html" },
+      ],
       fallback: [],
     };
   },

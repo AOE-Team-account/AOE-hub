@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
 import { isPrivateSite } from "@/lib/site-private";
-import { buildCsp, newNonce } from "@/lib/security-headers";
+import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
 
 // Runs on every request (see matcher below) to refresh the Supabase auth
 // session before it expires. Named `proxy` rather than `middleware` — the
@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
   // A fresh random nonce for every page view: only scripts carrying it may run.
   const nonce = newNonce();
   const proto = request.headers.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https");
-  const csp = buildCsp(nonce, host, proto);
+  const csp = isGardenPath(request.nextUrl.pathname) ? GARDEN_CSP : buildCsp(nonce, host, proto);
   // Next reads the nonce from the request's own Content-Security-Policy header
   // and puts it on its scripts. Built fresh each time so renewed sign-in
   // cookies (set below) are carried along.
