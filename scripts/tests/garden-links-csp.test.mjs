@@ -65,9 +65,29 @@ test("the garden CSP allows only our own scripts, with no inline scripts and no 
   ]);
 });
 
-test("only /garden and /garden/* get the garden CSP", () => {
-  assert.match(headersNow, /export const isGardenPath = \(pathname: string\) => pathname === "\/garden" \|\| pathname\.startsWith\("\/garden\/"\);/);
+test("only /, /garden and /garden/* get the garden CSP", () => {
+  assert.match(headersNow, /export const isGardenPath = \(pathname: string\) => pathname === "\/" \|\| pathname === "\/garden" \|\| pathname\.startsWith\("\/garden\/"\);/);
   assert.match(read("src/proxy.ts"), /const csp = isGardenPath\(request\.nextUrl\.pathname\) \? GARDEN_CSP : buildCsp\(nonce, host, proto\);/);
+});
+
+test("'/' is the 3D garden: the old marketing page is gone and '/' is rewritten to the garden", () => {
+  assert.ok(!fs.existsSync(`${root}/src/app/page.tsx`), "src/app/page.tsx must not exist");
+  assert.ok(!fs.existsSync(`${root}/src/components/brand/Logo.tsx`));
+  assert.ok(!fs.existsSync(`${root}/src/components/ui/Reveal.tsx`));
+  const cfg = read("next.config.ts");
+  assert.match(cfg, /\{ source: "\/", destination: "\/garden\/index\.html" \}/);
+  assert.match(cfg, /\{ source: "\/garden", destination: "\/garden\/index\.html" \}/);
+  for (const l of ["en", "zh-CN", "zh-TW"]) assert.doesNotMatch(read(`src/lib/i18n/${l}.json`), /"landing\./, l);
+  // No <base> tag: it made the in-page # links reload the page at /garden. Files use absolute /garden/ paths instead.
+  assert.doesNotMatch(garden, /<base /);
+  assert.deepEqual([...garden.matchAll(/(?:src|href)="(?!\/|#|mailto:|https?:)[^"]*"/g)].map((m) => m[0]), []);
+  assert.doesNotMatch(read("public/garden/garden-lighting.js"), /"assets\//);
+});
+
+test("signed-in members who open '/' are sent on to /experience (as the old home page did)", () => {
+  const proxy = read("src/proxy.ts");
+  assert.match(proxy, /request\.nextUrl\.pathname === "\/" && claimsData\?\.claims/);
+  assert.match(proxy, /to\.pathname = "\/experience"/);
 });
 
 test("the hub's own CSP builder is byte-for-byte the version before the garden work", () => {

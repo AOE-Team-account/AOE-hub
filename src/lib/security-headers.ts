@@ -63,7 +63,7 @@ export function newNonce(): string {
 // The 3D garden (public/garden, a plain HTML/JS site) has no Next.js scripts,
 // so it cannot carry the per-page nonce. It gets its own strict policy instead:
 // only files from our own site may load or run, nothing inline, no eval.
-// Only src/proxy.ts uses this, and only for /garden and /garden/*.
+// Only src/proxy.ts uses this, and only for /, /garden and /garden/*.
 export const GARDEN_CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -76,4 +76,5 @@ export const GARDEN_CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-export const isGardenPath = (pathname: string) => pathname === "/garden" || pathname.startsWith("/garden/");
+// The garden is the hub's home page too, so "/" gets the same policy.
+export const isGardenPath = (pathname: string) => pathname === "/" || pathname === "/garden" || pathname.startsWith("/garden/");

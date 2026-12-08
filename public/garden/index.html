@@ -2,15 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- The hub serves this page at /garden (no trailing slash), so relative files must start from /garden/. -->
-  <base href="/garden/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F5F7F2">
   <meta name="description" content="A free educational community for sharing knowledge, experiences, ideas, and resources.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AOEhub">
+  <meta property="og:title" content="AOEhub — Alpha Omega Education">
+  <meta property="og:description" content="A free educational community for sharing knowledge, experiences, ideas, and resources.">
+  <meta name="twitter:card" content="summary">
   <title>AOEhub · 始終教育</title>
-  <link rel="stylesheet" href="style.css?v=garden-board-panels">
-  <script defer src="site.js?v=mobile-boards"></script>
-  <script type="module" src="garden-walk.js?v=mobile-boards"></script>
+  <link rel="stylesheet" href="/garden/style.css?v=garden-board-panels">
+  <script defer src="/garden/site.js?v=mobile-boards"></script>
+  <script type="module" src="/garden/garden-walk.js?v=mobile-boards"></script>
 </head>
 <body id="top">
   <div class="scroll-progress" aria-hidden="true"></div>
@@ -18,7 +21,7 @@
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="#top" aria-label="AOEhub">
-        <img class="brand-mark" src="assets/aoe-logo.png" alt="" width="501" height="404">
+        <img class="brand-mark" src="/garden/assets/aoe-logo.png" alt="" width="501" height="404">
         <span>AOE<span class="brand-hub">hub</span></span>
       </a>
       <nav class="main-nav" aria-label="Main navigation" data-label="nav">
@@ -59,7 +62,7 @@
           <div class="hero-world">
             <div class="hero-scene">
               <div class="woodland-view">
-                <img class="garden-image" src="assets/woodland-hero.webp" alt="" width="1440" height="1153" fetchpriority="high">
+                <img class="garden-image" src="/garden/assets/woodland-hero.webp" alt="" width="1440" height="1153" fetchpriority="high">
                 <button class="woodland-marker marker-lantern" type="button" data-garden="seeNote" aria-label="Explore the lantern" data-label="seeObject" hidden></button>
                 <button class="woodland-marker marker-stone" type="button" data-garden="walkNote" aria-label="Explore the sunstone" data-label="walkObject" hidden></button>
                 <button class="woodland-marker marker-book" type="button" data-garden="findNote" aria-label="Explore the book" data-label="findObject" hidden></button>
@@ -106,37 +109,37 @@
           <div class="carousel-orbit">
             <a class="carousel-card" href="#experience" data-card="0">
               <span class="carousel-paper">
-                <span class="carousel-art" aria-hidden="true"><img src="assets/route-grove.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-art" aria-hidden="true"><img src="/garden/assets/route-grove.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
                 <span class="carousel-label"><span class="carousel-place" data-copy="place0">Gathering Grove</span><span class="carousel-name" data-copy="board1">AOE Experience Board</span></span>
               </span>
             </a>
             <a class="carousel-card" href="#files" data-card="1">
               <span class="carousel-paper">
-                <span class="carousel-art" aria-hidden="true"><img src="assets/route-library.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-art" aria-hidden="true"><img src="/garden/assets/route-library.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
                 <span class="carousel-label"><span class="carousel-place" data-copy="place1">Field Library</span><span class="carousel-name" data-copy="board2">File Board</span></span>
               </span>
             </a>
             <a class="carousel-card" href="#buzzora" data-card="2">
               <span class="carousel-paper">
-                <span class="carousel-art" aria-hidden="true"><img src="assets/route-seal.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-art" aria-hidden="true"><img src="/garden/assets/route-seal.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
                 <span class="carousel-label"><span class="carousel-place" data-copy="place2">Seal Pavilion</span><span class="carousel-name" data-copy="board3">Buzzora Board</span></span>
               </span>
             </a>
             <a class="carousel-card" href="#free" data-card="3">
               <span class="carousel-paper">
-                <span class="carousel-art" aria-hidden="true"><img src="assets/route-glade.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-art" aria-hidden="true"><img src="/garden/assets/route-glade.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
                 <span class="carousel-label"><span class="carousel-place" data-copy="place3">Four Friends’ Glade</span><span class="carousel-name" data-copy="freeTitle">Free to Explore. Free to Share.</span></span>
               </span>
             </a>
             <a class="carousel-card" href="#quote" data-card="4">
               <span class="carousel-paper">
-                <span class="carousel-art" aria-hidden="true"><img src="assets/route-nursery.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-art" aria-hidden="true"><img src="/garden/assets/route-nursery.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
                 <span class="carousel-label"><span class="carousel-place" data-copy="place4">Seed Nursery</span><span class="carousel-name" data-copy="quoteLabel">A moment to reflect</span></span>
               </span>
             </a>
             <a class="carousel-card" href="#signup" data-card="5">
               <span class="carousel-paper">
-                <span class="carousel-art" aria-hidden="true"><img src="assets/route-gate.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-art" aria-hidden="true"><img src="/garden/assets/route-gate.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
                 <span class="carousel-label"><span class="carousel-place" data-copy="place5">Garden Gate</span><span class="carousel-name" data-copy="signupFree">Sign up free</span></span>
               </span>
             </a>
@@ -286,7 +289,7 @@
     <div class="wrap">
       <div class="footer-main">
         <a class="brand" href="#top" aria-label="AOEhub, Alpha Omega Education">
-          <img class="brand-mark" src="assets/aoe-logo.png" alt="" width="501" height="404">
+          <img class="brand-mark" src="/garden/assets/aoe-logo.png" alt="" width="501" height="404">
           <span>AOE<span class="brand-hub">hub</span><small class="brand-subtitle" lang="en">Alpha Omega Education</small></span>
         </a>
         <span class="geo-credit">IP Geolocation by DB-IP</span>
