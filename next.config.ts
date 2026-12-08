@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
       // rewritten to it. afterFiles runs only when no real file matched.
       afterFiles: [
         { source: "/garden", destination: "/garden/index.html" },
+        // The 3D garden is also the hub's home page: "/" shows it, and the
+        // address bar stays "/". (Signed-in members are sent on to /experience
+        // by src/proxy.ts before this rewrite is reached.)
+        { source: "/", destination: "/garden/index.html" },
       ],
       fallback: [],
     };

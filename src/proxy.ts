@@ -33,6 +33,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   };
   let response = forward();
+  // Headers the sign-in library asks us to add (so a redirect below can carry them too).
+  let authHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(
     supabaseUrl,
@@ -46,6 +48,7 @@ export async function proxy(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = forward();
           cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+          authHeaders = headers;
           Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
         },
       },
@@ -54,7 +57,19 @@ export async function proxy(request: NextRequest) {
 
   // Triggers a refresh if the session is expired; setAll above writes the
   // renewed cookies onto `response`. Must happen before any route code runs.
-  await supabase.auth.getClaims();
+  const { data: claimsData } = await supabase.auth.getClaims();
+
+  // "/" shows the 3D garden (a rewrite in next.config.ts). A signed-in member
+  // goes straight on to the boards instead, as the old home page did.
+  if (request.nextUrl.pathname === "/" && claimsData?.claims) {
+    const to = request.nextUrl.clone();
+    to.pathname = "/experience";
+    to.search = "";
+    const redirect = NextResponse.redirect(to);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    Object.entries(authHeaders).forEach(([key, value]) => redirect.headers.set(key, value));
+    response = redirect;
+  }
 
   response.headers.set("Content-Security-Policy", csp);
   if (privateSite) response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");

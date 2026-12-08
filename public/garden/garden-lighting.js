@@ -41,13 +41,13 @@ function makeTexture(gl, source, placeholder, onReady, anisotropic = false) {
 
 export function loadGardenTextures(gl, onReady) {
   return {
-    materials: makeTexture(gl, "assets/garden-material.webp", [145, 139, 121, 255], onReady),
-    foliage: makeTexture(gl, "assets/garden-foliage.webp", [0, 0, 0, 0], onReady),
-    path: makeTexture(gl, "assets/garden-gravel.webp", [120, 111, 93, 255], onReady, true),
-    plants: makeTexture(gl, "assets/woodland-plants.webp", [0, 0, 0, 0], onReady),
-    natural: makeTexture(gl, "assets/woodland-natural.webp", [0, 0, 0, 0], onReady),
-    stops: makeTexture(gl, "assets/woodland-stops.webp", [0, 0, 0, 0], onReady),
-    features: makeTexture(gl, "assets/woodland-features.webp", [0, 0, 0, 0], onReady)
+    materials: makeTexture(gl, "/garden/assets/garden-material.webp", [145, 139, 121, 255], onReady),
+    foliage: makeTexture(gl, "/garden/assets/garden-foliage.webp", [0, 0, 0, 0], onReady),
+    path: makeTexture(gl, "/garden/assets/garden-gravel.webp", [120, 111, 93, 255], onReady, true),
+    plants: makeTexture(gl, "/garden/assets/woodland-plants.webp", [0, 0, 0, 0], onReady),
+    natural: makeTexture(gl, "/garden/assets/woodland-natural.webp", [0, 0, 0, 0], onReady),
+    stops: makeTexture(gl, "/garden/assets/woodland-stops.webp", [0, 0, 0, 0], onReady),
+    features: makeTexture(gl, "/garden/assets/woodland-features.webp", [0, 0, 0, 0], onReady)
   };
 }
 
