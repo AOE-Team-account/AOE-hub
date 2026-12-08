@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- The hub serves this page at /garden (no trailing slash), so relative files must start from /garden/. -->
+  <base href="/garden/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F5F7F2">
   <meta name="description" content="A free educational community for sharing knowledge, experiences, ideas, and resources.">
@@ -20,9 +22,9 @@
         <span>AOE<span class="brand-hub">hub</span></span>
       </a>
       <nav class="main-nav" aria-label="Main navigation" data-label="nav">
-        <a href="#" data-dialog="board1" data-copy="board1">AOE Experience Board</a>
-        <a href="#" data-dialog="board2" data-copy="board2">File Board</a>
-        <a href="#" data-dialog="board3" data-copy="buzzNav">Buzzora</a>
+        <a href="/experience" data-copy="board1">AOE Experience Board</a>
+        <a href="/files" data-copy="board2">File Board</a>
+        <a href="/buzzora" data-copy="buzzNav">Buzzora</a>
       </nav>
       <div class="header-controls">
         <div class="language-picker">
@@ -32,8 +34,8 @@
             <option value="zh-Hant" lang="zh-Hant">中文（繁體）</option>
           </select>
         </div>
-        <a class="header-login" href="#" data-dialog="login" data-copy="login">Log in</a>
-        <a class="button primary" href="#" data-dialog="signup" data-copy="signup">Sign up</a>
+        <a class="header-login" href="/login" data-copy="login">Log in</a>
+        <a class="button primary" href="/signup" data-copy="signup">Sign up</a>
       </div>
     </div>
   </header>
@@ -46,10 +48,10 @@
         <p class="hero-line" data-copy="marketingWelcome">Welcome to AOEhub — a free educational community for sharing knowledge, experiences, ideas, and resources.</p>
         <p class="hero-line" data-copy="marketingAudience">Whether you homeschool, unschool, attend school, teach, or simply enjoy learning, discover different perspectives and new ways to explore the world.</p>
         <div class="actions">
-          <a class="button primary" href="#" data-dialog="signup" data-copy="signupFree">Sign up free</a>
-          <a class="button secondary" href="#" data-dialog="login" data-copy="login">Log in</a>
+          <a class="button primary" href="/signup" data-copy="signupFree">Sign up free</a>
+          <a class="button secondary" href="/login" data-copy="login">Log in</a>
         </div>
-        <p class="hero-browse"><span data-copy="browsePre">Or simply explore the</span> <a href="#" data-dialog="board1" data-copy="board1">AOE Experience Board</a> <span data-copy="browseAnd">and</span> <a href="#" data-dialog="board2" data-copy="board2">File Board</a> <span data-copy="browseAfter">— no account needed to browse.</span></p>
+        <p class="hero-browse"><span data-copy="browsePre">Or simply explore the</span> <a href="/experience" data-copy="board1">AOE Experience Board</a> <span data-copy="browseAnd">and</span> <a href="/files" data-copy="board2">File Board</a> <span data-copy="browseAfter">— no account needed to browse.</span></p>
         <a class="walk-entry" href="#garden" data-copy="walkEntry">Take a walk through the garden</a>
       </div>
       <div class="hero-art">
@@ -235,7 +237,7 @@
             <h2 id="buzzora-title" class="section-title" data-copy="buzzTitle">Stay Informed. Know What’s Changing.</h2>
             <p data-copy="buzzBody">Education laws and policies are constantly evolving. Stay up to date with important developments in homeschooling and unschooling around the world, from new laws and court rulings to government proposals and funding opportunities.</p>
             <p data-copy="buzzSources">Explore news, laws, and regulations by country. Each AI-generated summary links to its original sources and distinguishes proposed changes from rules already in effect.</p>
-            <a class="button primary" href="#" data-dialog="board3" data-copy="exploreBuzz">Explore the Buzzora Board</a>
+            <a class="button primary" href="/buzzora" data-copy="exploreBuzz">Explore the Buzzora Board</a>
             <p class="buzz-notice" data-copy="buzzNotice">AI-generated summaries are for informational purposes only. Always verify important details with official sources. This is not legal advice.</p>
             <button type="button" class="chapter-discovery art-control" data-chapter-note="5" hidden><span data-copy="fieldNote">Open field note</span></button>
           </div>
@@ -271,7 +273,7 @@
       <div class="chapter-camera">
         <div class="chapter-scroll" role="group" aria-labelledby="signup-title">
           <div class="chapter-content">
-            <a id="signup-title" class="button primary" href="#" data-dialog="signup" data-copy="signupFree">Sign up free</a>
+            <a id="signup-title" class="button primary" href="/signup" data-copy="signupFree">Sign up free</a>
             <button type="button" class="chapter-discovery art-control" data-chapter-note="8" hidden><span data-copy="fieldNote">Open field note</span></button>
           </div>
         </div>
@@ -291,18 +293,18 @@
         <span class="geo-credit">IP Geolocation by DB-IP</span>
       </div>
       <nav class="footer-nav" aria-label="Footer navigation" data-label="footerNav">
-        <a href="#" data-dialog="terms" data-copy="terms">Terms</a>
-        <a href="#" data-dialog="privacy" data-copy="privacy">Privacy</a>
-        <a href="#" data-dialog="copyright" data-copy="copyrightLabel">Copyright</a>
-        <a href="#" data-dialog="about" data-copy="about">About</a>
-        <a href="#" data-dialog="contact" data-copy="contact">Contact</a>
-        <a href="#" data-dialog="donate" data-copy="donate">Donate</a>
+        <a href="/policy/terms" data-copy="terms">Terms</a>
+        <a href="/policy/privacy" data-copy="privacy">Privacy</a>
+        <a href="/policy/copyright" data-copy="copyrightLabel">Copyright</a>
+        <a href="/policy/about" data-copy="about">About</a>
+        <a href="/policy/contact" data-copy="contact">Contact</a>
+        <a href="/support" data-copy="donate">Donate</a>
         <a href="#" data-dialog="aiNotice" data-copy="aiNotice">AI notice</a>
       </nav>
     </div>
   </footer>
   <aside class="cookie-notice" aria-label="Cookie notice" data-label="cookieLabel" hidden>
-    <p><span data-copy="cookieBody">AOEhub only uses the small cookies and browser storage it needs to work: to keep you signed in and to remember your language, theme and text size. We do not use advertising or tracking cookies.</span> <a href="#" data-dialog="privacy" data-copy="privacyPolicy">Privacy Policy</a></p>
+    <p><span data-copy="cookieBody">AOEhub only uses the small cookies and browser storage it needs to work: to keep you signed in and to remember your language, theme and text size. We do not use advertising or tracking cookies.</span> <a href="/policy/privacy" data-copy="privacyPolicy">Privacy Policy</a></p>
     <button class="button secondary" type="button" data-copy="cookieDismiss">Got it</button>
   </aside>
   <div class="journey-dock" hidden>
