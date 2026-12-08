@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTheme } from "@/contexts/ThemeContext";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -26,7 +25,6 @@ export default function SettingsPage() {
   const { t, machineTranslated } = useLanguage();
   const [notifyOn, setNotifyOn] = useState(true);
   const { status, signOut, user } = useAuth();
-  const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -41,8 +39,7 @@ export default function SettingsPage() {
       setDeleteError(friendlyError(t, error.message, { extra: [[/Creator account/i, "settings.deleteCreator"]] }));
       return;
     }
-    await signOut();
-    router.push("/");
+    await signOut(); // signing out already loads the home page ("/")
   }
 
   return (

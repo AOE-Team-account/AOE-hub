@@ -22,9 +22,9 @@ export function ErrorPanel({ kind, onRetry }: { kind: "notFound" | "error"; onRe
             {t("errorPage.retry")}
           </button>
         )}
-        <Link href="/" className={onRetry ? "btn" : "btn primary"}>
+        <a href="/" className={onRetry ? "btn" : "btn primary"}>
           {t("errorPage.home")}
-        </Link>
+        </a>
       </div>
       {notFound && (
         <p className="tiny">

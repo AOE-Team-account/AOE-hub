@@ -45,7 +45,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSignInModalOpen, setSignInModalOpen] = useState(false);
   const [pendingReturn, setPendingReturn] = useState<string>(DEFAULT_RETURN);
   const pathname = usePathname();
-  const router = useRouter();
   const supabase = useRef(createClient()).current;
 
   async function loadProfile(userId: string) {
@@ -115,7 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     await supabase.auth.signOut();
-    router.push("/");
+    // "/" is the 3D garden, a plain page outside the app router: load it fresh.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = "/";
   }
 
   function consumePendingReturn() {
@@ -172,7 +173,8 @@ export function useRequireAuthPage(
     if (!hydrated) return;
     const signedIn = openSignInModal ? requireAuth() : status === "authed";
     if (!signedIn || (extraCheck && user && !extraCheck(user))) {
-      router.replace(redirectTo);
+      if (redirectTo === "/") window.location.replace("/"); // the 3D garden is a plain page
+      else router.replace(redirectTo);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, status]);
