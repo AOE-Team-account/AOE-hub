@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F7F2">
+  <meta name="description" content="A free educational community for sharing knowledge, experiences, ideas, and resources.">
+  <title>AOEhub · 始終教育</title>
+  <link rel="stylesheet" href="style.css?v=garden-board-panels">
+  <script defer src="site.js?v=mobile-boards"></script>
+  <script type="module" src="garden-walk.js?v=mobile-boards"></script>
+</head>
+<body id="top">
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main" data-copy="skip">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="AOEhub">
+        <img class="brand-mark" src="assets/aoe-logo.png" alt="" width="501" height="404">
+        <span>AOE<span class="brand-hub">hub</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation" data-label="nav">
+        <a href="#" data-dialog="board1" data-copy="board1">AOE Experience Board</a>
+        <a href="#" data-dialog="board2" data-copy="board2">File Board</a>
+        <a href="#" data-dialog="board3" data-copy="buzzNav">Buzzora</a>
+      </nav>
+      <div class="header-controls">
+        <div class="language-picker">
+          <select id="header-language" data-label="language" aria-label="Language">
+            <option value="en" lang="en">English</option>
+            <option value="zh-Hans" lang="zh-Hans">中文（简体）</option>
+            <option value="zh-Hant" lang="zh-Hant">中文（繁體）</option>
+          </select>
+        </div>
+        <a class="header-login" href="#" data-dialog="login" data-copy="login">Log in</a>
+        <a class="button primary" href="#" data-dialog="signup" data-copy="signup">Sign up</a>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-content">
+        <p class="hero-wordmark">AOE<span>hub</span><small class="brand-subtitle" lang="en">Alpha Omega Education</small></p>
+        <p class="hero-identity" data-copy="marketingTag">Explore. Question. Share. Learn.</p>
+        <h1 id="hero-title" class="hero-title" data-copy="marketingTitle">Education Is a Journey. Explore It Together.</h1>
+        <p class="hero-line" data-copy="marketingWelcome">Welcome to AOEhub — a free educational community for sharing knowledge, experiences, ideas, and resources.</p>
+        <p class="hero-line" data-copy="marketingAudience">Whether you homeschool, unschool, attend school, teach, or simply enjoy learning, discover different perspectives and new ways to explore the world.</p>
+        <div class="actions">
+          <a class="button primary" href="#" data-dialog="signup" data-copy="signupFree">Sign up free</a>
+          <a class="button secondary" href="#" data-dialog="login" data-copy="login">Log in</a>
+        </div>
+        <p class="hero-browse"><span data-copy="browsePre">Or simply explore the</span> <a href="#" data-dialog="board1" data-copy="board1">AOE Experience Board</a> <span data-copy="browseAnd">and</span> <a href="#" data-dialog="board2" data-copy="board2">File Board</a> <span data-copy="browseAfter">— no account needed to browse.</span></p>
+        <a class="walk-entry" href="#garden" data-copy="walkEntry">Take a walk through the garden</a>
+      </div>
+      <div class="hero-art">
+        <div class="hero-stage">
+          <div class="hero-world">
+            <div class="hero-scene">
+              <div class="woodland-view">
+                <img class="garden-image" src="assets/woodland-hero.webp" alt="" width="1440" height="1153" fetchpriority="high">
+                <button class="woodland-marker marker-lantern" type="button" data-garden="seeNote" aria-label="Explore the lantern" data-label="seeObject" hidden></button>
+                <button class="woodland-marker marker-stone" type="button" data-garden="walkNote" aria-label="Explore the sunstone" data-label="walkObject" hidden></button>
+                <button class="woodland-marker marker-book" type="button" data-garden="findNote" aria-label="Explore the book" data-label="findObject" hidden></button>
+              </div>
+            </div>
+          </div>
+          <button class="motion-toggle" type="button" hidden><span class="motion-icon" aria-hidden="true"></span><span class="motion-label">Pause motion</span></button>
+        </div>
+        <p class="garden-caption" aria-live="polite" hidden></p>
+      </div>
+    </section>
+    <div class="journey">
+      <div class="journey-world">
+        <canvas class="walk-canvas" aria-hidden="true"></canvas>
+        <div class="journey-light" aria-hidden="true"></div>
+        <button class="walk-marker landmark-note" type="button" hidden><span class="marker-pip" aria-hidden="true"></span><span data-copy="fieldNoteTitle">Field note</span></button>
+      </div>
+    <section id="garden" class="garden-walk" aria-labelledby="walk-title">
+      <div class="walk-frame">
+        <div class="walk-threshold" aria-hidden="true"></div>
+        <div class="walk-markers" hidden>
+          <button class="walk-marker walk-portal" type="button" hidden><span class="portal-cue" aria-hidden="true"></span><span data-copy="walkThrough">Through the arch</span></button>
+          <button class="walk-marker" type="button" data-discovery="0" hidden><span class="marker-pip" aria-hidden="true"></span><span data-copy="walkBook">The book</span></button>
+          <button class="walk-marker" type="button" data-discovery="1" hidden><span class="marker-pip" aria-hidden="true"></span><span data-copy="walkLantern">The lantern</span></button>
+          <button class="walk-marker" type="button" data-discovery="2" hidden><span class="marker-pip" aria-hidden="true"></span><span data-copy="walkSeed">The seedling</span></button>
+        </div>
+        <div class="walk-top">
+          <div class="walk-heading">
+            <h2 id="walk-title" data-copy="walkTitle">The Learning Garden</h2>
+            <p class="walk-scroll-hint" data-copy="walkHint">Scroll to walk. Tap a marker to look closer.</p>
+            <p class="walk-step-hint" data-copy="walkStepHint">Choose a stop and look closer.</p>
+          </div>
+          <div class="walk-actions">
+            <button class="journal-open" type="button" hidden><span data-copy="journal">Trail journal</span><span class="journal-count" aria-hidden="true">0/9</span></button>
+            <button class="walk-motion" type="button" hidden></button>
+            <a href="#experience" data-copy="walkSkip">Skip garden walk</a>
+          </div>
+        </div>
+        <section class="section-carousel" aria-labelledby="carousel-title" hidden>
+          <div class="carousel-intro">
+            <h3 id="carousel-title" data-copy="carouselTitle">Explore AOEhub</h3>
+            <p data-copy="carouselHint">Scroll to rotate the cards. Choose a card to visit its section.</p>
+          </div>
+          <div class="carousel-orbit">
+            <a class="carousel-card" href="#experience" data-card="0">
+              <span class="carousel-paper">
+                <span class="carousel-art" aria-hidden="true"><img src="assets/route-grove.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-label"><span class="carousel-place" data-copy="place0">Gathering Grove</span><span class="carousel-name" data-copy="board1">AOE Experience Board</span></span>
+              </span>
+            </a>
+            <a class="carousel-card" href="#files" data-card="1">
+              <span class="carousel-paper">
+                <span class="carousel-art" aria-hidden="true"><img src="assets/route-library.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-label"><span class="carousel-place" data-copy="place1">Field Library</span><span class="carousel-name" data-copy="board2">File Board</span></span>
+              </span>
+            </a>
+            <a class="carousel-card" href="#buzzora" data-card="2">
+              <span class="carousel-paper">
+                <span class="carousel-art" aria-hidden="true"><img src="assets/route-seal.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-label"><span class="carousel-place" data-copy="place2">Seal Pavilion</span><span class="carousel-name" data-copy="board3">Buzzora Board</span></span>
+              </span>
+            </a>
+            <a class="carousel-card" href="#free" data-card="3">
+              <span class="carousel-paper">
+                <span class="carousel-art" aria-hidden="true"><img src="assets/route-glade.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-label"><span class="carousel-place" data-copy="place3">Four Friends’ Glade</span><span class="carousel-name" data-copy="freeTitle">Free to Explore. Free to Share.</span></span>
+              </span>
+            </a>
+            <a class="carousel-card" href="#quote" data-card="4">
+              <span class="carousel-paper">
+                <span class="carousel-art" aria-hidden="true"><img src="assets/route-nursery.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-label"><span class="carousel-place" data-copy="place4">Seed Nursery</span><span class="carousel-name" data-copy="quoteLabel">A moment to reflect</span></span>
+              </span>
+            </a>
+            <a class="carousel-card" href="#signup" data-card="5">
+              <span class="carousel-paper">
+                <span class="carousel-art" aria-hidden="true"><img src="assets/route-gate.jpg" alt="" width="720" height="900" loading="lazy" decoding="async"></span>
+                <span class="carousel-label"><span class="carousel-place" data-copy="place5">Garden Gate</span><span class="carousel-name" data-copy="signupFree">Sign up free</span></span>
+              </span>
+            </a>
+          </div>
+          <div class="carousel-controls" role="group" aria-label="Carousel controls" data-label="carouselControls">
+            <button class="carousel-prev" type="button" aria-label="Previous section card" data-label="carouselPrev"><span aria-hidden="true">‹</span></button>
+            <span class="carousel-position" aria-hidden="true">1 / 6</span>
+            <button class="carousel-next" type="button" aria-label="Next section card" data-label="carouselNext"><span aria-hidden="true">›</span></button>
+          </div>
+        </section>
+        <div class="walk-tray" hidden>
+          <div class="walk-route" role="group" aria-label="Garden stops" data-label="walkStops">
+            <button class="walk-stop" type="button" data-stop="0" data-copy="walkBook">The book</button>
+            <button class="walk-stop" type="button" data-stop="1" data-copy="walkLantern">The lantern</button>
+            <button class="walk-stop" type="button" data-stop="2" data-copy="walkSeed">The seedling</button>
+          </div>
+          <button class="walk-open" type="button" data-copy="walkOpen">Look closer</button>
+        </div>
+      </div>
+      <dialog class="walk-dialog" aria-labelledby="walk-dialog-title">
+        <div class="dialog-content">
+          <form method="dialog"><button class="dialog-close" type="submit" aria-label="Close" data-label="close" autofocus>×</button></form>
+          <span class="discovery-emblem" aria-hidden="true"></span>
+          <h3 id="walk-dialog-title" class="section-title"></h3>
+          <div class="walk-discovery" data-panel="0" hidden>
+            <p class="walk-theme" data-copy="walkFind">Find a new way</p>
+            <p data-copy="walkBookBody">Pick something your family is curious about. Write down one question together and follow it for an afternoon.</p>
+            <a href="#files" data-copy="walkResources">Explore the learning resources</a>
+          </div>
+          <div class="walk-discovery" data-panel="1" hidden>
+            <p class="walk-theme" data-copy="walkSee">See a new way</p>
+            <p data-copy="walkLanternBody">Ask two people how they learned the same thing. What did one notice that the other missed?</p>
+            <a href="#experience" data-copy="walkPeople">Explore different perspectives</a>
+          </div>
+          <div class="walk-discovery" data-panel="2" hidden>
+            <p class="walk-theme" data-copy="walkMake">Walk a new way</p>
+            <p data-copy="walkSeedBody">Try one small change this week. A ten-minute walk, a sketchbook, or a kitchen experiment is enough to start.</p>
+            <a href="#free" data-copy="walkFree">See what’s free to explore</a>
+          </div>
+          <div class="walk-discovery" data-panel="3" hidden>
+            <p class="walk-theme" data-copy="fieldNoteTitle">Field note</p>
+            <p data-copy="placeNote0">Ask one another which part of the day makes you most curious. Try giving that part a little more room tomorrow.</p>
+          </div>
+          <div class="walk-discovery" data-panel="4" hidden>
+            <p class="walk-theme" data-copy="fieldNoteTitle">Field note</p>
+            <p data-copy="placeNote1">Start with a question, then pick one board or tool that could help you explore it together.</p>
+          </div>
+          <div class="walk-discovery" data-panel="5" hidden>
+            <p class="walk-theme" data-copy="fieldNoteTitle">Field note</p>
+            <p data-copy="placeNote2">Choose a claim you’ve read about education. What would you look for in an original source to check it?</p>
+          </div>
+          <div class="walk-discovery" data-panel="6" hidden>
+            <p class="walk-theme" data-copy="fieldNoteTitle">Field note</p>
+            <p data-copy="placeNote3">Think of one idea a friend shared that changed how you saw learning. Pass that idea along.</p>
+          </div>
+          <div class="walk-discovery" data-panel="7" hidden>
+            <p class="walk-theme" data-copy="fieldNoteTitle">Field note</p>
+            <p data-copy="placeNote4">Plant a seed and sketch what changes every few days. Watching closely is a way to learn at your own pace.</p>
+          </div>
+          <div class="walk-discovery" data-panel="8" hidden>
+            <p class="walk-theme" data-copy="fieldNoteTitle">Field note</p>
+            <p data-copy="placeNote5">Try describing something you saw on the trail in another language, or ask someone how they would say it.</p>
+          </div>
+        </div>
+      </dialog>
+    </section>
+    <section id="experience" class="wrap road-chapter marketing-chapter" aria-labelledby="experience-title" data-chapter="0">
+      <div class="chapter-camera">
+        <div class="chapter-scroll" role="group" aria-labelledby="experience-title">
+          <div class="chapter-content">
+            <p class="marketing-board-label" data-copy="board1">AOE Experience Board</p>
+            <h2 id="experience-title" class="section-title" data-copy="experienceTitle">Real Experiences. Different Perspectives.</h2>
+            <p data-copy="experienceBody">Discover personal experiences, educational philosophies, beliefs, and discussions about learning, life, and the world around us. Share what you've learned, ask questions, and explore ideas from different perspectives.</p>
+            <button type="button" class="chapter-discovery art-control" data-chapter-note="3" hidden><span data-copy="fieldNote">Open field note</span></button>
+          </div>
+        </div>
+        <p class="chapter-scroll-hint" data-copy="chapterScrollHint" hidden>Scroll for more</p>
+      </div>
+    </section>
+    <section id="files" class="wrap road-chapter marketing-chapter" aria-labelledby="files-title" data-chapter="1">
+      <div class="chapter-camera">
+        <div class="chapter-scroll" role="group" aria-labelledby="files-title">
+          <div class="chapter-content">
+            <p class="marketing-board-label" data-copy="board2">File Board</p>
+            <h2 id="files-title" class="section-title" data-copy="filesTitle">Knowledge Worth Sharing.</h2>
+            <p data-copy="filesBody">Explore free curricula, books, worksheets, games, and educational resources for children, teenagers, and adults. Find something useful or contribute something you've created.</p>
+            <button type="button" class="chapter-discovery art-control" data-chapter-note="4" hidden><span data-copy="fieldNote">Open field note</span></button>
+          </div>
+        </div>
+        <p class="chapter-scroll-hint" data-copy="chapterScrollHint" hidden>Scroll for more</p>
+      </div>
+    </section>
+    <section id="buzzora" class="wrap road-chapter marketing-chapter" aria-labelledby="buzzora-title" data-chapter="2">
+      <div class="chapter-camera">
+        <div class="chapter-scroll" role="group" aria-labelledby="buzzora-title">
+          <div class="chapter-content">
+            <p class="marketing-board-label" data-copy="board3">Buzzora Board</p>
+            <h2 id="buzzora-title" class="section-title" data-copy="buzzTitle">Stay Informed. Know What’s Changing.</h2>
+            <p data-copy="buzzBody">Education laws and policies are constantly evolving. Stay up to date with important developments in homeschooling and unschooling around the world, from new laws and court rulings to government proposals and funding opportunities.</p>
+            <p data-copy="buzzSources">Explore news, laws, and regulations by country. Each AI-generated summary links to its original sources and distinguishes proposed changes from rules already in effect.</p>
+            <a class="button primary" href="#" data-dialog="board3" data-copy="exploreBuzz">Explore the Buzzora Board</a>
+            <p class="buzz-notice" data-copy="buzzNotice">AI-generated summaries are for informational purposes only. Always verify important details with official sources. This is not legal advice.</p>
+            <button type="button" class="chapter-discovery art-control" data-chapter-note="5" hidden><span data-copy="fieldNote">Open field note</span></button>
+          </div>
+        </div>
+        <p class="chapter-scroll-hint" data-copy="chapterScrollHint" hidden>Scroll for more</p>
+      </div>
+    </section>
+    <section id="free" class="wrap road-chapter marketing-chapter" aria-labelledby="free-title" data-chapter="3">
+      <div class="chapter-camera">
+        <div class="chapter-scroll" role="group" aria-labelledby="free-title">
+          <div class="chapter-content">
+            <h2 id="free-title" class="section-title" data-copy="freeTitle">Free to Explore. Free to Share.</h2>
+            <p data-copy="freeBody">The AOE Experience Board and File Board are free to join and use. Browse without an account, or sign up to download, post, and join discussions.</p>
+            <p data-copy="marketplace">A marketplace for buying and selling educational materials may be added in the future.</p>
+            <button type="button" class="chapter-discovery art-control" data-chapter-note="6" hidden><span data-copy="fieldNote">Open field note</span></button>
+          </div>
+        </div>
+        <p class="chapter-scroll-hint" data-copy="chapterScrollHint" hidden>Scroll for more</p>
+      </div>
+    </section>
+    <section id="quote" class="wrap road-chapter marketing-chapter" aria-labelledby="quote-title" data-chapter="4">
+      <div class="chapter-camera">
+        <div class="chapter-scroll" role="group" aria-labelledby="quote-title">
+          <div class="chapter-content">
+            <blockquote id="quote-title" data-copy="quoteLine">“Education is an atmosphere, a discipline, and a life.”</blockquote>
+            <button type="button" class="chapter-discovery art-control" data-chapter-note="7" hidden><span data-copy="fieldNote">Open field note</span></button>
+          </div>
+        </div>
+        <p class="chapter-scroll-hint" data-copy="chapterScrollHint" hidden>Scroll for more</p>
+      </div>
+    </section>
+    <section id="signup" class="wrap road-chapter marketing-chapter" aria-labelledby="signup-title" data-chapter="5">
+      <div class="chapter-camera">
+        <div class="chapter-scroll" role="group" aria-labelledby="signup-title">
+          <div class="chapter-content">
+            <a id="signup-title" class="button primary" href="#" data-dialog="signup" data-copy="signupFree">Sign up free</a>
+            <button type="button" class="chapter-discovery art-control" data-chapter-note="8" hidden><span data-copy="fieldNote">Open field note</span></button>
+          </div>
+        </div>
+        <p class="chapter-scroll-hint" data-copy="chapterScrollHint" hidden>Scroll for more</p>
+      </div>
+    </section>
+      <div class="journey-end" aria-hidden="true"></div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-main">
+        <a class="brand" href="#top" aria-label="AOEhub, Alpha Omega Education">
+          <img class="brand-mark" src="assets/aoe-logo.png" alt="" width="501" height="404">
+          <span>AOE<span class="brand-hub">hub</span><small class="brand-subtitle" lang="en">Alpha Omega Education</small></span>
+        </a>
+        <span class="geo-credit">IP Geolocation by DB-IP</span>
+      </div>
+      <nav class="footer-nav" aria-label="Footer navigation" data-label="footerNav">
+        <a href="#" data-dialog="terms" data-copy="terms">Terms</a>
+        <a href="#" data-dialog="privacy" data-copy="privacy">Privacy</a>
+        <a href="#" data-dialog="copyright" data-copy="copyrightLabel">Copyright</a>
+        <a href="#" data-dialog="about" data-copy="about">About</a>
+        <a href="#" data-dialog="contact" data-copy="contact">Contact</a>
+        <a href="#" data-dialog="donate" data-copy="donate">Donate</a>
+        <a href="#" data-dialog="aiNotice" data-copy="aiNotice">AI notice</a>
+      </nav>
+    </div>
+  </footer>
+  <aside class="cookie-notice" aria-label="Cookie notice" data-label="cookieLabel" hidden>
+    <p><span data-copy="cookieBody">AOEhub only uses the small cookies and browser storage it needs to work: to keep you signed in and to remember your language, theme and text size. We do not use advertising or tracking cookies.</span> <a href="#" data-dialog="privacy" data-copy="privacyPolicy">Privacy Policy</a></p>
+    <button class="button secondary" type="button" data-copy="cookieDismiss">Got it</button>
+  </aside>
+  <div class="journey-dock" hidden>
+    <button class="journal-open" type="button"><span data-copy="journal">Trail journal</span><span class="journal-count" aria-hidden="true">0/9</span></button>
+    <a class="journey-next" href="#experience" data-copy="nextStop">Next stop</a>
+  </div>
+  <dialog class="journal-dialog" aria-labelledby="journal-title">
+    <div class="dialog-content">
+      <form method="dialog"><button class="dialog-close" type="submit" aria-label="Close" data-label="close" autofocus>×</button></form>
+      <h2 id="journal-title" class="section-title" data-copy="journal">Trail journal</h2>
+      <p data-copy="journalIntro">Collect field notes as you explore. Choose a stop to go there or revisit a note you’ve found.</p>
+      <p class="journal-total" aria-live="polite"><strong class="journal-count">0/9</strong> <span data-copy="notesFound">field notes found</span></p>
+      <ol class="journal-list">
+        <li data-note-row="0"><button type="button" data-journal-note="0"><span data-copy="walkBook">The book</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="1"><button type="button" data-journal-note="1"><span data-copy="walkLantern">The lantern</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="2"><button type="button" data-journal-note="2"><span data-copy="walkSeed">The seedling</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="3"><button type="button" data-journal-note="3"><span data-copy="place0">Gathering Grove</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="4"><button type="button" data-journal-note="4"><span data-copy="place1">Field Library</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="5"><button type="button" data-journal-note="5"><span data-copy="place2">Seal Pavilion</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="6"><button type="button" data-journal-note="6"><span data-copy="place3">Four Friends’ Glade</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="7"><button type="button" data-journal-note="7"><span data-copy="place4">Seed Nursery</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+        <li data-note-row="8"><button type="button" data-journal-note="8"><span data-copy="place5">Garden Gate</span></button><span class="journal-note-state"><span class="note-found" data-copy="foundState">Found</span><span class="note-unfound" data-copy="unfoundState">To discover</span></span></li>
+      </ol>
+    </div>
+  </dialog>
+  <dialog id="destination" aria-labelledby="dialog-title" aria-describedby="dialog-copy">
+    <div class="dialog-content">
+      <form method="dialog"><button class="dialog-close" type="submit" aria-label="Close" data-label="close" autofocus>×</button></form>
+      <p class="pill" data-copy="pending">Not connected yet</p>
+      <h2 class="section-title" id="dialog-title"></h2>
+      <p id="dialog-copy"></p>
+      <a href="mailto:info@aoe.name">info@aoe.name</a>
+    </div>
+  </dialog>
+  <noscript><p class="noscript">Enable JavaScript to change languages or view link details. Questions? <a href="mailto:info@aoe.name">info@aoe.name</a>.</p></noscript>
+</body>
+</html>
