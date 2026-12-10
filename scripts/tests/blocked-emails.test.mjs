@@ -167,7 +167,7 @@ test("the Chinese UI uses ONE word for the block list everywhere (封禁), in al
 });
 
 test("schema.sql mirrors migration 29", () => {
-  assert.ok(schema.endsWith(migration.split("-- Same default privileges")[1]), "the whole body is mirrored");
+  assert.ok(schema.includes(migration.split("-- Same default privileges")[1]), "the whole body is mirrored (later migrations may follow it)");
   for (const piece of ["create table if not exists public.blocked_emails", "create trigger refuse_blocked_signup_email",
     "create or replace function public.is_email_blocked", "alter table public.blocked_emails enable row level security"]) {
     assert.ok(schema.includes(piece), piece);

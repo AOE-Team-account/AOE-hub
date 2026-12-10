@@ -11,6 +11,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
 import { MAX_BIRTH_YEARS_BACK } from "@/lib/birth-year-range.js";
 import { isEmailBlockedMessage } from "@/lib/blocked-emails";
+import { DigestOptIn } from "@/components/ui/DigestOptIn";
+import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 import { clearBlockedUnknownReason, storeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 
 export default function SignupPage() {
@@ -20,6 +22,9 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
+  // The weekly email box starts as DIGEST_OPT_IN_DEFAULT says (empty today). Its country is a separate, optional pick.
+  const [digest, setDigest] = useState(DIGEST_OPT_IN_DEFAULT);
+  const [digestCountry, setDigestCountry] = useState("");
   // Both start blank (placeholder only). The year list runs from this year back 120 years.
   const [birthMonth, setBirthMonth] = useState("");
   const [birthYear, setBirthYear] = useState("");
@@ -81,7 +86,7 @@ export default function SignupPage() {
       // screen language; policy item 1). The Privacy Policy is shown, not agreed to.
       // The link in the confirmation email signs the person in and opens the first-time questions
       // on whichever address this page is on (test or real).
-      options: { captchaToken: ts.token, data: { name, birth_month: Number(birthMonth), birth_year: Number(birthYear), accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
+      options: { captchaToken: ts.token, data: { name, birth_month: Number(birthMonth), birth_year: Number(birthYear), accepted_terms: true, ui_language: lang, digest_opt_in: digest, digest_country: digest && digestCountry ? digestCountry : null }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
     });
     setLoading(false);
     ts.reset();
@@ -174,6 +179,7 @@ export default function SignupPage() {
             })}
           </span>
         </label>
+        <DigestOptIn checked={digest} onChecked={setDigest} country={digestCountry} onCountry={setDigestCountry} />
         <p className="tiny" style={{ margin: "8px 0 0" }}>
           {rich(t("signup.privacyNotice"), {
             p: (c) => <Link href="/policy/privacy" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,
