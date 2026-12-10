@@ -2,9 +2,19 @@ import { NextResponse } from "next/server";
 import { requireCreator } from "@/lib/ai/server/creator-guard";
 import { createClient } from "@/lib/supabase/server";
 import { refuseCrossSite } from "@/lib/origin-guard";
-import { BLOCK_NOTE_MAX, cleanEmail, cleanNote, isPlausibleEmail, noteTooLong } from "@/lib/blocked-emails";
+import { normalizeEmailForBlock, BLOCK_NOTE_MAX, cleanEmail, cleanNote, isPlausibleEmail, noteTooLong } from "@/lib/blocked-emails";
 
 export const runtime = "nodejs";
+
+/** Makes %, _ and backslash match themselves in a LIKE/ILIKE pattern. */
+export function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/** Escapes backslashes and double quotes so the text is safe inside a double-quoted PostgREST filter value. */
+export function pgQuotedPattern(likePattern: string): string {
+  return likePattern.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
 
 // The Creator panel's "Block list" card: see, search, add and remove blocked sign-up emails.
 // Every call first refuses a request from another site (refuseCrossSite), then checks, fresh,
@@ -23,8 +33,14 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const limit = Math.min(PAGE_MAX, Math.max(1, Math.floor(Number(url.searchParams.get("limit"))) || 50));
   const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset"))) || 0);
-  // Search words: characters that mean something in a filter (and the wildcard %) are dropped.
-  const q = (url.searchParams.get("q") ?? "").replace(/[,()%*\\"]/g, " ").trim().slice(0, 100);
+  // Search words: characters that mean something in a filter are dropped; LIKE wildcards (%, _, backslash)
+  // are escaped so they match themselves (BL-32). The pattern is sent as a quoted PostgREST value.
+  // Wildcards are escaped twice (LIKE, then the quoted PostgREST value). The JS match key
+  // only adds a hint for aliases; the database made the stored key, so it may miss odd cases.
+  const typed = (url.searchParams.get("q") ?? "").replace(/[,()"]/g, " ").trim().slice(0, 100);
+  const q = pgQuotedPattern(escapeLike(typed));
+  const qKey = normalizeEmailForBlock(typed);
+  const qKeySafe = /[,()"]/.test(qKey) ? "" : pgQuotedPattern(escapeLike(qKey));
   const supabase = await createClient();
   let query = supabase
     .from("blocked_emails")
@@ -32,7 +48,12 @@ export async function GET(request: Request) {
     .order("added_at", { ascending: false })
     .order("id", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (q) query = query.or(`email.ilike.%${q}%,note.ilike.%${q}%`);
+  if (q) {
+    const parts = [`email.ilike."%${q}%"`, `note.ilike."%${q}%"`];
+    // Also the match key, so "bad@gmail.com" finds a stored "b.ad+x@googlemail.com" (wildcards removed from the key).
+    if (qKeySafe && qKey !== typed) parts.push(`normalized_email.ilike."%${qKeySafe}%"`);
+    query = query.or(parts.join(","));
+  }
   const { data, error, count } = await query;
   if (error) {
     console.error("blocked-emails list failed:", error.message);
