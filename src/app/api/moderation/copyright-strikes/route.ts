@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { normalizeEmail } from "@/lib/blocked-emails";
+import { cleanEmail } from "@/lib/blocked-emails";
 import { banHash, banHashMethod, banHashSecretSet } from "@/lib/moderation/ban-hash";
 
 export const runtime = "nodejs";
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     result = await svc.rpc("close_account_for_infringement", {
       p_staff: user.id, p_user: userId, p_reason: reason, p_email_hash: hash, p_hash_method: method, p_ban_ends_at: endsAt?.toISOString() ?? null,
     });
-    if (body.block_email === true) blockEmail = normalizeEmail(email);
+    if (body.block_email === true) blockEmail = cleanEmail(email) || null;
   }
 
   if (result.error) {
@@ -90,11 +90,11 @@ export async function POST(request: Request) {
   // list (the same Creator-only check above already passed). An email that is already on
   // the list is fine. A failure here is reported, but the account IS closed.
   if (blockEmail) {
-    const { error: blockError } = await svc.from("blocked_emails").upsert(
+    // The database trigger sets the match key; an address that is already blocked (unique key) is fine.
+    const { error: blockError } = await svc.from("blocked_emails").insert(
       { email: blockEmail, note: "Account closed for copyright infringement", added_by: user.id },
-      { onConflict: "email", ignoreDuplicates: true },
     );
-    if (blockError) {
+    if (blockError && blockError.code !== "23505") {
       console.error("copyright-strikes close: could not add the email to the block list:", blockError.message);
       return NextResponse.json({ ok: true, result: result.data ?? null, block_failed: true });
     }

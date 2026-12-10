@@ -8589,15 +8589,78 @@ update public.moderation_reasons
 alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
 alter default privileges for role postgres in schema public grant execute on functions to service_role;
 
+-- Matching (BL-23): an address is compared by a MATCH KEY, not letter for letter. The key is made by
+-- public.normalize_email_for_block, the ONE place that lowercases (the app's JS twin in
+-- src/lib/blocked-emails.ts only mirrors it for tests and hints; a test checks the constants below
+-- are the same). Steps: Unicode NFKC, trim Unicode spaces, lowercase, fold look-alike Cyrillic and
+-- Greek letters to Latin, then split at the last @: the domain loses a trailing dot and
+-- googlemail.com becomes gmail.com; the local part loses everything from the first + (if something
+-- is left before it); for gmail.com the dots of the local part are removed too. The Creator's
+-- entry keeps the address exactly as typed (trimmed) for display in `email`.
+create or replace function public.normalize_email_for_block(p_email text)
+returns text
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  s text;
+  at_pos integer;
+  loc text;
+  dom text;
+  plus_pos integer;
+begin
+  if p_email is null then return null; end if;
+  s := normalize(p_email, NFKC);
+  s := regexp_replace(s, '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$', '', 'g');
+  s := lower(s);
+  s := translate(s, 'асеорхуіјѕһԁԛԝοναιρυκ', 'aceopxyijshdqwovaipuk');
+  if position('@' in s) = 0 then return s; end if;
+  at_pos := length(s) - position('@' in reverse(s)) + 1;
+  loc := left(s, at_pos - 1);
+  dom := regexp_replace(substr(s, at_pos + 1), '\.+$', '');
+  if dom = 'googlemail.com' then dom := 'gmail.com'; end if;
+  plus_pos := position('+' in loc);
+  if plus_pos > 1 then loc := left(loc, plus_pos - 1); end if;
+  if dom = 'gmail.com' and replace(loc, '.', '') <> '' then loc := replace(loc, '.', ''); end if;
+  return loc || '@' || dom;
+end;
+$$;
+revoke execute on function public.normalize_email_for_block(text) from public, anon, authenticated;
+grant execute on function public.normalize_email_for_block(text) to service_role;
+
 create table if not exists public.blocked_emails (
   id uuid primary key default gen_random_uuid(),
-  email text not null unique,
+  email text not null,
+  normalized_email text not null unique,
   note text,
   added_at timestamptz not null default now(),
   added_by uuid references auth.users (id) on delete set null,
-  constraint blocked_emails_email_normalized check (email = lower(btrim(email)) and email <> ''),
+  constraint blocked_emails_email_trimmed check (email <> '' and email = regexp_replace(email, '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$', '', 'g')),
+  constraint blocked_emails_normalized_not_empty check (normalized_email <> ''),
   constraint blocked_emails_note_length check (note is null or char_length(note) <= 1000)
 );
+
+-- Sets both forms before the row is checked: `email` trimmed (display), `normalized_email` the match key.
+-- A client cannot choose normalized_email: it is always overwritten here. SECURITY DEFINER because
+-- the Creator's session may not call the normalizer directly.
+create or replace function public.set_blocked_email_keys()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.email := regexp_replace(new.email, '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$', '', 'g');
+  new.normalized_email := public.normalize_email_for_block(new.email);
+  return new;
+end;
+$$;
+revoke execute on function public.set_blocked_email_keys() from public, anon, authenticated;
+drop trigger if exists set_blocked_email_keys on public.blocked_emails;
+create trigger set_blocked_email_keys
+  before insert on public.blocked_emails
+  for each row execute function public.set_blocked_email_keys();
 
 alter table public.blocked_emails enable row level security;
 revoke all on public.blocked_emails from anon, authenticated;
@@ -8614,7 +8677,7 @@ drop policy if exists "only the Creator removes from the email block list" on pu
 create policy "only the Creator removes from the email block list" on public.blocked_emails
   for delete to authenticated using (private.creator_unlocked(false));
 
--- Server-only yes/no for the sign-up pre-check and the Before-User-Created hook.
+-- Server-only yes/no for the Before-User-Created hook (matches by the match key).
 create or replace function public.is_email_blocked(p_email text)
 returns boolean
 language sql
@@ -8622,12 +8685,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (select 1 from public.blocked_emails b where b.email = lower(btrim(p_email)));
+  select exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(p_email));
 $$;
 revoke execute on function public.is_email_blocked(text) from public, anon, authenticated;
 grant execute on function public.is_email_blocked(text) to service_role;
 
--- The unbypassable check: runs for every new row in auth.users, however it was made.
+-- The unbypassable checks: every new row in auth.users, however it was made, and every change of
+-- a member's email (BL-25). GoTrue keeps a requested new address in auth.users.email_change until
+-- the member confirms it, then moves it to auth.users.email, so both columns are watched.
 create or replace function public.refuse_blocked_signup_email()
 returns trigger
 language plpgsql
@@ -8635,8 +8700,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.email is not null
-     and exists (select 1 from public.blocked_emails b where b.email = lower(btrim(new.email))) then
+  if new.email is not null and new.email <> ''
+     and exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(new.email)) then
     raise exception 'email_blocked' using errcode = '22023';
   end if;
   return new;
@@ -8648,6 +8713,31 @@ drop trigger if exists refuse_blocked_signup_email on auth.users;
 create trigger refuse_blocked_signup_email
   before insert on auth.users
   for each row execute function public.refuse_blocked_signup_email();
+
+create or replace function public.refuse_blocked_email_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.email is distinct from old.email and new.email is not null and new.email <> ''
+     and exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(new.email)) then
+    raise exception 'email_blocked' using errcode = '22023';
+  end if;
+  if new.email_change is distinct from old.email_change and new.email_change is not null and new.email_change <> ''
+     and exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(new.email_change)) then
+    raise exception 'email_blocked' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.refuse_blocked_email_change() from public, anon, authenticated;
+
+drop trigger if exists refuse_blocked_email_change on auth.users;
+create trigger refuse_blocked_email_change
+  before update of email, email_change on auth.users
+  for each row execute function public.refuse_blocked_email_change();
 
 -- Removal record (BC PIPA s.35(1), Leo 10 Dec 2026): blocking an email is a decision that affects
 -- the person, so if the Creator removes it within a year the block ends, but a copy of the removed
@@ -8694,8 +8784,11 @@ create trigger record_blocked_email_removal
   after delete on public.blocked_emails
   for each row execute function public.record_blocked_email_removal();
 
--- Cleanup: rows older than 1 year should be deleted. Server-only; NOT scheduled here (no cron entry
--- is added). Run it from a later server job, or by hand, only with Carita's yes.
+-- Cleanup: rows older than 1 year are deleted. Server-only. It is run once a day by the hub's own
+-- scheduled job: .github/workflows/scheduled-jobs.yml calls POST /api/cron/purge-blocked-email-records
+-- (Authorization: Bearer CRON_SECRET), which calls this function. The repo does not use pg_cron, so
+-- nothing is scheduled inside the database. Privacy section 10 is only true once that job is running
+-- (the repository secrets SITE_URL and CRON_SECRET must be set).
 create or replace function public.purge_blocked_emails_removed()
 returns integer
 language plpgsql
@@ -8719,7 +8812,11 @@ grant execute on function public.purge_blocked_emails_removed() to service_role;
 --   insert into auth.users (id, email) values (gen_random_uuid(), 'bad@example.com');  -- now works
 
 -- Checks (run as an admin in a test project, never live without Carita's yes):
---   insert into public.blocked_emails (email, note) values ('bad@example.com', 'test');
---   insert into auth.users (id, email) values (gen_random_uuid(), '  BAD@Example.com ');  -- must fail: email_blocked
---   insert into public.blocked_emails (email) values ('Not-Normal@Example.com');            -- must fail: check constraint
+--   select public.normalize_email_for_block(e) from (values ('  B.Ad+x@GoogleMail.com '), ('ｂａｄ@example.com'), ('bаd@example.com')) v(e);
+--       -- bad@gmail.com, bad@example.com, bad@example.com  (the last one has a Cyrillic а)
+--   insert into public.blocked_emails (email, note) values ('Bad@Example.com', 'test');   -- stored as typed; key bad@example.com
+--   insert into public.blocked_emails (email) values (' bad+2@example.com ');            -- must fail: unique (same key)
+--   insert into auth.users (id, email) values (gen_random_uuid(), E'\tBAD@Example.com ');  -- must fail: email_blocked
+--   update auth.users set email = 'bad@example.com' where id = '<a test member>';        -- must fail: email_blocked
+--   update auth.users set email_change = 'b.ad@example.com' where id = '<a test member>';  -- must fail: email_blocked
 --   -- As a normal signed-in member: select * from public.blocked_emails;  -- returns no rows

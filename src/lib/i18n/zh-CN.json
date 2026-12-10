@@ -1357,5 +1357,10 @@
   "creator.block.failed": "保存失败：{error}",
   "creator.block.loadFailed": "无法载入封禁名单。",
   "creator.strikes.alsoBlockEmail": "关闭账号时，同时封禁该会员的邮箱，使其无法再次注册",
-  "creator.strikes.blockFailed": "账号已关闭，但邮箱没能加入封禁名单。请在“封禁名单”卡片中手动添加。"
+  "creator.strikes.blockFailed": "账号已关闭，但邮箱没能加入封禁名单。请在“封禁名单”卡片中手动添加。",
+  "creator.block.noteTooLong": "备注太长（最多 1000 个字符）。",
+  "creator.block.prev": "上一页",
+  "creator.block.next": "下一页",
+  "creator.block.pageOf": "第 {page} / {pages} 页（共 {total} 个邮箱）",
+  "creator.strikes.closeConfirmBlock": "您勾选了“同时封禁该会员的邮箱”：该邮箱也会加入封禁名单。"
 }
