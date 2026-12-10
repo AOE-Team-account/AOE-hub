@@ -38,19 +38,28 @@ jobs:
       - name: Erase what is 30 days past deletion
         if: steps.ready.outputs.go == 'yes' && (github.event.schedule == '17 3 * * *' || github.event_name == 'workflow_dispatch')
         run: |
-          curl -fsS -m 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/purge-trash"
-          curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/storage-check"
-          curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/rescan"
+          # DG-6: every chore runs even if an earlier one failed; the failures are collected and the job fails
+          # at the end, so a failed purge is still noticed (BL-34) but does not skip the later chores.
+          failed=0
+          run_chore() {
+            name="$1"; shift
+            if ! "$@"; then echo "::error::$name failed"; failed=1; fi
+          }
+          run_chore "purge-trash" curl -fsS -m 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/purge-trash"
+          run_chore "storage-check" curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/storage-check"
+          run_chore "rescan" curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/rescan"
           # Privacy section 10: delete the 1-year records of emails removed from the block list.
-          curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/purge-blocked-email-records"
+          run_chore "purge-blocked-email-records" curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/purge-blocked-email-records"
           # The Buzzora Board (news, laws, regulations) and the Videos picks. A failure here must not stop the other chores.
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/buzzora" || echo "buzzora job failed"
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/video-picks" || echo "video picks job failed"
           # The daily automatic policy check: reports possible breaches in new posts and comments (never deletes or warns).
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/auto-check" || echo "auto-check job failed"
+          exit "$failed"
       # The weekly best-posts email. Runs only on the Monday timer (a manual run does not send real emails). No
-      # "|| echo": a failure (for example BREVO_API_KEY not set in the hub, or a send that Brevo refused) fails
-      # the job, so it is noticed. Members already emailed in the last 6 days are skipped, so a re-run is safe.
+      # "|| echo": a failure (for example BREVO_API_KEY not set in the hub, or Brevo refusing every send) fails
+      # the job, so it is noticed. One refused address does not fail it. Members already emailed in the last
+      # 6 days are skipped, and a claim stops two runs at the same time from emailing the same member.
       - name: Send the weekly best-posts email
         if: steps.ready.outputs.go == 'yes' && github.event.schedule == '41 1 * * 1'
         run: |

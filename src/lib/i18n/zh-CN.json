@@ -1364,7 +1364,7 @@
   "creator.block.pageOf": "第 {page} / {pages} 页（共 {total} 个邮箱）",
   "creator.strikes.closeConfirmBlock": "您勾选了“同时封禁该会员的邮箱”：该邮箱也会加入封禁名单。",
   "digest.optIn": "每周给我发一封邮件，汇总 AOE 经验分享板的置顶帖子，以及我所选国家的几条 Buzzora 新闻。我可以随时关闭。",
-  "digest.optInParent": "如果你未满 18 岁，你的父母或监护人可以通过每封邮件中的链接，为你的账号关闭这些邮件。",
+  "digest.optInParent": "如果你未满 18 岁，你的父母或监护人可以通过每封邮件中的链接，为你的账号关闭这些邮件。你可以在“设置”中重新开启。",
   "digest.country.label": "新闻所属国家（可选，仅用于这封邮件）",
   "digest.country.none": "不选国家（只发经验分享板帖子）",
   "digest.email.subject": "AOEhub 每周精选：经验分享板的置顶帖子",
@@ -1382,10 +1382,16 @@
   "digest.unsub.button": "是，停止每周邮件",
   "digest.unsub.done": "已完成。你不会再收到每周邮件。",
   "digest.parent.title": "要为该账号关闭每周邮件吗？",
-  "digest.parent.body": "作为父母或监护人，您可以为该账号停止每周邮件。关闭后，会员本人无法再次开启。如需日后更改，请写信至 info@aoe.name。",
+  "digest.parent.body": "作为父母或监护人，您可以为该账号停止每周邮件。会员本人之后可以在“设置”中重新开启。",
   "digest.parent.button": "是，为该账号关闭",
   "digest.parent.done": "已完成。该账号的每周邮件已关闭。",
   "digest.page.invalidTitle": "此链接无效",
   "digest.page.invalid": "此链接无效。如要停止每周邮件，请使用最新邮件中的链接，或写信至 info@aoe.name。",
-  "digest.page.error": "抱歉，操作未成功。请再试一次。"
+  "digest.page.error": "抱歉，操作未成功。请再试一次。",
+  "digest.settings.title": "每周邮件",
+  "digest.settings.offByLink": "已于 {date} 通过邮件中的链接关闭。你可以在这里重新开启。",
+  "digest.settings.saved": "已保存。",
+  "digest.countries.question": "你想在邮件中了解哪些国家的新闻、新法律和法规？",
+  "digest.notice.title": "AOEhub 每周邮件",
+  "digest.notice.body": "我们现在每周发送一封邮件，内容包括 AOE 经验分享板的置顶帖子，以及你所选国家的 Buzzora 新闻、法律和法规。除非你关闭，否则它是开启的。邮件中没有广告，也不销售任何东西。你可以在这里、在“设置”中，或通过每封邮件中的退订链接关闭它。"
 }

@@ -1364,7 +1364,7 @@
   "creator.block.pageOf": "Page {page} of {pages} ({total} emails)",
   "creator.strikes.closeConfirmBlock": "You ticked \"Also block this member's email\": it will be added to the block list too.",
   "digest.optIn": "Email me a weekly summary of the top AOE Experience Board posts, plus a few Buzzora news items for one country I choose. I can switch it off at any time.",
-  "digest.optInParent": "If you are under 18, your parent or guardian can switch these emails off for your account with the link in every email.",
+  "digest.optInParent": "If you are under 18, your parent or guardian can switch these emails off for your account with the link in every email. You can switch it back on in Settings.",
   "digest.country.label": "Country for the news (optional, used only for this email)",
   "digest.country.none": "No country (board posts only)",
   "digest.email.subject": "AOEhub weekly: top posts from the Experience Board",
@@ -1382,10 +1382,16 @@
   "digest.unsub.button": "Yes, stop the weekly email",
   "digest.unsub.done": "Done. You will not get the weekly email any more.",
   "digest.parent.title": "Switch off the weekly email for this account?",
-  "digest.parent.body": "As a parent or guardian, you can stop the weekly email for this account. After this, the member cannot switch it back on. To change it later, write to info@aoe.name.",
+  "digest.parent.body": "As a parent or guardian, you can stop the weekly email for this account. The member can switch it back on later in Settings.",
   "digest.parent.button": "Yes, switch it off for this account",
   "digest.parent.done": "Done. The weekly email is switched off for this account.",
   "digest.page.invalidTitle": "This link does not work",
   "digest.page.invalid": "This link is not valid. If you want to stop the weekly email, use the link in the latest email, or write to info@aoe.name.",
-  "digest.page.error": "Sorry, that did not work. Please try again."
+  "digest.page.error": "Sorry, that did not work. Please try again.",
+  "digest.settings.title": "Weekly email",
+  "digest.settings.offByLink": "Switched off by the email link on {date}. You can switch it back on here.",
+  "digest.settings.saved": "Saved.",
+  "digest.countries.question": "What are the countries you want to hear news, new laws and regulations from in your email?",
+  "digest.notice.title": "The weekly AOEhub email",
+  "digest.notice.body": "We now send a weekly email with the top AOE Experience Board posts and Buzzora news, laws and regulations for the countries you choose. It is on unless you switch it off. It has no ads and nothing for sale. You can switch it off here, in Settings, or with the unsubscribe link in every email."
 }

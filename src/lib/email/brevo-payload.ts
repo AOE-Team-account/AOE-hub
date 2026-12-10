@@ -20,3 +20,5 @@ export function buildBrevoPayload(senderEmail: string, to: string, msg: BrevoMes
     ...(msg.headers ? { headers: msg.headers } : {}),
   };
 }
+
+export type SendOutcome = "sent" | "bad_recipient" | "temporary";

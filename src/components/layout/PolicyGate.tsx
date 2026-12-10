@@ -28,6 +28,14 @@ export function PolicyGate() {
       .then(({ data }) => {
         if (!cancelled && Array.isArray(data) && data.length > 0) router.replace("/policies-update");
       });
+    // Weekly email (owner decision, 11 Dec 2026: on by default): an existing member who has not seen the notice is
+    // sent to the same page, where they can switch it off before their first email.
+    fetch("/api/digest/preferences", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { notice_seen?: boolean } | null) => {
+        if (!cancelled && d && d.notice_seen === false) router.replace("/policies-update");
+      })
+      .catch(() => null);
     return () => { cancelled = true; };
   }, [hydrated, userId, allowed, pathname, router]);
 
