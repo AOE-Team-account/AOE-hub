@@ -70,7 +70,7 @@ Uploading involves two licences: a required licence to us so we can operate the 
 
 **The licence is shown with the upload.** If you later delete the upload, the licence already granted for copies others have already obtained under CC BY-NC 4.0 does not end. Others can view and download it. Once copies are shared, we cannot track every copy. Licence text: https://creativecommons.org/licenses/by-nc/4.0/
 
-Before each upload you confirm: *"Everything I upload here is shared under CC BY-NC 4.0 (Creative Commons Attribution-NonCommercial 4.0 International). Other people may download, share and adapt it for non-commercial use, with credit to me. I confirm that I own this file or have the right to share it." Uploading also gives us the licence in section 5.4.*
+Before each upload you confirm: *"Everything I upload here is shared under CC BY-NC 4.0 (Creative Commons Attribution-NonCommercial 4.0 International). Other people may download, share and adapt it for non-commercial use, with credit to me. I confirm that I own this file or have the right to share it."* Uploading also gives us the licence in section 5.4.
 
 **5.6 Internet Archive.** Files larger than 50 MB are stored publicly on the Internet Archive, but only if you separately confirm on the upload page. Such files may stay available permanently; deleting your account does not guarantee removal from the archive.
 

@@ -66,6 +66,8 @@ test("the 5.4 sentence follows the upload confirmation quote in all three langua
   const want = { en: "Uploading also gives us the licence in section 5.4.", "zh-CN": "上传即同时授予我们第 5.4 条所述的许可。", "zh-TW": "上傳即同時授予我們第 5.4 條所述的許可。" };
   for (const [l, s] of Object.entries(want)) {
     const line = read(`content/policies/terms.${l}.md`).split("\n").find((x) => /^(Before each upload you confirm|每次上传前|每次上傳前)/.test(x));
-    assert.ok(line.includes(`" ${s}*`) || line.includes(`"${s}*`), l);
+    // The italic ends right after the closing quote, so the 5.4 sentence is plain text.
+    assert.ok(line.includes(`"* ${s}`) || line.includes(`"*${s}`), l);
+    assert.ok(!line.endsWith("*"), l);
   }
 });

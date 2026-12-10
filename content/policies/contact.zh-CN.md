@@ -1,7 +1,7 @@
 ---
 title: 联系我们
 version: 1.0
-updated: 2026-12-06
+updated: 2026年12月6日
 status: final
 ---
 请写信给我们：**info@aoe.name**。我们会阅读每一封来信，但可能无法很快回复每一条消息。
