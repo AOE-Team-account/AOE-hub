@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
+import { normalizeEmail } from "@/lib/blocked-emails";
 import { banHash, banHashMethod, banHashSecretSet } from "@/lib/moderation/ban-hash";
 
 export const runtime = "nodejs";
@@ -20,7 +21,7 @@ const CLOSE_REASONS = ["repeat_infringer", "deliberate_copying"];
 
 type Body = {
   action?: unknown; user_id?: unknown; notice_id?: unknown; target_type?: unknown; target_id?: unknown;
-  note?: unknown; strike_id?: unknown; reason?: unknown; ban_ends_at?: unknown;
+  note?: unknown; strike_id?: unknown; reason?: unknown; ban_ends_at?: unknown; block_email?: unknown;
 };
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const optUuid = (v: unknown) => (v == null || v === "" ? null : typeof v === "string" && UUID.test(v) ? v : undefined);
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
 
   const svc = createServiceRoleClient();
   let result: { data: unknown; error: { code?: string; message: string } | null };
+  let blockEmail: string | null = null; // set when closing with "Also block this member's email"
 
   if (action === "add") {
     const userId = optUuid(body.user_id);
@@ -75,6 +77,7 @@ export async function POST(request: Request) {
     result = await svc.rpc("close_account_for_infringement", {
       p_staff: user.id, p_user: userId, p_reason: reason, p_email_hash: hash, p_hash_method: method, p_ban_ends_at: endsAt?.toISOString() ?? null,
     });
+    if (body.block_email === true) blockEmail = normalizeEmail(email);
   }
 
   if (result.error) {
@@ -83,5 +86,18 @@ export async function POST(request: Request) {
     console.error(`copyright-strikes ${action} failed:`, result.error.message);
     return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, result: result.data ?? null });
+  // Optional: after a successful close, also put the member's email on the Creator's block
+  // list (the same Creator-only check above already passed). An email that is already on
+  // the list is fine. A failure here is reported, but the account IS closed.
+  if (blockEmail) {
+    const { error: blockError } = await svc.from("blocked_emails").upsert(
+      { email: blockEmail, note: "Account closed for copyright infringement", added_by: user.id },
+      { onConflict: "email", ignoreDuplicates: true },
+    );
+    if (blockError) {
+      console.error("copyright-strikes close: could not add the email to the block list:", blockError.message);
+      return NextResponse.json({ ok: true, result: result.data ?? null, block_failed: true });
+    }
+  }
+  return NextResponse.json({ ok: true, result: result.data ?? null, blocked: blockEmail !== null });
 }

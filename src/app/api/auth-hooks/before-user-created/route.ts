@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, verifyStandardWebhook } from "@/lib/moderation/ban-hash";
 import { signupRegionStatus } from "@/lib/geo/country";
 import { effectiveMinSignupAge, passesAgeFromMetadata } from "@/lib/age";
+import { EMAIL_BLOCKED_CODE } from "@/lib/blocked-emails";
 
 export const runtime = "nodejs";
 
@@ -65,6 +66,19 @@ export async function POST(request: Request) {
     }
   }
   if (!email) return NextResponse.json({});
+
+  // The Creator's email block list (public.blocked_emails). Applies to every sign-up,
+  // including server-created ones. Fail-closed: if the list cannot be read, refuse (500).
+  {
+    const { data: isBlocked, error: blockError } = await svc.rpc("is_email_blocked", { p_email: email });
+    if (blockError) {
+      console.error("before-user-created: email block-list lookup failed:", blockError.message);
+      return NextResponse.json({ error: { http_code: 500, message: "Sign-up is not available right now. Please try again later." } }, { status: 500 });
+    }
+    if (isBlocked === true) {
+      return NextResponse.json({ error: { http_code: 403, message: EMAIL_BLOCKED_CODE } }, { status: 403 });
+    }
+  }
 
   // Block sign-ups from blocked regions (server-created accounts skip this step).
   // Fail-closed: the sign-up is refused in both cases below (the sign-up page then

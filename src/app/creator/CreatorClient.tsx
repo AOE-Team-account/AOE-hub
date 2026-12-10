@@ -14,6 +14,7 @@ import type { UiKey } from "@/lib/i18n/strings";
 import { KeyPool } from "./KeyPool";
 import { StorageCard } from "./StorageCard";
 import { CopyrightStrikesCard } from "./CopyrightStrikesCard";
+import { BlockedEmailsCard } from "./BlockedEmailsCard";
 import { TakedownCasesCard } from "./TakedownCasesCard";
 import { NotifierMisuseCard } from "./NotifierMisuseCard";
 import { CanadianNoticeCard } from "./CanadianNoticeCard";
@@ -491,6 +492,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
           <KeyPool />
           <StorageCard />
           <CopyrightStrikesCard />
+          <BlockedEmailsCard />
           <TakedownCasesCard />
           <NotifierMisuseCard />
           <CanadianNoticeCard />
