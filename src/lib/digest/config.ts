@@ -1,13 +1,10 @@
 // The weekly best-posts email: the settings that are meant to be changed in ONE place.
 //
-// DIGEST_OPT_IN_DEFAULT: the starting state of the "send me the weekly email" box on the sign-up form
-// and on the policy-update (re-consent) page. false = the box starts EMPTY and a member must tick it
-// (opt-in, the safe choice while the Privacy Policy and the law check are not done). To switch to
-// "on, with an off switch", change this ONE value to true: both forms then start ticked, and what the
-// form shows is what is saved. Nothing else needs to change (the database column default stays false
-// on purpose: a member who never saw the box is never signed up). Check with Leo first (Canada's CASL
-// and similar laws normally want an opt-in) before flipping it.
-export const DIGEST_OPT_IN_DEFAULT = false;
+// DIGEST_OPT_IN_DEFAULT: the starting state of the weekly email box on the sign-up form. Owner decision
+// (11 Dec 2026): ON by default, so the box shows ticked; members switch it off with the Settings toggle or the
+// unsubscribe link in every email. The database column default is true too (migration 30). The policy-update
+// page starts from the member's saved choice instead.
+export const DIGEST_OPT_IN_DEFAULT = true;
 
 // Shown in every email (the sender block and footer).
 export const DIGEST_SENDER_NAME = "AOEhub";
@@ -19,6 +16,8 @@ export const DIGEST_MAX_PER_RUN = 2000;
 export const DIGEST_MIN_DAYS_BETWEEN = 6;
 export const DIGEST_PINNED_MAX = 3;
 export const DIGEST_NEWS_MAX = 2;
+/** Most countries one member can pick. */
+export const DIGEST_COUNTRIES_MAX = 10;
 /** News older than this many days is not used. */
 export const DIGEST_NEWS_MAX_AGE_DAYS = 14;
 
@@ -69,4 +68,20 @@ export function postMatchesCountry(postCountry: string | null | undefined, code:
 /** The last check before an email: opted in AND no parent or guardian switched it off. (The database list already filters this; this is the second lock.) */
 export function canReceiveDigest(m: { opt_in: boolean; parent_off: boolean }): boolean {
   return m.opt_in === true && m.parent_off !== true;
+}
+
+/** A list of saved country codes from the browser: only known codes, no repeats, at most DIGEST_COUNTRIES_MAX. Null when the value is not a list. */
+export function cleanDigestCountries(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > 50) return null;
+  const out: string[] = [];
+  for (const v of value) {
+    if (!isDigestCountryCode(v)) return null;
+    if (!out.includes(v)) out.push(v);
+  }
+  return out.length > DIGEST_COUNTRIES_MAX ? null : out;
+}
+
+/** Does a Buzzora post's country belong to ANY of the member's chosen countries? */
+export function postMatchesAnyCountry(postCountry: string | null | undefined, codes: readonly string[] | null | undefined): boolean {
+  return !!codes && codes.some((c) => postMatchesCountry(postCountry, c));
 }

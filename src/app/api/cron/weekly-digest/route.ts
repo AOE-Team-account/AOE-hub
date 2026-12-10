@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronRequest } from "@/lib/server-secrets";
 import { runWeeklyDigest } from "@/lib/digest/run";
+import { digestRunFailed } from "@/lib/digest/outcome";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -17,8 +18,9 @@ export async function POST(request: Request) {
   }
   try {
     const result = await runWeeklyDigest({ dry: new URL(request.url).searchParams.get("dry") === "1", budgetMs: 240_000 });
-    // Failed sends are retried in the next weekly run; the job fails so someone looks.
-    return NextResponse.json(result, { status: result.failed > 0 ? 502 : 200 });
+    // DG-5: one bad address does not fail the job. The job fails (502) only when the failures are systemic
+    // (nothing sent while sends failed) or when a handled member could not be recorded.
+    return NextResponse.json(result, { status: digestRunFailed(result) ? 502 : 200 });
   } catch (err) {
     if (err instanceof Error && err.message === "not_configured") {
       return NextResponse.json({ error: "BREVO_API_KEY or SITE_URL is not set." }, { status: 503 });

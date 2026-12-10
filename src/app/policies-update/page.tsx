@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
@@ -28,7 +28,26 @@ export default function PoliciesUpdatePage() {
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [digest, setDigest] = useState(DIGEST_OPT_IN_DEFAULT);
-  const [digestCountry, setDigestCountry] = useState("");
+  // DG-1: the box starts from the member's SAVED choice; only a member who never chose starts from DIGEST_OPT_IN_DEFAULT.
+  // "Touched" = the member changed the box or the country on this page. Only then is it saved, so an untouched box
+  // never overwrites anything (and a parent's off from the email link is not cleared by just agreeing to the policies).
+  const digestTouched = useRef(false);
+  const [digestParentOff, setDigestParentOff] = useState<string | null>(null);
+  // Existing members who have not seen the weekly email notice are brought here too (even with no policy change).
+  const [noticePending, setNoticePending] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!ready) return;
+    fetch("/api/digest/preferences", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { opt_in?: boolean; countries?: string[]; parent_off_at?: string | null; notice_seen?: boolean } | null) => {
+        if (!d || digestTouched.current) return;
+        setDigest(d.opt_in === true);
+        setDigestParentOff(d.parent_off_at ?? null);
+        setNoticePending(d.notice_seen !== true);
+      })
+      .catch(() => setNoticePending(false));
+  }, [ready]);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -38,8 +57,22 @@ export default function PoliciesUpdatePage() {
 
   // Nothing waiting (for example they opened this page by hand): go on to the hub.
   useEffect(() => {
-    if (pending && pending.length === 0) router.replace("/experience");
-  }, [pending, router]);
+    if (pending && pending.length === 0 && noticePending === false) router.replace("/experience");
+  }, [pending, noticePending, router]);
+
+  async function saveDigestNotice() {
+    await fetch("/api/digest/preferences", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(digestTouched.current ? { opt_in: digest, notice_seen: true } : { notice_seen: true }),
+    }).catch(() => null);
+  }
+
+  async function continueNoticeOnly() {
+    setBusy(true);
+    await saveDigestNotice();
+    router.replace(consumePendingReturn());
+  }
 
   async function agree() {
     if (!pending) return;
@@ -63,20 +96,22 @@ export default function PoliciesUpdatePage() {
       setBusy(false);
       return;
     }
-    // The weekly email choice is saved after the agreement. It is sent only when the member ticked the box, or
-    // changed it from its starting state (so an old yes is never overwritten by an untouched box). A failure here
-    // never blocks the agreement, and a parent's "off" is kept by the server.
-    if (digest || digest !== DIGEST_OPT_IN_DEFAULT) {
-      await fetch("/api/digest/preferences", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ opt_in: digest, country: digest && digestCountry ? digestCountry : null }),
-      }).catch(() => null);
-    }
+    await saveDigestNotice();
     router.replace(consumePendingReturn());
   }
 
-  if (!ready || !pending || pending.length === 0) return null;
+  if (!ready || !pending || noticePending === null || (pending.length === 0 && !noticePending)) return null;
+  if (pending.length === 0) {
+    // Only the weekly email notice: no policy to agree to.
+    return (
+      <div className="card">
+        <p role="heading" aria-level={1} className="title" style={{ marginTop: 0 }}>{t("digest.notice.title")}</p>
+        <p className="muted">{t("digest.notice.body")}</p>
+        <DigestOptIn checked={digest} onChecked={(v) => { setDigest(v); digestTouched.current = true; }} parentOffAt={digestParentOff} />
+        <Button variant="primary" style={{ marginTop: 14 }} onClick={continueNoticeOnly} disabled={busy}>{busy ? t("common.saving") : t("common.continue")}</Button>
+      </div>
+    );
+  }
   return (
     <>
       <p role="heading" aria-level={1} className="title" style={{ marginBottom: 6 }}>{t("policyUpdate.title")}</p>
@@ -110,7 +145,8 @@ export default function PoliciesUpdatePage() {
             })}
           </span>
         </label>
-        <DigestOptIn checked={digest} onChecked={setDigest} country={digestCountry} onCountry={setDigestCountry} />
+        <p className="tiny" style={{ margin: "12px 0 0" }}>{t("digest.notice.body")}</p>
+        <DigestOptIn checked={digest} onChecked={(v) => { setDigest(v); digestTouched.current = true; }} parentOffAt={digestParentOff} />
         <p className="tiny" style={{ margin: "8px 0 0" }}>
           {rich(t("policyUpdate.privacyNotice"), {
             p: (c) => <Link href="/policy/privacy" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,

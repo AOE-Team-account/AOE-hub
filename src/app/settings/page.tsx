@@ -16,6 +16,7 @@ import { RegionPicker } from "@/components/ai/RegionPicker";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import { DigestSettingsCard } from "@/components/ui/DigestSettingsCard";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 
 const ZOOM_FONT_SIZE: Record<TextZoom, number> = { 0.9: 12, 1: 15, 1.15: 18, 1.3: 21 };
@@ -111,6 +112,8 @@ export default function SettingsPage() {
           <AiKeyForm region={user?.region ?? null} />
         </section>
       )}
+
+      {status === "authed" && <DigestSettingsCard />}
 
       <section className="settings-block">
         <p className="label">{t("settings.notifications")}</p>

@@ -19,23 +19,24 @@ const key = Buffer.from("test-key-test-key-test-key-test-key");
 const ID = "123e4567-e89b-42d3-a456-426614174000";
 
 // ---- opt-in default ----------------------------------------------------------------------------
-test("opt-in default is false, in ONE place, and the database column also defaults to false", () => {
-  assert.equal(DIGEST_OPT_IN_DEFAULT, false);
+test("opt-in default is ON (owner decision), in ONE place, and the database column also defaults to true", () => {
+  assert.equal(DIGEST_OPT_IN_DEFAULT, true);
   for (const page of ["src/app/signup/page.tsx", "src/app/policies-update/page.tsx"]) {
     const src = read(page);
     assert.match(src, /useState\(DIGEST_OPT_IN_DEFAULT\)/, `${page} starts the box from the constant`);
     assert.doesNotMatch(src, /setDigest\(true\)|useState\(true\)/);
   }
-  assert.match(migration, /digest_opt_in boolean not null default false/);
+  assert.match(migration, /digest_opt_in boolean not null default true/);
   assert.match(migration, /digest_parent_off boolean not null default false/);
   // The sign-up trigger: only an explicit "true" is a yes; server-made accounts are never a yes.
-  assert.match(migration, /coalesce\(\(new\.raw_user_meta_data ->> 'digest_opt_in'\) = 'true', false\) and not v_server/);
-  assert.ok(schema.includes("-- Migration 20261211_30") && schema.includes("digest_opt_in boolean not null default false"));
+  assert.match(migration, /v_digest := coalesce\(\(new\.raw_user_meta_data ->> 'digest_opt_in'\) = 'false', false\) = false and not v_server/);
+  assert.ok(schema.includes("-- Migration 20261211_30") && schema.includes("digest_opt_in boolean not null default true"));
 });
 
 test("the sign-up form sends the box and the optional country, and the country is its own pick (never from the IP)", () => {
   const src = read("src/app/signup/page.tsx");
-  assert.match(src, /digest_opt_in: digest, digest_country: digest && digestCountry \? digestCountry : null/);
+  assert.match(src, /digest_opt_in: digest \}/);
+  assert.doesNotMatch(src, /digest_country/);
   const all = ["src/lib/digest/run.ts", "src/app/api/digest/preferences/route.ts", "src/components/ui/DigestOptIn.tsx"].map(read).join("\n");
   assert.doesNotMatch(all, /clientIp|client-ip|geo\/country|countryForIp|x-forwarded-for/i);
 });
@@ -126,7 +127,7 @@ test("the Brevo payload: sender AOEhub / info@aoe.name, one-click headers allowe
   assert.deepEqual(Object.keys(buildBrevoPayload("info@aoe.name", "a@b.co", { subject: "s", text: "t" })).sort(), ["replyTo", "sender", "subject", "textContent", "to"]);
   // The weekly job never puts a member's country into the message it hands to Brevo.
   const run = read("src/lib/digest/run.ts");
-  const call = run.slice(run.indexOf("sendEmailMessage(m.email"), run.indexOf("sendEmailMessage(m.email") + 120);
+  const call = run.slice(run.indexOf("sendEmailMessageDetailed(m.email"), run.indexOf("sendEmailMessageDetailed(m.email") + 120);
   assert.match(call, /buildDigestMessage\(m\.user_id, m\.language, content\)/);
   const build = run.slice(run.indexOf("export function buildDigestMessage"), run.indexOf("export interface DigestRunResult"));
   assert.doesNotMatch(build, /country/i);
@@ -168,33 +169,118 @@ test("the weekly route refuses a missing or wrong secret (real check) and does n
 });
 
 // ---- parent / guardian off ---------------------------------------------------------------------
-test("a parent's off is honoured: never listed, never emailed, and the member cannot switch it back on", () => {
+test("a parent's off is honoured while it lasts: never listed or emailed, and the member can switch it back on in Settings (DG-2)", () => {
   assert.equal(canReceiveDigest({ opt_in: true, parent_off: false }), true);
   assert.equal(canReceiveDigest({ opt_in: true, parent_off: true }), false);
   assert.equal(canReceiveDigest({ opt_in: false, parent_off: false }), false);
   // database: list filter, constraint, the member-facing function refuses, the parent link sets it
   assert.match(migration, /where p\.digest_opt_in and not p\.digest_parent_off and p\.account_status = 'active'/);
-  assert.match(migration, /check \(not \(digest_opt_in and digest_parent_off\)\)/);
-  assert.match(migration, /if p_opt_in and exists \(select 1 from public\.profiles where id = p_user and digest_parent_off\) then\s+raise exception 'digest_parent_off'/);
-  assert.match(migration, /digest_parent_off = digest_parent_off or p_parent/);
-  assert.match(read("src/app/api/digest/preferences/route.ts"), /error\.code === "42501"[\s\S]*status: 409/);
+  // DG-2: the old "cannot undo" rule is gone; the member's own save clears a parent off.
+  assert.doesNotMatch(migration, /add constraint profiles_digest_parent_off_check/);
+  assert.doesNotMatch(migration, /raise exception 'digest_parent_off'/);
+  const prefs = migration.slice(migration.indexOf("create or replace function public.set_digest_prefs"), migration.indexOf("-- Switch the weekly email off from a signed link"));
+  assert.match(prefs, /digest_parent_off = case when p_opt_in then false else digest_parent_off end/);
+  assert.doesNotMatch(read("src/app/api/digest/preferences/route.ts"), /status: 409/);
   assert.match(read("src/lib/digest/run.ts"), /if \(!canReceiveDigest\(m\)\) continue;/);
 });
 
 test("new columns stay private, all four database functions are server-only, and schema.sql mirrors the migration", () => {
   assert.doesNotMatch(migration, /grant (select|update)[^;]*profiles/i);
-  for (const fn of ["set_digest_prefs(uuid, boolean, text)", "digest_turn_off(uuid, boolean)", "digest_due_members(integer, uuid[], integer)", "digest_mark_sent(uuid)"]) {
+  for (const fn of ["set_digest_prefs(uuid, boolean, text[], boolean)", "digest_turn_off(uuid, boolean)", "digest_due_members(integer, uuid[], integer)", "digest_mark_sent(uuid)"]) {
     assert.ok(migration.includes(`revoke execute on function public.${fn} from public, anon, authenticated;`), fn);
     assert.ok(migration.includes(`grant execute on function public.${fn} to service_role;`), fn);
   }
   const body = migration.slice(migration.indexOf("alter default privileges"));
   assert.ok(schema.includes(body.trim()), "schema.sql holds the same SQL as the migration");
-  assert.match(migration, /digest_country ~ '\^\[A-Z\]\{2\}\$'/);
+  assert.match(migration, /digest_countries text\[\] not null default '\{\}'/);
 });
 
 test("the email boxes are in all three languages", () => {
   for (const lang of ["en", "zh-CN", "zh-TW"]) {
     const tab = JSON.parse(readFileSync(new URL(`../../src/lib/i18n/${lang}.json`, import.meta.url), "utf8"));
     for (const k of ["digest.optIn", "digest.optInParent", "digest.country.label", "digest.email.subject", "digest.unsub.button", "digest.parent.button"]) assert.ok(tab[k], `${lang} ${k}`);
+  }
+});
+
+// ---- follow-up: DG-4, DG-5, DG-6, DG-7, DG-8, notice, multi-country, no ads --------------------------------
+test("DG-4: members are claimed before sending, and the mark-sent result is checked", () => {
+  const run = read("src/lib/digest/run.ts");
+  assert.ok(run.indexOf('rpc("digest_claim"') < run.indexOf("sendEmailMessageDetailed(m.email"));
+  assert.match(run, /if \(claim\.data !== true\)/);
+  assert.match(run, /const \{ data, error \} = await db\.rpc\("digest_mark_sent"/);
+  assert.match(migration, /create or replace function public\.digest_claim/);
+  assert.match(migration, /digest_claimed_at < now\(\) - interval '1 hour'/);
+});
+
+test("DG-5: one bad address is skipped; the job fails only on systemic failures", async () => {
+  const { digestRunFailed } = await import("../../src/lib/digest/outcome.ts");
+  const base = { sent: 0, skippedNothingToSend: 0, skippedBadAddress: 0, failed: 0, notMarked: 0, due: 0, dry: false };
+  if (digestRunFailed) {
+    assert.equal(digestRunFailed({ ...base, sent: 10, skippedBadAddress: 1 }), false);
+    assert.equal(digestRunFailed({ ...base, sent: 0, failed: 3 }), true);
+    assert.equal(digestRunFailed({ ...base, sent: 5, failed: 1 }), false);
+    assert.equal(digestRunFailed({ ...base, sent: 5, notMarked: 1 }), true);
+  } else {
+    assert.match(read("src/lib/digest/run.ts"), /export function digestRunFailed/);
+  }
+  const send = read("src/lib/email/send.ts");
+  assert.match(send, /res\.status === 400 \? "bad_recipient" : "temporary"/);
+});
+
+test("DG-6: a failed daily purge does not skip the later chores, and the job still fails at the end", () => {
+  const wf = read(".github/workflows/scheduled-jobs.yml");
+  const daily = wf.slice(wf.indexOf("- name: Erase what is 30 days past deletion"), wf.indexOf("- name: Send the weekly"));
+  assert.match(daily, /run_chore "purge-trash"/);
+  assert.match(daily, /run_chore "purge-blocked-email-records"/);
+  for (const later of ["buzzora", "video-picks", "auto-check"]) assert.ok(daily.indexOf(later) > daily.indexOf("purge-blocked-email-records"));
+  assert.match(daily, /exit "\$failed"/);
+});
+
+test("DG-7: the sign-up answers for the weekly email are removed from the auth sign-up metadata", () => {
+  const fn = migration.slice(migration.indexOf("create or replace function public.handle_new_user"), migration.indexOf("revoke execute on function public.handle_new_user"));
+  assert.match(fn, /raw_user_meta_data - 'birth_month' - 'birth_year' - 'digest_opt_in'/);
+});
+
+test("DG-8: zh-TW weekly email strings use 帳號 and 取消訂閱", () => {
+  const tw = JSON.parse(readFileSync(new URL("../../src/lib/i18n/zh-TW.json", import.meta.url), "utf8"));
+  for (const [k, v] of Object.entries(tw)) if (k.startsWith("digest.")) assert.ok(!v.includes("賬號") && !v.includes("退訂"), k);
+  assert.equal(tw["digest.email.unsubscribe"], "取消訂閱");
+});
+
+test("existing members are not emailed before they saw the notice on /policies-update", () => {
+  assert.match(migration, /and p\.digest_notice_seen_at is not null/);
+  assert.equal((migration.match(/p\.digest_notice_seen_at is not null/g) ?? []).length, 2, "due list and claim");
+  assert.match(read("src/components/layout/PolicyGate.tsx"), /notice_seen === false/);
+  const page = read("src/app/policies-update/page.tsx");
+  assert.match(page, /pending\.length === 0 && noticePending === false/);
+  assert.match(page, /digest\.notice\.body/);
+});
+
+test("multi-country: the list is cleaned and any chosen country matches", async () => {
+  const { cleanDigestCountries, postMatchesAnyCountry } = await import("../../src/lib/digest/config.ts");
+  assert.deepEqual(cleanDigestCountries(["CA", "US", "CA"]), ["CA", "US"]);
+  assert.deepEqual(cleanDigestCountries([]), []);
+  assert.equal(cleanDigestCountries("CA"), null);
+  assert.equal(cleanDigestCountries(["ZZ"]), null);
+  assert.equal(postMatchesAnyCountry("Texas", ["CA", "US"]), true);
+  assert.equal(postMatchesAnyCountry("Ontario", ["US"]), false);
+  const prefs = read("src/app/api/digest/preferences/route.ts");
+  assert.match(prefs, /cleanDigestCountries/);
+  assert.doesNotMatch(prefs, /clientIp|countryForIp/);
+});
+
+test("the weekly email has no ads, donate links or selling: only hub posts, unsubscribe, parent stop and aoe.ai", () => {
+  const links = { unsubscribe: "https://aoe.ai/digest?t=u.x.y", parentOff: "https://aoe.ai/digest?t=p.x.y" };
+  const content = { pinned: [{ title: "Pinned", excerpt: "Words", url: "https://aoe.ai/experience/1" }], news: [{ title: "Law item", excerpt: "Words", url: "https://aoe.ai/buzzora/2" }] };
+  for (const lang of ["en", "zh-CN", "zh-TW"]) {
+    const tab = JSON.parse(readFileSync(new URL(`../../src/lib/i18n/${lang}.json`, import.meta.url), "utf8"));
+    const tt = (k, params) => (tab[k] ?? k).replace(/\{(\w+)\}/g, (w, n) => (params && n in params ? String(params[n]) : w));
+    const mail = renderDigest(tt, content, links, FROM);
+    const hrefs = [...mail.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(hrefs.length > 0);
+    for (const h of hrefs) assert.ok(/^https:\/\/aoe\.ai(\/|$|\?)/.test(h), `${lang}: ${h}`);
+    const urls = [...mail.text.matchAll(/https?:\/\/\S+/g)].map((m) => m[0]);
+    for (const u of urls) assert.ok(u.startsWith("https://aoe.ai"), `${lang}: ${u}`);
+    assert.doesNotMatch(mail.html + mail.text, /donat|\bbuy\b|\bshop\b|\bsale\b|advert|sponsor|\bads?\b|discount|promo|捐赠|捐贈|购买|購買|广告|廣告/i, lang);
   }
 });

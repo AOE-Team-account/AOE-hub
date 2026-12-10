@@ -10,6 +10,7 @@ import { RegionPicker } from "@/components/ai/RegionPicker";
 import type { Region } from "@/lib/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
+import { DigestCountries } from "@/components/ui/DigestCountries";
 
 // Q1 widened from a homeschooling-experience scale to a broader "what's your
 // situation" question, since the hub's stated audience is homeschool/
@@ -61,6 +62,8 @@ export default function OnboardingPage() {
   const [region, setRegion] = useState<Region | null>(null);
   const [regionError, setRegionError] = useState(false);
   const keyForm = useRef<AiKeyFormHandle>(null);
+  // Weekly email: countries for news, new laws and regulations (optional, more than one allowed).
+  const [digestCountries, setDigestCountries] = useState<string[]>([]);
 
   async function finish(save: boolean) {
     // The region question is required: both Continue and Skip wait for it.
@@ -92,6 +95,18 @@ export default function OnboardingPage() {
         })
         .eq("id", user.id);
       setSaving(false);
+    }
+
+    // The countries are saved with the member's current on/off choice, so this never switches the email on or off.
+    if (digestCountries.length > 0) {
+      const cur = await fetch("/api/digest/preferences", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { opt_in?: boolean } | null;
+      if (cur) {
+        await fetch("/api/digest/preferences", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ opt_in: cur.opt_in === true, countries: digestCountries }),
+        }).catch(() => null);
+      }
     }
 
     const target = consumePendingReturn();
@@ -130,6 +145,8 @@ export default function OnboardingPage() {
       {regionError && <p className="tiny" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.regionError")}</p>}
 
       
+      <DigestCountries value={digestCountries} onChange={setDigestCountries} />
+
       <p className="field-label">{t("onboarding.aiTitle")}</p>
       <p className="tiny" style={{ marginBottom: 8 }}>{t("onboarding.aiBody")}</p>
       <AiKeyForm ref={keyForm} standalone={false} region={region} />
