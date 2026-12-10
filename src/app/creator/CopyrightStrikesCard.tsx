@@ -26,6 +26,7 @@ export function CopyrightStrikesCard() {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [memberId, setMemberId] = useState("");
   const [noticeId, setNoticeId] = useState("");
+  const [alsoBlock, setAlsoBlock] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -51,13 +52,17 @@ export function CopyrightStrikesCard() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    const d = (await res.json().catch(() => ({}))) as { error?: string };
+    const d = (await res.json().catch(() => ({}))) as { error?: string; block_failed?: boolean };
     setBusy(false);
     if (!res.ok) {
       setNote({ text: t("creator.strikes.failed", { error: d.error || String(res.status) }), ok: false });
       return;
     }
-    setNote({ text: t("creator.strikes.saved"), ok: true });
+    if (d.block_failed) {
+      setNote({ text: t("creator.strikes.blockFailed"), ok: false });
+    } else {
+      setNote({ text: t("creator.strikes.saved"), ok: true });
+    }
     await load();
     if (openFor) await loadMember(openFor);
   }
@@ -69,6 +74,11 @@ export function CopyrightStrikesCard() {
     <div className="card">
       <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t("creator.strikes.title")}</p>
       <p className="muted" style={{ marginBottom: 10 }}>{t("creator.strikes.help")}</p>
+
+      <label className="row" style={{ gap: 8, marginBottom: 10, alignItems: "flex-start", cursor: "pointer" }}>
+        <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />
+        <span className="tiny">{t("creator.strikes.alsoBlockEmail")}</span>
+      </label>
 
       {queue !== null && queue.length === 0 && (
         <p className="tiny" style={{ marginBottom: 10 }}>{t("creator.strikes.empty")}</p>
@@ -88,7 +98,7 @@ export function CopyrightStrikesCard() {
               }}>{t("creator.strikes.show")}</Button>
               <Button size="small" variant="danger" disabled={busy} onClick={() => {
                 if (!window.confirm(t("creator.strikes.closeConfirm"))) return;
-                send({ action: "close", user_id: m.user_id, reason: "repeat_infringer" });
+                send({ action: "close", user_id: m.user_id, reason: "repeat_infringer", block_email: alsoBlock });
               }}>{t("creator.strikes.close")}</Button>
             </div>
           </div>
@@ -144,7 +154,7 @@ export function CopyrightStrikesCard() {
             disabled={busy || memberId.trim() === ""}
             onClick={() => {
               if (!window.confirm(t("creator.strikes.closeConfirm"))) return;
-              send({ action: "close", user_id: memberId.trim(), reason: "deliberate_copying" });
+              send({ action: "close", user_id: memberId.trim(), reason: "deliberate_copying", block_email: alsoBlock });
             }}
           >{t("creator.strikes.closeDeliberate")}</Button>
         </div>
