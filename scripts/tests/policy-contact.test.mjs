@@ -14,7 +14,8 @@ test("Contact is final 1.0 in en, zh-CN and zh-TW, with no [[ placeholder", () =
     const m = fm(t);
     assert.equal(m.version, "1.0", l);
     assert.equal(m.status, "final", l);
-    assert.equal(m.updated, "2026-12-06", l);
+    // Same date format as the other policy pages (December 6, 2026 / 2026年12月6日).
+    assert.equal(m.updated, l === "en" ? "December 6, 2026" : "2026年12月6日", l);
     assert.doesNotMatch(t, /\[\[|\]\]|\[|\]/, l);
   }
 });

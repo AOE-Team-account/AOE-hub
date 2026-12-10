@@ -1,7 +1,7 @@
 ---
 title: Contact
 version: 1.0
-updated: 2026-12-06
+updated: December 6, 2026
 status: final
 ---
 Write to us at **info@aoe.name**. We read everything, but we may not be able to answer every message quickly.

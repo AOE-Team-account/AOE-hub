@@ -34,7 +34,9 @@ export function fixSlips(s) {
     .replace(/采(用|取|集|纳|納|访|訪|购|購)/g, "採$1") // 采用 is 採用 (general rule); 采取, 采集 …
     .replace(/(\d\s*|[几幾數数一二两兩三四五六七八九十百千]\s*)天后/g, "$1天後") // "after 30 days"
     .replace(/(之|以|然|最)后/g, "$1後") // 之后 以后 然后 最后
-    .replace(/后(来|來|果)/g, "後$1"); // 后来 后果
+    .replace(/后(来|來|果)/g, "後$1") // 后来 后果
+    .replace(/回复/g, "回覆") // 回复 here always means "reply" (回復 in Taiwan usage is "recover"); Leo, 10 Dec 2026
+    .replace(/回復/g, "回覆");
 }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
