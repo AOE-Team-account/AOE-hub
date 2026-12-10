@@ -8,6 +8,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
 import { rich } from "@/lib/i18n/rich";
 import { Button } from "@/components/ui/Button";
+import { DigestOptIn } from "@/components/ui/DigestOptIn";
+import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 import { POLICY_NAME_KEYS, isPolicySlug, type PolicySlug } from "@/lib/policies/slugs";
 
 interface Pending { kind: string; version: string }
@@ -25,6 +27,8 @@ export default function PoliciesUpdatePage() {
   const [pending, setPending] = useState<Pending[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [digest, setDigest] = useState(DIGEST_OPT_IN_DEFAULT);
+  const [digestCountry, setDigestCountry] = useState("");
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -58,6 +62,16 @@ export default function PoliciesUpdatePage() {
       setError(true);
       setBusy(false);
       return;
+    }
+    // The weekly email choice is saved after the agreement. It is sent only when the member ticked the box, or
+    // changed it from its starting state (so an old yes is never overwritten by an untouched box). A failure here
+    // never blocks the agreement, and a parent's "off" is kept by the server.
+    if (digest || digest !== DIGEST_OPT_IN_DEFAULT) {
+      await fetch("/api/digest/preferences", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ opt_in: digest, country: digest && digestCountry ? digestCountry : null }),
+      }).catch(() => null);
     }
     router.replace(consumePendingReturn());
   }
@@ -96,6 +110,7 @@ export default function PoliciesUpdatePage() {
             })}
           </span>
         </label>
+        <DigestOptIn checked={digest} onChecked={setDigest} country={digestCountry} onCountry={setDigestCountry} />
         <p className="tiny" style={{ margin: "8px 0 0" }}>
           {rich(t("policyUpdate.privacyNotice"), {
             p: (c) => <Link href="/policy/privacy" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,

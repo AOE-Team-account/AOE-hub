@@ -7,11 +7,13 @@ name: Scheduled hub jobs
 # Jobs: finish virus checks that were still waiting, erase what has been in the
 # trash or in a deleted account for 30 days, keep the AI's search data up to date, and
 # check how full the main storage is (a warning at 8, 9 and 10 GB), and re-check stored
-# files against fresh virus signatures (a batch a day, each file at least weekly).
+# files against fresh virus signatures (a batch a day, each file at least weekly), and once a
+# week (Monday) send the best-posts email to members who opted in.
 on:
   schedule:
     - cron: "*/15 * * * *"   # every 15 minutes: pending scans and AI search data
     - cron: "17 3 * * *"     # every day: the 30-day purge
+    - cron: "41 1 * * 1"     # every Monday: the weekly best-posts email (members who opted in)
   workflow_dispatch: {}
 
 # This job only calls the hub's own addresses; it needs no access to the repository (AOE-SEC-09).
@@ -29,7 +31,7 @@ jobs:
         run: |
           if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then echo "SITE_URL or CRON_SECRET is not set yet; nothing to do."; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Finish waiting virus checks and index new content
-        if: steps.ready.outputs.go == 'yes' && github.event.schedule != '17 3 * * *'
+        if: steps.ready.outputs.go == 'yes' && github.event.schedule != '17 3 * * *' && github.event.schedule != '41 1 * * 1'
         run: |
           curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/check-pending-scans"
           curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/index-knowledge"
@@ -46,3 +48,10 @@ jobs:
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/video-picks" || echo "video picks job failed"
           # The daily automatic policy check: reports possible breaches in new posts and comments (never deletes or warns).
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/auto-check" || echo "auto-check job failed"
+      # The weekly best-posts email. Runs only on the Monday timer (a manual run does not send real emails). No
+      # "|| echo": a failure (for example BREVO_API_KEY not set in the hub, or a send that Brevo refused) fails
+      # the job, so it is noticed. Members already emailed in the last 6 days are skipped, so a re-run is safe.
+      - name: Send the weekly best-posts email
+        if: steps.ready.outputs.go == 'yes' && github.event.schedule == '41 1 * * 1'
+        run: |
+          curl -fsS -m 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/weekly-digest"
