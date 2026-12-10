@@ -99,15 +99,15 @@ Before each upload you confirm: *"Everything I upload here is shared under CC BY
 
 - **People decide.** Moderation decisions are made by authorized people (the Creator, Watchers and Deacons) who look at the content and its context. We do not pre-screen all content and rely mainly on reports.
 - **Automated tools** are used for malware scanning, rate limits and suspicious-activity checks, and sorting reports by urgency. A tool may hold back a file before a person reviews it. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (a local model on our own servers) and Buzzora (generated with third-party AI services from public news only) are described in section 3. **No AI decides whether to warn, restrict or remove a member.**
-- **What we may do:** dismiss a report, add a notice, warn, remove or restrict content, temporarily restrict participation, suspend an account during investigation, or close it.
+- **What we may do:** dismiss a report, add a notice, warn, remove or restrict content, temporarily restrict participation, suspend an account during investigation, or close it. **We may remove any comment, post or file, or suspend or close any account, at any time, without notice and without giving a reason.**
 - **Warnings:** 10 green = 1 yellow; 5 yellow = 1 red; 3 red = a one-week posting restriction; 5 red may lead to account closure. Serious violations (6.2) may lead to immediate closure.
-- **Statement of reasons.** When we act against your content or account, we tell you what we did, the rule or law relied on, the facts, whether an automated tool was involved, how long it lasts and how to challenge it, unless the law or someone's safety prevents it.
+- **Statement of reasons.** When we act against your content or account, we may tell you what we did, the rule or law relied on, the facts, whether an automated tool was involved, how long it lasts and how to challenge it, but we do not have to, and we may act without notice and without giving a reason (except for copyright notices, see section 9).
 
 ## 8. Reporting, notices and appeals
 
 **8.1 How to report.** Members can use the **Report** or **Urgent Safety Report** button. Anyone, with or without an account, can use the form at https://aoe.ai/takedown or email info@aoe.name. Please include: (a) the exact URL; (b) why you believe the content is illegal or breaks these Terms (and which law, if known); (c) your name and email (not required for reports of child sexual abuse material); and (d) a statement that you believe in good faith that the report is accurate and complete. If you give an email, we send a receipt and later our decision. **Copyright notices** should follow the Copyright and Takedown Policy.
 
-**8.2 How we handle notices.** A person reads every report. For a clear, complete notice about specific material, we remove or block it quickly, tell the uploader and put it back if we were wrong. For an unclear notice, or one that needs careful judgement, we review first and the material may stay up meanwhile. If we learn of clearly illegal material in other ways, we act quickly without waiting for a report.
+**8.2 How we handle notices.** A person reads every report. For a clear, complete notice about specific material, we remove or block it quickly, may tell the uploader, and put it back if we were wrong. For an unclear notice, or one that needs careful judgement, we review first and the material may stay up meanwhile. If we learn of clearly illegal material in other ways, we act quickly without waiting for a report. **Copyright notices are different: we tell the uploader so they can respond or send a counter-notice (section 9 and the Copyright and Takedown Policy).**
 
 **8.3 Appeals.** You may ask us to review a warning, restriction, removal, copyright strike or our decision on your report by replying to our message or emailing info@aoe.name within **6 months**. Appeals are free. Where possible a different person reviews it. If we were wrong, we reverse the decision. Your right to go to court is not affected.
 
@@ -117,7 +117,7 @@ Before each upload you confirm: *"Everything I upload here is shared under CC BY
 
 ## 9. Copyright and repeat infringers
 
-We respect copyright. Notices and counter-notices follow our Copyright and Takedown Policy. **AOEhub's copyright strike rule** (the same rule appears in that Policy): each upheld copyright notice gives the uploader one strike; a strike is removed if the material is restored after a counter-notice or an appeal shows the notice was wrong; **three strikes within 12 months close the account**, and the person may not open a new one; we may close an account at once for deliberate or large-scale copying. Strikes are counted separately from community warnings.
+We respect copyright. Notices and counter-notices follow our Copyright and Takedown Policy. **AOEhub's copyright strike rule** (the same rule appears in that Policy): each upheld copyright notice gives the uploader one strike; a strike is removed if the material is restored after a counter-notice or an appeal shows the notice was wrong; **three strikes within 12 months close the account**, and the person may not open a new one; we may close an account at once for deliberate or large-scale copying. Strikes are counted separately from community warnings. For copyright notices and counter-notices, including notices under Canada's Copyright Act, we tell the member who posted the material and send them a copy of the notice, so they can respond or send a counter-notice (see the Copyright and Takedown Policy, sections 5, 6 and 8).
 
 ## 10. Privacy
 
@@ -125,7 +125,9 @@ Our Privacy Policy explains what we collect, why, who processes it, how long we 
 
 ## 11. Suspension, closing and deleting accounts
 
-You may delete your account at any time in settings or by contacting us. We may suspend or close an account if the member seriously or repeatedly breaks these Terms, uses it illegally, poses a serious safety risk, is not eligible (for example, is below the minimum age in section 2.1), reaches three copyright strikes, or if keeping it would break the law. A deleted account is disabled at once and its data is removed from active systems after 30 days, except the records and backups listed in the Privacy Policy. Copies others have already downloaded, and files on the Internet Archive, may remain. Sections 5.4, 5.5 (as stated), 12–15 and 18 survive closure.
+You may delete your account at any time in settings or by contacting us. We may suspend or close an account at any time, without notice and without giving a reason, for example if the member seriously or repeatedly breaks these Terms, uses it illegally, poses a serious safety risk, is not eligible (for example, is below the minimum age in section 2.1), reaches three copyright strikes, or if keeping it would break the law. A deleted account is disabled at once and its data is removed from active systems after 30 days, except the records and backups listed in the Privacy Policy. Copies others have already downloaded, and files on the Internet Archive, may remain. Sections 5.4, 5.5 (as stated), 12–15 and 18 survive closure.
+
+**Block list.** We keep a block list of email addresses. Only the site creator can see the block list and add or remove entries, in the creator panel. An email address on the block list cannot be used to create a new account. If you think your email address was added to the block list by mistake, write to info@aoe.name and we can remove it.
 
 ## 12. Educational information; no warranties
 

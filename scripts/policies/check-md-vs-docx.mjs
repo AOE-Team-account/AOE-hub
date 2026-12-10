@@ -162,11 +162,11 @@ export function checkAll(docxDir, root) {
   return problems;
 }
 
+// RETIRED 2026-12-10: md is source of truth since 2026-12-10 per Leo. The Dec 6 .docx files are no
+// longer compared with content/policies/*.md. The parser functions above stay because other scripts
+// import them (make-zh-tw.mjs, policy-wiring and policy-tab-title tests). Running this file directly
+// compares nothing and exits 0.
 const isMain = Boolean(process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url));
 if (isMain) {
-  const docxDir = process.argv[2] ?? DEFAULT_DOCX_DIR;
-  const root = path.resolve(process.argv[3] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
-  const problems = checkAll(docxDir, root);
-  if (problems.length) { for (const p of problems) console.error(p); process.exitCode = 1; }
-  else console.log("ok: every policy md matches its docx (text, headings, lists, tables, bold, version line)");
+  console.log("retired: md is source of truth since 2026-12-10 per Leo; nothing is compared with the docx files.");
 }
