@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { originMatchesRequest } from "../../src/lib/origin-match.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,8 +72,8 @@ test("JS and SQL normalizers are the same recipe: the SQL contains the very same
   assert.match(fn, /length\(s\) - position\('@' in reverse\(s\)\) \+ 1/, "last @, like lastIndexOf");
   assert.match(migration, /revoke execute on function public\.normalize_email_for_block\(text\) from public, anon, authenticated/);
   // lowercasing happens in one place at run time: the database (the hook and triggers call it; the app never sends a key)
-  const routes = ["src/app/api/creator/blocked-emails/route.ts", "src/app/api/auth-hooks/before-user-created/route.ts", "src/app/api/moderation/copyright-strikes/route.ts"].map(read).join("\n").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
-  assert.ok(!/normalized_email/.test(routes), "the app never writes or sends the match key");
+  const routes = ["src/app/api/creator/blocked-emails/route.ts", "src/app/api/auth-hooks/before-user-created/route.ts", "src/app/api/moderation/copyright-strikes/route.ts"].map(read).join("\n").split("\n").filter((l) => !l.trim().startsWith("//") && !/normalized_email\.ilike/.test(l)).join("\n");
+  assert.ok(!/normalized_email/.test(routes), "the app never writes or sends the match key (reading it for search is fine)");
 });
 
 test("migration 29: table with a match key and a trimmed display email, RLS on, Creator-only select/insert/delete, no update", () => {
@@ -295,4 +296,54 @@ test("all UI text exists in en, zh-CN and zh-TW, and the polite message is right
     assert.equal(ph(sources[1][k]), ph(sources[0][k]), k);
     assert.equal(ph(sources[2][k]), ph(sources[0][k]), k);
   }
+});
+
+// ---------- Retest 30 (BL-31, BL-32, BL-34, BL-35) ----------
+
+// escapeLike and pgQuotedPattern are pure, but the route file imports Next.js; run their source directly.
+const routeSrc = fs.readFileSync(path.join(root, "src/app/api/creator/blocked-emails/route.ts"), "utf8");
+const fnSrc = (name) => routeSrc.match(new RegExp(`export function ${name}\\([\\s\\S]*?\\n\\}`))[0].replace(/export /, "").replace(/: string/g, "");
+const { escapeLike, pgQuotedPattern } = await import(`data:text/javascript,${encodeURIComponent(`${fnSrc("escapeLike")}\n${fnSrc("pgQuotedPattern")}\nexport { escapeLike, pgQuotedPattern };`)}`);
+
+const req = (headers) => new Request("https://aoe.ai/api/creator/blocked-emails", { headers });
+
+test("BL-31: an Origin header must be exactly this hub's own scheme + host, even when Sec-Fetch-Site says same-site", () => {
+  assert.equal(originMatchesRequest(req({ origin: "https://aoe.ai" })), true);
+  assert.equal(originMatchesRequest(req({ origin: "https://play.aoe.ai", "sec-fetch-site": "same-site" })), false, "sibling subdomain");
+  assert.equal(originMatchesRequest(req({ origin: "http://aoe.ai" })), false, "different scheme");
+  assert.equal(originMatchesRequest(req({ origin: "https://aoe.ai:8443" })), false, "different port");
+  assert.equal(originMatchesRequest(req({ origin: "null" })), false, "opaque origin");
+  assert.equal(originMatchesRequest(req({ origin: "not a url" })), false);
+  assert.equal(originMatchesRequest(req({})), true, "no Origin header (a tool) passes this part");
+  assert.equal(originMatchesRequest(req({ origin: "https://AOE.AI:443" })), true, "case and default port");
+  assert.equal(originMatchesRequest(req({ origin: "https://aoe.ai", "x-forwarded-host": "aoe.ai", "x-forwarded-proto": "https" })), true);
+  assert.equal(originMatchesRequest(req({ origin: "https://play.aoe.ai", "x-forwarded-host": "aoe.ai", "x-forwarded-proto": "https" })), false);
+  const guard = read("src/lib/origin-guard.ts");
+  assert.match(guard, /cross \|\| mismatch/);
+  assert.match(guard, /isCrossSiteRequest\(/, "the cross-site refusal is kept");
+});
+
+test("BL-32: search escapes backslash, % and _ so they match themselves, and also looks at the match key", () => {
+  assert.equal(escapeLike("a_b%c\\d"), "a\\_b\\%c\\\\d");
+  assert.equal(pgQuotedPattern(escapeLike("_")), "\\\\_");
+  assert.equal(escapeLike("plain"), "plain");
+  const route = read("src/app/api/creator/blocked-emails/route.ts");
+  assert.match(route, /const q = pgQuotedPattern\(escapeLike\(typed\)\)/);
+  assert.match(route, /normalized_email\.ilike\./);
+  assert.ok(route.includes('email.ilike."%${q}%"') && route.includes('note.ilike."%${q}%"'));
+});
+
+test("BL-34: a failing block-list purge fails the scheduled job (no '|| echo'), and the other jobs are unchanged", () => {
+  const wf = read(".github/workflows/scheduled-jobs.yml");
+  const line = wf.split("\n").find((l) => l.includes("purge-blocked-email-records"));
+  assert.ok(line.includes("curl -fsS"), "curl --fail");
+  assert.doesNotMatch(line, /\|\|/);
+});
+
+test("BL-35: deleting the only entry on a later page goes back one page, after a successful delete", () => {
+  const card = read("src/app/creator/BlockedEmailsCard.tsx");
+  const call = card.split("async function call(")[1];
+  const ok = call.split("setMsg({ text: okText, ok: true });")[1];
+  assert.match(ok, /method === "DELETE" && page > 0 && rows !== null && rows\.length === 1\) \{\s*setPage\(\(p\) => Math\.max\(0, p - 1\)\)/);
+  assert.match(ok, /\} else \{\s*await load\(\);/);
 });

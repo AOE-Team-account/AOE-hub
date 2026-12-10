@@ -69,7 +69,12 @@ export function BlockedEmailsCard() {
       return false;
     }
     setMsg({ text: okText, ok: true });
-    await load();
+    // BL-35: after deleting the only entry on a later page, go back one page (the page change reloads the list).
+    if (method === "DELETE" && page > 0 && rows !== null && rows.length === 1) {
+      setPage((p) => Math.max(0, p - 1));
+    } else {
+      await load();
+    }
     return true;
   }
 
