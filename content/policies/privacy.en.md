@@ -29,7 +29,7 @@ Members (people who have an account under the Terms of Use); visitors reading pu
 | Preferences | interface language; your own answer on whether you use AOEhub from mainland China; optional onboarding answers (e.g. homeschool / unschool, how you found us) | you |
 | Profile and content | profile picture, posts, comments, questions and answers, files, titles, descriptions, authorship labels, remix links, edit and deletion records | you |
 | Community activity | items you view or download (counted at most once a day), follows, notifications; your own history is not public | automatic |
-| Reports, notices and moderation | reports, copyright notices and counter-notices (including names, addresses, phone numbers and statements in them), decisions, warnings, strikes, appeals, flags raised by an automated check of new posts and comments | you or third parties |
+| Reports, notices and moderation | reports, copyright notices and counter-notices (including names, addresses, phone numbers and statements in them), decisions, warnings, strikes, appeals, flags raised by an automated check of new posts and comments, blocked email addresses on our block list | you or third parties; block list entries are added by the site creator |
 | Security and technical | IP address, browser and device, sign-in times, security and error logs, rate-limit records, upload metadata | automatic |
 | Information processed for the site search AI | site-search questions; members' uploads and other site material indexed for the site search AI | you and us; processed only on our own servers |
 | Public source text used for Buzzora | public news and similar public sources used to write Buzzora summaries | public sources; processed with third-party AI services. Members' personal information is not sent to those services |
@@ -108,12 +108,13 @@ The age rules are set out in full in the Terms of Use, section 2. In short:
 
 | **Information** | **Kept for** |
 |---|---|
-| Account information and age-check result | while the account is open; erased from active systems 30 days after deletion |
+| Account information and age-check result | while the account is open; erased from active systems 30 days after deletion, except a blocked email address kept on the block list (see below) |
 | Content in the deletion trash | up to 30 days |
 | Files rejected by the malware scanner | deleted promptly |
 | Moderation records (reports, decisions, warnings, appeals) | while the account is open and 1 year after it closes; for non-members, 1 year after our decision |
 | "I agree" records (Terms versions, date/time, method, language) | while the account is open and 3 years after it closes |
 | Copyright strike records; hashed record of accounts closed for repeat infringement | 3 years after the account closes (or after a ban ends, if later) |
+| Block list (blocked email addresses, added by the site creator) | until the site creator removes the email address from the block list; kept only to stop that email address from creating a new account, including after the account is deleted; if the site creator removes an email address, we keep a record of the removed entry for 1 year (it no longer blocks sign-up), then delete it |
 | Records to identify a member named in a Canadian copyright notice | 6 months, or 1 year if the sender starts court proceedings within that time |
 | Records of warnings for clearly baseless reports | As long as the law requires, or otherwise 1 year |
 | Child sexual abuse material reported to authorities | as long as the law requires (e.g. 1 year under US law), locked and separate |

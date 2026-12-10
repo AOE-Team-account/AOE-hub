@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { blocksFromXml, blocksFromMd, compareHalf, splitHalves, checkAll, DEFAULT_DOCX_DIR } from "../policies/check-md-vs-docx.mjs";
+import { blocksFromXml, blocksFromMd, compareHalf, splitHalves } from "../policies/check-md-vs-docx.mjs";
 
 // Tiny made-up documents only: no policy text here.
 const run = (t, bold = false) => `<w:r>${bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t xml:space="preserve">${t}</w:t></w:r>`;
@@ -69,8 +69,53 @@ test("a placeholder left in the text is reported", () => {
   assert.ok(compareHalf("t", half, bad, { lang: "en" }).some((p) => p.includes("placeholder")));
 });
 
-// The real check, when Leo's three files are on this computer.
-const haveDocx = fs.existsSync(`${DEFAULT_DOCX_DIR}/terms-of-use.docx`);
-test("the imported policy md files match Leo's final docx files", { skip: !haveDocx && "docx files not on this computer" }, () => {
-  assert.deepEqual(checkAll(DEFAULT_DOCX_DIR, fileURLToPath(new URL("../..", import.meta.url))), []);
+// RETIRED 2026-12-10: md is source of truth since 2026-12-10 per Leo. The check that compared the
+// real content/policies/*.md with the Dec 6 .docx files is removed. The made-up-document tests above
+// stay (they test the parser only). Replacement guard: the policy md files exist and the Terms and
+// Privacy files (en, zh-CN) contain the Block list sections.
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const mdFile = (slug, lang) => fs.readFileSync(`${root}/content/policies/${slug}.${lang}.md`, "utf8");
+
+test("the policy md files exist (md is source of truth since 2026-12-10 per Leo)", () => {
+  for (const slug of ["terms", "privacy", "copyright", "about", "contact"]) {
+    for (const lang of ["en", "zh-CN", "zh-TW"]) {
+      assert.ok(fs.existsSync(`${root}/content/policies/${slug}.${lang}.md`), `${slug}.${lang}.md`);
+    }
+  }
+});
+
+test("the Terms and Privacy md files (en, zh-CN) contain the Block list sections", () => {
+  assert.match(mdFile("terms", "en"), /^\*\*Block list\.\*\* We keep a block list of email addresses\./m);
+  assert.match(mdFile("terms", "zh-CN"), /^\*\*封禁名单。\*\*/m);
+  assert.match(mdFile("privacy", "en"), /^\| Block list \(blocked email addresses, added by the site creator\) \|/m);
+  assert.match(mdFile("privacy", "zh-CN"), /^\| 封禁名单（网站创建者添加的被封禁邮箱地址） \|/m);
+  assert.match(mdFile("privacy", "en"), /blocked email addresses on our block list/);
+  assert.match(mdFile("privacy", "zh-CN"), /封禁名单上的被封禁邮箱地址/);
+});
+
+test("Privacy section 10: a removed block-list entry is kept 1 year as a record, then deleted (en, zh-CN)", () => {
+  const en = mdFile("privacy", "en").split("\n").find((l) => l.startsWith("| Block list (blocked email addresses"));
+  const cn = mdFile("privacy", "zh-CN").split("\n").find((l) => l.startsWith("| 封禁名单（网站创建者添加的被封禁邮箱地址）"));
+  assert.ok(en && cn);
+  assert.equal(en,
+    "| Block list (blocked email addresses, added by the site creator) | until the site creator removes the email address from the block list; kept only to stop that email address from creating a new account, including after the account is deleted; if the site creator removes an email address, we keep a record of the removed entry for 1 year (it no longer blocks sign-up), then delete it |");
+  assert.equal(cn,
+    "| 封禁名单（网站创建者添加的被封禁邮箱地址） | 至网站创建者将该邮箱地址从封禁名单中移除为止；仅用于阻止该邮箱地址注册新账号，账号删除后也是如此；网站创建者移除某邮箱地址后，我们会将该移除记录保留 1 年（不再阻止注册），之后删除 |");
+});
+
+test("Leo's block-list wording is in the Terms and Privacy md (en, zh-CN), version and date unchanged", () => {
+  for (const f of ["terms", "privacy"]) for (const l of ["en", "zh-CN"]) {
+    const md = mdFile(f, l);
+    assert.match(md, /^version: 1\.0$/m, `${f}.${l} version`);
+    assert.match(md, /^effective: 2026-12-06$/m, `${f}.${l} date`);
+  }
+  const ten = mdFile("terms", "en");
+  assert.ok(ten.includes("**We may remove any comment, post or file, or suspend or close any account, at any time, without notice and without giving a reason.**"));
+  assert.ok(ten.includes("but we do not have to, and we may act without notice and without giving a reason (except for copyright notices, see section 9)."));
+  assert.ok(ten.includes("**Block list.** We keep a block list of email addresses. Only the site creator can see the block list"));
+  const pen = mdFile("privacy", "en");
+  assert.ok(pen.includes("| Block list (blocked email addresses, added by the site creator) | until the site creator removes"));
+  const tcn = mdFile("terms", "zh-CN");
+  assert.ok(tcn.includes("**封禁名单。**"));
+  assert.ok(!tcn.includes("黑名单"));
 });
