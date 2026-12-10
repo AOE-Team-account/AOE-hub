@@ -13,21 +13,6 @@ import { MAX_BIRTH_YEARS_BACK } from "@/lib/birth-year-range.js";
 import { isEmailBlockedMessage } from "@/lib/blocked-emails";
 import { clearBlockedUnknownReason, storeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 
-// Asks the server whether this email is on the Creator's block list (false if it cannot tell).
-async function emailIsBlocked(email: string): Promise<boolean> {
-  try {
-    const res = await fetch("/api/signup/email-check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    const d = (await res.json().catch(() => ({}))) as { blocked?: boolean };
-    return res.ok && d.blocked === true;
-  } catch {
-    return false;
-  }
-}
-
 export default function SignupPage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
@@ -81,13 +66,11 @@ export default function SignupPage() {
       setError(t("signup.ageRefused"));
       return;
     }
-    // Email block list (the Creator's list): asked on the server BEFORE the account is created.
-    // The database and the Before-User-Created hook refuse a blocked email again.
-    if (await emailIsBlocked(email)) {
-      setLoading(false);
-      setError(t("signup.emailBlocked"));
-      return;
-    }
+    // Email block list (the Creator's list): there is no separate "is this email blocked?" question
+    // to ask. The Before-User-Created hook (and, behind it, a database trigger) refuses a blocked
+    // email with "email_blocked", and the error below shows the polite message. That way nobody can
+    // use the hub to look up whether an address is on the list, apart from trying to sign up
+    // (which Supabase protects with its captcha).
     const supabase = createClient();
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
@@ -120,9 +103,6 @@ export default function SignupPage() {
         setNeedsEmailConfirmation(true);
       } else if (/password/i.test(signUpError.message)) {
         setError(t("signup.passwordWeak"));
-      } else if (/database error/i.test(signUpError.message) && (await emailIsBlocked(email))) {
-        // The database trigger refused a blocked email; Supabase hides its text behind a generic error.
-        setError(t("signup.emailBlocked"));
       } else {
         setError(t("signup.failed"));
       }

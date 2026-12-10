@@ -1343,9 +1343,9 @@
   "creator.block.title": "封禁名單（註冊電子郵件）",
   "creator.block.help": "名單上的電子郵件無法建立帳號。只有您（創建者）可以查看或修改。電子郵件會以小寫儲存。",
   "creator.block.search": "搜尋名單",
-  "creator.block.empty": "目前沒有被封鎖的電子郵件。",
+  "creator.block.empty": "目前沒有被封禁的電子郵件。",
   "creator.block.noMatch": "沒有符合搜尋的結果。",
-  "creator.block.email": "要封鎖的電子郵件",
+  "creator.block.email": "要封禁的電子郵件",
   "creator.block.note": "備註（可不填，只有您能看到）",
   "creator.block.add": "加入封禁名單",
   "creator.block.remove": "移除",
@@ -1356,6 +1356,11 @@
   "creator.block.already": "此電子郵件已在封禁名單中。",
   "creator.block.failed": "儲存失敗：{error}",
   "creator.block.loadFailed": "無法載入封禁名單。",
-  "creator.strikes.alsoBlockEmail": "關閉帳號時，同時封鎖該會員的電子郵件，使其無法再次註冊",
-  "creator.strikes.blockFailed": "帳號已關閉，但電子郵件沒能加入封禁名單。請在「封禁名單」卡片中手動新增。"
+  "creator.strikes.alsoBlockEmail": "關閉帳號時，同時封禁該會員的電子郵件，使其無法再次註冊",
+  "creator.strikes.blockFailed": "帳號已關閉，但電子郵件沒能加入封禁名單。請在「封禁名單」卡片中手動新增。",
+  "creator.block.noteTooLong": "備註太長（最多 1000 個字元）。",
+  "creator.block.prev": "上一頁",
+  "creator.block.next": "下一頁",
+  "creator.block.pageOf": "第 {page} / {pages} 頁（共 {total} 個電子郵件）",
+  "creator.strikes.closeConfirmBlock": "您勾選了「同時封禁該會員的電子郵件」：該電子郵件也會加入封禁名單。"
 }

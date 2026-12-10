@@ -45,6 +45,9 @@ export function CopyrightStrikesCard() {
   }, []);
 
   async function send(body: Record<string, unknown>) {
+    // The "also block" box counts for ONE close only: it is cleared as soon as a close is sent, so
+    // it can never carry over to the next member (BL-26).
+    if (body.action === "close") setAlsoBlock(false);
     setBusy(true);
     setNote(null);
     const res = await fetch("/api/moderation/copyright-strikes", {
@@ -97,7 +100,7 @@ export function CopyrightStrikesCard() {
                 if (next) loadMember(next);
               }}>{t("creator.strikes.show")}</Button>
               <Button size="small" variant="danger" disabled={busy} onClick={() => {
-                if (!window.confirm(t("creator.strikes.closeConfirm"))) return;
+                if (!window.confirm(t("creator.strikes.closeConfirm") + (alsoBlock ? " " + t("creator.strikes.closeConfirmBlock") : ""))) return;
                 send({ action: "close", user_id: m.user_id, reason: "repeat_infringer", block_email: alsoBlock });
               }}>{t("creator.strikes.close")}</Button>
             </div>
@@ -153,7 +156,7 @@ export function CopyrightStrikesCard() {
             variant="danger"
             disabled={busy || memberId.trim() === ""}
             onClick={() => {
-              if (!window.confirm(t("creator.strikes.closeConfirm"))) return;
+              if (!window.confirm(t("creator.strikes.closeConfirm") + (alsoBlock ? " " + t("creator.strikes.closeConfirmBlock") : ""))) return;
               send({ action: "close", user_id: memberId.trim(), reason: "deliberate_copying", block_email: alsoBlock });
             }}
           >{t("creator.strikes.closeDeliberate")}</Button>

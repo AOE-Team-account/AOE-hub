@@ -1357,5 +1357,10 @@
   "creator.block.failed": "Could not save: {error}",
   "creator.block.loadFailed": "Could not load the block list.",
   "creator.strikes.alsoBlockEmail": "Also block this member's email (when closing an account), so it cannot sign up again",
-  "creator.strikes.blockFailed": "The account was closed, but the email could not be added to the block list. Add it by hand in the Block list card."
+  "creator.strikes.blockFailed": "The account was closed, but the email could not be added to the block list. Add it by hand in the Block list card.",
+  "creator.block.noteTooLong": "The note is too long (1000 characters at most).",
+  "creator.block.prev": "Previous",
+  "creator.block.next": "Next",
+  "creator.block.pageOf": "Page {page} of {pages} ({total} emails)",
+  "creator.strikes.closeConfirmBlock": "You ticked \"Also block this member's email\": it will be added to the block list too."
 }

@@ -1,42 +1,54 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
-import { isPlausibleEmail, normalizeEmail } from "@/lib/blocked-emails";
+import { cleanEmail, isPlausibleEmail } from "@/lib/blocked-emails";
 
 interface Row { id: string; email: string; note: string | null; added_at: string }
+
+const PAGE_SIZE = 50;
 
 // The sign-up email block list: see, search, add and remove. Creator only: the page is
 // the Creator panel, every call goes to /api/creator/blocked-emails (which re-checks the
 // Creator role on the server), and the database lets only the Creator touch the table.
+// The list is read one page at a time and searched on the server, so it works past any size.
 export function BlockedEmailsCard() {
   const { t, lang } = useLanguage();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [email, setEmail] = useState("");
   const [noteText, setNoteText] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
+  // Typing in the search box waits a moment, then starts again from page 1.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setPage(0);
+      setQuery(search.trim());
+    }, 300);
+    return () => clearTimeout(id);
+  }, [search]);
+
   const load = useCallback(async () => {
-    const res = await fetch("/api/creator/blocked-emails");
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
+    if (query) params.set("q", query);
+    const res = await fetch(`/api/creator/blocked-emails?${params}`);
     if (!res.ok) { setLoadFailed(true); return; }
     setLoadFailed(false);
-    const d = (await res.json().catch(() => ({}))) as { items?: Row[] };
+    const d = (await res.json().catch(() => ({}))) as { items?: Row[]; total?: number };
     setRows(d.items ?? []);
-  }, []);
+    setTotal(d.total ?? 0);
+  }, [page, query]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
-
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!rows) return [];
-    return q ? rows.filter((r) => r.email.includes(q) || (r.note ?? "").toLowerCase().includes(q)) : rows;
-  }, [rows, search]);
 
   async function call(method: "POST" | "DELETE", body: Record<string, unknown>, okText: string) {
     setBusy(true);
@@ -51,6 +63,7 @@ export function BlockedEmailsCard() {
     if (!res.ok) {
       const text = d.error === "invalid_email" ? t("creator.block.invalid")
         : d.error === "already_blocked" ? t("creator.block.already")
+        : d.error === "note_too_long" ? t("creator.block.noteTooLong")
         : t("creator.block.failed", { error: d.error || String(res.status) });
       setMsg({ text, ok: false });
       return false;
@@ -60,7 +73,8 @@ export function BlockedEmailsCard() {
     return true;
   }
 
-  const normalized = normalizeEmail(email);
+  const typed = cleanEmail(email);
+  const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
 
   return (
     <div className="card">
@@ -71,10 +85,10 @@ export function BlockedEmailsCard() {
       <input id="block-search" value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" />
 
       {loadFailed && <p className="tiny" style={{ color: "#b5471f", marginTop: 10 }}>{t("creator.block.loadFailed")}</p>}
-      {rows !== null && shown.length === 0 && (
-        <p className="tiny" style={{ marginTop: 10 }}>{t(rows.length === 0 ? "creator.block.empty" : "creator.block.noMatch")}</p>
+      {rows !== null && rows.length === 0 && (
+        <p className="tiny" style={{ marginTop: 10 }}>{t(query ? "creator.block.noMatch" : "creator.block.empty")}</p>
       )}
-      {shown.map((r) => (
+      {rows?.map((r) => (
         <div key={r.id} className="row between wrap" style={{ gap: 8, borderTop: "1px solid var(--border)", padding: "8px 0", marginTop: 8 }}>
           <div>
             <p style={{ fontWeight: 500, margin: 0, overflowWrap: "anywhere" }}>{r.email}</p>
@@ -84,10 +98,18 @@ export function BlockedEmailsCard() {
           </div>
           <Button size="small" variant="danger" disabled={busy} onClick={() => {
             if (!window.confirm(t("creator.block.removeConfirm", { email: r.email }))) return;
-            call("DELETE", { email: r.email }, t("creator.block.removed"));
+            call("DELETE", { id: r.id }, t("creator.block.removed"));
           }}>{t("creator.block.remove")}</Button>
         </div>
       ))}
+
+      {total > PAGE_SIZE && (
+        <div className="row between wrap" style={{ gap: 8, marginTop: 10 }}>
+          <Button size="small" disabled={busy || page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>{t("creator.block.prev")}</Button>
+          <span className="tiny">{t("creator.block.pageOf", { page: page + 1, pages: lastPage + 1, total })}</span>
+          <Button size="small" disabled={busy || page >= lastPage} onClick={() => setPage((p) => Math.min(lastPage, p + 1))}>{t("creator.block.next")}</Button>
+        </div>
+      )}
 
       <div style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
         <label className="label" htmlFor="block-email">{t("creator.block.email")}</label>
@@ -98,9 +120,9 @@ export function BlockedEmailsCard() {
           <Button
             size="small"
             variant="primary"
-            disabled={busy || !isPlausibleEmail(normalized)}
+            disabled={busy || !isPlausibleEmail(typed)}
             onClick={async () => {
-              if (await call("POST", { email: normalized, note: noteText }, t("creator.block.added"))) { setEmail(""); setNoteText(""); }
+              if (await call("POST", { email: typed, note: noteText }, t("creator.block.added"))) { setEmail(""); setNoteText(""); }
             }}
           >{t("creator.block.add")}</Button>
         </div>
