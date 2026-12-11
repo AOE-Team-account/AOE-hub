@@ -19,26 +19,56 @@ const key = Buffer.from("test-key-test-key-test-key-test-key");
 const ID = "123e4567-e89b-42d3-a456-426614174000";
 
 // ---- opt-in default ----------------------------------------------------------------------------
-test("opt-in default is ON (owner decision), in ONE place, and the database column also defaults to true", () => {
-  assert.equal(DIGEST_OPT_IN_DEFAULT, true);
-  for (const page of ["src/app/signup/page.tsx", "src/app/policies-update/page.tsx"]) {
+test("opt-in default is OFF (unticked opt-in, owner decision 3:23 PM), in ONE place, and the database column also defaults to false", () => {
+  assert.equal(DIGEST_OPT_IN_DEFAULT, false);
+  for (const page of ["src/app/onboarding/page.tsx", "src/app/policies-update/page.tsx"]) {
     const src = read(page);
     assert.match(src, /useState\(DIGEST_OPT_IN_DEFAULT\)/, `${page} starts the box from the constant`);
-    assert.doesNotMatch(src, /setDigest\(true\)|useState\(true\)/);
+    assert.doesNotMatch(src, /setDigest(OptIn)?\(true\)|useState\(true\)/);
   }
-  assert.match(migration, /digest_opt_in boolean not null default true/);
+  assert.match(migration, /digest_opt_in boolean not null default false/);
+  assert.match(migration, /alter column digest_opt_in set default false/);
+  assert.doesNotMatch(migration, /digest_opt_in boolean not null default true/);
   assert.match(migration, /digest_parent_off boolean not null default false/);
-  // The sign-up trigger: only an explicit "true" is a yes; server-made accounts are never a yes.
-  assert.match(migration, /v_digest := coalesce\(\(new\.raw_user_meta_data ->> 'digest_opt_in'\) = 'false', false\) = false and not v_server/);
-  assert.ok(schema.includes("-- Migration 20261211_30") && schema.includes("digest_opt_in boolean not null default true"));
+  // The sign-up trigger: every new account starts OFF, whatever the sign-up metadata says.
+  assert.match(migration, /v_digest := false;/);
+  assert.doesNotMatch(migration, /v_digest := coalesce/);
+  assert.ok(schema.includes("-- Migration 20261211_30") && schema.includes("digest_opt_in boolean not null default false"));
+  assert.ok(schema.includes("alter column digest_opt_in set default false") && schema.includes("v_digest := false;"));
 });
 
-test("the sign-up form sends the box and the optional country, and the country is its own pick (never from the IP)", () => {
+test("the sign-up form has no weekly email box any more and sends no digest answer", () => {
   const src = read("src/app/signup/page.tsx");
-  assert.match(src, /digest_opt_in: digest \}/);
-  assert.doesNotMatch(src, /digest_country/);
+  assert.doesNotMatch(src, /DigestOptIn|digest_opt_in|DIGEST_OPT_IN_DEFAULT/);
   const all = ["src/lib/digest/run.ts", "src/app/api/digest/preferences/route.ts", "src/components/ui/DigestOptIn.tsx"].map(read).join("\n");
   assert.doesNotMatch(all, /clientIp|client-ip|geo\/country|countryForIp|x-forwarded-for/i);
+});
+
+test("the unticked opt-in box sits right after the country picker on first sign-in and on /policies-update, with the new label", () => {
+  const onboarding = read("src/app/onboarding/page.tsx");
+  const update = read("src/app/policies-update/page.tsx");
+  const rightAfter = /<DigestCountries [^/]*\/>\s*<DigestOptIn [^/]*labelKey="digest\.optInLabel" \/>/g;
+  assert.equal((onboarding.match(rightAfter) ?? []).length, 1, "onboarding: one box, right after the countries");
+  assert.equal((onboarding.match(/<DigestOptIn /g) ?? []).length, 1);
+  assert.equal((update.match(rightAfter) ?? []).length, 2, "/policies-update: both views (notice only, and with policies)");
+  assert.equal((update.match(/<DigestOptIn /g) ?? []).length, 2);
+  // Onboarding saves a tick as opt-in; an unticked box never switches anything off.
+  assert.match(onboarding, /opt_in: digestOptIn \? true : cur\?\.opt_in === true/);
+  // /policies-update shows the saved countries and saves them with the choice only when the member changed something.
+  assert.match(update, /setDigestCountries\(Array\.isArray\(d\.countries\)/);
+  assert.match(update, /digestTouched\.current \? \{ opt_in: digest, countries: digestCountries, notice_seen: true \}/);
+  // Settings keeps its own label and toggle.
+  assert.match(read("src/components/ui/DigestSettingsCard.tsx"), /<DigestOptIn checked=\{on\}/);
+  assert.doesNotMatch(read("src/components/ui/DigestSettingsCard.tsx"), /digest\.optInLabel/);
+  const want = {
+    en: "I want weekly emails about the countries I selected and the top pinned AOE Experience Board posts",
+    "zh-CN": "我想收到每周邮件，了解我所选国家的动态，以及 AOE 经验分享板的热门置顶帖子",
+    "zh-TW": "我想收到每週郵件，瞭解我所選國家的動態，以及 AOE 經驗分享板的熱門置頂貼文",
+  };
+  for (const [lang, text] of Object.entries(want)) {
+    const tab = JSON.parse(readFileSync(new URL(`../../src/lib/i18n/${lang}.json`, import.meta.url), "utf8"));
+    assert.equal(tab["digest.optInLabel"], text, lang);
+  }
 });
 
 // ---- country matching (server side) -------------------------------------------------------------
