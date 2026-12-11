@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
@@ -60,6 +61,19 @@ function TakedownForm() {
       <BackLink href="/" label={t("common.back")} />
       <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t("takedown.title")}</p>
       <p className="muted" style={{ marginBottom: 12 }}>{t("takedown.intro")}</p>
+      {/* The DMCA designated agent, shown where the public can reach it (17 U.S.C. 512(c)(2); 37 CFR 201.38). */}
+      <div className="card" style={{ marginBottom: 12 }}>
+        <p role="heading" aria-level={3} className="title" style={{ marginBottom: 4 }}>{t("takedown.agentTitle")}</p>
+        <p className="muted" style={{ marginBottom: 4 }}>
+          {t("takedown.agentBody")}
+          {CONTACT_EMAIL ? ` ${CONTACT_EMAIL}` : ""}
+        </p>
+        <p className="tiny" style={{ margin: 0 }}>
+          <a href="https://www.copyright.gov/dmca-directory/" rel="noopener noreferrer">{t("takedown.agentDirectory")}</a>
+          {" · "}
+          <Link href="/policy/copyright">{t("takedown.agentPolicy")}</Link>
+        </p>
+      </div>
       <form onSubmit={submit}>
         <label className="field-label" style={{ marginTop: 0 }}>{t("takedown.name")} {t("common.required")}</label>
         <input value={f.name} onChange={set("name")} required maxLength={200} autoComplete="name" />
