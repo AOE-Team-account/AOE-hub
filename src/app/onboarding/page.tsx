@@ -11,6 +11,8 @@ import type { Region } from "@/lib/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import { DigestCountries } from "@/components/ui/DigestCountries";
+import { DigestOptIn } from "@/components/ui/DigestOptIn";
+import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 
 // Q1 widened from a homeschooling-experience scale to a broader "what's your
 // situation" question, since the hub's stated audience is homeschool/
@@ -64,6 +66,8 @@ export default function OnboardingPage() {
   const keyForm = useRef<AiKeyFormHandle>(null);
   // Weekly email: countries for news, new laws and regulations (optional, more than one allowed).
   const [digestCountries, setDigestCountries] = useState<string[]>([]);
+  // Unticked opt-in (owner decision, 11 Dec 2026, 3:23 PM): the box right after the country picker starts empty.
+  const [digestOptIn, setDigestOptIn] = useState(DIGEST_OPT_IN_DEFAULT);
 
   async function finish(save: boolean) {
     // The region question is required: both Continue and Skip wait for it.
@@ -97,14 +101,16 @@ export default function OnboardingPage() {
       setSaving(false);
     }
 
-    // The countries are saved with the member's current on/off choice, so this never switches the email on or off.
-    if (digestCountries.length > 0) {
-      const cur = await fetch("/api/digest/preferences", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { opt_in?: boolean } | null;
-      if (cur) {
+    // The weekly email is saved only when the member chose something here (ticked the box or picked countries).
+    // A ticked box opts in; an unticked box never switches anything off. Left untouched, nothing is written,
+    // so a new account stays off (the database default).
+    if (digestOptIn || digestCountries.length > 0) {
+      const cur = digestOptIn ? null : await fetch("/api/digest/preferences", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { opt_in?: boolean } | null;
+      if (digestOptIn || cur) {
         await fetch("/api/digest/preferences", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ opt_in: cur.opt_in === true, countries: digestCountries }),
+          body: JSON.stringify({ opt_in: digestOptIn ? true : cur?.opt_in === true, countries: digestCountries }),
         }).catch(() => null);
       }
     }
@@ -146,6 +152,7 @@ export default function OnboardingPage() {
 
       
       <DigestCountries value={digestCountries} onChange={setDigestCountries} />
+      <DigestOptIn checked={digestOptIn} onChecked={setDigestOptIn} labelKey="digest.optInLabel" />
 
       <p className="field-label">{t("onboarding.aiTitle")}</p>
       <p className="tiny" style={{ marginBottom: 8 }}>{t("onboarding.aiBody")}</p>

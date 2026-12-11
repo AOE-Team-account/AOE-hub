@@ -1364,6 +1364,7 @@
   "creator.block.pageOf": "Page {page} of {pages} ({total} emails)",
   "creator.strikes.closeConfirmBlock": "You ticked \"Also block this member's email\": it will be added to the block list too.",
   "digest.optIn": "Send me the weekly email",
+  "digest.optInLabel": "I want weekly emails about the countries I selected and the top pinned AOE Experience Board posts",
   "digest.optInParent": "If you are under 18, your parent or guardian can switch these emails off for your account with the link in every email. You can switch it back on in Settings.",
   "digest.country.label": "Country for the news (optional, used only for this email)",
   "digest.country.none": "No country (board posts only)",

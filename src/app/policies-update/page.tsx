@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { rich } from "@/lib/i18n/rich";
 import { Button } from "@/components/ui/Button";
 import { DigestOptIn } from "@/components/ui/DigestOptIn";
+import { DigestCountries } from "@/components/ui/DigestCountries";
 import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 import { POLICY_NAME_KEYS, isPolicySlug, type PolicySlug } from "@/lib/policies/slugs";
 
@@ -28,8 +29,10 @@ export default function PoliciesUpdatePage() {
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [digest, setDigest] = useState(DIGEST_OPT_IN_DEFAULT);
-  // DG-1: the box starts from the member's SAVED choice; only a member who never chose starts from DIGEST_OPT_IN_DEFAULT.
-  // "Touched" = the member changed the box or the country on this page. Only then is it saved, so an untouched box
+  const [digestCountries, setDigestCountries] = useState<string[]>([]);
+  // DG-1: the box shows the member's SAVED choice. It starts from DIGEST_OPT_IN_DEFAULT (false: unticked opt-in), and
+  // is ticked only if the saved choice is on, which happens only when the member chose it themselves.
+  // "Touched" = the member changed the box or the countries on this page. Only then is it saved, so an untouched box
   // never overwrites anything (and a parent's off from the email link is not cleared by just agreeing to the policies).
   const digestTouched = useRef(false);
   const [digestParentOff, setDigestParentOff] = useState<string | null>(null);
@@ -43,6 +46,7 @@ export default function PoliciesUpdatePage() {
       .then((d: { opt_in?: boolean; countries?: string[]; parent_off_at?: string | null; notice_seen?: boolean } | null) => {
         if (!d || digestTouched.current) return;
         setDigest(d.opt_in === true);
+        setDigestCountries(Array.isArray(d.countries) ? d.countries : []);
         setDigestParentOff(d.parent_off_at ?? null);
         setNoticePending(d.notice_seen !== true);
       })
@@ -64,7 +68,7 @@ export default function PoliciesUpdatePage() {
     await fetch("/api/digest/preferences", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(digestTouched.current ? { opt_in: digest, notice_seen: true } : { notice_seen: true }),
+      body: JSON.stringify(digestTouched.current ? { opt_in: digest, countries: digestCountries, notice_seen: true } : { notice_seen: true }),
     }).catch(() => null);
   }
 
@@ -107,7 +111,8 @@ export default function PoliciesUpdatePage() {
       <div className="card">
         <p role="heading" aria-level={1} className="title" style={{ marginTop: 0 }}>{t("digest.notice.title")}</p>
         <p className="muted">{t("digest.notice.body")}</p>
-        <DigestOptIn checked={digest} onChecked={(v) => { setDigest(v); digestTouched.current = true; }} parentOffAt={digestParentOff} />
+        <DigestCountries value={digestCountries} onChange={(v) => { setDigestCountries(v); digestTouched.current = true; }} />
+        <DigestOptIn checked={digest} onChecked={(v) => { setDigest(v); digestTouched.current = true; }} parentOffAt={digestParentOff} labelKey="digest.optInLabel" />
         <Button variant="primary" style={{ marginTop: 14 }} onClick={continueNoticeOnly} disabled={busy}>{busy ? t("common.saving") : t("common.continue")}</Button>
       </div>
     );
@@ -146,7 +151,8 @@ export default function PoliciesUpdatePage() {
           </span>
         </label>
         <p className="tiny" style={{ margin: "12px 0 0" }}>{t("digest.notice.body")}</p>
-        <DigestOptIn checked={digest} onChecked={(v) => { setDigest(v); digestTouched.current = true; }} parentOffAt={digestParentOff} />
+        <DigestCountries value={digestCountries} onChange={(v) => { setDigestCountries(v); digestTouched.current = true; }} />
+        <DigestOptIn checked={digest} onChecked={(v) => { setDigest(v); digestTouched.current = true; }} parentOffAt={digestParentOff} labelKey="digest.optInLabel" />
         <p className="tiny" style={{ margin: "8px 0 0" }}>
           {rich(t("policyUpdate.privacyNotice"), {
             p: (c) => <Link href="/policy/privacy" target="_blank" style={{ color: "var(--accent-link)" }}>{c}</Link>,

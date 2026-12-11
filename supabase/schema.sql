@@ -8828,9 +8828,11 @@ grant execute on function public.purge_blocked_emails_removed() to service_role;
 alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
 alter default privileges for role postgres in schema public grant execute on functions to service_role;
 
--- ON by default (owner decision, 11 Dec 2026): existing members get true when the column is added. They are still not
--- emailed until they saw the notice (digest_notice_seen_at, set on /policies-update).
-alter table public.profiles add column if not exists digest_opt_in boolean not null default true;
+-- OFF by default (owner decision, 11 Dec 2026, 3:23 PM: unticked opt-in): existing members get false when the column
+-- is added, and only members who tick the box (or switch it on in Settings) are emailed.
+alter table public.profiles add column if not exists digest_opt_in boolean not null default false;
+-- If an earlier copy of this file already added the column with default true, set it back to false.
+alter table public.profiles alter column digest_opt_in set default false;
 alter table public.profiles add column if not exists digest_opt_in_at timestamptz;
 alter table public.profiles add column if not exists digest_countries text[] not null default '{}';
 alter table public.profiles add column if not exists digest_notice_seen_at timestamptz;
@@ -8847,7 +8849,7 @@ alter table public.profiles drop constraint if exists profiles_digest_countries_
 alter table public.profiles add constraint profiles_digest_countries_check
   check (cardinality(digest_countries) <= 30 and array_to_string(digest_countries, ',') ~ '^([A-Z]{2}(,[A-Z]{2})*)?$');
 
--- Sign-up records the box (metadata digest_opt_in, see the form). Replaces migration 26's
+-- Sign-up never opts anyone in: the box is asked later, after the country picker. Replaces migration 26's
 -- version of the function: the ONLY change is the digest lines marked "migration 30".
 create or replace function public.handle_new_user()
 returns trigger
@@ -8881,12 +8883,10 @@ begin
     v_age := v_min;
   end if;
 
-  -- Weekly best-posts email (migration 30): the sign-up box. Only an explicit "true" from the form is a yes;
-  -- anything else (missing, wrong type, server-created accounts) is no. The country is its own pick for this
-  -- email (two letters from the form's list; never the IP address) and is kept only when the box is ticked.
-  -- Owner decision (11 Dec 2026): the weekly email is ON by default. Only an explicit "false" from the sign-up box is a no.
-  -- Server-made accounts are never signed up. Countries are chosen later, on first sign-in (onboarding) or in Settings.
-  v_digest := coalesce((new.raw_user_meta_data ->> 'digest_opt_in') = 'false', false) = false and not v_server;
+  -- Weekly best-posts email (migration 30). Owner decision (11 Dec 2026, 3:23 PM): UNTICKED opt-in, so every new
+  -- account starts OFF, whatever the sign-up metadata says. The member opts in after the country picker on first
+  -- sign-in (onboarding) or in Settings. Countries are chosen there too (never the IP address).
+  v_digest := false;
 
   -- Birth month and year were only needed for the check above. Drop them so they
   -- are not kept in sign-up metadata, the access token, or later account updates.

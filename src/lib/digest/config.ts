@@ -1,10 +1,11 @@
 // The weekly best-posts email: the settings that are meant to be changed in ONE place.
 //
-// DIGEST_OPT_IN_DEFAULT: the starting state of the weekly email box on the sign-up form. Owner decision
-// (11 Dec 2026): ON by default, so the box shows ticked; members switch it off with the Settings toggle or the
-// unsubscribe link in every email. The database column default is true too (migration 30). The policy-update
-// page starts from the member's saved choice instead.
-export const DIGEST_OPT_IN_DEFAULT = true;
+// DIGEST_OPT_IN_DEFAULT: the starting state of the weekly email box. Owner decision (11 Dec 2026, 3:23 PM):
+// UNTICKED opt-in, so the box starts empty; members tick it right after the country picker on first sign-in
+// (onboarding) or on /policies-update, or switch it on later in Settings. The database column default is false
+// too (migration 30). On /policies-update the box shows the member's saved choice, which is on only if they
+// chose it themselves.
+export const DIGEST_OPT_IN_DEFAULT = false;
 
 // Shown in every email (the sender block and footer).
 export const DIGEST_SENDER_NAME = "AOEhub";
