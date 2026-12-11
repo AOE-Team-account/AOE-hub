@@ -1394,7 +1394,7 @@
   "digest.settings.saved": "已保存。",
   "digest.countries.question": "你想在邮件中了解哪些国家的新闻、新法律和法规？",
   "digest.notice.title": "AOEhub 每周邮件",
-  "digest.notice.body": "我们现在每周发送一封邮件，内容包括 AOE 经验分享板的置顶帖子，以及你所选国家的 Buzzora 新闻、法律和法规。除非你关闭，否则它是开启的。邮件中没有广告，也不销售任何东西。你可以在这里、在“设置”中，或通过每封邮件中的退订链接关闭它。",
+  "digest.notice.body": "我们现在每周发送一封邮件，内容包括 AOE 经验分享板的置顶帖子，以及你所选国家的 Buzzora 新闻、法律和法规。默认关闭，勾选方框才会开启。邮件中没有广告，也不销售任何东西。你可以在这里、在“设置”中，或通过每封邮件中的退订链接关闭它。",
   "takedown.agentTitle": "我们的 DMCA 指定代理人",
   "takedown.agentBody": "Carita Yi Huang，AOE Team，4319-193 Victor Lewis, Winnipeg, MB R3P 2A3, Canada。电话 +1 604-639-7833。美国版权局登记号 DMCA-1089279（2026 年 12 月 11 日生效）。",
   "takedown.agentDirectory": "美国版权局 DMCA 指定代理人名录",
