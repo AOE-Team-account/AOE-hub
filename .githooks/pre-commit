@@ -16,9 +16,13 @@ if [ -n "$blocked" ]; then
 fi
 
 # 2) Secret scan of the staged changes.
+# The bot computer keeps gitleaks in /workspace/tools/bin.
+PATH="/workspace/tools/bin:$PATH"
+export PATH
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks is not installed, so the secret check cannot run." >&2
-  echo "Install it from https://github.com/gitleaks/gitleaks/releases (or skip once with --no-verify if you are sure)." >&2
+  echo "Install it from https://github.com/gitleaks/gitleaks/releases, or ask Carita before committing." >&2
+  echo "Do not use --no-verify to skip this check." >&2
   exit 1
 fi
 gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
