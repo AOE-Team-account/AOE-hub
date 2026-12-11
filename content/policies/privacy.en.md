@@ -16,6 +16,8 @@ AOEhub is a free, non-commercial homeschool education website run from British C
 
 **We do not sell personal information, and we do not use it for advertising, profiling or marketing.** How we use AI services is explained in section 7.
 
+**Weekly email.** If you have an account, we send you a weekly email with the pinned top posts from the AOE experience board and news, new laws and regulations from the Buzzora board for the countries you choose. You choose one or more countries when you first sign in and can change them at any time in your settings. The email is on when your account starts; you can turn it off at any time by unticking it in your settings or by using the unsubscribe link in any email. The email is not advertising, and the news and law items are general information, not legal advice.
+
 ## 2. Who this Policy covers
 
 Members (people who have an account under the Terms of Use); visitors reading public pages without signing in; and anyone who contacts us or sends a report or notice. AOEhub is not directed at the EU, EEA, UK, Switzerland, Guernsey, Jersey, the Isle of Man or Gibraltar and new accounts cannot be created from there; if we cannot tell which country you are in, sign-up is refused (if you think we got it wrong, email info@aoe.name); existing members there are fully covered and keep any rights their local law gives them.
@@ -25,6 +27,7 @@ Members (people who have an account under the Terms of Use); visitors reading pu
 | **Category** | **Examples** | **Source** |
 |---|---|---|
 | Account | email, name and optional display name, password (stored hashed by our sign-in provider), age-check results (whether you meet the minimum age; whether you are under 18 or the local age of majority, if higher; and the date of the check — **not your birth date**), versions of the Terms you agreed to and when | you |
+| Weekly email settings | whether the weekly email is on or off, and the countries you choose for its news, new laws and regulations (countries only, not your precise location; not the IP country used at sign-up) | you |
 | Sign-up country check | the country your IP address points to, used only to block sign-up from the EU/EEA/UK/Switzerland/Guernsey/Jersey/Isle of Man/Gibraltar (if the country cannot be told, sign-up is refused); not stored with your account | automatic |
 | Preferences | interface language; your own answer on whether you use AOEhub from mainland China; optional onboarding answers (e.g. homeschool / unschool, how you found us) | you |
 | Profile and content | profile picture, posts, comments, questions and answers, files, titles, descriptions, authorship labels, remix links, edit and deletion records | you |
@@ -72,7 +75,7 @@ Each provider gets only what it needs for its job, under its terms and the law.
 | Google Cloud Run (USA) | malware scanning of uploads (no AI processing) | files sent for scanning |
 | Google / YouTube API Services | finding and showing public video links | public video details and request data; see the YouTube Terms and Google Privacy Policy |
 | Cloudflare Turnstile (if enabled) | bot checks at sign-up, sign-in and password reset | IP address, browser and device signals |
-| Brevo | sign-up, password-reset and system emails | email address and messages |
+| Brevo | sign-up, password-reset and system emails, and the weekly email | email address and messages |
 | GitHub | source code | code only; no member content |
 | Internet Archive | public storage of files over 50 MB, only with your separate confirmation | the file and its description, possibly permanently |
 
@@ -108,7 +111,7 @@ The age rules are set out in full in the Terms of Use, section 2. In short:
 
 | **Information** | **Kept for** |
 |---|---|
-| Account information and age-check result | while the account is open; erased from active systems 30 days after deletion, except a blocked email address kept on the block list (see below) |
+| Account information, weekly email settings and age-check result | while the account is open; erased from active systems 30 days after deletion, except a blocked email address kept on the block list (see below) |
 | Content in the deletion trash | up to 30 days |
 | Files rejected by the malware scanner | deleted promptly |
 | Moderation records (reports, decisions, warnings, appeals) | while the account is open and 1 year after it closes; for non-members, 1 year after our decision |

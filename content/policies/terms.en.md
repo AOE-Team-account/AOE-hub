@@ -127,6 +127,8 @@ Our Privacy Policy explains what we collect, why, who processes it, how long we 
 
 You may delete your account at any time in settings or by contacting us. We may suspend or close an account at any time, without notice and without giving a reason, for example if the member seriously or repeatedly breaks these Terms, uses it illegally, poses a serious safety risk, is not eligible (for example, is below the minimum age in section 2.1), reaches three copyright strikes, or if keeping it would break the law. A deleted account is disabled at once and its data is removed from active systems after 30 days, except the records and backups listed in the Privacy Policy. Copies others have already downloaded, and files on the Internet Archive, may remain. Sections 5.4, 5.5 (as stated), 12–15 and 18 survive closure.
 
+**Weekly email.** We send account holders a weekly email with the pinned top posts from the AOE experience board and news, new laws and regulations from the Buzzora board for the countries they choose (at first sign-in, changeable in settings). It is on by default. You can turn it off at any time in your settings or with the unsubscribe link in the email.
+
 **Block list.** We keep a block list of email addresses. Only the site creator can see the block list and add or remove entries, in the creator panel. An email address on the block list cannot be used to create a new account. If you think your email address was added to the block list by mistake, write to info@aoe.name and we can remove it.
 
 ## 12. Educational information; no warranties
