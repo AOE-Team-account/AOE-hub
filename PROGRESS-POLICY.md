@@ -26,7 +26,7 @@ Branch `coco/policy-changes` (from `6ffea59`). Box copy only. The full plan is i
 
 - Accounts are 18+ only, as the default setting (item 5): migration 17.
 - Liability cap: CAD $50 (policy text, later).
-- Governing law: British Columbia (policy text, later).
+- Governing law: Manitoba (Winnipeg) — changed from British Columbia on 11 Dec 2026 at Carita's request (policy text).
 - Upload licence: non-commercial use only (policy text, later).
 - Moderation records are kept 1 year after an account closes (16:34): migration 14.
 - Baseless-notice suspension: 90 days by default (17:03): `baseless_notice_suspension_days`, migration 16.
