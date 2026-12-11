@@ -16,7 +16,7 @@ AOEhub is a free, non-commercial homeschool education website run from Winnipeg,
 
 **We do not sell personal information, and we do not use it for advertising, profiling or marketing.** How we use AI services is explained in section 7.
 
-**Weekly email.** If you have an account, we send you a weekly email with the pinned top posts from the AOE experience board and news, new laws and regulations from the Buzzora board for the countries you choose. You choose one or more countries when you first sign in and can change them at any time in your settings. The email is on when your account starts; you can turn it off at any time by unticking it in your settings or by using the unsubscribe link in any email. The email is not advertising, and the news and law items are general information, not legal advice.
+**Weekly email.** If you have an account, we send you a weekly email with the pinned top posts from the AOE experience board and news, new laws and regulations from the Buzzora board for the countries you choose. You choose one or more countries when you first sign in and can change them at any time in your settings. The email is off unless you tick the box after choosing your countries; you can turn it off at any time in your settings or by using the unsubscribe link in any email. The email is not advertising, and the news and law items are general information, not legal advice.
 
 ## 2. Who this Policy covers
 
