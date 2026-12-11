@@ -1393,5 +1393,9 @@
   "digest.settings.saved": "Saved.",
   "digest.countries.question": "What are the countries you want to hear news, new laws and regulations from in your email?",
   "digest.notice.title": "The weekly AOEhub email",
-  "digest.notice.body": "We now send a weekly email with the top AOE Experience Board posts and Buzzora news, laws and regulations for the countries you choose. It is on unless you switch it off. It has no ads and nothing for sale. You can switch it off here, in Settings, or with the unsubscribe link in every email."
+  "digest.notice.body": "We now send a weekly email with the top AOE Experience Board posts and Buzzora news, laws and regulations for the countries you choose. It is on unless you switch it off. It has no ads and nothing for sale. You can switch it off here, in Settings, or with the unsubscribe link in every email.",
+  "takedown.agentTitle": "Our DMCA designated agent",
+  "takedown.agentBody": "Carita Yi Huang, AOE Team, 4319-193 Victor Lewis, Winnipeg, MB R3P 2A3, Canada. Telephone +1 604-639-7833. U.S. Copyright Office registration DMCA-1089279 (effective December 11, 2026).",
+  "takedown.agentDirectory": "U.S. Copyright Office DMCA directory",
+  "takedown.agentPolicy": "How notices and counter-notices work: Copyright and Takedown Policy"
 }

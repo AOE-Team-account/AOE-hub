@@ -105,7 +105,7 @@ Before each upload you confirm: *"Everything I upload here is shared under CC BY
 
 ## 8. Reporting, notices and appeals
 
-**8.1 How to report.** Members can use the **Report** or **Urgent Safety Report** button. Anyone, with or without an account, can use the form at https://aoe.ai/takedown or email info@aoe.name. Please include: (a) the exact URL; (b) why you believe the content is illegal or breaks these Terms (and which law, if known); (c) your name and email (not required for reports of child sexual abuse material); and (d) a statement that you believe in good faith that the report is accurate and complete. If you give an email, we send a receipt and later our decision. **Copyright notices** should follow the Copyright and Takedown Policy.
+**8.1 How to report.** Members can use the **Report** or **Urgent Safety Report** button. Anyone, with or without an account, can use the form at https://aoe.ai/takedown or email info@aoe.name. Please include: (a) the exact URL; (b) why you believe the content is illegal or breaks these Terms (and which law, if known); (c) your name and email (not required for reports of child sexual abuse material); and (d) a statement that you believe in good faith that the report is accurate and complete. If you give an email, we send a receipt and later our decision. **Copyright notices** should follow the Copyright and Takedown Policy and go to our designated copyright agent named there.
 
 **8.2 How we handle notices.** A person reads every report. For a clear, complete notice about specific material, we remove or block it quickly, may tell the uploader, and put it back if we were wrong. For an unclear notice, or one that needs careful judgement, we review first and the material may stay up meanwhile. If we learn of clearly illegal material in other ways, we act quickly without waiting for a report. **Copyright notices are different: we tell the uploader so they can respond or send a counter-notice (section 9 and the Copyright and Takedown Policy).**
 
@@ -117,7 +117,7 @@ Before each upload you confirm: *"Everything I upload here is shared under CC BY
 
 ## 9. Copyright and repeat infringers
 
-We respect copyright. Notices and counter-notices follow our Copyright and Takedown Policy. **AOEhub's copyright strike rule** (the same rule appears in that Policy): each upheld copyright notice gives the uploader one strike; a strike is removed if the material is restored after a counter-notice or an appeal shows the notice was wrong; **three strikes within 12 months close the account**, and the person may not open a new one; we may close an account at once for deliberate or large-scale copying. Strikes are counted separately from community warnings. For copyright notices and counter-notices, including notices under Canada's Copyright Act, we tell the member who posted the material and send them a copy of the notice, so they can respond or send a counter-notice (see the Copyright and Takedown Policy, sections 5, 6 and 8).
+We respect copyright. Notices and counter-notices follow our Copyright and Takedown Policy. It is our policy to terminate, in appropriate circumstances, the accounts of members who are repeat infringers (17 U.S.C. § 512(i)(1)(A)). **AOEhub's copyright strike rule** (the same rule appears in that Policy): each upheld copyright notice gives the uploader one strike; a strike is removed if the material is restored after a counter-notice or an appeal shows the notice was wrong; **three strikes within 12 months close the account**, and the person may not open a new one; we may close an account at once for deliberate or large-scale copying. Strikes are counted separately from community warnings. For copyright notices and counter-notices, including notices under Canada's Copyright Act, we tell the member who posted the material and send them a copy of the notice, so they can respond or send a counter-notice (see the Copyright and Takedown Policy, sections 5, 6 and 8).
 
 ## 10. Privacy
 
@@ -166,4 +166,4 @@ If a provision is found invalid, the rest remains in effect. Not enforcing a pro
 - **Operator: Carita Yi Huang, info@aoe.name**
 - **Website:** https://aoe.ai
 - **General questions, safety reports, privacy requests, appeals and authorities:** info@aoe.name (English and Chinese; a person reads every message)
-- **Copyright notices:** see the Copyright and Takedown Policy
+- **Copyright notices:** see the Copyright and Takedown Policy (it names our designated copyright agent)
