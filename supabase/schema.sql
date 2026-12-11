@@ -8739,7 +8739,7 @@ create trigger refuse_blocked_email_change
   before update of email, email_change on auth.users
   for each row execute function public.refuse_blocked_email_change();
 
--- Removal record (BC PIPA s.35(1), Leo 10 Dec 2026): blocking an email is a decision that affects
+-- Removal record (PIPEDA Principle 4.5 retention; Leo 10 Dec 2026): blocking an email is a decision that affects
 -- the person, so if the Creator removes it within a year the block ends, but a copy of the removed
 -- entry is kept for ONE YEAR as a record, not as a block. The sign-up trigger, is_email_blocked,
 -- the pre-check and the Before-User-Created hook never read this table.

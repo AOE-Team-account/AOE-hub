@@ -12,7 +12,7 @@ This Policy is provided in English and Simplified Chinese. English, Simplified C
 
 ## 1. Who we are
 
-AOEhub is a free, non-commercial homeschool education website run from British Columbia, Canada by Carita Yi Huang, an individual, who is responsible for your personal information (the "controller"). "AOE Team" is the name of the volunteers who built the Site; it is not a company or charity. Contact: info@aoe.name.
+AOEhub is a free, non-commercial homeschool education website run from Winnipeg, Manitoba, Canada by Carita Yi Huang, an individual, who is responsible for your personal information (the "controller"). "AOE Team" is the name of the volunteers who built the Site; it is not a company or charity. Contact: info@aoe.name.
 
 **We do not sell personal information, and we do not use it for advertising, profiling or marketing.** How we use AI services is explained in section 7.
 
@@ -136,7 +136,7 @@ We are in Canada and our providers are in Canada, the United States and elsewher
 
 Depending on where you live, you may ask to access, correct, delete or receive a copy of your information, object to or restrict its use, and withdraw consent. Use Download my data in Settings. Email info@aoe.name; we may confirm your identity and will reply within about one month, or sooner if your local law requires. We will not treat you worse for using your rights. We do not make decisions with legal or similarly serious effects about you by automated means only.
 
-- **Canada:** we follow the fair information principles of PIPEDA whether or not it applies to this non-commercial Site. You may complain to the Office of the Privacy Commissioner of Canada (priv.gc.ca). As we are in British Columbia, you may also contact the Office of the Information and Privacy Commissioner for British Columbia (oipc.bc.ca). British Columbia's Personal Information Protection Act (PIPA) can apply to a person or a not-for-profit organization in British Columbia even if the site is free and non-commercial.
+- **Canada:** we follow the fair information principles of PIPEDA whether or not it applies to this non-commercial Site, and we follow any Manitoba law that applies to us. You may complain to the Office of the Privacy Commissioner of Canada (priv.gc.ca).
 - **United States:** we do not sell personal information or use it for targeted advertising.
 - **Hong Kong:** you may make data access and correction requests; complaints may go to the PCPD.
 - **Mainland China:** where PIPL applies, you have rights to know, decide, access, copy, correct and delete, and to ask us to explain our rules.

@@ -12,7 +12,7 @@ These Terms are provided in English and Simplified Chinese. English, Simplified 
 
 ## 1. Who we are and this agreement
 
-AOEhub (the "Site") is a free, non-commercial website that helps homeschooling families share courses, documents, books and experience. It is operated by Carita Yi Huang, an individual based in British Columbia, Canada ("we", "us"). "AOE Team" is the name of the volunteers who built the Site; it is not a company or a registered charity. Contact: info@aoe.name.
+AOEhub (the "Site") is a free, non-commercial website that helps homeschooling families share courses, documents, books and experience. It is operated by Carita Yi Huang, an individual based in Winnipeg, Manitoba, Canada ("we", "us"). "AOE Team" is the name of the volunteers who built the Site; it is not a company or a registered charity. Contact: info@aoe.name.
 
 **You do not pay to use AOEhub, and we do not earn money from it.**
 
@@ -113,7 +113,7 @@ Before each upload you confirm: *"Everything I upload here is shared under CC BY
 
 **8.4 Misuse of reports.** If someone often sends clearly baseless reports or notices, we warn them first and may then stop handling their reports for a reasonable period, deciding case by case. We still act on urgent safety risks. Knowingly false copyright claims can make the sender liable for damages (for example, 17 U.S.C. § 512(f)).
 
-**8.5 Child safety and emergencies.** We remove child sexual abuse material immediately, preserve it securely where the law requires, and report it to the authorities as the law requires, for example Cybertip.ca in Canada. If we have reason to believe a child needs protection, we report it to the child-protection authorities or the police as British Columbia and Canadian law requires. Do not send us copies; send only the link. People shown in intimate images shared without consent may ask us to remove them through the same route; where the US TAKE IT DOWN Act applies, we act within 48 hours of a valid request. **AOEhub is not an emergency service. If anyone is in immediate danger, contact local emergency services first.**
+**8.5 Child safety and emergencies.** We remove child sexual abuse material immediately, preserve it securely where the law requires, and report it to the authorities as the law requires, for example Cybertip.ca in Canada. If we have reason to believe a child needs protection, we report it to the child-protection authorities or the police as Manitoba and Canadian law requires. Do not send us copies; send only the link. People shown in intimate images shared without consent may ask us to remove them through the same route; where the US TAKE IT DOWN Act applies, we act within 48 hours of a valid request. **AOEhub is not an emergency service. If anyone is in immediate danger, contact local emergency services first.**
 
 ## 9. Copyright and repeat infringers
 
@@ -147,7 +147,7 @@ If someone makes a legal claim against us because you broke a promise in section
 
 ## 15. Governing law and disputes
 
-Please contact us first at info@aoe.name; most issues can be resolved informally. These Terms are governed by the laws of the Province of British Columbia and the federal laws of Canada that apply there, and disputes are heard by the courts of British Columbia, Canada. **If you are a consumer, you keep the protection of the mandatory laws of the place where you live, and may bring a claim in your local courts where that law allows.**
+Please contact us first at info@aoe.name; most issues can be resolved informally. These Terms are governed by the laws of the Province of Manitoba and the federal laws of Canada that apply there, and disputes are heard by the courts of Manitoba, Canada. **If you are a consumer, you keep the protection of the mandatory laws of the place where you live, and may bring a claim in your local courts where that law allows.**
 
 ## 16. Changes to these Terms
 
