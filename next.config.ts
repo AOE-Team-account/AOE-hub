@@ -5,6 +5,9 @@ import type { NextConfig } from "next";
 const NOT_PLAY = [{ type: "host" as const, value: "play\\..*" }];
 
 const nextConfig: NextConfig = {
+  // Builds a small, self-contained server (.next/standalone) that cPanel's
+  // Node.js app can start without installing every package again.
+  output: 'standalone',
   // Don't tell the world which framework the site runs on.
   poweredByHeader: false,
   // Hides Next's dev-only "N" badge (its hide button is easy to lose); errors still show.
