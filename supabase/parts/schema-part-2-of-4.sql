@@ -1,532 +1,6 @@
 -- AOEhub database setup, part 2 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Translation (Step 6a). Three written languages (English, Simplified and
--- Traditional Chinese) live in the app's files. Every other language is added
--- by AI and kept here; posts, comments and notices are translated on demand
--- and remembered so the same text is never translated twice.
--- All of these are reached only by the server (service role).
--- ============================================================================
-
-create table if not exists public.ui_languages (
-  code text primary key check (code ~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
-  english_name text not null,
-  native_name text not null,
-  status text not null default 'building' check (status in ('building', 'ready', 'failed')),
-  done_keys integer not null default 0,
-  total_keys integer not null default 0,
-  created_at timestamptz not null default now(),
-  created_by uuid
-);
-alter table public.ui_languages enable row level security;
-
-create table if not exists public.ui_strings (
-  lang text not null references public.ui_languages (code) on delete cascade,
-  key text not null,
-  value text not null,
-  primary key (lang, key)
-);
-alter table public.ui_strings enable row level security;
-
--- Failed checks per interface string of an AI-added language, so a key is retried
--- a limited number of times (3) and then left in English (the mending step).
-create table if not exists public.ui_string_tries (
-  lang text not null references public.ui_languages (code) on delete cascade,
-  key text not null,
-  tries integer not null default 0,
-  last_try timestamptz not null default now(),
-  primary key (lang, key)
-);
-alter table public.ui_string_tries enable row level security;
-
--- Rest period for a language whose AI answers keep being unusable: after 3 unusable
--- answers in a row the mending step leaves that language alone for 30 minutes.
-create table if not exists public.ui_fill_rest (
-  lang text primary key references public.ui_languages (code) on delete cascade,
-  bad_runs integer not null default 0,
-  rest_until timestamptz
-);
-alter table public.ui_fill_rest enable row level security;
-
--- One row per translated field of a post, comment, notice or notification.
--- source_hash changes when the author edits the text, which makes the row
--- stale. translated is NULL when the text is already in the target language.
-create table if not exists public.content_translations (
-  item_type text not null check (item_type in ('experience-post', 'file', 'comment', 'notice', 'notification')),
-  item_id text not null,
-  field text not null,
-  target_lang text not null,
-  source_hash text not null,
-  source_lang text,
-  translated text,
-  method text not null check (method in ('opencc', 'ai', 'same')),
-  created_at timestamptz not null default now(),
-  primary key (item_type, item_id, field, target_lang)
-);
-alter table public.content_translations enable row level security;
-
--- Daily counters behind the translation caps. kind: 'content' (posts etc.),
--- 'ui' (interface strings of a new language), 'language' (languages added).
-create table if not exists public.translation_usage (
-  day date not null,
-  kind text not null,
-  used integer not null default 0,
-  primary key (day, kind)
-);
-alter table public.translation_usage enable row level security;
-
--- Takes p_n units from today's allowance for p_kind. Returns false (and takes
--- nothing) if that would go over p_cap. Atomic, so parallel requests cannot
--- jointly overspend.
-create or replace function public.take_translation_budget(p_kind text, p_n integer, p_cap integer)
-returns boolean
-language plpgsql
-volatile
-set search_path = public
-as $$
-declare
-  v_used integer;
-begin
-  insert into public.translation_usage (day, kind, used) values (current_date, p_kind, 0)
-  on conflict (day, kind) do nothing;
-  update public.translation_usage set used = used + p_n
-   where day = current_date and kind = p_kind and used + p_n <= p_cap
-  returning used into v_used;
-  return v_used is not null;
-end;
-$$;
-
--- Gives back unused units (a request that failed after taking them).
-create or replace function public.refund_translation_budget(p_kind text, p_n integer)
-returns void
-language sql
-volatile
-set search_path = public
-as $$
-  update public.translation_usage set used = greatest(0, used - p_n) where day = current_date and kind = p_kind;
-$$;
-
--- Adds one failed check to each key in one statement (parallel calls cannot lose a count).
-create or replace function public.bump_ui_string_tries(p_lang text, p_keys text[])
-returns void
-language sql
-volatile
-set search_path = public
-as $$
-  insert into public.ui_string_tries (lang, key, tries, last_try)
-  select p_lang, k, 1, now() from unnest(p_keys) as k
-  on conflict (lang, key) do update set tries = public.ui_string_tries.tries + 1, last_try = now();
-$$;
-
--- Notes whether the AI's answer for a language was usable. Three unusable answers in a
--- row start a 30 minute rest; a usable answer clears the count. Atomic.
-create or replace function public.note_ui_fill_outcome(p_lang text, p_usable boolean)
-returns void
-language sql
-volatile
-set search_path = public
-as $$
-  insert into public.ui_fill_rest (lang, bad_runs, rest_until)
-  values (p_lang, case when p_usable then 0 else 1 end, null)
-  on conflict (lang) do update set
-    bad_runs = case when p_usable then 0
-                    when public.ui_fill_rest.bad_runs + 1 >= 3 then 0
-                    else public.ui_fill_rest.bad_runs + 1 end,
-    rest_until = case when p_usable then null
-                      when public.ui_fill_rest.bad_runs + 1 >= 3 then now() + interval '30 minutes'
-                      else public.ui_fill_rest.rest_until end;
-$$;
-
-revoke all on function public.bump_ui_string_tries(text, text[]) from public, anon, authenticated;
-revoke all on function public.note_ui_fill_outcome(text, boolean) from public, anon, authenticated;
-
--- A translation is deleted together with the text it translates (promised in
--- the Terms and Privacy Policy). Notices are keyed "<kind>:<item id>".
-create or replace function private.drop_translations()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_id text;
-begin
-  if tg_argv[0] = 'notice' then
-    v_id := old.item_kind || ':' || old.item_id::text;
-  else
-    v_id := old.id::text;
-  end if;
-  delete from public.content_translations where item_type = tg_argv[0] and item_id = v_id;
-  return old;
-end;
-$$;
-
-drop trigger if exists drop_translations_experience on public.experience_posts;
-create trigger drop_translations_experience after delete on public.experience_posts
-  for each row execute function private.drop_translations('experience-post');
-drop trigger if exists drop_translations_file on public.file_posts;
-create trigger drop_translations_file after delete on public.file_posts
-  for each row execute function private.drop_translations('file');
-drop trigger if exists drop_translations_comment on public.comments;
-create trigger drop_translations_comment after delete on public.comments
-  for each row execute function private.drop_translations('comment');
-drop trigger if exists drop_translations_notification on public.notifications;
-create trigger drop_translations_notification after delete on public.notifications
-  for each row execute function private.drop_translations('notification');
-drop trigger if exists drop_translations_notice on public.item_notices;
-create trigger drop_translations_notice after delete on public.item_notices
-  for each row execute function private.drop_translations('notice');
-
-insert into public.hub_settings (key, value) values
-  ('translation_daily_cap', '2000'::jsonb),
-  ('new_language_daily_cap', '3'::jsonb),
-  ('max_ai_languages', '30'::jsonb),
-  ('ui_fill_daily_cap', '60'::jsonb)
-on conflict (key) do nothing;
-
--- ---- Questions: "I don't know" posts a question to the Experience Board ----
--- (Replaces the admin inbox, chat5/6.) A question is an ordinary Experience
--- Board post in the "question" category. Current Verified members and
--- Answerers are told a question needs an answer; the asker is told about
--- every comment. Only answers from a current Answerer or Verified member
--- feed the AI (see the indexer), and they leave the AI's data the moment they
--- are deleted, hidden or no longer eligible.
-
--- The old admin inbox and everything that served it.
-do $$
-begin
-  -- Only when the old table is still there (a database from before this
-  -- change). Written with EXECUTE so nothing here names the table until it is
-  -- known to exist; dropping the table also drops its triggers and policies.
-  if to_regclass('public.admin_questions') is not null then
-    execute 'drop table public.admin_questions cascade';
-  end if;
-end $$;
-drop function if exists public.limit_open_admin_questions();
-drop function if exists public.remove_kb_document_for_deleted_question();
-drop function if exists public.retract_admin_answer(uuid);
-drop function if exists public.answer_admin_question(uuid, text);
-delete from public.kb_documents where source_type = 'admin-answer';
-
-alter table public.experience_posts drop constraint if exists experience_posts_category_check;
-alter table public.experience_posts add constraint experience_posts_category_check
-  check (category in ('philosophy', 'starting-out', 'milestones', 'struggles', 'curriculum-reviews', 'reflections', 'just-sharing', 'question'));
-
-create or replace function private.limit_daily_questions()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if (select count(*) from public.experience_posts
-       where author_id = new.author_id and category = 'question' and created_at > now() - interval '1 day') >= 5 then
-    raise exception 'You can post up to 5 questions a day. Please try again tomorrow.';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists experience_posts_question_limit on public.experience_posts;
-create trigger experience_posts_question_limit before insert on public.experience_posts
-  for each row when (new.category = 'question') execute function private.limit_daily_questions();
-
-create or replace function private.notify_question_asked()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  insert into public.notifications (user_id, body, kind, data)
-  select distinct r.user_id,
-         'A question needs an answer: "' || left(coalesce(nullif(new.title, ''), new.body), 120) || '"',
-         'question-asked', jsonb_build_object('post_id', new.id)
-    from public.user_roles r
-    join public.profiles p on p.id = r.user_id and p.account_status = 'active'
-   where r.role in ('answerer', 'verified') and r.user_id <> new.author_id;
-  return new;
-end;
-$$;
-
-drop trigger if exists experience_posts_question_notify on public.experience_posts;
-create trigger experience_posts_question_notify after insert on public.experience_posts
-  for each row when (new.category = 'question') execute function private.notify_question_asked();
-
-create or replace function private.notify_question_answered()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_asker uuid;
-  v_category text;
-begin
-  -- A reply to a comment is part of a conversation, not a new answer.
-  if new.parent_comment_id is not null then return new; end if;
-  if new.parent_type <> 'experience-post' then return new; end if;
-  select author_id, category into v_asker, v_category from public.experience_posts where id = new.parent_id;
-  if v_category = 'question' and v_asker is not null and v_asker <> new.author_id then
-    insert into public.notifications (user_id, body, kind, data)
-    values (v_asker, 'Someone answered your question.', 'question-answered',
-            jsonb_build_object('post_id', new.parent_id, 'comment_id', new.id));
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists comments_question_answered on public.comments;
-create trigger comments_question_answered after insert on public.comments
-  for each row execute function private.notify_question_answered();
-
--- ---- Replies to comments ----
--- A reply is a comment whose parent_comment_id points at another comment. One
--- level only: the parent must be a top-level comment on the SAME post or file,
--- and not deleted. Who may reply is decided by the same insert policy as for
--- comments (signed in, active, not restricted), so a member who cannot comment
--- cannot reply either.
-create or replace function private.check_comment_reply()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  p record;
-begin
-  if new.parent_comment_id is null then return new; end if;
-  select parent_type, parent_id, parent_comment_id, deleted_at, type into p
-    from public.comments where id = new.parent_comment_id;
-  if not found or p.deleted_at is not null
-     or p.parent_type <> new.parent_type or p.parent_id <> new.parent_id
-     or p.parent_comment_id is not null then
-    raise exception 'You can only reply to a comment on this post.';
-  end if;
-  new.type := p.type;
-  return new;
-end;
-$$;
-
-drop trigger if exists comments_check_reply on public.comments;
-create trigger comments_check_reply before insert on public.comments
-  for each row execute function private.check_comment_reply();
-
--- The writer of a comment is told when someone replies to it.
-create or replace function private.notify_comment_reply()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_owner uuid;
-begin
-  if new.parent_comment_id is null then return new; end if;
-  select author_id into v_owner from public.comments where id = new.parent_comment_id;
-  if v_owner is not null and v_owner <> new.author_id and private.author_is_active(v_owner) then
-    insert into public.notifications (user_id, body, kind, data)
-    values (v_owner, 'Someone replied to your comment.', 'comment-reply',
-            jsonb_build_object('post_type', new.parent_type, 'post_id', new.parent_id, 'comment_id', new.id));
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists comments_reply_notify on public.comments;
-create trigger comments_reply_notify after insert on public.comments
-  for each row execute function private.notify_comment_reply();
-
--- The AI must never quote a community answer that has been deleted, hidden or
--- is no longer eligible. These remove its copy straight away; the indexer
--- also rebuilds the set from the current state on every run.
-create or replace function private.drop_kb_for_comment(p_comment_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  delete from public.kb_documents where source_type = 'community-answer' and source_id = p_comment_id;
-end;
-$$;
-
-create or replace function private.drop_kb_answers_by(p_user uuid)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  delete from public.kb_documents
-   where source_type = 'community-answer'
-     and source_id in (select id from public.comments where author_id = p_user);
-end;
-$$;
-
-create or replace function private.drop_kb_answers_on_post(p_post_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  delete from public.kb_documents
-   where source_type = 'community-answer'
-     and source_id in (select id from public.comments where parent_type = 'experience-post' and parent_id = p_post_id);
-end;
-$$;
-
-create or replace function private.comment_deleted_remove_kb()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  perform private.drop_kb_for_comment(old.id);
-  return old;
-end;
-$$;
-
--- Comments point at their post by id only (no foreign key, because a comment
--- can sit on either board), so deleting a post must remove its comments
--- itself — which also fires the trigger above for each answer.
-create or replace function private.delete_comments_of_post()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  delete from public.comments
-   where parent_id = old.id
-     and parent_type = case tg_table_name when 'file_posts' then 'file' else 'experience-post' end;
-  return old;
-end;
-$$;
-
-drop trigger if exists experience_posts_delete_comments on public.experience_posts;
-create trigger experience_posts_delete_comments after delete on public.experience_posts
-  for each row execute function private.delete_comments_of_post();
-drop trigger if exists file_posts_delete_comments on public.file_posts;
-create trigger file_posts_delete_comments after delete on public.file_posts
-  for each row execute function private.delete_comments_of_post();
-
-drop trigger if exists comments_remove_kb on public.comments;
-create trigger comments_remove_kb after delete on public.comments
-  for each row execute function private.comment_deleted_remove_kb();
-
--- ---- Bring-your-own AI key -------------------------------------------------
-
--- The key itself is in Vault; this table only remembers which provider/model
--- and which Vault secret. The browser can read its own row (never the key).
-create table if not exists public.user_ai_settings (
-  user_id uuid primary key references public.profiles (id) on delete cascade,
-  provider text not null check (provider in ('google', 'anthropic', 'openai', 'groq', 'qwen-cn', 'qwen-intl', 'zhipu', 'siliconflow')),
-  model text not null check (char_length(model) between 1 and 100),
-  vault_secret_id uuid not null,
-  updated_at timestamptz not null default now()
-);
-
-alter table public.user_ai_settings drop constraint if exists user_ai_settings_provider_check;
-alter table public.user_ai_settings add constraint user_ai_settings_provider_check
-  check (provider in ('google', 'anthropic', 'openai', 'groq', 'qwen-cn', 'qwen-intl', 'zhipu', 'siliconflow'));
-
-alter table public.user_ai_settings enable row level security;
-
-drop policy if exists "members read their own ai settings" on public.user_ai_settings;
-create policy "members read their own ai settings" on public.user_ai_settings
-  for select using (auth.uid() = user_id);
-
--- Whenever a settings row goes away (member removes their key, or their
--- account is deleted and the row cascades) the encrypted secret goes too.
-create or replace function public.delete_vault_secret_for_ai_settings()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  delete from vault.secrets where id = old.vault_secret_id;
-  return old;
-end;
-$$;
-
-drop trigger if exists user_ai_settings_delete_secret on public.user_ai_settings;
-create trigger user_ai_settings_delete_secret after delete on public.user_ai_settings
-  for each row execute function public.delete_vault_secret_for_ai_settings();
-
-create or replace function public.set_my_ai_key(p_provider text, p_model text, p_key text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_existing uuid;
-  v_secret uuid;
-begin
-  if v_uid is null then raise exception 'Not signed in.'; end if;
-  if p_provider not in ('google', 'anthropic', 'openai', 'groq', 'qwen-cn', 'qwen-intl', 'zhipu', 'siliconflow') then raise exception 'Unsupported provider.'; end if;
-  if p_model is null or p_model !~ '^[A-Za-z0-9._:/-]{1,100}$' then raise exception 'Invalid model name.'; end if;
-  if p_key is null or char_length(p_key) not between 8 and 512 then raise exception 'Invalid key.'; end if;
-
-  select vault_secret_id into v_existing from public.user_ai_settings where user_id = v_uid;
-  if v_existing is not null then
-    perform vault.update_secret(v_existing, p_key, 'user_ai_key_' || v_uid::text, 'AOEhub member AI key');
-    v_secret := v_existing;
-  else
-    v_secret := vault.create_secret(p_key, 'user_ai_key_' || v_uid::text, 'AOEhub member AI key');
-  end if;
-
-  insert into public.user_ai_settings (user_id, provider, model, vault_secret_id)
-  values (v_uid, p_provider, p_model, v_secret)
-  on conflict (user_id) do update
-    set provider = excluded.provider, model = excluded.model,
-        vault_secret_id = excluded.vault_secret_id, updated_at = now();
-end;
-$$;
-
-create or replace function public.remove_my_ai_key()
-returns void
-language sql
-security definer
-set search_path = public
-as $$
-  delete from public.user_ai_settings where user_id = auth.uid();
-$$;
-
--- Server-only: hands the decrypted key to the chat route for one request.
--- Not callable by browsers under any role except the service role.
-create or replace function public.get_user_ai_key(p_user_id uuid)
-returns table (provider text, model text, api_key text)
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-begin
-  perform private.require_server();
-  return query
-  select s.provider, s.model, v.decrypted_secret
-  from public.user_ai_settings s
-  join vault.decrypted_secrets v on v.id = s.vault_secret_id
-  where s.user_id = p_user_id;
-end;
-$$;
-revoke execute on function public.get_user_ai_key(uuid) from public, anon, authenticated;
-grant execute on function public.get_user_ai_key(uuid) to service_role;
-
-revoke execute on function public.set_my_ai_key(text, text, text) from public, anon;
-grant execute on function public.set_my_ai_key(text, text, text) to authenticated;
-revoke execute on function public.remove_my_ai_key() from public, anon;
-grant execute on function public.remove_my_ai_key() to authenticated;
-revoke execute on function public.get_user_ai_key(uuid) from public, anon, authenticated;
-grant execute on function public.get_user_ai_key(uuid) to service_role;
-
--- ============================================================================
 -- The hub's own AI key pool (Step 7). The Creator adds keys for the hub's
 -- answer, translation and search AI in the Creator panel; they are stored
 -- encrypted in Supabase Vault, exactly like members' own keys, and can never
@@ -1603,6 +1077,10 @@ begin
   if v_uid is null or not (private.has_role(v_uid, 'watcher') or private.has_role(v_uid, 'deacon')) then
     raise exception 'Only a Watcher or Deacon can report an account to the Creator.';
   end if;
+  -- Two-step sign-in for staff (same rule as private.reviewer_can).
+  if private.setting_true('require_2fa_staff') and not private.is_aal2() then
+    raise exception 'Finish two-step sign-in first.';
+  end if;
   if p_user_id = v_uid then raise exception 'You cannot report yourself.'; end if;
   select red into v_red from private.warning_counts(p_user_id);
   if v_red < 5 then raise exception 'An account can be reported to the Creator once it has 5 red warnings.'; end if;
@@ -1654,6 +1132,12 @@ set search_path = public
 as $$
 begin
   if auth.uid() is null or not private.is_reviewer(auth.uid()) then raise exception 'Reviewers only.'; end if;
+  -- Two-step sign-in for staff, and an unlocked Creator panel (same rules as private.reviewer_can).
+  if private.has_role(auth.uid(), 'creator') then
+    if not private.creator_unlocked(false) then raise exception 'Unlock the Creator panel first.'; end if;
+  elsif private.setting_true('require_2fa_staff') and not private.is_aal2() then
+    raise exception 'Finish two-step sign-in first.';
+  end if;
   return query
     select p.id, c.green, c.yellow, c.red, private.is_restricted(p.id), p.account_status
       from public.profiles p, lateral private.warning_counts(p.id) c
@@ -2374,4 +1858,180 @@ end;
 $$;
 
 alter table public.experience_posts add column if not exists made_with_ai boolean not null default false;
+
+-- ============================================================================
+-- Preview pictures and short videos (Step 7). Optional. A file post can have
+-- several pictures and videos; an experience post one picture. Pictures are
+-- re-encoded by the server (so nothing but a picture survives); videos go
+-- through the malware check and stay hidden until it passes. Written only by
+-- the server (service role); read through the policy below.
+-- ============================================================================
+create table if not exists public.post_media (
+  id uuid primary key default gen_random_uuid(),
+  owner_type text not null check (owner_type in ('file', 'experience')),
+  owner_id uuid not null,
+  kind text not null check (kind in ('image', 'video')),
+  storage_backend text not null default 'r2' check (storage_backend in ('r2', 'internet-archive')),
+  storage_path text,
+  mime_type text not null,
+  size_bytes bigint not null,
+  scan_status text not null default 'pending' check (scan_status in ('pending', 'clean', 'flagged')),
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists post_media_owner_idx on public.post_media (owner_type, owner_id, sort_order);
+-- Preview videos wait in the private staging bucket for the virus scanner (see the
+-- scanner section above); the old VirusTotal analysis id is gone.
+alter table public.post_media add column if not exists staging_key text;
+alter table public.post_media add column if not exists final_key text;
+alter table public.post_media add column if not exists scan_attempts integer not null default 0;
+alter table public.post_media add column if not exists scan_started_at timestamptz;
+alter table public.post_media drop column if exists scan_analysis_id;
+alter table public.post_media enable row level security;
+
+drop policy if exists "clean preview media is public" on public.post_media;
+create policy "clean preview media is public" on public.post_media
+  for select using (
+    (scan_status = 'clean' and (
+        (owner_type = 'file' and exists (select 1 from public.file_posts f where f.id = owner_id and f.deleted_at is null and private.author_is_active(f.author_id)))
+     or (owner_type = 'experience' and exists (select 1 from public.experience_posts e where e.id = owner_id and e.deleted_at is null and private.author_is_active(e.author_id)))))
+    or (owner_type = 'file' and exists (select 1 from public.file_posts f where f.id = owner_id and f.author_id = auth.uid() and f.deleted_at is null))
+    or (owner_type = 'experience' and exists (select 1 from public.experience_posts e where e.id = owner_id and e.author_id = auth.uid() and e.deleted_at is null))
+    or private.reviewer_can(auth.uid(), 'file', 'view')
+  );
+
+-- When a post is erased for good, its media rows go with it (the purge job
+-- removes the stored bytes first; see list_expired_storage).
+create or replace function private.drop_post_media()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.post_media where owner_type = tg_argv[0] and owner_id = old.id;
+  return old;
+end;
+$$;
+drop trigger if exists drop_media_file on public.file_posts;
+create trigger drop_media_file after delete on public.file_posts for each row execute function private.drop_post_media('file');
+drop trigger if exists drop_media_experience on public.experience_posts;
+create trigger drop_media_experience after delete on public.experience_posts for each row execute function private.drop_post_media('experience');
+
+-- A member asking for another website to be allowed.
+create table if not exists public.link_host_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  host text not null check (char_length(host) between 3 and 200),
+  note text check (note is null or char_length(note) <= 500),
+  status text not null default 'open' check (status in ('open', 'approved', 'dismissed')),
+  created_at timestamptz not null default now()
+);
+alter table public.link_host_requests enable row level security;
+drop policy if exists "members file and see their own link requests" on public.link_host_requests;
+create policy "members file and see their own link requests" on public.link_host_requests
+  for select using (auth.uid() = user_id or private.creator_unlocked(false));
+drop policy if exists "members can ask for a link site" on public.link_host_requests;
+create policy "members can ask for a link site" on public.link_host_requests
+  for insert with check (auth.uid() = user_id and status = 'open' and private.can_participate(auth.uid()));
+
+create or replace function public.add_link_host(p_host text, p_name text)
+returns void
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_host text := lower(btrim(coalesce(p_host, '')));
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
+  v_host := regexp_replace(v_host, '^https?://', '');
+  v_host := regexp_replace(v_host, '/.*$', '');
+  if v_host !~ '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$' or position('.' in v_host) = 0 then raise exception 'Use just the website name, like itch.io.'; end if;
+  insert into public.approved_link_hosts (host, name, active) values (v_host, left(btrim(coalesce(nullif(p_name, ''), v_host)), 80), true)
+  on conflict (host) do update set name = excluded.name, active = true;
+  perform private.log_activity(auth.uid(), 'setting-changed', null, null, null, null, jsonb_build_object('key', 'link_host_added', 'host', v_host));
+end;
+$$;
+
+create or replace function public.remove_link_host(p_host text)
+returns void
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
+  delete from public.approved_link_hosts where host = lower(btrim(p_host));
+  perform private.log_activity(auth.uid(), 'setting-changed', null, null, null, null, jsonb_build_object('key', 'link_host_removed', 'host', p_host));
+end;
+$$;
+
+create or replace function public.resolve_link_host_request(p_id uuid, p_approve boolean)
+returns void
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_req public.link_host_requests;
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
+  select * into v_req from public.link_host_requests where id = p_id and status = 'open';
+  if not found then raise exception 'No such open request.'; end if;
+  update public.link_host_requests set status = case when p_approve then 'approved' else 'dismissed' end where id = p_id;
+  if p_approve then perform public.add_link_host(v_req.host, null); end if;
+  insert into public.notifications (user_id, body, kind, data)
+  values (v_req.user_id,
+          case when p_approve then 'Your request was approved: links to ' || v_req.host || ' are now allowed.'
+               else 'Your request for links to ' || v_req.host || ' was not approved this time.' end,
+          'link-host-request', '{}'::jsonb);
+end;
+$$;
+
+-- (Defined here, after post_media exists.)
+drop function if exists public.list_expired_storage(integer);
+create or replace function public.list_expired_storage(p_days integer default 30)
+returns table (asset_id uuid, storage_backend text, storage_path text, game_prefix text)
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select a.id, a.storage_backend, a.storage_path, a.game_prefix
+    from public.file_assets a
+    join public.file_posts p on p.id = a.file_post_id
+   where (a.storage_path is not null or a.game_prefix is not null)
+     and (
+       (p.deleted_at is not null and p.deleted_at < now() - make_interval(days => greatest(coalesce(p_days, 30), 30)))
+       or exists (select 1 from public.profiles pr
+                   where pr.id = p.author_id and pr.account_status = 'deleted'
+                     and pr.account_status_changed_at < now() - make_interval(days => greatest(coalesce(p_days, 30), 30)))
+     )
+  union all
+  select pr.id, 'r2'::text, pr.avatar_path, null::text
+    from public.profiles pr
+   where pr.avatar_path is not null and pr.account_status = 'deleted'
+     and pr.account_status_changed_at < now() - make_interval(days => greatest(coalesce(p_days, 30), 30))
+  union all
+  select m.id, m.storage_backend, m.storage_path, null::text
+    from public.post_media m
+    left join public.file_posts f on m.owner_type = 'file' and f.id = m.owner_id
+    left join public.experience_posts e on m.owner_type = 'experience' and e.id = m.owner_id
+   where m.storage_path is not null and ((f.id is not null and (
+            (f.deleted_at is not null and f.deleted_at < now() - make_interval(days => greatest(coalesce(p_days, 30), 30)))
+            or exists (select 1 from public.profiles pr where pr.id = f.author_id and pr.account_status = 'deleted'
+                          and pr.account_status_changed_at < now() - make_interval(days => greatest(coalesce(p_days, 30), 30)))))
+      or (e.id is not null and (
+            (e.deleted_at is not null and e.deleted_at < now() - make_interval(days => greatest(coalesce(p_days, 30), 30)))
+            or exists (select 1 from public.profiles pr where pr.id = e.author_id and pr.account_status = 'deleted'
+                          and pr.account_status_changed_at < now() - make_interval(days => greatest(coalesce(p_days, 30), 30))))));
+$$;
+revoke execute on function public.list_expired_storage(integer) from public, anon, authenticated;
+grant execute on function public.list_expired_storage(integer) to service_role;
+revoke execute on function public.list_expired_storage(integer) from public, anon, authenticated;
+grant execute on function public.list_expired_storage(integer) to service_role;
 

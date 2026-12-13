@@ -1677,3 +1677,480 @@ update public.moderation_reasons
    set label = replace(label, 'Terms and Conditions', 'Terms of Use'),
        note = replace(note, 'Terms and Conditions', 'Terms of Use')
  where label like '%Terms and Conditions%' or note like '%Terms and Conditions%';
+
+-- ============================================================================
+-- Migration 20261210_29: sign-up email block list (not applied; mirrors supabase/migrations/20261210_29_signup_blocked_emails.sql)
+-- ============================================================================
+-- NOT APPLIED to any database. Needs Carita's yes. Goes live together with the code of this branch.
+-- Same default privileges as earlier policy migrations: new functions stay server-only.
+alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
+alter default privileges for role postgres in schema public grant execute on functions to service_role;
+
+-- Matching (BL-23): an address is compared by a MATCH KEY, not letter for letter. The key is made by
+-- public.normalize_email_for_block, the ONE place that lowercases (the app's JS twin in
+-- src/lib/blocked-emails.ts only mirrors it for tests and hints; a test checks the constants below
+-- are the same). Steps: Unicode NFKC, trim Unicode spaces, lowercase, fold look-alike Cyrillic and
+-- Greek letters to Latin, then split at the last @: the domain loses a trailing dot and
+-- googlemail.com becomes gmail.com; the local part loses everything from the first + (if something
+-- is left before it); for gmail.com the dots of the local part are removed too. The Creator's
+-- entry keeps the address exactly as typed (trimmed) for display in `email`.
+create or replace function public.normalize_email_for_block(p_email text)
+returns text
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  s text;
+  at_pos integer;
+  loc text;
+  dom text;
+  plus_pos integer;
+begin
+  if p_email is null then return null; end if;
+  s := normalize(p_email, NFKC);
+  s := regexp_replace(s, '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$', '', 'g');
+  s := lower(s);
+  s := translate(s, 'асеорхуіјѕһԁԛԝοναιρυκ', 'aceopxyijshdqwovaipuk');
+  if position('@' in s) = 0 then return s; end if;
+  at_pos := length(s) - position('@' in reverse(s)) + 1;
+  loc := left(s, at_pos - 1);
+  dom := regexp_replace(substr(s, at_pos + 1), '\.+$', '');
+  if dom = 'googlemail.com' then dom := 'gmail.com'; end if;
+  plus_pos := position('+' in loc);
+  if plus_pos > 1 then loc := left(loc, plus_pos - 1); end if;
+  if dom = 'gmail.com' and replace(loc, '.', '') <> '' then loc := replace(loc, '.', ''); end if;
+  return loc || '@' || dom;
+end;
+$$;
+revoke execute on function public.normalize_email_for_block(text) from public, anon, authenticated;
+grant execute on function public.normalize_email_for_block(text) to service_role;
+
+create table if not exists public.blocked_emails (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  normalized_email text not null unique,
+  note text,
+  added_at timestamptz not null default now(),
+  added_by uuid references auth.users (id) on delete set null,
+  constraint blocked_emails_email_trimmed check (email <> '' and email = regexp_replace(email, '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$', '', 'g')),
+  constraint blocked_emails_normalized_not_empty check (normalized_email <> ''),
+  constraint blocked_emails_note_length check (note is null or char_length(note) <= 1000)
+);
+
+-- Sets both forms before the row is checked: `email` trimmed (display), `normalized_email` the match key.
+-- A client cannot choose normalized_email: it is always overwritten here. SECURITY DEFINER because
+-- the Creator's session may not call the normalizer directly.
+create or replace function public.set_blocked_email_keys()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.email := regexp_replace(new.email, '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\t\n\v\f\r \u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+$', '', 'g');
+  new.normalized_email := public.normalize_email_for_block(new.email);
+  return new;
+end;
+$$;
+revoke execute on function public.set_blocked_email_keys() from public, anon, authenticated;
+drop trigger if exists set_blocked_email_keys on public.blocked_emails;
+create trigger set_blocked_email_keys
+  before insert on public.blocked_emails
+  for each row execute function public.set_blocked_email_keys();
+
+alter table public.blocked_emails enable row level security;
+revoke all on public.blocked_emails from anon, authenticated;
+grant select, insert, delete on public.blocked_emails to authenticated;
+grant all on public.blocked_emails to service_role;
+
+drop policy if exists "only the Creator reads the email block list" on public.blocked_emails;
+create policy "only the Creator reads the email block list" on public.blocked_emails
+  for select to authenticated using (private.creator_unlocked(false));
+drop policy if exists "only the Creator adds to the email block list" on public.blocked_emails;
+create policy "only the Creator adds to the email block list" on public.blocked_emails
+  for insert to authenticated with check (private.creator_unlocked(false) and added_by = auth.uid());
+drop policy if exists "only the Creator removes from the email block list" on public.blocked_emails;
+create policy "only the Creator removes from the email block list" on public.blocked_emails
+  for delete to authenticated using (private.creator_unlocked(false));
+
+-- Server-only yes/no for the Before-User-Created hook (matches by the match key).
+create or replace function public.is_email_blocked(p_email text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(p_email));
+$$;
+revoke execute on function public.is_email_blocked(text) from public, anon, authenticated;
+grant execute on function public.is_email_blocked(text) to service_role;
+
+-- The unbypassable checks: every new row in auth.users, however it was made, and every change of
+-- a member's email (BL-25). GoTrue keeps a requested new address in auth.users.email_change until
+-- the member confirms it, then moves it to auth.users.email, so both columns are watched.
+create or replace function public.refuse_blocked_signup_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.email is not null and new.email <> ''
+     and exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(new.email)) then
+    raise exception 'email_blocked' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.refuse_blocked_signup_email() from public, anon, authenticated;
+
+drop trigger if exists refuse_blocked_signup_email on auth.users;
+create trigger refuse_blocked_signup_email
+  before insert on auth.users
+  for each row execute function public.refuse_blocked_signup_email();
+
+create or replace function public.refuse_blocked_email_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.email is distinct from old.email and new.email is not null and new.email <> ''
+     and exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(new.email)) then
+    raise exception 'email_blocked' using errcode = '22023';
+  end if;
+  if new.email_change is distinct from old.email_change and new.email_change is not null and new.email_change <> ''
+     and exists (select 1 from public.blocked_emails b where b.normalized_email = public.normalize_email_for_block(new.email_change)) then
+    raise exception 'email_blocked' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.refuse_blocked_email_change() from public, anon, authenticated;
+
+drop trigger if exists refuse_blocked_email_change on auth.users;
+create trigger refuse_blocked_email_change
+  before update of email, email_change on auth.users
+  for each row execute function public.refuse_blocked_email_change();
+
+-- Removal record (PIPEDA Principle 4.5 retention; Leo 10 Dec 2026): blocking an email is a decision that affects
+-- the person, so if the Creator removes it within a year the block ends, but a copy of the removed
+-- entry is kept for ONE YEAR as a record, not as a block. The sign-up trigger, is_email_blocked,
+-- the pre-check and the Before-User-Created hook never read this table.
+create table if not exists public.blocked_emails_removed (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  note text,
+  added_at timestamptz,
+  added_by uuid,
+  removed_at timestamptz not null default now(),
+  removed_by uuid
+);
+create index if not exists blocked_emails_removed_removed_at_idx on public.blocked_emails_removed (removed_at);
+
+alter table public.blocked_emails_removed enable row level security;
+revoke all on public.blocked_emails_removed from anon, authenticated;
+grant select on public.blocked_emails_removed to authenticated;
+grant select, delete on public.blocked_emails_removed to service_role;
+
+drop policy if exists "only the Creator reads the block-list removal record" on public.blocked_emails_removed;
+create policy "only the Creator reads the block-list removal record" on public.blocked_emails_removed
+  for select to authenticated using (private.creator_unlocked(false));
+
+-- Copies a removed entry. SECURITY DEFINER so it can write a table no client may insert into.
+-- removed_by is the signed-in person who deleted the row (null when deleted by an admin or the server).
+create or replace function public.record_blocked_email_removal()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.blocked_emails_removed (email, note, added_at, added_by, removed_at, removed_by)
+  values (old.email, old.note, old.added_at, old.added_by, now(), auth.uid());
+  return old;
+end;
+$$;
+revoke execute on function public.record_blocked_email_removal() from public, anon, authenticated;
+
+drop trigger if exists record_blocked_email_removal on public.blocked_emails;
+create trigger record_blocked_email_removal
+  after delete on public.blocked_emails
+  for each row execute function public.record_blocked_email_removal();
+
+-- Cleanup: rows older than 1 year are deleted. Server-only. It is run once a day by the hub's own
+-- scheduled job: .github/workflows/scheduled-jobs.yml calls POST /api/cron/purge-blocked-email-records
+-- (Authorization: Bearer CRON_SECRET), which calls this function. The repo does not use pg_cron, so
+-- nothing is scheduled inside the database. Privacy section 10 is only true once that job is running
+-- (the repository secrets SITE_URL and CRON_SECRET must be set).
+create or replace function public.purge_blocked_emails_removed()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_n integer;
+begin
+  delete from public.blocked_emails_removed where removed_at < now() - interval '1 year';
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+revoke execute on function public.purge_blocked_emails_removed() from public, anon, authenticated;
+grant execute on function public.purge_blocked_emails_removed() to service_role;
+
+-- Removal-record checks (test project only):
+--   delete from public.blocked_emails where email = 'bad@example.com';
+--   select email, removed_at, removed_by from public.blocked_emails_removed;   -- one row
+--   insert into auth.users (id, email) values (gen_random_uuid(), 'bad@example.com');  -- now works
+
+-- Checks (run as an admin in a test project, never live without Carita's yes):
+--   select public.normalize_email_for_block(e) from (values ('  B.Ad+x@GoogleMail.com '), ('ｂａｄ@example.com'), ('bаd@example.com')) v(e);
+--       -- bad@gmail.com, bad@example.com, bad@example.com  (the last one has a Cyrillic а)
+--   insert into public.blocked_emails (email, note) values ('Bad@Example.com', 'test');   -- stored as typed; key bad@example.com
+--   insert into public.blocked_emails (email) values (' bad+2@example.com ');            -- must fail: unique (same key)
+--   insert into auth.users (id, email) values (gen_random_uuid(), E'\tBAD@Example.com ');  -- must fail: email_blocked
+--   update auth.users set email = 'bad@example.com' where id = '<a test member>';        -- must fail: email_blocked
+--   update auth.users set email_change = 'b.ad@example.com' where id = '<a test member>';  -- must fail: email_blocked
+--   -- As a normal signed-in member: select * from public.blocked_emails;  -- returns no rows
+
+-- ============================================================================
+-- Migration 20261211_30: weekly best-posts email (not applied; mirrors supabase/migrations/20261211_30_weekly_digest.sql)
+-- ============================================================================
+-- NOT APPLIED to any database. Needs Carita's yes. Goes live together with the code of this branch.
+alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
+alter default privileges for role postgres in schema public grant execute on functions to service_role;
+
+-- OFF by default (owner decision, 11 Dec 2026, 3:23 PM: unticked opt-in): existing members get false when the column
+-- is added, and only members who tick the box (or switch it on in Settings) are emailed.
+alter table public.profiles add column if not exists digest_opt_in boolean not null default false;
+-- If an earlier copy of this file already added the column with default true, set it back to false.
+alter table public.profiles alter column digest_opt_in set default false;
+alter table public.profiles add column if not exists digest_opt_in_at timestamptz;
+alter table public.profiles add column if not exists digest_countries text[] not null default '{}';
+alter table public.profiles add column if not exists digest_notice_seen_at timestamptz;
+alter table public.profiles add column if not exists digest_parent_off boolean not null default false;
+alter table public.profiles add column if not exists digest_parent_off_at timestamptz;
+alter table public.profiles add column if not exists digest_last_sent_at timestamptz;
+alter table public.profiles add column if not exists digest_claimed_at timestamptz;
+-- DG-2: a parent or guardian "off" from the email link is NOT permanent. The member can switch the weekly
+-- email back on in Settings, which clears digest_parent_off. Remove the old constraint in case it was added.
+alter table public.profiles drop constraint if exists profiles_digest_parent_off_check;
+
+-- The countries chosen for this email (multi-select): two-letter codes from the hub's list, at most 30, no repeats.
+alter table public.profiles drop constraint if exists profiles_digest_countries_check;
+alter table public.profiles add constraint profiles_digest_countries_check
+  check (cardinality(digest_countries) <= 30 and array_to_string(digest_countries, ',') ~ '^([A-Z]{2}(,[A-Z]{2})*)?$');
+
+-- Sign-up never opts anyone in: the box is asked later, after the country picker. Replaces migration 26's
+-- version of the function: the ONLY change is the digest lines marked "migration 30".
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_age integer;
+  v_min integer := private.int_setting('minimum_signup_age', 13, 13, 120);
+  v_lang text;
+  v_digest boolean;
+  v_server boolean := coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') = 'true';
+  v_m integer;
+  v_y integer;
+  v_now integer := extract(year from now() at time zone 'utc')::integer * 12 + extract(month from now() at time zone 'utc')::integer;
+begin
+  if not v_server then
+    -- The sign-up form records a birth month and year, and terms acceptance, as metadata.
+    v_m := case when (new.raw_user_meta_data ->> 'birth_month') ~ '^[0-9]{1,2}$' then (new.raw_user_meta_data ->> 'birth_month')::integer end;
+    v_y := case when (new.raw_user_meta_data ->> 'birth_year') ~ '^[0-9]{4}$' then (new.raw_user_meta_data ->> 'birth_year')::integer end;
+    if v_m is null or v_y is null or v_m < 1 or v_m > 12
+       or v_y * 12 + v_m > v_now                       -- a future date
+       or v_y < extract(year from now() at time zone 'utc')::integer - 120
+       or v_now < (v_y + v_min) * 12 + v_m then         -- not yet at the minimum age
+      raise exception 'Sorry, we can''t create an account for you right now.' using errcode = '22023';
+    end if;
+    if (new.raw_user_meta_data ->> 'accepted_terms') is distinct from 'true' then
+      raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
+    end if;
+    v_age := v_min;
+  end if;
+
+  -- Weekly best-posts email (migration 30). Owner decision (11 Dec 2026, 3:23 PM): UNTICKED opt-in, so every new
+  -- account starts OFF, whatever the sign-up metadata says. The member opts in after the country picker on first
+  -- sign-in (onboarding) or in Settings. Countries are chosen there too (never the IP address).
+  v_digest := false;
+
+  -- Birth month and year were only needed for the check above. Drop them so they
+  -- are not kept in sign-up metadata, the access token, or later account updates.
+  -- Safe here: this trigger is AFTER INSERT, so the update does not run it again.
+  -- DG-7: the weekly email answers are removed from sign-up metadata too, once they are saved below.
+  if new.raw_user_meta_data ? 'birth_month' or new.raw_user_meta_data ? 'birth_year'
+     or new.raw_user_meta_data ? 'digest_opt_in' then
+    update auth.users
+       set raw_user_meta_data = raw_user_meta_data - 'birth_month' - 'birth_year' - 'digest_opt_in'
+     where id = new.id;
+    new.raw_user_meta_data := new.raw_user_meta_data - 'birth_month' - 'birth_year' - 'digest_opt_in';
+  end if;
+
+  insert into public.profiles (id, name, age_attested_min, age_attested_at, digest_opt_in, digest_opt_in_at, digest_notice_seen_at)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
+          v_age, case when v_age is not null then now() end,
+          v_digest, case when v_digest then now() end, case when not v_server then now() end);
+
+  -- One "I agree" box at sign-up covers the Terms and the Copyright and Takedown
+  -- Policy (policy item 1). The CURRENT versions are recorded (never versions the
+  -- browser sends), with the screen language when the form sends a valid one.
+  if (new.raw_user_meta_data ->> 'accepted_terms') = 'true' then
+    v_lang := new.raw_user_meta_data ->> 'ui_language';
+    if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
+    insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
+    select new.id, t.v, c.v, 'signup', v_lang
+      from (select private.current_policy_version('terms') as v) t,
+           (select private.current_policy_version('copyright') as v) c
+     where t.v is not null and c.v is not null;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+-- The member's own choice (Settings and the policy-update page), written by the hub's server only.
+-- Switching ON clears a parent or guardian "off" (DG-2: it is not permanent). Switching OFF here is the
+-- member's own choice, so it also clears the "switched off by the email link" mark.
+create or replace function public.set_digest_prefs(p_user uuid, p_opt_in boolean, p_countries text[], p_notice_seen boolean default false)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_countries text[];
+begin
+  select coalesce(array_agg(distinct c order by c), '{}') into v_countries
+    from unnest(coalesce(p_countries, '{}')) c where c ~ '^[A-Z]{2}$';
+  update public.profiles
+     set digest_opt_in = p_opt_in,
+         digest_opt_in_at = case when p_opt_in and not digest_opt_in then now() when p_opt_in then digest_opt_in_at else null end,
+         digest_countries = v_countries,
+         digest_parent_off = case when p_opt_in then false else digest_parent_off end,
+         digest_parent_off_at = case when p_opt_in then null else digest_parent_off_at end,
+         digest_notice_seen_at = case when p_notice_seen then coalesce(digest_notice_seen_at, now()) else digest_notice_seen_at end
+   where id = p_user and account_status = 'active';
+end;
+$$;
+
+-- Switch the weekly email off from a signed link: the member's own unsubscribe (p_parent = false) or a
+-- parent or guardian's (p_parent = true: digest_parent_off and its time are kept so Settings can show
+-- "Switched off by the email link on <date>"). Not permanent: the member can switch it back on. Returns whether the account exists.
+create or replace function public.digest_turn_off(p_user uuid, p_parent boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_rows integer;
+begin
+  update public.profiles
+     set digest_opt_in = false, digest_opt_in_at = null,
+         digest_parent_off = case when p_parent then true else digest_parent_off and not digest_opt_in end,
+         digest_parent_off_at = case when p_parent and digest_opt_in then now() when p_parent then coalesce(digest_parent_off_at, now()) else digest_parent_off_at end
+   where id = p_user;
+  get diagnostics v_rows = row_count;
+  return v_rows > 0;
+end;
+$$;
+
+-- Members due an email now: opted in, not switched off by a parent, active, confirmed email, and not emailed in
+-- the last p_min_days days. The country is returned to the hub's server for matching; it is never sent anywhere else.
+drop function if exists public.digest_due_members(integer, uuid[], integer);
+create or replace function public.digest_due_members(p_limit integer, p_exclude uuid[] default '{}', p_min_days integer default 6)
+returns table (user_id uuid, email text, language text, countries text[], opt_in boolean, parent_off boolean)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.id, u.email::text, p.language, p.digest_countries, p.digest_opt_in, p.digest_parent_off
+    from public.profiles p
+    join auth.users u on u.id = p.id
+   where p.digest_opt_in and not p.digest_parent_off and p.account_status = 'active'
+     and p.digest_notice_seen_at is not null   -- existing members: only after they saw the notice on /policies-update
+     and u.email is not null and u.email_confirmed_at is not null
+     and (p.digest_last_sent_at is null or p.digest_last_sent_at < now() - make_interval(days => greatest(p_min_days, 1)))
+     and not (p.id = any (coalesce(p_exclude, '{}')))
+   order by p.id
+   limit greatest(least(p_limit, 1000), 0);
+$$;
+
+-- DG-4: claim a member for this week's email BEFORE sending, so two runs at the same time cannot both email
+-- them. One UPDATE ... WHERE is atomic (the second run waits for the row and then sees the fresh claim).
+-- A claim lasts 1 hour: if a run dies in the middle, the member can be tried again after that.
+create or replace function public.digest_claim(p_user uuid, p_min_days integer default 6)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_rows integer;
+begin
+  update public.profiles p
+     set digest_claimed_at = now()
+   where p.id = p_user and p.digest_opt_in and not p.digest_parent_off and p.account_status = 'active'
+     and p.digest_notice_seen_at is not null
+     and (p.digest_last_sent_at is null or p.digest_last_sent_at < now() - make_interval(days => greatest(p_min_days, 1)))
+     and (p.digest_claimed_at is null or p.digest_claimed_at < now() - interval '1 hour');
+  get diagnostics v_rows = row_count;
+  return v_rows > 0;
+end;
+$$;
+
+-- Record that a member was handled this week (emailed, or nothing to send, or a rejected address) and release the claim.
+create or replace function public.digest_mark_sent(p_user uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_rows integer;
+begin
+  update public.profiles set digest_last_sent_at = now(), digest_claimed_at = null where id = p_user;
+  get diagnostics v_rows = row_count;
+  return v_rows > 0;
+end;
+$$;
+
+-- Give a claimed member back without marking them (a send that failed for a temporary reason: try again next run).
+create or replace function public.digest_release(p_user uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.profiles set digest_claimed_at = null where id = p_user;
+$$;
+
+drop function if exists public.set_digest_prefs(uuid, boolean, text);
+revoke execute on function public.set_digest_prefs(uuid, boolean, text[], boolean) from public, anon, authenticated;
+revoke execute on function public.digest_turn_off(uuid, boolean) from public, anon, authenticated;
+revoke execute on function public.digest_due_members(integer, uuid[], integer) from public, anon, authenticated;
+revoke execute on function public.digest_mark_sent(uuid) from public, anon, authenticated;
+revoke execute on function public.digest_claim(uuid, integer) from public, anon, authenticated;
+revoke execute on function public.digest_release(uuid) from public, anon, authenticated;
+grant execute on function public.set_digest_prefs(uuid, boolean, text[], boolean) to service_role;
+grant execute on function public.digest_turn_off(uuid, boolean) to service_role;
+grant execute on function public.digest_due_members(integer, uuid[], integer) to service_role;
+grant execute on function public.digest_mark_sent(uuid) to service_role;
+grant execute on function public.digest_claim(uuid, integer) to service_role;
+grant execute on function public.digest_release(uuid) to service_role;
+
+-- Column privacy: nothing to add. Since migration 02 members and visitors can read only the listed
+-- public profile columns and update only the listed ones, so the new columns are private and can be
+-- changed only through the functions above (service role). The owner still sees their own through my_profile().
