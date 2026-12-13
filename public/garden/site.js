@@ -270,6 +270,12 @@ function syncMotion() {
   motionLabel.textContent = activeCopy[enabled ? "motionPause" : "motionResume"];
 }
 
+// One key for the whole site (the app uses it too). The app names the Chinese
+// languages zh-CN / zh-TW; the garden calls them zh-Hans / zh-Hant.
+const LANGUAGE_KEY = "aoehub.lang";
+const APP_CODE = { en: "en", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW" };
+const GARDEN_CODE = { en: "en", "zh-CN": "zh-Hans", "zh-TW": "zh-Hant", "zh-Hans": "zh-Hans", "zh-Hant": "zh-Hant" };
+
 function setLanguage(language) {
   activeCopy = translations[language] ?? english;
   document.documentElement.lang = language;
@@ -281,7 +287,7 @@ function setLanguage(language) {
   updatePlayfulCopy();
   syncMotion();
   try {
-    localStorage.setItem("aoehub.language", language);
+    localStorage.setItem(LANGUAGE_KEY, APP_CODE[language] ?? language);
   } catch {
     // The language still works when browser storage is unavailable.
   }
@@ -289,13 +295,20 @@ function setLanguage(language) {
 
 let preferredLanguage;
 try {
-  preferredLanguage = localStorage.getItem("aoehub.language");
+  // "aoehub.language" is the old key (garden only); read it so saved choices are not lost.
+  const saved = localStorage.getItem(LANGUAGE_KEY) ?? localStorage.getItem("aoehub.language");
+  preferredLanguage = GARDEN_CODE[saved] ?? saved;
 } catch {
   // English is the default when browser storage is unavailable.
 }
 setLanguage(Object.hasOwn(translations, preferredLanguage) ? preferredLanguage : "en");
 
-languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
+languageSelect.addEventListener("change", () => {
+  setLanguage(languageSelect.value);
+  // Only on a real choice (not on first load, so the browser-language detection still works):
+  // the app reads this cookie on the server, so the choice carries over to the app pages.
+  document.cookie = LANGUAGE_KEY + "=" + encodeURIComponent(APP_CODE[languageSelect.value] ?? languageSelect.value) + "; path=/; max-age=31536000; samesite=lax";
+});
 
 for (const trigger of document.querySelectorAll("[data-dialog]")) {
   trigger.addEventListener("click", (event) => {

@@ -95,6 +95,7 @@ export function TopBar() {
         <div className="header-actions">
           {status === "authed" ? (
             <>
+              <LanguageSelect style={{ width: "auto", padding: "8px 10px", fontSize: 13 }} />
               {!inPanel && (
               <div className="plus-wrap">
                 <button
