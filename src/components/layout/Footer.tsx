@@ -12,6 +12,7 @@ export function Footer() {
         {POLICY_SLUGS.map((slug) => (
           <Link key={slug} href={`/policy/${slug}`}>{t(POLICY_NAME_KEYS[slug])}</Link>
         ))}
+        <Link href="/support">{t("footer.donate")}</Link>
       </nav>
       {machineTranslated && <p style={{ margin: "6px 0 0" }}>{t("lang.aiMark")} {t("common.machineTranslated")}</p>}
       <p style={{ margin: "6px 0 0" }}>{t("footer.line")}</p>
