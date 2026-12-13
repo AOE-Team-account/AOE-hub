@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
 import { isPrivateSite } from "@/lib/site-private";
 import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
+import { forwardedForOptions } from "@/lib/client-ip";
 
 // Runs on every request (see matcher below) to refresh the Supabase auth
 // session before it expires. Named `proxy` rather than `middleware` — the
@@ -40,6 +41,9 @@ export async function proxy(request: NextRequest) {
     supabaseUrl,
     supabaseAnonKey,
     {
+      // Sends the real visitor address to Supabase Auth (Sb-Forwarded-For) when
+      // the session is refreshed here; nothing is added if it can't be known safely.
+      ...forwardedForOptions(request.headers),
       cookies: {
         getAll() {
           return request.cookies.getAll();

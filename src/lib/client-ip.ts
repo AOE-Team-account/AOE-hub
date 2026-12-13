@@ -33,12 +33,19 @@ function warnOnce() {
   );
 }
 
-function clean(value: string | null | undefined): string | null {
+/** A valid IPv4/IPv6 address from a header value (ports and brackets removed), or null. */
+function cleanAddress(value: string | null | undefined): string | null {
   if (!value) return null;
   let v = value.trim();
   if (v.startsWith("[") && v.includes("]")) v = v.slice(1, v.indexOf("]")); // [ipv6]:port
   else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(v)) v = v.split(":")[0]; // ipv4:port
   if (v.toLowerCase().startsWith("::ffff:") && isIP(v.slice(7)) === 4) v = v.slice(7);
+  return isIP(v) ? v : null;
+}
+
+function clean(value: string | null | undefined): string | null {
+  const v = cleanAddress(value);
+  if (v === null) return null;
   const kind = isIP(v);
   if (kind === 4) return v;
   if (kind === 6) {
@@ -60,15 +67,40 @@ function expandIpv6(v: string): string | null {
   return [...h, ...Array(tail === undefined ? 0 : missing).fill("0"), ...t].map((x) => x.padStart(4, "0").toLowerCase()).join(":");
 }
 
-/** The visitor's address (IPv6 as its /64), or null when it can't be known safely. */
-export function clientIp(request: Request): string | null {
-  if (HEADER) return clean(request.headers.get(HEADER));
+/** The raw header value our own proxy wrote for this visitor, or null. */
+function pickedValue(headers: Headers): string | null {
+  if (HEADER) return headers.get(HEADER);
   if (HOPS > 0) {
-    const list = (request.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    return list.length >= HOPS ? clean(list[list.length - HOPS]) : null;
+    const list = (headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    return list.length >= HOPS ? list[list.length - HOPS] : null;
   }
   warnOnce();
   return null;
+}
+
+/** The visitor's address (IPv6 as its /64), or null when it can't be known safely. */
+export function clientIp(request: Request): string | null {
+  return clean(pickedValue(request.headers));
+}
+
+/**
+ * The visitor's full address (IPv4 or IPv6 exactly as written), for telling
+ * Supabase Auth which visitor a server-side sign-in call is for
+ * (the Sb-Forwarded-For header). Same rules as clientIp(): only the header our
+ * own proxy writes is read, and with no proxy setting, or a value that is not a
+ * valid IP, it returns null, so no header is sent.
+ */
+export function visitorIpForAuth(headers: Headers): string | null {
+  return cleanAddress(pickedValue(headers));
+}
+
+/**
+ * Options for a server Supabase client: adds Sb-Forwarded-For with the real
+ * visitor address when it can be known safely, otherwise adds nothing.
+ */
+export function forwardedForOptions(headers: Headers): { global?: { headers: Record<string, string> } } {
+  const ip = visitorIpForAuth(headers);
+  return ip ? { global: { headers: { "sb-forwarded-for": ip } } } : {};
 }
 
 /** The wider network an address belongs to (IPv4 /24, IPv6 /48), for per-network shares. */
