@@ -153,7 +153,7 @@ Check on the live host which header the proxy really writes, then set **one** of
 ## The database (Supabase)
 
 - **Migrations 01 to 31** are in `supabase/migrations/` (named `YYYYMMDD_NN_topic.sql`). **All 31 were applied to the live database on Dec 13, 2026** (a full backup was taken first). Number 31 makes `report_to_creator`, `warning_summaries` and `decide_appeal` require two-step sign-in.
-- **New, empty Supabase project:** paste `supabase/schema.sql` into **SQL Editor → New query → Run** (it is safe to run twice). If the editor refuses the size, run the four files in `supabase/parts/` in order. `schema.sql` mirrors migrations up to **30**; after it, also run migration 31.
+- **New, empty Supabase project:** paste `supabase/schema.sql` into **SQL Editor → New query → Run** (it is safe to run twice). If the editor refuses the size, run the four files in `supabase/parts/` in order. `schema.sql` includes migrations **01 to 31**, so no migration needs to be run after it. (The four files in `supabase/parts/` are out of date: they stop at migration 28.)
 - **Existing database, a new migration:** take a backup first. Then open the new file in `supabase/migrations/`, paste it into the SQL Editor and run it. Run migrations **in number order**, one at a time; if one errors, stop, do not force it, and fix it before going on. Each file starts with a comment that says what it changes. Add the same change to `schema.sql` so a fresh project matches.
 - **First Creator:** sign up normally, then in the SQL Editor run `insert into public.user_roles (user_id, role) select id, 'creator' from public.profiles where name = 'YOUR NAME';`. Roles live in `user_roles`. The Creator role is only ever set this way, never from inside the app.
 
