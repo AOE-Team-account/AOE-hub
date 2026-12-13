@@ -78,7 +78,9 @@ export function Markdown({ text }: { text: string }) {
     const key = `b${k++}`;
     const h = line.match(/^(#{2,3})\s+(.*)$/);
     if (h) {
-      blocks.push(h[1].length === 2 ? <h2 key={key} className="policy-h2">{inline(h[2], key)}</h2> : <h3 key={key} className="policy-h3">{inline(h[2], key)}</h3>);
+      // Numbered sections ("## 7. AI services") get a stable anchor, section-7, the same in every language.
+      const num = h[2].match(/^(\d+)\./)?.[1];
+      blocks.push(h[1].length === 2 ? <h2 key={key} id={num ? `section-${num}` : undefined} className="policy-h2">{inline(h[2], key)}</h2> : <h3 key={key} className="policy-h3">{inline(h[2], key)}</h3>);
       i++;
     } else if (/^\s*[-*]\s+/.test(line)) {
       const items: string[] = [];

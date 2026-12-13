@@ -23,12 +23,12 @@ function routeExists(href) {
 const links = [...garden.matchAll(/<a\b([^>]*)>/g)].map((m) => m[1]);
 const planned = {
   "/experience": 2, "/files": 2, "/buzzora": 2, "/login": 2, "/signup": 3,
-  "/policy/terms": 1, "/policy/privacy": 2, "/policy/copyright": 1, "/policy/about": 1,
+  "/policy/terms": 1, "/policy/privacy": 3, "/policy/copyright": 1, "/policy/about": 1,
   "/policy/contact": 1, "/support": 1,
 };
 
 test("every garden link that leaves the garden points to an existing hub route", () => {
-  const hrefs = links.map((a) => a.match(/href="([^"]*)"/)?.[1]).filter((h) => h && h.startsWith("/"));
+  const hrefs = links.map((a) => a.match(/href="([^"]*)"/)?.[1]).filter((h) => h && h.startsWith("/")).map((h) => h.split("#")[0]);
   const counts = {};
   for (const h of hrefs) {
     assert.ok(routeExists(h), `${h} is not an existing route`);
@@ -37,10 +37,18 @@ test("every garden link that leaves the garden points to an existing hub route",
   assert.deepEqual(counts, planned);
 });
 
-test("linked buttons no longer open the 'Not connected yet' dialog; AI notice is unchanged", () => {
-  const dialogs = [...garden.matchAll(/data-dialog="([^"]*)"/g)].map((m) => m[1]);
-  assert.deepEqual(dialogs, ["aiNotice"]);
-  assert.match(garden, /<a href="#" data-dialog="aiNotice" data-copy="aiNotice">AI notice<\/a>/);
+test("no garden button opens the 'Not connected yet' dialog; AI notice is a normal link to the privacy policy's AI section", () => {
+  assert.deepEqual([...garden.matchAll(/data-dialog="([^"]*)"/g)].map((m) => m[1]), []);
+  assert.match(garden, /<a href="\/policy\/privacy#section-7" data-copy="aiNotice">AI notice<\/a>/);
+  // The anchor really exists: section 7 of the policy is "AI services" in all three languages.
+  for (const [lang, title] of [["en", "AI services"], ["zh-CN", "AI 服务"], ["zh-TW", "AI 服務"]]) {
+    assert.ok(read("content/policies/privacy." + lang + ".md").includes("\n## 7. " + title + "\n"), lang);
+  }
+  assert.match(read("src/components/policy/Markdown.tsx"), /id=\{num \? .section-\$\{num\}. : undefined\}/);
+  // Labels: English is the link text itself; zh-Hans and zh-Hant are in site.js.
+  const site = read("public/garden/site.js");
+  assert.match(site, /aiNotice: "AI 使用说明"/);
+  assert.match(site, /aiNotice: "AI 使用說明"/);
 });
 
 test("the in-page # links are untouched", () => {
