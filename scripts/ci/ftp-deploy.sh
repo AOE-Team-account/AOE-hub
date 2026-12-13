@@ -131,10 +131,20 @@ done
 
 # 5) Restart: change the modification time of tmp/restart.txt (Passenger watches it).
 date -u +%Y-%m-%dT%H:%M:%SZ > "$WORK/restart.txt"
-RUN <<EOF
-mkdir -p tmp
+#    A restart problem is only a warning: the new files are already in place, and
+#    the next step still checks that the site answers 200.
+#    "mkdir -f" stays quiet when tmp already exists; fail-exit is off for this step.
+if RUN <<EOF
+set cmd:fail-exit no
+mkdir -f -p tmp
+set cmd:fail-exit yes
 set xfer:use-temp-file no
 put -O tmp $(q "$WORK/restart.txt")
 EOF
-echo "restart.txt updated. If the site does not change within a minute, click Restart in cPanel > Setup Node.js App."
+then
+  echo "restart.txt updated. If the site does not change within a minute, click Restart in cPanel > Setup Node.js App."
+else
+  show_err
+  echo "::warning::Could not update tmp/restart.txt, so the app may still run the old version. Click Restart in cPanel > Setup Node.js App. (The files were deployed.)"
+fi
 echo "Old copies are in _old-$TS and the empty _staging-$TS folder: delete them by hand when happy (the deploy never deletes)."

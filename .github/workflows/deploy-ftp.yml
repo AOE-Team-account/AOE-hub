@@ -107,6 +107,7 @@ jobs:
           STAGE="$RUNNER_TEMP/stage" bash scripts/ci/ftp-deploy.sh
 
       - name: Check the site answers 200
+        if: success()
         env:
           CHECK_URL: ${{ inputs.check_url }}
         run: |
