@@ -3521,6 +3521,10 @@ begin
   if v_uid is null or not (private.has_role(v_uid, 'watcher') or private.has_role(v_uid, 'deacon')) then
     raise exception 'Only a Watcher or Deacon can report an account to the Creator.';
   end if;
+  -- Two-step sign-in for staff (same rule as private.reviewer_can).
+  if private.setting_true('require_2fa_staff') and not private.is_aal2() then
+    raise exception 'Finish two-step sign-in first.';
+  end if;
   if p_user_id = v_uid then raise exception 'You cannot report yourself.'; end if;
   select red into v_red from private.warning_counts(p_user_id);
   if v_red < 5 then raise exception 'An account can be reported to the Creator once it has 5 red warnings.'; end if;
@@ -3572,6 +3576,12 @@ set search_path = public
 as $$
 begin
   if auth.uid() is null or not private.is_reviewer(auth.uid()) then raise exception 'Reviewers only.'; end if;
+  -- Two-step sign-in for staff, and an unlocked Creator panel (same rules as private.reviewer_can).
+  if private.has_role(auth.uid(), 'creator') then
+    if not private.creator_unlocked(false) then raise exception 'Unlock the Creator panel first.'; end if;
+  elsif private.setting_true('require_2fa_staff') and not private.is_aal2() then
+    raise exception 'Finish two-step sign-in first.';
+  end if;
   return query
     select p.id, c.green, c.yellow, c.red, private.is_restricted(p.id), p.account_status
       from public.profiles p, lateral private.warning_counts(p.id) c
@@ -4694,6 +4704,12 @@ declare
   v_note text := nullif(btrim(coalesce(p_note, '')), '');
 begin
   if v_uid is null or not private.is_reviewer(v_uid) then raise exception 'Not allowed.'; end if;
+  -- Two-step sign-in for staff, and an unlocked Creator panel (same rules as private.reviewer_can).
+  if private.has_role(v_uid, 'creator') then
+    if not private.creator_unlocked(false) then raise exception 'Unlock the Creator panel first.'; end if;
+  elsif private.setting_true('require_2fa_staff') and not private.is_aal2() then
+    raise exception 'Finish two-step sign-in first.';
+  end if;
   if p_decision not in ('uphold', 'recommend', 'overturn') then raise exception 'Unknown decision.'; end if;
   if v_note is not null and char_length(v_note) > 500 then raise exception 'Keep the note under 500 characters.'; end if;
   select * into v_a from public.appeals where id = p_id and status in ('open', 'recommend-overturn') for update;
