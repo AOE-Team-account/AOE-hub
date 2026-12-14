@@ -84,7 +84,15 @@ export function TopBar() {
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.3-4.3" />
           </svg>
+          {/* type="search" + a non-login name + autoComplete off + the password-manager opt-outs, so the browser never fills the member's email here. */}
           <input
+            type="search"
+            name="site-search"
+            id="site-search"
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            aria-label={t("nav.searchPlaceholder")}
             placeholder={t("nav.searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
