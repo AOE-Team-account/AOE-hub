@@ -54,10 +54,10 @@ export function Discussion({
     setComments(initialComments);
   }, [initialComments]);
 
-  // Answerers' comments are pinned to the top of the thread (oldest first
-  // within each group, as before).
-  const isAnswerer = (id: string) => authors[id]?.badges.includes("answerer") ?? false;
-  const sortedComments = [...comments.filter((c) => isAnswerer(c.authorId)), ...comments.filter((c) => !isAnswerer(c.authorId))];
+  // Comments from Answerers and Verified members are pinned to the top of the
+  // thread (oldest first within each group, as before).
+  const isTop = (id: string) => authors[id]?.badges.some((b) => b === "answerer" || b === "verified") ?? false;
+  const sortedComments = [...comments.filter((c) => isTop(c.authorId)), ...comments.filter((c) => !isTop(c.authorId))];
 
   function openCompose() {
     if (requireAuth()) setComposeOpen((v) => !v);
@@ -161,7 +161,7 @@ function CommentRow({
     router.refresh();
   }
   const author = authors[comment.authorId];
-  const pinned = author?.badges.includes("answerer");
+  const pinned = author?.badges.some((b) => b === "answerer" || b === "verified");
   const verified = author?.badges.includes("verified");
   return (
     <div
