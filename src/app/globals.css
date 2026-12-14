@@ -124,6 +124,13 @@ h1, h2, h3, .serif { font-family: var(--font-heading); }
 .chip { font-family: inherit; font-size: 13px; padding: 6px 13px; border-radius: 20px; border: 1px solid var(--border); background: var(--card); color: var(--text-secondary); cursor: pointer; }
 .chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 
+/* Two-or-more clear choice buttons (region picker). Looks like a button before it is clicked. */
+.choice-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.choice-btn { flex: 1 1 180px; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; text-align: center; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--text-muted); background: var(--card); color: var(--text); cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.choice-btn:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.choice-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choice-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); box-shadow: none; }
+
 .start-here { border: 1px solid var(--border); background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
 input, select, textarea { font-family: inherit; font-size: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; width: 100%; }

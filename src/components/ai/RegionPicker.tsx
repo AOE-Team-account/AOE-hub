@@ -30,9 +30,10 @@ export function RegionPicker({ value, onChange, saveNow = false }: { value: Regi
 
   return (
     <div>
-      <div className="seg" role="group" aria-label={t("region.groupLabel")} style={{ display: "flex", gap: 8 }}>
+      <div className="choice-row" role="group" aria-label={t("region.groupLabel")}>
         {([["china", t("region.china")], ["world", t("region.world")]] as [Region, string][]).map(([r, label]) => (
-          <button key={r} type="button" className={`chip${value === r ? " active" : ""}`} style={{ flex: 1 }} onClick={() => pick(r)}>
+          <button key={r} type="button" className={`choice-btn${value === r ? " active" : ""}`} aria-pressed={value === r} onClick={() => pick(r)}>
+            {value === r && <span aria-hidden="true">✓ </span>}
             {label}
           </button>
         ))}
