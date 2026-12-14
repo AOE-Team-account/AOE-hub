@@ -173,78 +173,7 @@ begin
     v_value := private.normalize_link(p_value);
     if p_kind = 'domain' then v_value := split_part(split_part(coalesce(v_value, ''), '/', 1), ':', 1); end if;
     if v_value is null or char_length(v_value) > 300 or v_value ~ '\s'
-       or (p_kind = 'domain' and v_value !~ '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}
-      raise exception 'That does not look like a web address.';
-    end if;
-    insert into public.blocked_links (pattern, kind, reason, added_by) values (v_value, p_kind, v_reason, v_uid)
-    on conflict (pattern) do nothing;
-  else
-    raise exception 'Unknown block list.';
-  end if;
-  perform private.log_activity(v_uid, 'blocklist-add', 'blocklist', null, null, null,
-                               jsonb_build_object('kind', p_kind, 'value', v_value, 'reason', v_reason), null);
-  return v_value;
-end;
-$$;
-
-create or replace function public.remove_blocklist_entry(p_kind text, p_value text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_n integer;
-begin
-  if not private.can_manage_blocklist() then raise exception 'Only a Watcher or the Creator can change the block list.'; end if;
-  if p_kind = 'file' then
-    delete from public.blocked_file_hashes where sha256 = lower(btrim(coalesce(p_value, '')));
-  elsif p_kind in ('domain', 'url') then
-    delete from public.blocked_links where pattern = p_value and kind = p_kind;
-  else
-    raise exception 'Unknown block list.';
-  end if;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then raise exception 'That entry is not on the block list.'; end if;
-  perform private.log_activity(v_uid, 'blocklist-remove', 'blocklist', null, null, null,
-                               jsonb_build_object('kind', p_kind, 'value', p_value), null);
-end;
-$$;
-
--- Block the fingerprints of every file uploaded with one file page (used from the review panel).
--- Returns how many fingerprints were added. Files uploaded before migration 35 have no fingerprint.
-create or replace function public.block_files_of_post(p_post_id uuid, p_reason text)
-returns integer
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_reason text := btrim(coalesce(p_reason, ''));
-  v_n integer;
-begin
-  if not private.can_manage_blocklist() then raise exception 'Only a Watcher or the Creator can change the block list.'; end if;
-  if char_length(v_reason) < 3 or char_length(v_reason) > 300 then raise exception 'Write a reason (3 to 300 characters).'; end if;
-  insert into public.blocked_file_hashes (sha256, reason, added_by)
-  select distinct a.sha256, v_reason, v_uid from public.file_assets a
-   where a.file_post_id = p_post_id and a.sha256 is not null
-  on conflict (sha256) do nothing;
-  get diagnostics v_n = row_count;
-  perform private.log_activity(v_uid, 'blocklist-add', 'file', p_post_id, private.item_author('file', p_post_id), null,
-                               jsonb_build_object('kind', 'file', 'post_id', p_post_id, 'added', v_n, 'reason', v_reason), null);
-  return v_n;
-end;
-$$;
-
-revoke execute on function public.add_blocklist_entry(text, text, text) from public, anon;
-revoke execute on function public.remove_blocklist_entry(text, text) from public, anon;
-revoke execute on function public.block_files_of_post(uuid, text) from public, anon;
-grant execute on function public.add_blocklist_entry(text, text, text) to authenticated;
-grant execute on function public.remove_blocklist_entry(text, text) to authenticated;
-grant execute on function public.block_files_of_post(uuid, text) to authenticated;
-)
+       or (p_kind = 'domain' and v_value !~ '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
        or (p_kind = 'url' and v_value !~ '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:[/?#]|$)') then
       raise exception 'That does not look like a web address.';
     end if;
