@@ -1437,5 +1437,11 @@
   "upload.fileBlocked": "此檔案在本站的封禁清單上，因此無法上傳。",
   "error.blockedContent": "內容中含有本站封禁清單上的連結，因此無法釋出。請刪除該連結後再試。",
   "creator.action.blocklistAdd": "加入了封禁清單",
-  "creator.action.blocklistRemove": "從封禁清單中移除了條目"
+  "creator.action.blocklistRemove": "從封禁清單中移除了條目",
+  "staff.liftSuspension": "解除暫停",
+  "staff.title.lift": "解除此暫停",
+  "staff.help.lift": "{name} 將立即可以重新登入、發帖和評論，並會收到通知。員工賬號以及由 Creator 施加的暫停只能由 Creator 解除。Creator 會收到通知。",
+  "staff.liftNote": "備註（可選）",
+  "staff.done.lifted": "已解除暫停。",
+  "creator.action.liftSuspension": "解除了一個暫停"
 }
