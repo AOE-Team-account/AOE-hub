@@ -6,6 +6,7 @@ import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { loadReviewData, type ItemKind } from "@/lib/data/review";
 import { ReviewPanel } from "@/components/review/ReviewPanel";
 import { RulesButton } from "@/components/review/RulesModal";
+import { TakedownCasesCard } from "@/app/creator/TakedownCasesCard";
 
 // The Watcher / Deacon panel: a protected page, not a hidden div. Every
 // request re-checks the role on the server; anyone else gets a plain 404.
@@ -38,6 +39,8 @@ export default async function ModPanelPage() {
       <p className="tiny" style={{ marginBottom: 8 }}>{t("staff.reviewOnly")}</p>
       <div style={{ marginBottom: 12 }}><RulesButton /></div>
       <ReviewPanel data={data} isCreator={false} canSuspend={isWatcher} />
+      {/* Formal copyright cases about files and posts (migration 34). The database decides what is listed. */}
+      {isWatcher && <div style={{ marginTop: 16 }}><TakedownCasesCard forWatcher /></div>}
     </>
   );
 }

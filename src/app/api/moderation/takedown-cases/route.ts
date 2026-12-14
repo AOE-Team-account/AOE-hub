@@ -8,9 +8,11 @@ import { siteUrl } from "@/lib/site-private";
 
 export const runtime = "nodejs";
 
-// Policy item 3: the Creator's takedown case actions. This route checks, as the
-// signed-in person, that the Creator panel is unlocked; every write then goes
-// through the database's server-only functions (they check the Creator role again).
+// Policy item 3: takedown case actions. This route checks, as the signed-in
+// person, that the Creator panel is unlocked or that a Watcher finished two-step
+// sign-in (can_handle_takedown_cases); every write then goes through the database's
+// server-only functions, which check the role again. A Watcher may act only on
+// cases about files and posts that have no active copyright strike (migration 34).
 // Reading the queue is done in the panel with takedown_case_queue() and
 // list_copyright_appeals().
 //   decide          { notice_id, decision: under_review | removed | rejected, note? }
@@ -33,8 +35,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  const { data: allowed } = await supabase.rpc("can_manage_copyright_strikes");
-  if (allowed !== true) return NextResponse.json({ error: "Unlock the Creator panel first." }, { status: 403 });
+  const { data: allowed } = await supabase.rpc("can_handle_takedown_cases");
+  if (allowed !== true) return NextResponse.json({ error: "Unlock the Creator panel (or finish two-step sign-in as a Watcher) first." }, { status: 403 });
 
   const svc = createServiceRoleClient();
   const staff = user.id;
@@ -112,7 +114,7 @@ export async function POST(request: Request) {
 
   if (res.error) {
     if (res.error.code === "22023" || res.error.code === "23505") return NextResponse.json({ error: res.error.message }, { status: 409 });
-    if (res.error.code === "42501") return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+    if (res.error.code === "42501") return NextResponse.json({ error: /^Only the Creator/.test(res.error.message) ? res.error.message : "Not allowed." }, { status: 403 });
     console.error(`takedown-cases ${action} failed:`, res.error.message);
     return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   }

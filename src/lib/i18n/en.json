@@ -1408,5 +1408,6 @@
   "login.resendDone": "If that email needs confirming, we've sent a new link. Please check your inbox and spam folder.",
   "login.resendWait": "You can resend in {n}s",
   "login.resendNeedEmail": "Type your email above first.",
-  "onboarding.q2.hint": "You can pick more than one."
+  "onboarding.q2.hint": "You can pick more than one.",
+  "staff.takedown.watcherHelp": "Copyright notices about files and posts. Cases about comments, and cases with a copyright strike, are handled by the Creator. Before putting an item back after a counter-notice, ask the Creator whether a court action was reported."
 }
