@@ -4,7 +4,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
-import { ChipRow } from "@/components/ui/ChipRow";
+import { ChipRow, MultiChipRow } from "@/components/ui/ChipRow";
+import { toggleReason, reasonForColumn, type Reason } from "@/lib/onboarding-reasons";
+import { safeReturnPath } from "@/lib/safe-return-path";
 import { AiKeyForm, type AiKeyFormHandle } from "@/components/ai/AiKeyForm";
 import { RegionPicker } from "@/components/ai/RegionPicker";
 import type { Region } from "@/lib/types";
@@ -20,7 +22,6 @@ import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 // update). Which welcome card a newcomer sees on the Experience Board
 // depends on this answer — see finish() below.
 type Situation = "homeschooling" | "in-school" | "unschooling" | "want-to-know-more" | "new-way-of-learning";
-type Reason = "curriculum" | "community" | "philosophy" | "notsure";
 // "unspecified" (not stored) represents a genuinely skipped answer, the same
 // way Q2 already uses "notsure" as its no-real-answer default.
 type Referral = "friend" | "web-search" | "social-media" | "youtube" | "other" | "unspecified";
@@ -58,7 +59,8 @@ export default function OnboardingPage() {
   const Q3_OPTIONS = Q3_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const router = useRouter();
   const [situation, setSituation] = useState<Situation>("want-to-know-more");
-  const [reason, setReason] = useState<Reason>("notsure");
+  // More than one answer is allowed; none picked is saved as "not sure".
+  const [reasons, setReasons] = useState<Reason[]>([]);
   const [referral, setReferral] = useState<Referral>("unspecified");
   const [saving, setSaving] = useState(false);
   const [region, setRegion] = useState<Region | null>(null);
@@ -93,7 +95,7 @@ export default function OnboardingPage() {
         .from("profiles")
         .update({
           onboarding_experience: situation,
-          onboarding_reason: reason,
+          onboarding_reason: reasonForColumn(reasons),
           referral_source: referral === "unspecified" ? null : referral,
           region,
         })
@@ -115,7 +117,10 @@ export default function OnboardingPage() {
       }
     }
 
-    const target = consumePendingReturn();
+    // Sent here by sign-in with ?next=… : carry on to that page (only a safe same-site path is used).
+    const nextParam = new URLSearchParams(window.location.search).get("next");
+    const pending = consumePendingReturn();
+    const target = nextParam ? safeReturnPath(nextParam, pending) : pending;
     // Every new member gets a welcome card on the Experience Board, tuned to
     // their Q1 answer — someone already homeschooling/unschooling is new to
     // the HUB, not to the idea, so their card is about sharing experience
@@ -138,7 +143,8 @@ export default function OnboardingPage() {
       <ChipRow options={Q1_OPTIONS} value={situation} onChange={setSituation} />
 
       <p className="field-label">{t("onboarding.q2")}</p>
-      <ChipRow options={Q2_OPTIONS} value={reason} onChange={setReason} />
+      <p className="tiny" style={{ margin: "-6px 0 8px" }}>{t("onboarding.q2.hint")}</p>
+      <MultiChipRow options={Q2_OPTIONS} values={reasons} onToggle={(v) => setReasons((cur) => toggleReason(cur, v))} />
 
       <p className="field-label">{t("onboarding.q3")}</p>
       <ChipRow options={Q3_OPTIONS} value={referral} onChange={setReferral} />

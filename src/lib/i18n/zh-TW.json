@@ -1407,5 +1407,6 @@
   "login.resendSending": "正在傳送…",
   "login.resendDone": "如果該郵箱需要確認，我們已傳送了新的連結。請檢視收件箱和垃圾郵件資料夾。",
   "login.resendWait": "{n} 秒後可再次傳送",
-  "login.resendNeedEmail": "請先在上方輸入你的郵箱。"
+  "login.resendNeedEmail": "請先在上方輸入你的郵箱。",
+  "onboarding.q2.hint": "可以多選。"
 }
