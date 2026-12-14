@@ -246,7 +246,8 @@ html:lang(zh-TW) .thankyou-page {
 :lang(zh-CN) :is(.support-page, .thankyou-page) .facts li,
 
 :lang(zh-TW) :is(.support-page, .thankyou-page) .facts li { line-height: 1.85; }
-:is(.support-page, .thankyou-page) .facts .dot { width: 7px; height: 7px; border-radius: 50%; background: #8DA77A; margin: 9px 0 0 6px; }
+/* The site-wide .dot (notification badge) is position:absolute; reset it here, otherwise the dot leaves the grid and the text is squeezed into the 22px column (one word per line). */
+:is(.support-page, .thankyou-page) .facts .dot { position: static; border: 0; top: auto; right: auto; width: 7px; height: 7px; border-radius: 50%; background: #8DA77A; margin: 9px 0 0 6px; }
 :is(.support-page, .thankyou-page) .band .links { margin-top: 26px; font-size: 13.5px; }
 :is(.support-page, .thankyou-page) .band .links a { color: var(--accent); margin-right: 18px; text-decoration: underline; text-underline-offset: 2px; }
 
