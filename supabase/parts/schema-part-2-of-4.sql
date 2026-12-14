@@ -2311,3 +2311,166 @@ begin
 end;
 $$;
 
+-- ============================================================================
+-- "Download my data" (Step 8). Everything the hub holds about the signed-in
+-- member, put together when they ask and never stored. Leaves out secrets
+-- (the member's AI key), the identity of any reviewer, other people's
+-- personal data, and the storage addresses of files.
+-- ============================================================================
+create or replace function public.export_my_data()
+returns jsonb
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  return jsonb_build_object(
+    'about', 'Everything AOEhub holds about your account, put together when you asked. Your AI key is never included. Files you uploaded are not in this file (you already have them); their names and sizes are.',
+    'made_at', now(),
+    'account', (select jsonb_build_object('email', u.email, 'created_at', u.created_at, 'last_sign_in_at', u.last_sign_in_at) from auth.users u where u.id = v_uid),
+    'profile', (select to_jsonb(p) - 'account_status_by' - 'avatar_path' from public.profiles p where p.id = v_uid),
+    'has_profile_picture', (select avatar_path is not null from public.profiles where id = v_uid),
+    'roles', coalesce((select jsonb_agg(r.role) from public.user_roles r where r.user_id = v_uid), '[]'::jsonb),
+    'terms_accepted', coalesce((select jsonb_agg(to_jsonb(t)) from public.terms_acceptances t where t.user_id = v_uid), '[]'::jsonb),
+    'experience_posts', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'category', e.category, 'title', e.title, 'body', e.body, 'made_with_ai', e.made_with_ai, 'views', e.views, 'created_at', e.created_at, 'deleted_at', e.deleted_at) order by e.created_at) from public.experience_posts e where e.author_id = v_uid), '[]'::jsonb),
+    'file_posts', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'title', f.title, 'description', f.description, 'section', f.section, 'media_type', f.media_type, 'authorship', f.authorship, 'made_with_ai', f.made_with_ai, 'views', f.views, 'created_at', f.created_at, 'deleted_at', f.deleted_at,
+        'files', coalesce((select jsonb_agg(jsonb_build_object('label', a.label, 'type', a.mime_type, 'size_bytes', a.size_bytes, 'downloads', a.downloads, 'link', a.link_url, 'is_game', a.is_game)) from public.file_assets a where a.file_post_id = f.id), '[]'::jsonb)) order by f.created_at) from public.file_posts f where f.author_id = v_uid), '[]'::jsonb),
+    'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'on', c.parent_type, 'on_id', c.parent_id, 'type', c.type, 'body', c.body, 'created_at', c.created_at, 'deleted_at', c.deleted_at) order by c.created_at) from public.comments c where c.author_id = v_uid), '[]'::jsonb),
+    'previews', coalesce((select jsonb_agg(jsonb_build_object('kind', m.kind, 'size_bytes', m.size_bytes, 'on', m.owner_type, 'on_id', m.owner_id, 'created_at', m.created_at)) from public.post_media m
+                           where (m.owner_type = 'file' and exists (select 1 from public.file_posts f where f.id = m.owner_id and f.author_id = v_uid))
+                              or (m.owner_type = 'experience' and exists (select 1 from public.experience_posts e where e.id = m.owner_id and e.author_id = v_uid))), '[]'::jsonb),
+    'following', coalesce((select jsonb_agg(jsonb_build_object('name', coalesce(nullif(p.display_name, ''), p.name), 'since', fo.created_at)) from public.follows fo join public.profiles p on p.id = fo.followee_id where fo.follower_id = v_uid), '[]'::jsonb),
+    'followers_count', (select count(*) from public.follows where followee_id = v_uid),
+    'notifications', coalesce((select jsonb_agg(jsonb_build_object('body', n.body, 'kind', n.kind, 'read', n.read, 'created_at', n.created_at) order by n.created_at) from public.notifications n where n.user_id = v_uid), '[]'::jsonb),
+    'warnings', coalesce((select jsonb_agg(jsonb_build_object('reason', w.reason_code, 'level', w.level, 'item_kind', w.item_kind, 'content_at_the_time', w.snapshot, 'created_at', w.created_at, 'withdrawn_at', w.undone_at) order by w.created_at) from public.warnings w where w.user_id = v_uid), '[]'::jsonb),
+    'restrictions', coalesce((select jsonb_agg(jsonb_build_object('started_at', x.started_at, 'ends_at', x.ends_at, 'lifted_at', x.lifted_at) order by x.started_at) from public.restrictions x where x.user_id = v_uid), '[]'::jsonb),
+    'appeals', coalesce((select jsonb_agg(jsonb_build_object('kind', a.kind, 'message', a.message, 'status', a.status, 'answer_note', a.decision_note, 'created_at', a.created_at, 'decided_at', a.decided_at) order by a.created_at) from public.appeals a where a.user_id = v_uid), '[]'::jsonb),
+    'reports_you_sent', coalesce((select jsonb_agg(jsonb_build_object('about', r.target_type, 'reason', r.reason, 'details', r.details, 'urgent', r.urgent, 'status', r.status, 'created_at', r.created_at) order by r.created_at) from public.reports r where r.reported_by = v_uid), '[]'::jsonb),
+    'link_site_requests', coalesce((select jsonb_agg(jsonb_build_object('site', q.host, 'note', q.note, 'status', q.status, 'created_at', q.created_at)) from public.link_host_requests q where q.user_id = v_uid), '[]'::jsonb),
+    'pinned', coalesce((select jsonb_agg(jsonb_build_object('board', vp.board, 'item_id', vp.item_id, 'pinned_at', vp.pinned_at)) from public.verified_pins vp where vp.user_id = v_uid), '[]'::jsonb),
+    'ai_settings', (select jsonb_build_object('provider', s.provider, 'model', s.model, 'key_saved', true, 'updated_at', s.updated_at) from public.user_ai_settings s where s.user_id = v_uid),
+    'uploads_last_30_days', coalesce((select jsonb_agg(jsonb_build_object('day', uu.day, 'files', uu.files, 'bytes', uu.bytes) order by uu.day) from public.upload_usage uu where uu.user_id = v_uid and uu.day > current_date - 30), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- Whether the signed-in member has turned on two-step sign-in.
+create or replace function public.my_two_step_status()
+returns jsonb
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'enrolled', exists (select 1 from auth.mfa_factors where user_id = auth.uid() and status = 'verified'),
+    'aal2', private.is_aal2(),
+    'required_for_staff', private.setting_true('require_2fa_staff'),
+    'is_staff', private.is_reviewer(auth.uid())
+  );
+$$;
+
+-- Creator only: send a member a private note asking them to turn on two-step
+-- sign-in (so they can be made a Watcher or Deacon). Says nothing about why.
+create or replace function public.ask_for_two_step(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
+  if not exists (select 1 from public.profiles where id = p_user_id and account_status = 'active') then
+    raise exception 'That person does not exist.';
+  end if;
+  if exists (select 1 from public.notifications
+              where user_id = p_user_id and kind = 'two-step-request' and created_at > now() - interval '1 day') then
+    raise exception 'They were already asked in the last day.';
+  end if;
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id,
+          'Please turn on two-step sign-in: open Settings → Two-step sign-in and scan the picture with an authenticator app (Google Authenticator, Microsoft Authenticator or Authy). It makes your account much safer.',
+          'two-step-request', '{}'::jsonb);
+  perform private.log_activity(auth.uid(), 'two-step-requested', 'user', p_user_id, p_user_id, null, '{}'::jsonb);
+end;
+$$;
+
+-- Creator only: look a person up by name or email (nobody is ever listed
+-- without a search).
+drop function if exists public.find_people(text);
+create or replace function public.find_people(p_query text)
+returns table (id uuid, name text, display_name text, email text, account_status text, roles text[], record text, has_two_step boolean)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+  v_q text := btrim(coalesce(p_query, ''));
+begin
+  if auth.uid() is null or not private.creator_unlocked(false) then raise exception 'Only the Creator can do this.'; end if;
+  if char_length(v_q) < 2 then return; end if;
+  return query
+    select p.id, p.name, p.display_name, u.email::text, p.account_status,
+           coalesce((select array_agg(r.role order by r.role) from public.user_roles r where r.user_id = p.id), '{}'::text[]),
+           private.record_text(p.id),
+           exists (select 1 from auth.mfa_factors f where f.user_id = p.id and f.status = 'verified')
+      from public.profiles p
+      join auth.users u on u.id = p.id
+     where p.name ilike '%' || v_q || '%' or p.display_name ilike '%' || v_q || '%' or u.email ilike '%' || v_q || '%'
+     order by p.name
+     limit 20;
+end;
+$$;
+
+-- Creator only: accounts that need a decision (suspended, reported at 5 red)
+-- and accounts that were deleted and can still be restored.
+create or replace function public.creator_account_queue()
+returns table (user_id uuid, name text, email text, account_status text, status_reason text,
+               status_changed_at timestamptz, record text, referral_id uuid, referral_at timestamptz)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.'; end if;
+  return query
+    select p.id, p.name, u.email::text, p.account_status, p.account_status_reason, p.account_status_changed_at,
+           private.record_text(p.id), a.id, a.created_at
+      from public.profiles p
+      join auth.users u on u.id = p.id
+      left join public.account_referrals a on a.user_id = p.id and a.status = 'open'
+     where p.account_status <> 'active' or a.id is not null
+     order by coalesce(a.created_at, p.account_status_changed_at) desc;
+end;
+$$;
+
+-- Hub announcements: Creator only, shown as coming from AOEhub (never from a
+-- person). The columns that make a post an announcement are not client-writable.
+create or replace function public.post_announcement(p_title text, p_body text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can post announcements.';
+  end if;
+  if p_title is null or char_length(btrim(p_title)) not between 1 and 200 then raise exception 'Title must be 1 to 200 characters.'; end if;
+  if p_body is null or char_length(btrim(p_body)) not between 1 and 5000 then raise exception 'Message must be 1 to 5000 characters.'; end if;
+  insert into public.experience_posts (author_id, title, body, pinned, is_announcement)
+  values (auth.uid(), btrim(p_title), btrim(p_body), true, true)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+

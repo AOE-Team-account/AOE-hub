@@ -15,6 +15,7 @@ import { KeyPool } from "./KeyPool";
 import { StorageCard } from "./StorageCard";
 import { CopyrightStrikesCard } from "./CopyrightStrikesCard";
 import { BlockedEmailsCard } from "./BlockedEmailsCard";
+import { BlocklistCard } from "@/components/review/BlocklistCard";
 import { TakedownCasesCard } from "./TakedownCasesCard";
 import { NotifierMisuseCard } from "./NotifierMisuseCard";
 import { CanadianNoticeCard } from "./CanadianNoticeCard";
@@ -81,6 +82,8 @@ const ACTION_KEY: Record<string, UiKey> = {
   "setting-changed": "creator.action.settingChanged",
   "appeal-decided": "creator.action.appealDecided",
   "picture-removed": "creator.action.pictureRemoved",
+  "blocklist-add": "creator.action.blocklistAdd",
+  "blocklist-remove": "creator.action.blocklistRemove",
 };
 const KIND_KEY: Record<string, UiKey> = { file: "creator.kindWord.file", post: "creator.kindWord.post", comment: "creator.kindWord.comment", user: "creator.kindWord.user", report: "creator.kindWord.report" };
 const UNDOABLE = new Set(["delete", "warn", "notice-set", "notice-removed", "dismiss-report", "suspend", "restrict", "delete-account"]);
@@ -493,6 +496,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
           <StorageCard />
           <CopyrightStrikesCard />
           <BlockedEmailsCard />
+          <BlocklistCard />
           <TakedownCasesCard />
           <NotifierMisuseCard />
           <CanadianNoticeCard />

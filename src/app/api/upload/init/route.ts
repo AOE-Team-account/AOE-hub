@@ -107,6 +107,14 @@ export async function POST(request: Request) {
     if (!m.unlimited && f.size > normalMax) { usesLift = true; liftedBytes += f.size; }
   }
 
+  // The hub's block list of banned sites and addresses (migration 35): refuse before anything is stored.
+  // (The database checks again when the page and its links are saved.)
+  const { data: blockedLink, error: blockCheckError } = await svc.rpc("blocked_link_check", {
+    p_text: [title, description, ...links.map((l) => l.url)].join(" "),
+  });
+  if (blockCheckError) console.error("Could not check the link block list:", blockCheckError.message);
+  if (blockedLink) return NextResponse.json({ error: "A link here is on the hub's block list.", code: "link-blocked" }, { status: 400 });
+
   // The daily allowance. A file that uses the one-time lift is outside the daily size limit.
   const totalBytes = specs.reduce((n, f) => n + f.size, 0) - liftedBytes;
   const allowance = await svc.rpc("take_upload_allowance", { p_user: user.id, p_files: specs.length + links.length, p_bytes: totalBytes });

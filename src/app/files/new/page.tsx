@@ -155,6 +155,7 @@ export default function UploadFilePage() {
         if (data.code === "too-big-document") return fail(t("upload.tooBigDocument", { email: contactEmail }));
         if (data.code === "link-host") return fail(t("upload.linkBadHost"));
         if (data.code === "link-invalid") return fail(t("upload.linkInvalid"));
+        if (data.code === "link-blocked") return fail(t("upload.linkBlocked"));
         if (data.code === "daily-limit") {
           return fail(
             data.filesLeft > 0 && data.bytesLeft > 0
@@ -188,6 +189,7 @@ export default function UploadFilePage() {
         const failed = ((doneData.results ?? []) as { status: string; code?: string; error?: string }[]).find((r) => r.status === "failed");
         if (!done.ok || failed) {
           if (failed?.code === "game-invalid") return fail(t("upload.gameInvalid"));
+          if (failed?.code === "file-blocked") return fail(t("upload.fileBlocked"));
           return fail(t("upload.sendFailed", { email: contactEmail }));
         }
       }
