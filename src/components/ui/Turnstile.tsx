@@ -10,6 +10,8 @@ import { CONTACT_EMAIL } from "@/lib/site";
 // in NEXT_PUBLIC_TURNSTILE_SITE_KEY; the same key is then switched on in
 // Supabase (Authentication → Bot and Abuse Protection), which checks every
 // token on its own server, so a bot cannot skip the widget.
+/** How long to wait for the check before calling it a problem. */
+const SLOW_MS = 60_000;
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 /** True when the site key is set (the check is shown). */
 export const turnstileEnabled = SITE_KEY !== "";
@@ -41,7 +43,8 @@ export function useTurnstile(): { enabled: boolean; ready: boolean; token: strin
   const enabled = SITE_KEY !== "";
   const { t } = useLanguage();
   const [token, setToken] = useState<string | undefined>(undefined);
-  // True when the check could not load or errored (blocked network, ad blocker, offline).
+  // True only after a real problem: the widget's own error callback, the script failing to load, or no answer after a
+  // long wait (SLOW_MS). A slow load just shows a neutral "Loading safety check…".
   const [failed, setFailed] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
   const id = useRef<string | null>(null);
@@ -49,17 +52,19 @@ export function useTurnstile(): { enabled: boolean; ready: boolean; token: strin
   useEffect(() => {
     if (!enabled) return;
     let gone = false;
+    const slowTimer = setTimeout(() => { if (!gone) setFailed(true); }, SLOW_MS);
     loadScript().then(() => {
       if (gone || !box.current || !window.turnstile || id.current) return;
       id.current = window.turnstile.render(box.current, {
         sitekey: SITE_KEY,
-        callback: (tok: string) => { setFailed(false); setToken(tok); },
+        callback: (tok: string) => { clearTimeout(slowTimer); setFailed(false); setToken(tok); },
         "expired-callback": () => setToken(undefined),
         "error-callback": () => { setToken(undefined); setFailed(true); },
       });
     }).catch(() => setFailed(true)); // blocked or offline: say so, the form stays disabled until it works
     return () => {
       gone = true;
+      clearTimeout(slowTimer);
       if (id.current && window.turnstile) window.turnstile.remove(id.current);
       id.current = null;
     };
@@ -73,6 +78,7 @@ export function useTurnstile(): { enabled: boolean; ready: boolean; token: strin
   const widget = enabled ? (
     <>
       <div ref={box} style={{ marginTop: 14, minHeight: 4 }} />
+      {!token && !failed && <p className="tiny" role="status" style={{ marginTop: 8 }}>{t("turnstile.loading")}</p>}
       {failed && !token && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 8 }}>{t("turnstile.failed", { email: CONTACT_EMAIL ?? "" })}</p>}
     </>
   ) : null;

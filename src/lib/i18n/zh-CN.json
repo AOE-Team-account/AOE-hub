@@ -1401,5 +1401,11 @@
   "takedown.agentDirectory": "美国版权局 DMCA 指定代理人名录",
   "takedown.agentPolicy": "通知和反通知如何处理：《版权与下架政策》",
   "common.savedCheck": "已保存 ✓",
-  "aiKey.modelHint": "模型名称（例如 {model}）"
+  "aiKey.modelHint": "模型名称（例如 {model}）",
+  "turnstile.loading": "正在加载安全验证…",
+  "login.resend": "重新发送确认邮件",
+  "login.resendSending": "正在发送…",
+  "login.resendDone": "如果该邮箱需要确认，我们已发送了新的链接。请查看收件箱和垃圾邮件文件夹。",
+  "login.resendWait": "{n} 秒后可再次发送",
+  "login.resendNeedEmail": "请先在上方输入你的邮箱。"
 }
