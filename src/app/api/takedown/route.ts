@@ -100,5 +100,16 @@ export async function POST(request: Request) {
       kind: "takedown-notice", data: { notice_id: notice.id, sender_suspended: senderSuspended },
     })));
   }
+  // Watchers handle cases too (migration 34/38), so they are told when a notice points at an item.
+  if (targetType && targetId) {
+    const { data: watchers } = await svc.from("user_roles").select("user_id").eq("role", "watcher");
+    if (watchers?.length) {
+      await svc.from("notifications").insert(watchers.map((w) => ({
+        user_id: w.user_id,
+        body: "A formal copyright takedown notice arrived. Open the Watcher panel to see it under Copyright notices.",
+        kind: "takedown-notice", data: { notice_id: notice.id, sender_suspended: senderSuspended },
+      })));
+    }
+  }
   return NextResponse.json({ ok: true });
 }
