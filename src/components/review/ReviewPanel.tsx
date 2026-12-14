@@ -15,7 +15,7 @@ import { ChipRow } from "@/components/ui/ChipRow";
 import type { ReviewData, ReviewItem, ReviewReport, Summary } from "@/lib/data/review";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 
-type ActionType = "notice" | "warn" | "delete" | "dismiss" | "suspend";
+type ActionType = "notice" | "warn" | "delete" | "dismiss" | "suspend" | "blockfile";
 
 interface Pending {
   type: ActionType;
@@ -99,6 +99,8 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
       await run(() => supabase.rpc("dismiss_report", { p_report_id: report.id, p_reason: reason }), t("staff.done.dismissed"));
     } else if (type === "suspend" && userId) {
       await run(() => supabase.rpc("suspend_account", { p_user_id: userId, p_reason: reason }), t("staff.done.suspended"));
+    } else if (type === "blockfile" && item) {
+      await run(() => supabase.rpc("block_files_of_post", { p_post_id: item.id, p_reason: text.trim() }), t("staff.done.fileBlocked"));
     }
   }
 
@@ -176,6 +178,9 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
             )}
             <Button size="small" onClick={() => open({ type: "warn", item })}>{t("staff.warn")}</Button>
             <Button size="small" variant="danger" onClick={() => open({ type: "delete", item })}>{t("common.delete")}</Button>
+            {canSuspend && item.kind === "file" && (
+              <Button size="small" variant="danger" onClick={() => { open({ type: "blockfile", item }); setText(""); }}>{t("staff.blockFile")}</Button>
+            )}
             {canSuspend && (
               <Button size="small" variant="danger" onClick={() => open({ type: "suspend", userId: item.authorId, userName: item.authorName })}>
                 {t("staff.suspendAccount")}
@@ -198,6 +203,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     delete: t("staff.title.delete"),
     dismiss: t("staff.title.dismiss"),
     suspend: t("staff.title.suspend"),
+    blockfile: t("staff.title.blockFile"),
   };
 
   return (
@@ -382,7 +388,13 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
                 />
               </>
             )}
-            {pending.type !== "notice" && (
+            {pending.type === "blockfile" && (
+              <>
+                <p className="muted">{t("staff.help.blockFile")}</p>
+                <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("blocklist.reason")} maxLength={300} />
+              </>
+            )}
+            {pending.type !== "notice" && pending.type !== "blockfile" && (
               <>
                 <p className="muted">
                   {pending.type === "warn" && t("staff.help.warn")}
@@ -404,8 +416,8 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
             {error && <p className="muted" style={{ color: "#b5471f", marginTop: 8 }}>{error}</p>}
             <div className="row" style={{ gap: 8 }}>
               <Button
-                variant={pending.type === "delete" || pending.type === "suspend" ? "danger" : "primary"}
-                disabled={busy || (pending.type !== "notice" && !reason)}
+                variant={pending.type === "delete" || pending.type === "suspend" || pending.type === "blockfile" ? "danger" : "primary"}
+                disabled={busy || (pending.type === "blockfile" ? text.trim().length < 3 : pending.type !== "notice" && !reason)}
                 onClick={confirm}
               >
                 {busy ? t("staff.working") : t("staff.confirm")}

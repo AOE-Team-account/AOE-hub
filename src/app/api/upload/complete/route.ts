@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { finishMultipart, deleteStaged, readSealed, sealStaged, abortMultipart, UPLOAD_LINK_MAX_SECONDS } from "@/lib/storage/staging";
+import { finishMultipart, deleteStaged, readSealed, sealStaged, abortMultipart, hashSealed, UPLOAD_LINK_MAX_SECONDS } from "@/lib/storage/staging";
 import { GameZipError } from "@/lib/games";
 import { checkGameZip } from "@/lib/games-unpack";
 import { runScan } from "@/lib/scanner/run";
@@ -96,6 +96,18 @@ export async function POST(request: Request) {
         .eq("id", asset.id)
         .eq("scan_status", "uploading");
       if (sealError) throw new Error(sealError.message);
+
+      // The file's fingerprint (SHA-256), checked against the hub's block list of banned files
+      // (migration 35). It is saved with the file so a Watcher can block it later from the review panel.
+      const sha256 = await hashSealed(sealed.key, sealed.etag);
+      const { data: banned, error: banError } = await svc.from("blocked_file_hashes").select("sha256").eq("sha256", sha256).maybeSingle();
+      if (banError) console.error("Could not check the file block list:", banError.message);
+      if (banned) {
+        await fail("file-blocked", "This file is on the hub's block list, so it cannot be uploaded.");
+        continue;
+      }
+      const { error: hashError } = await svc.from("file_assets").update({ sha256 }).eq("id", asset.id);
+      if (hashError) console.error("Could not save the file fingerprint:", hashError.message);
 
       // A game: look inside the zip now (never run it) so an unsafe zip is refused at once.
       // It is unpacked only after the virus scan, from the scanned copy.

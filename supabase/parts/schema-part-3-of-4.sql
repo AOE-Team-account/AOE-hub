@@ -1,169 +1,6 @@
 -- AOEhub database setup, part 3 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- "Download my data" (Step 8). Everything the hub holds about the signed-in
--- member, put together when they ask and never stored. Leaves out secrets
--- (the member's AI key), the identity of any reviewer, other people's
--- personal data, and the storage addresses of files.
--- ============================================================================
-create or replace function public.export_my_data()
-returns jsonb
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-begin
-  if v_uid is null then raise exception 'Sign in required.'; end if;
-  return jsonb_build_object(
-    'about', 'Everything AOEhub holds about your account, put together when you asked. Your AI key is never included. Files you uploaded are not in this file (you already have them); their names and sizes are.',
-    'made_at', now(),
-    'account', (select jsonb_build_object('email', u.email, 'created_at', u.created_at, 'last_sign_in_at', u.last_sign_in_at) from auth.users u where u.id = v_uid),
-    'profile', (select to_jsonb(p) - 'account_status_by' - 'avatar_path' from public.profiles p where p.id = v_uid),
-    'has_profile_picture', (select avatar_path is not null from public.profiles where id = v_uid),
-    'roles', coalesce((select jsonb_agg(r.role) from public.user_roles r where r.user_id = v_uid), '[]'::jsonb),
-    'terms_accepted', coalesce((select jsonb_agg(to_jsonb(t)) from public.terms_acceptances t where t.user_id = v_uid), '[]'::jsonb),
-    'experience_posts', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'category', e.category, 'title', e.title, 'body', e.body, 'made_with_ai', e.made_with_ai, 'views', e.views, 'created_at', e.created_at, 'deleted_at', e.deleted_at) order by e.created_at) from public.experience_posts e where e.author_id = v_uid), '[]'::jsonb),
-    'file_posts', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'title', f.title, 'description', f.description, 'section', f.section, 'media_type', f.media_type, 'authorship', f.authorship, 'made_with_ai', f.made_with_ai, 'views', f.views, 'created_at', f.created_at, 'deleted_at', f.deleted_at,
-        'files', coalesce((select jsonb_agg(jsonb_build_object('label', a.label, 'type', a.mime_type, 'size_bytes', a.size_bytes, 'downloads', a.downloads, 'link', a.link_url, 'is_game', a.is_game)) from public.file_assets a where a.file_post_id = f.id), '[]'::jsonb)) order by f.created_at) from public.file_posts f where f.author_id = v_uid), '[]'::jsonb),
-    'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'on', c.parent_type, 'on_id', c.parent_id, 'type', c.type, 'body', c.body, 'created_at', c.created_at, 'deleted_at', c.deleted_at) order by c.created_at) from public.comments c where c.author_id = v_uid), '[]'::jsonb),
-    'previews', coalesce((select jsonb_agg(jsonb_build_object('kind', m.kind, 'size_bytes', m.size_bytes, 'on', m.owner_type, 'on_id', m.owner_id, 'created_at', m.created_at)) from public.post_media m
-                           where (m.owner_type = 'file' and exists (select 1 from public.file_posts f where f.id = m.owner_id and f.author_id = v_uid))
-                              or (m.owner_type = 'experience' and exists (select 1 from public.experience_posts e where e.id = m.owner_id and e.author_id = v_uid))), '[]'::jsonb),
-    'following', coalesce((select jsonb_agg(jsonb_build_object('name', coalesce(nullif(p.display_name, ''), p.name), 'since', fo.created_at)) from public.follows fo join public.profiles p on p.id = fo.followee_id where fo.follower_id = v_uid), '[]'::jsonb),
-    'followers_count', (select count(*) from public.follows where followee_id = v_uid),
-    'notifications', coalesce((select jsonb_agg(jsonb_build_object('body', n.body, 'kind', n.kind, 'read', n.read, 'created_at', n.created_at) order by n.created_at) from public.notifications n where n.user_id = v_uid), '[]'::jsonb),
-    'warnings', coalesce((select jsonb_agg(jsonb_build_object('reason', w.reason_code, 'level', w.level, 'item_kind', w.item_kind, 'content_at_the_time', w.snapshot, 'created_at', w.created_at, 'withdrawn_at', w.undone_at) order by w.created_at) from public.warnings w where w.user_id = v_uid), '[]'::jsonb),
-    'restrictions', coalesce((select jsonb_agg(jsonb_build_object('started_at', x.started_at, 'ends_at', x.ends_at, 'lifted_at', x.lifted_at) order by x.started_at) from public.restrictions x where x.user_id = v_uid), '[]'::jsonb),
-    'appeals', coalesce((select jsonb_agg(jsonb_build_object('kind', a.kind, 'message', a.message, 'status', a.status, 'answer_note', a.decision_note, 'created_at', a.created_at, 'decided_at', a.decided_at) order by a.created_at) from public.appeals a where a.user_id = v_uid), '[]'::jsonb),
-    'reports_you_sent', coalesce((select jsonb_agg(jsonb_build_object('about', r.target_type, 'reason', r.reason, 'details', r.details, 'urgent', r.urgent, 'status', r.status, 'created_at', r.created_at) order by r.created_at) from public.reports r where r.reported_by = v_uid), '[]'::jsonb),
-    'link_site_requests', coalesce((select jsonb_agg(jsonb_build_object('site', q.host, 'note', q.note, 'status', q.status, 'created_at', q.created_at)) from public.link_host_requests q where q.user_id = v_uid), '[]'::jsonb),
-    'pinned', coalesce((select jsonb_agg(jsonb_build_object('board', vp.board, 'item_id', vp.item_id, 'pinned_at', vp.pinned_at)) from public.verified_pins vp where vp.user_id = v_uid), '[]'::jsonb),
-    'ai_settings', (select jsonb_build_object('provider', s.provider, 'model', s.model, 'key_saved', true, 'updated_at', s.updated_at) from public.user_ai_settings s where s.user_id = v_uid),
-    'uploads_last_30_days', coalesce((select jsonb_agg(jsonb_build_object('day', uu.day, 'files', uu.files, 'bytes', uu.bytes) order by uu.day) from public.upload_usage uu where uu.user_id = v_uid and uu.day > current_date - 30), '[]'::jsonb)
-  );
-end;
-$$;
-
--- Whether the signed-in member has turned on two-step sign-in.
-create or replace function public.my_two_step_status()
-returns jsonb
-language sql
-security definer
-stable
-set search_path = public
-as $$
-  select jsonb_build_object(
-    'enrolled', exists (select 1 from auth.mfa_factors where user_id = auth.uid() and status = 'verified'),
-    'aal2', private.is_aal2(),
-    'required_for_staff', private.setting_true('require_2fa_staff'),
-    'is_staff', private.is_reviewer(auth.uid())
-  );
-$$;
-
--- Creator only: send a member a private note asking them to turn on two-step
--- sign-in (so they can be made a Watcher or Deacon). Says nothing about why.
-create or replace function public.ask_for_two_step(p_user_id uuid)
-returns void
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
-  if not exists (select 1 from public.profiles where id = p_user_id and account_status = 'active') then
-    raise exception 'That person does not exist.';
-  end if;
-  if exists (select 1 from public.notifications
-              where user_id = p_user_id and kind = 'two-step-request' and created_at > now() - interval '1 day') then
-    raise exception 'They were already asked in the last day.';
-  end if;
-  insert into public.notifications (user_id, body, kind, data)
-  values (p_user_id,
-          'Please turn on two-step sign-in: open Settings → Two-step sign-in and scan the picture with an authenticator app (Google Authenticator, Microsoft Authenticator or Authy). It makes your account much safer.',
-          'two-step-request', '{}'::jsonb);
-  perform private.log_activity(auth.uid(), 'two-step-requested', 'user', p_user_id, p_user_id, null, '{}'::jsonb);
-end;
-$$;
-
--- Creator only: look a person up by name or email (nobody is ever listed
--- without a search).
-drop function if exists public.find_people(text);
-create or replace function public.find_people(p_query text)
-returns table (id uuid, name text, display_name text, email text, account_status text, roles text[], record text, has_two_step boolean)
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-declare
-  v_q text := btrim(coalesce(p_query, ''));
-begin
-  if auth.uid() is null or not private.creator_unlocked(false) then raise exception 'Only the Creator can do this.'; end if;
-  if char_length(v_q) < 2 then return; end if;
-  return query
-    select p.id, p.name, p.display_name, u.email::text, p.account_status,
-           coalesce((select array_agg(r.role order by r.role) from public.user_roles r where r.user_id = p.id), '{}'::text[]),
-           private.record_text(p.id),
-           exists (select 1 from auth.mfa_factors f where f.user_id = p.id and f.status = 'verified')
-      from public.profiles p
-      join auth.users u on u.id = p.id
-     where p.name ilike '%' || v_q || '%' or p.display_name ilike '%' || v_q || '%' or u.email ilike '%' || v_q || '%'
-     order by p.name
-     limit 20;
-end;
-$$;
-
--- Creator only: accounts that need a decision (suspended, reported at 5 red)
--- and accounts that were deleted and can still be restored.
-create or replace function public.creator_account_queue()
-returns table (user_id uuid, name text, email text, account_status text, status_reason text,
-               status_changed_at timestamptz, record text, referral_id uuid, referral_at timestamptz)
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.'; end if;
-  return query
-    select p.id, p.name, u.email::text, p.account_status, p.account_status_reason, p.account_status_changed_at,
-           private.record_text(p.id), a.id, a.created_at
-      from public.profiles p
-      join auth.users u on u.id = p.id
-      left join public.account_referrals a on a.user_id = p.id and a.status = 'open'
-     where p.account_status <> 'active' or a.id is not null
-     order by coalesce(a.created_at, p.account_status_changed_at) desc;
-end;
-$$;
-
--- Hub announcements: Creator only, shown as coming from AOEhub (never from a
--- person). The columns that make a post an announcement are not client-writable.
-create or replace function public.post_announcement(p_title text, p_body text)
-returns uuid
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_id uuid;
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then
-    raise exception 'Only the Creator can post announcements.';
-  end if;
-  if p_title is null or char_length(btrim(p_title)) not between 1 and 200 then raise exception 'Title must be 1 to 200 characters.'; end if;
-  if p_body is null or char_length(btrim(p_body)) not between 1 and 5000 then raise exception 'Message must be 1 to 5000 characters.'; end if;
-  insert into public.experience_posts (author_id, title, body, pinned, is_announcement)
-  values (auth.uid(), btrim(p_title), btrim(p_body), true, true)
-  returning id into v_id;
-  return v_id;
-end;
-$$;
-
--- ============================================================================
 -- Write protection (security hardening, 2026-10-11)
 -- Found by testing against the live project: Supabase grants every API role
 -- full write access to every public table and execute on every public
@@ -2294,5 +2131,258 @@ revoke execute on function private.takedown_records_guard() from public, anon, a
 revoke execute on function private.stamp_takedown_records_on_account_erase() from public, anon, authenticated;
 revoke execute on function public.purge_closed_takedown_records() from public, anon, authenticated;
 grant execute on function public.purge_closed_takedown_records() to service_role;
+
+
+-- ============================================================================
+-- Moderation records kept 1 year after the account closes (Leo's rules section
+-- 0.5; Carita's decision of 27 Nov 2026, 16:34).
+--  * Reports, appeals, warnings, restrictions, item notices and the activity-log
+--    entries about an account (our decisions) used to be deleted with the account
+--    30 days after it was closed. Now every deleted row of these tables is first
+--    copied, whole, into moderation_archive. The live tables and every feature that
+--    reads them stay exactly as before (an erased account's rows still leave the
+--    queues), but nothing is lost.
+--  * The archive remembers whose account the record is about and is stamped with
+--    the day that account closed. purge_closed_moderation_records() deletes rows
+--    moderation_record_retention_after_close_days (365; 1095 if the setting is
+--    missing; never under 365) after that day. Rows about nobody in particular
+--    are deleted the same number of days after they were archived. Records of a
+--    member whose account is still open are kept.
+--  * Server and Creator only: members never read the archive.
+-- ============================================================================
+create table if not exists public.moderation_archive (
+  id bigint generated always as identity primary key,
+  source text not null check (source in ('reports', 'appeals', 'warnings', 'restrictions', 'item_notices', 'activity_log')),
+  source_id text not null,
+  subject_user_id uuid,
+  record jsonb not null,
+  archived_at timestamptz not null default now(),
+  account_closed_at timestamptz
+);
+create index if not exists moderation_archive_subject_idx on public.moderation_archive (subject_user_id);
+create index if not exists moderation_archive_closed_idx on public.moderation_archive (account_closed_at) where account_closed_at is not null;
+
+insert into public.hub_settings (key, value) values
+  ('moderation_record_retention_after_close_days', '365'::jsonb)
+on conflict (key) do nothing;
+
+-- The closing day of an account, if it is closed. While the account is being
+-- erased its profile is already gone, so the profiles trigger below leaves the day
+-- in a transaction-local setting for the rows deleted along with it.
+create or replace function private.account_closed_day(p_user uuid)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (select case when account_status = 'deleted' then coalesce(account_status_changed_at, now()) end
+       from public.profiles where id = p_user),
+    nullif(current_setting('aoe.erasing_' || replace(p_user::text, '-', ''), true), '')::timestamptz);
+$$;
+
+create or replace function private.note_account_erase()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform set_config('aoe.erasing_' || replace(old.id::text, '-', ''),
+    (case when old.account_status = 'deleted' and old.account_status_changed_at is not null
+          then old.account_status_changed_at else now() end)::text, true);
+  return old;
+end;
+$$;
+drop trigger if exists profiles_note_erase on public.profiles;
+create trigger profiles_note_erase before delete on public.profiles
+  for each row execute function private.note_account_erase();
+
+create or replace function private.archive_moderation_record()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_subject uuid;
+  v_id text;
+begin
+  if tg_table_name = 'reports' then
+    v_id := old.id::text;
+    v_subject := coalesce(
+      case when old.target_type in ('user', 'profile-picture') then old.target_id
+           else private.item_author(case old.target_type when 'experience-post' then 'post' else old.target_type end, old.target_id) end,
+      old.reported_by);
+  elsif tg_table_name = 'appeals' then
+    v_id := old.id::text; v_subject := old.user_id;
+  elsif tg_table_name = 'warnings' then
+    v_id := old.id::text; v_subject := old.user_id;
+  elsif tg_table_name = 'restrictions' then
+    v_id := old.id::text; v_subject := old.user_id;
+  elsif tg_table_name = 'activity_log' then
+    v_id := old.id::text; v_subject := old.subject_user_id;
+  else -- item_notices
+    v_id := old.item_kind || ':' || old.item_id::text;
+    v_subject := coalesce(private.item_author(old.item_kind, old.item_id),
+                          nullif(current_setting('app.archive_item_author', true), '')::uuid);
+  end if;
+  insert into public.moderation_archive (source, source_id, subject_user_id, record, account_closed_at)
+  values (tg_table_name, v_id, v_subject, to_jsonb(old), private.account_closed_day(v_subject));
+  return old;
+end;
+$$;
+
+drop trigger if exists reports_archive_on_delete on public.reports;
+create trigger reports_archive_on_delete after delete on public.reports
+  for each row execute function private.archive_moderation_record();
+drop trigger if exists appeals_archive_on_delete on public.appeals;
+create trigger appeals_archive_on_delete after delete on public.appeals
+  for each row execute function private.archive_moderation_record();
+drop trigger if exists warnings_archive_on_delete on public.warnings;
+create trigger warnings_archive_on_delete after delete on public.warnings
+  for each row execute function private.archive_moderation_record();
+drop trigger if exists restrictions_archive_on_delete on public.restrictions;
+create trigger restrictions_archive_on_delete after delete on public.restrictions
+  for each row execute function private.archive_moderation_record();
+drop trigger if exists item_notices_archive_on_delete on public.item_notices;
+create trigger item_notices_archive_on_delete after delete on public.item_notices
+  for each row execute function private.archive_moderation_record();
+drop trigger if exists activity_log_archive_on_delete on public.activity_log;
+create trigger activity_log_archive_on_delete after delete on public.activity_log
+  for each row when (old.subject_user_id is not null) execute function private.archive_moderation_record();
+
+-- A notice on an item that is erased for good is archived with the item's author
+-- (before, it stayed behind with nothing pointing to it).
+create or replace function private.archive_notices_of_erased_item()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_kind text := case tg_table_name when 'file_posts' then 'file' when 'experience_posts' then 'post' else 'comment' end;
+begin
+  if exists (select 1 from public.item_notices where item_kind = v_kind and item_id = old.id) then
+    perform set_config('app.archive_item_author', old.author_id::text, true);
+    delete from public.item_notices where item_kind = v_kind and item_id = old.id;
+    perform set_config('app.archive_item_author', '', true);
+  end if;
+  return old;
+end;
+$$;
+drop trigger if exists file_posts_archive_notices on public.file_posts;
+create trigger file_posts_archive_notices after delete on public.file_posts
+  for each row execute function private.archive_notices_of_erased_item();
+drop trigger if exists experience_posts_archive_notices on public.experience_posts;
+create trigger experience_posts_archive_notices after delete on public.experience_posts
+  for each row execute function private.archive_notices_of_erased_item();
+drop trigger if exists comments_archive_notices on public.comments;
+create trigger comments_archive_notices after delete on public.comments
+  for each row execute function private.archive_notices_of_erased_item();
+
+-- The archive is append-only: the closing day may be stamped once; rows are deleted
+-- only by purge_closed_moderation_records().
+create or replace function private.moderation_archive_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if current_setting('app.moderation_purge_ok', true) = 'on' then return old; end if;
+    raise exception 'Archived moderation records are kept for the retention period.' using errcode = '42501';
+  end if;
+  if old.account_closed_at is null and new.account_closed_at is not null
+     and (to_jsonb(new) - 'account_closed_at') = (to_jsonb(old) - 'account_closed_at') then
+    return new;
+  end if;
+  raise exception 'Archived moderation records cannot be changed.' using errcode = '42501';
+end;
+$$;
+drop trigger if exists moderation_archive_guard on public.moderation_archive;
+create trigger moderation_archive_guard before update or delete on public.moderation_archive
+  for each row execute function private.moderation_archive_guard();
+
+create or replace function private.stamp_moderation_archive_on_account_erase()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.moderation_archive
+     set account_closed_at = case when old.account_status = 'deleted' and old.account_status_changed_at is not null
+                                  then old.account_status_changed_at else now() end
+   where subject_user_id = old.id and account_closed_at is null;
+  return old;
+end;
+$$;
+drop trigger if exists profiles_stamp_moderation_archive_on_erase on public.profiles;
+create trigger profiles_stamp_moderation_archive_on_erase after delete on public.profiles
+  for each row execute function private.stamp_moderation_archive_on_account_erase();
+
+alter table public.moderation_archive enable row level security;
+revoke all on public.moderation_archive from public, anon, authenticated, service_role;
+grant select on public.moderation_archive to service_role;
+
+-- Creator panel: the archived records about one account (for a complaint, an
+-- authority's request or a returning infringer).
+create or replace function public.list_moderation_archive(p_user uuid)
+returns table (source text, source_id text, record jsonb, archived_at timestamptz, account_closed_at timestamptz)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can see archived moderation records.' using errcode = '42501';
+  end if;
+  return query select a.source, a.source_id, a.record, a.archived_at, a.account_closed_at
+                 from public.moderation_archive a where a.subject_user_id = p_user order by a.archived_at;
+end;
+$$;
+
+-- Server only (daily, from /api/cron/purge-trash).
+create or replace function public.purge_closed_moderation_records()
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_days integer := private.int_setting('moderation_record_retention_after_close_days', 1095, 365, 36500);
+  v_cut timestamptz := now() - make_interval(days => v_days);
+  v_stamped integer;
+  v_purged integer;
+begin
+  perform private.require_server();
+  -- Start the clock for an account removed some other way (defensive).
+  update public.moderation_archive a set account_closed_at = now()
+   where account_closed_at is null and subject_user_id is not null
+     and not exists (select 1 from public.profiles p where p.id = a.subject_user_id);
+  get diagnostics v_stamped = row_count;
+  perform set_config('app.moderation_purge_ok', 'on', true);
+  delete from public.moderation_archive
+   where account_closed_at < v_cut or (subject_user_id is null and archived_at < v_cut);
+  get diagnostics v_purged = row_count;
+  perform set_config('app.moderation_purge_ok', 'off', true);
+  return jsonb_build_object('moderation_days', v_days, 'moderation_closed_stamped', v_stamped, 'moderation_purged', v_purged);
+end;
+$$;
+
+revoke execute on function private.account_closed_day(uuid) from public, anon, authenticated;
+revoke execute on function private.note_account_erase() from public, anon, authenticated;
+revoke execute on function private.archive_moderation_record() from public, anon, authenticated;
+revoke execute on function private.archive_notices_of_erased_item() from public, anon, authenticated;
+revoke execute on function private.moderation_archive_guard() from public, anon, authenticated;
+revoke execute on function private.stamp_moderation_archive_on_account_erase() from public, anon, authenticated;
+revoke execute on function public.purge_closed_moderation_records() from public, anon, authenticated;
+revoke execute on function public.list_moderation_archive(uuid) from public, anon;
+grant execute on function public.purge_closed_moderation_records() to service_role;
+grant execute on function public.list_moderation_archive(uuid) to authenticated, service_role;
 
 

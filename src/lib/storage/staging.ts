@@ -11,7 +11,7 @@ import {
   AbortMultipartUploadCommand,
   CopyObjectCommand,
 } from "@aws-sdk/client-s3";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2Endpoint, r2AccessKeyId, r2SecretAccessKey, r2StagingBucketName } from "./config";
 
@@ -131,6 +131,17 @@ export async function readSealed(key: string, etag: string): Promise<Buffer> {
   const res = await client.send(new GetObjectCommand({ Bucket, Key: key, IfMatch: `"${etag}"` }));
   const bytes = await res.Body!.transformToByteArray();
   return Buffer.from(bytes);
+}
+
+/**
+ * The SHA-256 fingerprint (hex) of a sealed file, read as a stream so big files never sit in memory.
+ * Used to refuse files on the hub's block list (migration 35).
+ */
+export async function hashSealed(key: string, etag: string): Promise<string> {
+  const res = await client.send(new GetObjectCommand({ Bucket, Key: key, IfMatch: `"${etag}"` }));
+  const hash = createHash("sha256");
+  for await (const chunk of res.Body as AsyncIterable<Uint8Array>) hash.update(chunk);
+  return hash.digest("hex");
 }
 
 export async function deleteStaged(key: string): Promise<void> {
