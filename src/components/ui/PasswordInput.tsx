@@ -18,6 +18,7 @@ export function PasswordInput({ style, ...props }: Omit<InputHTMLAttributes<HTML
         type="button"
         onClick={() => setShown((v) => !v)}
         aria-label={shown ? t("common.hidePassword") : t("common.showPassword")}
+        aria-pressed={shown}
         title={shown ? t("common.hidePassword") : t("common.showPassword")}
         style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", background: "none", border: 0, padding: 6, cursor: "pointer", color: "var(--text-muted)", display: "flex", alignItems: "center" }}
       >

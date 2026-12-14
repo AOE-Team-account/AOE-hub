@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { TwoStepPanel } from "@/components/security/TwoStepPanel";
 import { BackLink } from "@/components/ui/BackLink";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 interface Status {
   is_creator: boolean;
@@ -136,8 +137,8 @@ export function UnlockClient() {
           <p className="muted">
             {t("creator.unlock.codeHelp")}
           </p>
-          <input type="password" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("creator.unlock.codePh")} autoComplete="new-password" />
-          <input type="password" value={code2} onChange={(e) => setCode2(e.target.value)} placeholder={t("creator.unlock.again")} autoComplete="new-password" style={{ marginTop: 8 }} />
+          <PasswordInput value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("creator.unlock.codePh")} autoComplete="new-password" name="creator-new-code" />
+          <PasswordInput value={code2} onChange={(e) => setCode2(e.target.value)} placeholder={t("creator.unlock.again")} autoComplete="new-password" name="creator-new-code-again" style={{ marginTop: 8 }} />
           <Button variant="primary" style={{ marginTop: 8 }} disabled={busy} onClick={setNewCode}>{t("creator.unlock.saveCode")}</Button>
         </div>
       ) : (
@@ -148,13 +149,13 @@ export function UnlockClient() {
               {t("creator.unlock.locked", { time: status.locked_until ? new Date(status.locked_until).toLocaleTimeString(lang) : t("creator.unlock.15min") })}
             </p>
           )}
-          <input
-            type="password"
+          <PasswordInput
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && code && submitCode()}
             placeholder={t("creator.unlock.codePh")}
-            autoComplete="off"
+            autoComplete="current-password"
+            name="creator-code"
           />
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
             <Button variant="primary" disabled={busy || !code || status.locked} onClick={submitCode}>{t("creator.unlock.open")}</Button>
