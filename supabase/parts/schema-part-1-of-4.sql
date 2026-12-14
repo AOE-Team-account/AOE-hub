@@ -32,7 +32,8 @@ create table if not exists public.profiles (
   following_count integer not null default 0,
   files_count integer not null default 0,
   onboarding_experience text check (onboarding_experience in ('homeschooling', 'in-school', 'unschooling', 'want-to-know-more', 'new-way-of-learning')),
-  onboarding_reason text check (onboarding_reason in ('curriculum', 'community', 'philosophy', 'notsure')),
+  -- A list of answers (migration 32): "What brought you here?" allows more than one.
+  onboarding_reason text[] check (onboarding_reason is null or onboarding_reason <@ array['curriculum', 'community', 'philosophy', 'notsure']::text[]),
   referral_source text check (referral_source is null or referral_source in ('friend', 'web-search', 'social-media', 'youtube', 'other')),
   created_at timestamptz not null default now()
 );
@@ -48,6 +49,17 @@ alter table public.profiles add column if not exists referral_source text;
 alter table public.profiles drop constraint if exists profiles_onboarding_experience_check;
 alter table public.profiles add constraint profiles_onboarding_experience_check
   check (onboarding_experience in ('homeschooling', 'in-school', 'unschooling', 'want-to-know-more', 'new-way-of-learning'));
+-- Upgrade for a project that ran schema.sql before migration 32 (no-op on a fresh install, where the column is already text[]).
+alter table public.profiles drop constraint if exists profiles_onboarding_reason_check;
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles'
+             and column_name = 'onboarding_reason' and data_type = 'text') then
+    alter table public.profiles alter column onboarding_reason type text[]
+      using case when onboarding_reason is null then null else array[onboarding_reason] end;
+  end if;
+end $$;
+
 alter table public.profiles drop constraint if exists profiles_referral_source_check;
 alter table public.profiles add constraint profiles_referral_source_check
   check (referral_source is null or referral_source in ('friend', 'web-search', 'social-media', 'youtube', 'other'));
