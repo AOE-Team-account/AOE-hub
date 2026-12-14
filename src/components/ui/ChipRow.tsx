@@ -25,6 +25,23 @@ export function ChipRow<T extends string>({ options, value, onChange }: ChipRowP
   );
 }
 
+/** Like ChipRow, but several chips can be on at once. The parent decides what a click does. */
+export function MultiChipRow<T extends string>({ options, values, onToggle }: { options: { value: T; label: string }[]; values: readonly T[]; onToggle: (value: T) => void }) {
+  return (
+    <div className="chip-row" role="group">
+      {options.map((opt) => {
+        const on = values.includes(opt.value);
+        return (
+          <button key={opt.value} type="button" className={`chip${on ? " active" : ""}`} aria-pressed={on} onClick={() => onToggle(opt.value)}>
+            {on && <span aria-hidden="true">✓ </span>}
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Uncontrolled variant for cases (like onboarding chip pickers) that just
  *  need a single selected value without lifting state up. */
 export function useChipRowState<T extends string>(initial: T) {

@@ -1407,5 +1407,6 @@
   "login.resendSending": "正在发送…",
   "login.resendDone": "如果该邮箱需要确认，我们已发送了新的链接。请查看收件箱和垃圾邮件文件夹。",
   "login.resendWait": "{n} 秒后可再次发送",
-  "login.resendNeedEmail": "请先在上方输入你的邮箱。"
+  "login.resendNeedEmail": "请先在上方输入你的邮箱。",
+  "onboarding.q2.hint": "可以多选。"
 }

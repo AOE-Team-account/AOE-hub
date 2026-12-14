@@ -1407,5 +1407,6 @@
   "login.resendSending": "Sending…",
   "login.resendDone": "If that email needs confirming, we've sent a new link. Please check your inbox and spam folder.",
   "login.resendWait": "You can resend in {n}s",
-  "login.resendNeedEmail": "Type your email above first."
+  "login.resendNeedEmail": "Type your email above first.",
+  "onboarding.q2.hint": "You can pick more than one."
 }
