@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
-import { isPrivateSite } from "@/lib/site-private";
+import { isPrivateSite, siteUrl } from "@/lib/site-private";
 import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
 import { forwardedForOptions } from "@/lib/client-ip";
 
@@ -66,9 +66,11 @@ export async function proxy(request: NextRequest) {
   // "/" shows the 3D garden (a rewrite in next.config.ts). A signed-in member
   // goes straight on to the boards instead, as the old home page did.
   if (request.nextUrl.pathname === "/" && claimsData?.claims) {
-    const to = request.nextUrl.clone();
-    to.pathname = "/experience";
-    to.search = "";
+    // Behind the host's proxy, nextUrl says http://localhost:3000, so use the
+    // public SITE_URL when it is set.
+    const base = siteUrl();
+    const to = base ? new URL("/experience", base) : request.nextUrl.clone();
+    if (!base) { to.pathname = "/experience"; to.search = ""; }
     const redirect = NextResponse.redirect(to);
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     Object.entries(authHeaders).forEach(([key, value]) => redirect.headers.set(key, value));
