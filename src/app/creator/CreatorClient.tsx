@@ -16,6 +16,8 @@ import { StorageCard } from "./StorageCard";
 import { CopyrightStrikesCard } from "./CopyrightStrikesCard";
 import { BlockedEmailsCard } from "./BlockedEmailsCard";
 import { BlocklistCard } from "@/components/review/BlocklistCard";
+import { creatorLocked } from "@/lib/creator-lock";
+import { CreatorLockedBanner } from "./CreatorLockedBanner";
 import { TakedownCasesCard } from "./TakedownCasesCard";
 import { NotifierMisuseCard } from "./NotifierMisuseCard";
 import { CanadianNoticeCard } from "./CanadianNoticeCard";
@@ -136,18 +138,20 @@ export function CreatorClient({ data }: { data: CreatorData }) {
   const nameOf = (id: string | null) => (id ? data.names[id] ?? t("staff.member") : t("creator.theSystem"));
   const when = (iso: string) => new Date(iso).toLocaleString(lang);
 
+  // Any other failure of a Creator call: a locked panel shows the banner, everything else the red text.
+  async function fail(message: string) {
+    if (await creatorLocked(message)) return;
+    setError(message);
+  }
+
   async function perform(fn: () => PromiseLike<{ error: { message: string } | null }>, done: string) {
     setBusy(true);
     setError(null);
     const { error: err } = await fn();
     setBusy(false);
     if (err) {
-      setError(
-        /Unlock the Creator panel|Only the Creator/i.test(err.message)
-          ? t("creator.timedOut")
-          : err.message
-      );
-      if (/Unlock the Creator panel|Only the Creator/i.test(err.message)) router.push("/creator/unlock");
+      if (await creatorLocked(err.message)) return false;
+      setError(err.message);
       return false;
     }
     setFlash(done);
@@ -159,7 +163,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
   async function search() {
     setError(null);
     const { data: rows, error: err } = await supabase.rpc("find_people", { p_query: query });
-    if (err) return setError(err.message);
+    if (err) return fail(err.message);
     setResults((rows ?? []) as Person[]);
     setSelected(null);
   }
@@ -183,7 +187,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
 
   async function downloadRecord(userId: string, name: string) {
     const { data: evidence, error: err } = await supabase.rpc("person_evidence", { p_user_id: userId });
-    if (err) return setError(err.message);
+    if (err) return fail(err.message);
     const blob = new Blob([JSON.stringify(evidence, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -227,6 +231,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
           <div className="banner-box"><span>{flash}</span><Button size="small" onClick={() => setFlash(null)}>{t("staff.ok")}</Button></div>
         </div>
       )}
+      <CreatorLockedBanner />
       {error && <p className="muted" style={{ color: "#b5471f", marginBottom: 10 }}>{error}</p>}
 
       {tab === "review" && <ReviewPanel data={data.review} isCreator canSuspend />}
@@ -252,7 +257,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
                   <Button size="small" disabled={busy} onClick={async () => {
                     setError(null);
                     const { data: r, error: e } = await supabase.rpc("member_upload_limit", { p_user_id: p.id });
-                    if (e) return setError(e.message);
+                    if (e) return fail(e.message);
                     const x = r as { override_files: number | null; override_bytes: number | null; limit_files: number | null; limit_bytes: number | null; used_files: number; used_bytes: number; one_time_max_file_bytes?: number | null };
                     setLimitFor({
                       person: p, usedFiles: x.used_files, usedBytes: x.used_bytes, limitFiles: x.limit_files, limitBytes: x.limit_bytes,
@@ -600,7 +605,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
                 setBusy(true);
                 const { data: k, error: e } = await supabase.rpc("create_recovery_keys");
                 setBusy(false);
-                if (e) return setError(e.message);
+                if (e) return fail(e.message);
                 setNewKeys(k as string[]);
                 router.refresh();
               }}>{t("creator.hub.newKeys")}</Button>
@@ -616,7 +621,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
               setBusy(true);
               const { data: r, error: e } = await supabase.rpc("set_creator_code", { p_new: newCode, p_current: curCode || null });
               setBusy(false);
-              if (e) return setError(e.message);
+              if (e) return fail(e.message);
               if (!(r as { ok: boolean }).ok) return setError((r as { error?: string }).error ?? t("creator.hub.codeFail"));
               setCurCode(""); setNewCode(""); setFlash(t("creator.hub.codeChanged"));
             }}>{t("creator.hub.changeCodeBtn")}</Button>

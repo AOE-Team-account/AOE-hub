@@ -14,6 +14,7 @@ import { Translated } from "@/components/ui/Translated";
 import { ChipRow } from "@/components/ui/ChipRow";
 import type { ReviewData, ReviewItem, ReviewReport, Summary } from "@/lib/data/review";
 import { friendlyError } from "@/lib/i18n/friendly-error";
+import { creatorLocked } from "@/lib/creator-lock";
 
 type ActionType = "notice" | "warn" | "delete" | "dismiss" | "suspend" | "blockfile" | "lift";
 
@@ -76,6 +77,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     const { error: err } = await fn();
     setBusy(false);
     if (err) {
+      if (isCreator && (await creatorLocked(err.message))) return false;
       setError(friendlyError(t, err.message));
       return false;
     }
@@ -116,6 +118,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     });
     const d = await res.json().catch(() => ({}));
     setBusy(false);
+    if (!res.ok && isCreator && (await creatorLocked(d?.error, res.status))) return;
     if (!res.ok) return setFlash(d?.error ? friendlyError(t, d.error, { status: res.status }) : t("creator.didNotWork"));
     setFlash(t("staff.done.pictureRemoved"));
     router.refresh();

@@ -1448,5 +1448,7 @@
   "staff.liftNote": "备注（可选）",
   "staff.done.lifted": "已解除暂停。",
   "creator.action.liftSuspension": "解除了一个暂停",
-  "staff.strikes.watcherHelp": "针对普通成员的版权警告。您可以给予或清除警告（每小时最多 10 次更改），每次都会通知 Creator。员工账号以及关闭账号只能由 Creator 处理。"
+  "staff.strikes.watcherHelp": "针对普通成员的版权警告。您可以给予或清除警告（每小时最多 10 次更改），每次都会通知 Creator。员工账号以及关闭账号只能由 Creator 处理。",
+  "creator.locked.message": "您的 Creator 面板因 30 分钟未使用而已锁定。请重新解锁。",
+  "creator.locked.unlock": "解锁"
 }

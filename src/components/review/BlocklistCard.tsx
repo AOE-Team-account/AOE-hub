@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/i18n/friendly-error";
+import { creatorLocked } from "@/lib/creator-lock";
 
 type Kind = "file" | "domain" | "url";
 interface Entry { kind: Kind; value: string; reason: string; createdAt: string }
@@ -46,6 +47,7 @@ export function BlocklistCard() {
     setBusy(false);
     if (error) {
       const m = error.message;
+      if (await creatorLocked(m)) return;
       setMsg({ ok: false, text: /fingerprint/i.test(m) ? t("blocklist.badHash") : /web address/i.test(m) ? t("blocklist.badLink") : /reason/i.test(m) ? t("blocklist.needReason") : friendlyError(t, m) });
       return;
     }
@@ -61,7 +63,10 @@ export function BlocklistCard() {
     setMsg(null);
     const { error } = await createClient().rpc("remove_blocklist_entry", { p_kind: e.kind, p_value: e.value });
     setBusy(false);
-    if (error) return setMsg({ ok: false, text: friendlyError(t, error.message) });
+    if (error) {
+      if (await creatorLocked(error.message)) return;
+      return setMsg({ ok: false, text: friendlyError(t, error.message) });
+    }
     setMsg({ ok: true, text: t("blocklist.removed") });
     await load();
   }

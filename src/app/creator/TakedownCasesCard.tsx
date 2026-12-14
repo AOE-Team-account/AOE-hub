@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import { creatorLocked } from "@/lib/creator-lock";
 
 interface CaseRow {
   notice_id: string;
@@ -71,6 +72,7 @@ export function TakedownCasesCard({ forWatcher = false }: { forWatcher?: boolean
       supabase.rpc("takedown_case_queue"),
       supabase.rpc("list_copyright_appeals"),
     ]);
+    if (queue.error) await creatorLocked(queue.error.message);
     setCases((queue.data ?? []) as CaseRow[]);
     setAppeals((list.data ?? []) as AppealRow[]);
     setNow(Date.now());
@@ -93,7 +95,7 @@ export function TakedownCasesCard({ forWatcher = false }: { forWatcher?: boolean
     if (res.ok) {
       setFlash(t("creator.takedown.saved"));
       await load();
-    } else {
+    } else if (!(await creatorLocked(d.error, res.status))) {
       setError(t("creator.takedown.failed", { error: d.error || String(res.status) }));
     }
     setBusy(false);

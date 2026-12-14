@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import { creatorLocked } from "@/lib/creator-lock";
 
 interface QueueRow { user_id: string; name: string; active_strikes: number; strike_limit: number; last_strike_at: string | null }
 interface StrikeRow { id: string; notice_id: string | null; created_at: string; cleared_at: string | null; cleared_reason: string | null }
@@ -33,7 +34,8 @@ export function CopyrightStrikesCard({ forWatcher = false }: { forWatcher?: bool
 
   const load = useCallback(async () => {
     const { data, error } = await createClient().rpc("copyright_strike_queue");
-    if (!error) setQueue((data ?? []) as QueueRow[]);
+    if (error) await creatorLocked(error.message);
+    else setQueue((data ?? []) as QueueRow[]);
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -59,6 +61,7 @@ export function CopyrightStrikesCard({ forWatcher = false }: { forWatcher?: bool
     const d = (await res.json().catch(() => ({}))) as { error?: string; block_failed?: boolean };
     setBusy(false);
     if (!res.ok) {
+      if (await creatorLocked(d.error, res.status)) return;
       setNote({ text: t("creator.strikes.failed", { error: d.error || String(res.status) }), ok: false });
       return;
     }

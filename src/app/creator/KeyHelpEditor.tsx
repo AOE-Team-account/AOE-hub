@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { creatorLocked } from "@/lib/creator-lock";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 
@@ -35,6 +36,7 @@ export function KeyHelpEditor({ rows }: { rows: KeyHelpRow[] }) {
     const steps = d.steps.split("\n").map((x) => x.trim()).filter(Boolean);
     const { error } = await createClient().rpc("set_ai_key_help", { p_provider_id: id, p_steps: steps, p_note: d.note, p_active: d.active });
     setBusy(null);
+    if (error && (await creatorLocked(error.message))) return;
     setMessage(error ? error.message : t("creator.saved"));
     if (!error) router.refresh();
   }

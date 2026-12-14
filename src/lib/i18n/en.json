@@ -1448,5 +1448,7 @@
   "staff.liftNote": "Note (optional)",
   "staff.done.lifted": "Suspension lifted.",
   "creator.action.liftSuspension": "Lifted a suspension",
-  "staff.strikes.watcherHelp": "Copyright strikes for normal members. You can give a strike or clear one (up to 10 changes an hour); the Creator is told each time. Staff accounts and closing an account are for the Creator only."
+  "staff.strikes.watcherHelp": "Copyright strikes for normal members. You can give a strike or clear one (up to 10 changes an hour); the Creator is told each time. Staff accounts and closing an account are for the Creator only.",
+  "creator.locked.message": "Your Creator panel locked after 30 minutes of no use. Unlock it again.",
+  "creator.locked.unlock": "Unlock"
 }
