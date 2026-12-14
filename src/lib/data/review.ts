@@ -87,7 +87,14 @@ export async function loadReviewData(supabase: SupabaseClient, viewerId: string,
     .order("urgent", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(100);
-  const reports = (reportRows ?? []) as Row[];
+  // Only reports about items this panel covers. Same mapping as the database function private.report_kind
+  // (experience-post -> post, profile-picture -> picture). A Deacon's panel has no "file" kind, so file reports
+  // are dropped here and never counted in the Reports tab. Reports about accounts ("user") are left as they are.
+  const reports = ((reportRows ?? []) as Row[]).filter((r) => {
+    const t = r.target_type as string;
+    const kind = t === "experience-post" ? "post" : t === "profile-picture" ? "picture" : t;
+    return kind !== "file" || kinds.includes("file");
+  });
 
   const want = { file: new Set<string>(), post: new Set<string>(), comment: new Set<string>(), user: new Set<string>() };
   const pictureOwners = new Set<string>();
