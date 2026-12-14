@@ -16,6 +16,11 @@ export const DIGEST_MAX_PER_RUN = 2000;
 /** A member is emailed at most once in this many days. */
 export const DIGEST_MIN_DAYS_BETWEEN = 6;
 export const DIGEST_PINNED_MAX = 3;
+
+/** Pinned items for one member: skips the ones they were already emailed (keys "post:<id>" / "file:<id>"), keeps the order, at most DIGEST_PINNED_MAX. */
+export function pickPinnedForMember<T extends { key?: string }>(items: readonly T[], already: ReadonlySet<string>): T[] {
+  return items.filter((i) => !i.key || !already.has(i.key)).slice(0, DIGEST_PINNED_MAX);
+}
 export const DIGEST_NEWS_MAX = 2;
 /** Most countries one member can pick. */
 export const DIGEST_COUNTRIES_MAX = 10;

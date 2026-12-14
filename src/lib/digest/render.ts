@@ -1,6 +1,7 @@
 // Builds the weekly email (plain text and HTML). Pure: no database, no network, no country. The
 // caller gives it the already-chosen items, the two signed links and a t() for the member's language.
-export interface DigestItem { title: string; excerpt: string; url: string }
+// key = "post:<id>" or "file:<id>" for pinned items (used to remember what a member already got); never shown or sent.
+export interface DigestItem { title: string; excerpt: string; url: string; key?: string }
 export interface DigestContent { pinned: DigestItem[]; news: DigestItem[] }
 export interface DigestLinks { unsubscribe: string; parentOff: string }
 // Shown in every email: DIGEST_SENDER_NAME, the contact address (CONTACT_EMAIL) and DIGEST_OFFICIAL_SITE. Passed in so this file has no imports.
