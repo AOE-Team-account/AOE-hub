@@ -1437,5 +1437,11 @@
   "upload.fileBlocked": "This file is on the hub's block list, so it cannot be uploaded.",
   "error.blockedContent": "This contains a link that is on the hub's block list, so it cannot be posted. Please remove the link and try again.",
   "creator.action.blocklistAdd": "added to the block list",
-  "creator.action.blocklistRemove": "removed from the block list"
+  "creator.action.blocklistRemove": "removed from the block list",
+  "staff.liftSuspension": "Lift suspension",
+  "staff.title.lift": "Lift this suspension",
+  "staff.help.lift": "{name} can sign in, post and comment again straight away, and is told. Staff accounts, and suspensions the Creator put on, can only be lifted by the Creator. The Creator is told.",
+  "staff.liftNote": "Note (optional)",
+  "staff.done.lifted": "Suspension lifted.",
+  "creator.action.liftSuspension": "Lifted a suspension"
 }

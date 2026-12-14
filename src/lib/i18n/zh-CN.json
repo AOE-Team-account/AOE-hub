@@ -1437,5 +1437,11 @@
   "upload.fileBlocked": "此文件在本站的封禁清单上，因此无法上传。",
   "error.blockedContent": "内容中含有本站封禁清单上的链接，因此无法发布。请删除该链接后再试。",
   "creator.action.blocklistAdd": "加入了封禁清单",
-  "creator.action.blocklistRemove": "从封禁清单中移除了条目"
+  "creator.action.blocklistRemove": "从封禁清单中移除了条目",
+  "staff.liftSuspension": "解除暂停",
+  "staff.title.lift": "解除此暂停",
+  "staff.help.lift": "{name} 将立即可以重新登录、发帖和评论，并会收到通知。员工账号以及由 Creator 施加的暂停只能由 Creator 解除。Creator 会收到通知。",
+  "staff.liftNote": "备注（可选）",
+  "staff.done.lifted": "已解除暂停。",
+  "creator.action.liftSuspension": "解除了一个暂停"
 }
