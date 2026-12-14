@@ -18,6 +18,7 @@ import { sendFile, type SentPart, type UploadInstruction } from "@/lib/upload-cl
 import { CONTACT_EMAIL } from "@/lib/site";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { Segmented } from "@/components/ui/Segmented";
+import { PinOnPostOption, pinAfterPost, useCanPin } from "@/components/profile/PinOnPost";
 import type { Authorship, FileSection, MediaType } from "@/lib/types";
 
 const MEDIA_TYPES: { value: MediaType; key: UiKey }[] = [
@@ -70,6 +71,8 @@ export default function UploadFilePage() {
   const [authorship, setAuthorship] = useState<Authorship>("original");
   const [rows, setRows] = useState<FileRow[]>([newRow()]);
   const [madeWithAi, setMadeWithAi] = useState(false);
+  const [pinIt, setPinIt] = useState(false);
+  const canPin = useCanPin();
   const [previewImages, setPreviewImages] = useState<File[]>([]);
   const [previewVideos, setPreviewVideos] = useState<File[]>([]);
   const [hosts, setHosts] = useState<{ host: string; name: string }[]>([]);
@@ -201,6 +204,8 @@ export default function UploadFilePage() {
         );
         if (failedPreviews > 0) window.alert(t("previews.failedSome", { n: failedPreviews }));
       }
+      // Answerers and Verified members can pin the new file to the top of the board (after it was sent and scanned).
+      if (canPin && pinIt && !(await pinAfterPost("file", data.postId as string))) window.alert(t("pins.notPinned"));
       router.push(`/files/${data.postId}`);
       router.refresh();
     } catch {
@@ -326,6 +331,8 @@ export default function UploadFilePage() {
           <span className="tiny">{t("upload.madeWithAiHelp")}</span>
         </span>
       </label>
+
+      <PinOnPostOption checked={pinIt} onChange={setPinIt} />
 
       <div className="card" style={{ background: "var(--bg)", borderStyle: "dashed", marginTop: 18 }}>
         <p className="muted" style={{ marginBottom: 10 }}>

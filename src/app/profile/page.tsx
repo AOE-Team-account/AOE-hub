@@ -203,7 +203,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {user.badges.includes("verified") && <VerifiedPinsCard />}
+      {(user.badges.includes("verified") || user.badges.includes("answerer")) && <VerifiedPinsCard />}
 
       <div className="card row wrap" style={{ gap: 18 }}>
         <Stat label={t("profile.files")} value={String(myFiles.length)} />

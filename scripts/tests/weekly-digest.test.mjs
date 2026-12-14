@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  DIGEST_OPT_IN_DEFAULT, DIGEST_COUNTRIES, canReceiveDigest, cleanDigestCountry, postMatchesCountry,
+  DIGEST_OPT_IN_DEFAULT, DIGEST_COUNTRIES, DIGEST_PINNED_MAX, canReceiveDigest, cleanDigestCountry, pickPinnedForMember, postMatchesCountry,
 } from "../../src/lib/digest/config.ts";
 import { makeDigestToken, checkDigestToken } from "../../src/lib/digest/token.ts";
 import { renderDigest, plainExcerpt } from "../../src/lib/digest/render.ts";
@@ -313,4 +313,22 @@ test("the weekly email has no ads, donate links or selling: only hub posts, unsu
     for (const u of urls) assert.ok(u.startsWith("https://aoe.ai"), `${lang}: ${u}`);
     assert.doesNotMatch(mail.html + mail.text, /donat|\bbuy\b|\bshop\b|\bsale\b|advert|sponsor|\bads?\b|discount|promo|捐赠|捐贈|购买|購買|广告|廣告/i, lang);
   }
+});
+
+test("pinned items a member was already emailed are skipped; the rest keep their order and the cap", () => {
+  const items = ["post:a", "file:b", "post:c", "post:d", "file:e"].map((key) => ({ key }));
+  assert.deepEqual(pickPinnedForMember(items, new Set()).map((i) => i.key), ["post:a", "file:b", "post:c"]);
+  assert.equal(pickPinnedForMember(items, new Set()).length, DIGEST_PINNED_MAX);
+  assert.deepEqual(pickPinnedForMember(items, new Set(["post:a", "post:c"])).map((i) => i.key), ["file:b", "post:d", "file:e"]);
+  assert.deepEqual(pickPinnedForMember(items, new Set(items.map((i) => i.key))), []);
+});
+
+test("pinned-item tracking is service-only and the weekly email stays an unticked opt-in", () => {
+  const sql = read("supabase/migrations/20261214_41_digest_pinned_items_sent.sql");
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on table public\.digest_items_sent from public, anon, authenticated/);
+  assert.match(sql, /grant execute on function public\.digest_sent_items\(uuid\) to service_role/);
+  assert.doesNotMatch(sql, /grant execute[^;]*to[^;]*(anon|authenticated)/);
+  assert.doesNotMatch(sql, /digest_opt_in/);
+  assert.equal(DIGEST_OPT_IN_DEFAULT, false);
 });

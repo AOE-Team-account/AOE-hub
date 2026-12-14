@@ -3,11 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getBadgeMap } from "@/lib/data/badges";
 import { getServerT } from "@/lib/i18n/server";
 import { RoleBadges } from "@/components/ui/RoleBadges";
+import { CreatorUnpinButton } from "@/components/boards/CreatorUnpinButton";
 
-const CAP = 3;
+const CAP = 5;
 
-// "From verified voices": self-pinned by Verified members (one post and one
-// file each). Not algorithmic and never part of search. Hidden entirely when
+// The pinned area: self-pinned by Answerers and Verified members (a few items
+// each, newest pin first). Not algorithmic and never part of search. Hidden entirely when
 // nobody qualifies. Items that are deleted, hidden or carry a notice drop out
 // because the pin is cleared (or the row is no longer visible).
 export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
@@ -54,6 +55,7 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
             <Link href={href} style={{ fontWeight: 500, fontSize: 14 }}>{text}</Link>
             <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
             <RoleBadges roles={badges[authorId]} />
+            <CreatorUnpinButton board={board} itemId={i.id as string} />
           </div>
         );
       })}

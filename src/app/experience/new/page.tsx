@@ -11,6 +11,7 @@ import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { uploadPreviews } from "@/lib/media-client";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
+import { PinOnPostOption, pinAfterPost, useCanPin } from "@/components/profile/PinOnPost";
 import type { ExperienceCategory } from "@/lib/types";
 
 const CATEGORIES: { value: ExperienceCategory; key: UiKey }[] = [
@@ -33,6 +34,8 @@ export default function NewExperiencePostPage() {
   const [category, setCategory] = useState<ExperienceCategory>("starting-out");
   const [body, setBody] = useState("");
   const [madeWithAi, setMadeWithAi] = useState(false);
+  const [pinIt, setPinIt] = useState(false);
+  const canPin = useCanPin();
   const [previewImages, setPreviewImages] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +61,8 @@ export default function NewExperiencePostPage() {
       const failed = await uploadPreviews("experience", created.id, previewImages);
       if (failed > 0) window.alert(t("previews.failedSome", { n: failed }));
     }
+    // Answerers and Verified members can pin the new post to the top of the board.
+    if (canPin && pinIt && !(await pinAfterPost("post", created.id as string))) window.alert(t("pins.notPinned"));
     setSubmitting(false);
     router.push("/experience");
     router.refresh();
@@ -93,6 +98,8 @@ export default function NewExperiencePostPage() {
           <span className="tiny">{t("upload.madeWithAiHelp")}</span>
         </span>
       </label>
+
+      <PinOnPostOption checked={pinIt} onChange={setPinIt} />
 
       <div className="card" style={{ background: "var(--bg)", borderStyle: "dashed", marginTop: 18 }}>
         <p className="muted" style={{ marginBottom: 10 }}>
