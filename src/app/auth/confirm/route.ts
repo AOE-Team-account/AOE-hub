@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeReturnPath } from "@/lib/safe-return-path";
+import { siteUrl } from "@/lib/site-private";
 
 // Where the links in the hub's emails land (password reset, email
 // confirmation). It exchanges the link's one-time token for a sign-in, then
@@ -27,5 +28,8 @@ export async function GET(request: NextRequest) {
     ok = !error;
   }
 
-  return NextResponse.redirect(ok ? `${origin}${next}` : `${origin}/forgot-password?expired=1`);
+  // Behind the host's proxy, request.url says http://localhost:3000, so use the
+  // public SITE_URL when it is set.
+  const base = siteUrl() || origin;
+  return NextResponse.redirect(ok ? `${base}${next}` : `${base}/forgot-password?expired=1`);
 }
