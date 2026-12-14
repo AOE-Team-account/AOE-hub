@@ -66,7 +66,7 @@ function LoginForm() {
     setResendNote(null);
     setLoading(true);
     const supabase = createClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: ts.token } });
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: ts.token } });
     setLoading(false);
     ts.reset();
     if (signInError) {
@@ -87,7 +87,16 @@ function LoginForm() {
     const target = nextParam !== null && nextParam !== ""
       ? safeReturnPath(nextParam)
       : safeReturnPath(consumePendingReturn());
-    router.push(target);
+    // First-time questions: a member who has not finished them (no "region" saved yet: both Continue and Skip on
+    // /onboarding save it) is sent there once, right after sign-in, and carried on to where they were going.
+    // The check never blocks sign-in: if it fails, the member just goes to the page they asked for.
+    let unfinished = false;
+    try {
+      const { data: rows } = await supabase.rpc("my_profile");
+      const me = Array.isArray(rows) ? rows.find((r: { id?: string }) => r.id === signInData.user?.id) : null;
+      unfinished = !!me && !me.region;
+    } catch { /* go on to the page they asked for */ }
+    router.push(unfinished && !target.startsWith("/onboarding") ? `/onboarding?next=${encodeURIComponent(target)}` : target);
   }
 
   return (
