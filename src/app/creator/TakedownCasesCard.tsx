@@ -53,7 +53,8 @@ const APPELLANT_KEYS = {
 // Open notice cases, counter-notices with their timers, and open copyright
 // appeals. The card only shows what the database returns and sends the
 // Creator's actions; every rule is checked by the server.
-export function TakedownCasesCard() {
+// A Watcher sees the same card in the Watcher panel, limited by the database to cases about files and posts.
+export function TakedownCasesCard({ forWatcher = false }: { forWatcher?: boolean }) {
   const { t, lang } = useLanguage();
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [appeals, setAppeals] = useState<AppealRow[]>([]);
@@ -111,7 +112,7 @@ export function TakedownCasesCard() {
   return (
     <div className="card">
       <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t("creator.takedown.title")}</p>
-      <p className="muted" style={{ marginBottom: 10 }}>{t("creator.takedown.help")}</p>
+      <p className="muted" style={{ marginBottom: 10 }}>{forWatcher ? t("staff.takedown.watcherHelp") : t("creator.takedown.help")}</p>
       {flash && <p className="tiny" style={{ marginBottom: 8, color: "var(--accent-link)" }}>{flash}</p>}
       {error && <p className="tiny" style={{ marginBottom: 8, color: "#b5471f" }}>{error}</p>}
       {cases.length === 0 && appeals.length === 0 && <p className="tiny">{t("creator.takedown.empty")}</p>}

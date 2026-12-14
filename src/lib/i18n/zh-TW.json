@@ -1408,5 +1408,6 @@
   "login.resendDone": "如果該郵箱需要確認，我們已傳送了新的連結。請檢視收件箱和垃圾郵件資料夾。",
   "login.resendWait": "{n} 秒後可再次傳送",
   "login.resendNeedEmail": "請先在上方輸入你的郵箱。",
-  "onboarding.q2.hint": "可以多選。"
+  "onboarding.q2.hint": "可以多選。",
+  "staff.takedown.watcherHelp": "關於檔案和帖子的版權通知。關於評論的案件以及帶有版權警告的案件由 Creator 處理。在根據反通知恢復內容之前，請先詢問 Creator 是否收到了已提起訴訟的報告。"
 }

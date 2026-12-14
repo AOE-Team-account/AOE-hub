@@ -1,282 +1,6 @@
 -- AOEhub database setup, part 3 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Urgent reports, copyright takedown notices and appeals (Step 7)
--- ============================================================================
-
--- Urgent report: a serious safety concern. Shown first to every reviewer, and
--- the Creator is told at once.
-alter table public.reports add column if not exists urgent boolean not null default false;
-alter table public.reports add column if not exists takedown_id uuid;
--- A formal copyright notice can come from someone with no account.
-alter table public.reports alter column reported_by drop not null;
-create index if not exists reports_urgent_idx on public.reports (urgent) where status = 'open';
-
-create or replace function private.notify_urgent_report()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  insert into public.notifications (user_id, body, kind, data)
-  select r.user_id, 'An urgent report needs attention. Open the Creator panel to see it.', 'urgent-report', jsonb_build_object('report_id', new.id)
-    from public.user_roles r where r.role = 'creator';
-  return new;
-end;
-$$;
-drop trigger if exists reports_urgent_notify on public.reports;
-create trigger reports_urgent_notify after insert on public.reports
-  for each row when (new.urgent) execute function private.notify_urgent_report();
-
--- A formal copyright takedown notice (anyone may send one, account or not).
--- Written only by the server; read by the reviewers who can see the linked report.
-create table if not exists public.takedown_notices (
-  id uuid primary key default gen_random_uuid(),
-  created_at timestamptz not null default now(),
-  claimant_name text not null check (char_length(claimant_name) between 2 and 200),
-  claimant_email text not null check (char_length(claimant_email) between 5 and 200),
-  claimant_address text check (claimant_address is null or char_length(claimant_address) <= 500),
-  rights_holder text check (rights_holder is null or char_length(rights_holder) <= 200),
-  original_work text not null check (char_length(original_work) between 10 and 2000),
-  infringing_url text not null check (char_length(infringing_url) between 5 and 500),
-  target_type text check (target_type in ('file', 'experience-post', 'comment')),
-  target_id uuid,
-  good_faith boolean not null,
-  accuracy_statement boolean not null,
-  signature text not null check (char_length(signature) between 2 and 200),
-  status text not null default 'open' check (status in ('open', 'removed', 'rejected')),
-  report_id uuid
-);
-alter table public.takedown_notices enable row level security;
-drop policy if exists "reviewers read takedown notices of reports they can see" on public.takedown_notices;
-create policy "reviewers read takedown notices of reports they can see" on public.takedown_notices
-  for select using (
-    private.creator_unlocked(false)
-    or (report_id is not null and exists (select 1 from public.reports r where r.id = report_id))
-  );
-
--- Appeals: a member contests a warning or a restriction (or asks about another decision).
-create table if not exists public.appeals (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles (id) on delete cascade,
-  kind text not null check (kind in ('warning', 'restriction', 'other')),
-  subject_id uuid,
-  message text not null check (char_length(message) between 10 and 1500),
-  status text not null default 'open' check (status in ('open', 'upheld', 'recommend-overturn', 'overturned')),
-  decided_by uuid,
-  decided_role text,
-  decided_at timestamptz,
-  decision_note text check (decision_note is null or char_length(decision_note) <= 500),
-  created_at timestamptz not null default now()
-);
-create unique index if not exists appeals_one_open on public.appeals (user_id, kind, subject_id)
-  where status in ('open', 'recommend-overturn') and subject_id is not null;
-alter table public.appeals enable row level security;
-drop policy if exists "members read their own appeals" on public.appeals;
-create policy "members read their own appeals" on public.appeals for select using (auth.uid() = user_id);
-
--- Appeal messages are translated for the reviewer who reads them (and the
--- translation is removed with the appeal). Policy pages (item_id 'slug@version')
--- are translated for readers of other languages.
-alter table public.content_translations drop constraint if exists content_translations_item_type_check;
-alter table public.content_translations add constraint content_translations_item_type_check
-  check (item_type in ('experience-post', 'file', 'comment', 'notice', 'notification', 'appeal', 'policy'));
-drop trigger if exists drop_translations_appeal on public.appeals;
-create trigger drop_translations_appeal after delete on public.appeals
-  for each row execute function private.drop_translations('appeal');
-
--- What a member can appeal, and what they already did.
-create or replace function public.my_standing()
-returns jsonb
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-begin
-  if v_uid is null then raise exception 'Sign in required.'; end if;
-  return jsonb_build_object(
-    'warnings', coalesce((
-      select jsonb_agg(jsonb_build_object(
-               'id', w.id, 'reason', w.reason_code, 'level', w.level, 'created_at', w.created_at, 'item_kind', w.item_kind,
-               'title', coalesce(nullif(w.snapshot ->> 'title', ''), left(coalesce(w.snapshot ->> 'body', w.snapshot ->> 'description', ''), 80)))
-             order by w.created_at desc)
-        from public.warnings w
-       where w.user_id = v_uid and w.undone_at is null and w.created_at > now() - interval '180 days'), '[]'::jsonb),
-    'restriction', (
-      select jsonb_build_object('id', x.id, 'ends_at', x.ends_at)
-        from public.restrictions x where x.user_id = v_uid and x.lifted_at is null and x.ends_at > now()
-       order by x.ends_at desc limit 1),
-    'appeals', coalesce((
-      select jsonb_agg(jsonb_build_object('id', a.id, 'kind', a.kind, 'subject_id', a.subject_id, 'status', a.status,
-                                          'decision_note', a.decision_note, 'created_at', a.created_at, 'message', a.message)
-             order by a.created_at desc)
-        from public.appeals a where a.user_id = v_uid), '[]'::jsonb)
-  );
-end;
-$$;
-
-create or replace function public.file_appeal(p_kind text, p_subject uuid, p_message text)
-returns uuid
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_id uuid;
-begin
-  if v_uid is null then raise exception 'Sign in required.'; end if;
-  if p_kind not in ('warning', 'restriction', 'other') then raise exception 'Unknown kind of appeal.'; end if;
-  if p_message is null or char_length(btrim(p_message)) not between 10 and 1500 then raise exception 'Please explain in 10 to 1,500 characters.'; end if;
-  if (select count(*) from public.appeals where user_id = v_uid and created_at > now() - interval '1 day') >= 3 then
-    raise exception 'You have sent several appeals today. Please wait a day.';
-  end if;
-  if p_kind = 'warning' and not exists (select 1 from public.warnings where id = p_subject and user_id = v_uid and undone_at is null) then
-    raise exception 'That warning is not on your record.';
-  end if;
-  if p_kind = 'restriction' and not exists (select 1 from public.restrictions where id = p_subject and user_id = v_uid and lifted_at is null and ends_at > now()) then
-    raise exception 'That restriction is not in force.';
-  end if;
-  if p_kind = 'other' then p_subject := null; end if;
-  begin
-    insert into public.appeals (user_id, kind, subject_id, message) values (v_uid, p_kind, p_subject, btrim(p_message)) returning id into v_id;
-  exception when unique_violation then
-    raise exception 'You already have an appeal open for this.';
-  end;
-  return v_id;
-end;
-$$;
-
--- May this reviewer handle this appeal? Never the appellant; never the reviewer
--- who made the decision; a Creator decision can only be handled by the Creator.
-create or replace function private.can_handle_appeal(p_viewer uuid, p_kind text, p_user uuid, p_subject uuid)
-returns boolean
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-declare
-  v_by uuid;
-  v_role text;
-  v_item text;
-begin
-  if p_viewer is null or p_viewer = p_user then return false; end if;
-  if p_kind = 'warning' then
-    select issued_by, issued_role, item_kind into v_by, v_role, v_item from public.warnings where id = p_subject;
-  elsif p_kind = 'restriction' then
-    select set_by into v_by from public.restrictions where id = p_subject;
-    v_role := private.top_reviewer_role(v_by);
-  end if;
-  if private.creator_unlocked(false) then return true; end if;
-  if p_kind = 'other' or v_role = 'creator' then return false; end if;
-  if v_by is not null and p_viewer = v_by then return false; end if;
-  if private.has_role(p_viewer, 'watcher') and private.reviewer_can(p_viewer, 'comment', 'view') then return true; end if;
-  if private.has_role(p_viewer, 'deacon') and p_kind = 'warning' and v_item in ('post', 'comment') and private.reviewer_can(p_viewer, 'comment', 'view') then return true; end if;
-  return false;
-end;
-$$;
-
-create or replace function public.list_appeals()
-returns table (id uuid, user_id uuid, appellant text, kind text, subject_id uuid, message text, status text, created_at timestamptz,
-               reason_code text, level text, item_kind text, item_title text, ends_at timestamptz, i_am_creator boolean)
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-begin
-  if v_uid is null or not private.is_reviewer(v_uid) then raise exception 'Not allowed.'; end if;
-  return query
-    select a.id, a.user_id, coalesce(nullif(p.display_name, ''), p.name), a.kind, a.subject_id, a.message, a.status, a.created_at,
-           w.reason_code, w.level, w.item_kind,
-           coalesce(nullif(w.snapshot ->> 'title', ''), left(coalesce(w.snapshot ->> 'body', w.snapshot ->> 'description', ''), 100)),
-           x.ends_at, private.creator_unlocked(false)
-      from public.appeals a
-      join public.profiles p on p.id = a.user_id
-      left join public.warnings w on a.kind = 'warning' and w.id = a.subject_id
-      left join public.restrictions x on a.kind = 'restriction' and x.id = a.subject_id
-     where a.status in ('open', 'recommend-overturn')
-       and private.can_handle_appeal(v_uid, a.kind, a.user_id, a.subject_id)
-       and (a.status = 'open' or private.creator_unlocked(false))
-     order by a.created_at;
-end;
-$$;
-
-create or replace function public.decide_appeal(p_id uuid, p_decision text, p_note text)
-returns void
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_a public.appeals;
-  v_log bigint;
-  v_creator boolean := false;
-  v_note text := nullif(btrim(coalesce(p_note, '')), '');
-begin
-  if v_uid is null or not private.is_reviewer(v_uid) then raise exception 'Not allowed.'; end if;
-  -- Two-step sign-in for staff, and an unlocked Creator panel (same rules as private.reviewer_can).
-  if private.has_role(v_uid, 'creator') then
-    if not private.creator_unlocked(false) then raise exception 'Unlock the Creator panel first.'; end if;
-  elsif private.setting_true('require_2fa_staff') and not private.is_aal2() then
-    raise exception 'Finish two-step sign-in first.';
-  end if;
-  if p_decision not in ('uphold', 'recommend', 'overturn') then raise exception 'Unknown decision.'; end if;
-  if v_note is not null and char_length(v_note) > 500 then raise exception 'Keep the note under 500 characters.'; end if;
-  select * into v_a from public.appeals where id = p_id and status in ('open', 'recommend-overturn') for update;
-  if not found then raise exception 'That appeal is already decided.'; end if;
-  if not private.can_handle_appeal(v_uid, v_a.kind, v_a.user_id, v_a.subject_id) then raise exception 'You cannot handle this appeal.'; end if;
-  v_creator := private.creator_unlocked(true);
-
-  if p_decision = 'recommend' then
-    if v_creator then raise exception 'The Creator decides directly.'; end if;
-    if v_a.kind = 'other' then raise exception 'Only the Creator handles this kind of appeal.'; end if;
-    update public.appeals set status = 'recommend-overturn', decided_by = v_uid, decided_role = private.top_reviewer_role(v_uid), decided_at = now(), decision_note = v_note where id = p_id;
-    perform private.log_activity(v_uid, 'appeal-decided', 'user', v_a.user_id, v_a.user_id, null, jsonb_build_object('appeal_id', p_id, 'decision', 'recommend'));
-    return;
-  end if;
-
-  if p_decision = 'overturn' then
-    if not v_creator then raise exception 'Only the Creator can overturn a decision.'; end if;
-    if v_a.kind = 'warning' then
-      select l.id into v_log from public.activity_log l
-       where l.action = 'warn' and (l.details ->> 'warning_id') = v_a.subject_id::text
-         and not exists (select 1 from public.activity_log u where u.undoes = l.id)
-       order by l.id desc limit 1;
-      if v_log is null then raise exception 'That warning was already undone.'; end if;
-      perform public.undo_activity(v_log);
-    elsif v_a.kind = 'restriction' then
-      update public.restrictions set lifted_at = now(), lifted_reason = 'Appeal accepted by the Creator' where id = v_a.subject_id and lifted_at is null;
-      insert into public.notifications (user_id, body, kind, data) values (v_a.user_id, 'Your restriction was lifted.', 'restriction-lifted', '{}'::jsonb);
-    end if;
-  elsif not (v_creator or private.is_reviewer(v_uid)) then
-    raise exception 'Not allowed.';
-  end if;
-
-  update public.appeals
-     set status = case p_decision when 'overturn' then 'overturned' else 'upheld' end,
-         decided_by = v_uid, decided_role = private.top_reviewer_role(v_uid), decided_at = now(), decision_note = v_note
-   where id = p_id;
-  insert into public.notifications (user_id, body, kind, data)
-  values (v_a.user_id,
-          case p_decision when 'overturn' then 'Your appeal was accepted.' else 'Your appeal was reviewed and the decision stands.' end
-            || coalesce(' ' || v_note, ''),
-          'appeal-decided', jsonb_build_object('appeal_id', p_id, 'decision', p_decision));
-  perform private.log_activity(v_uid, 'appeal-decided', 'user', v_a.user_id, v_a.user_id, null, jsonb_build_object('appeal_id', p_id, 'decision', p_decision));
-end;
-$$;
-
--- ============================================================================
 -- "Download my data" (Step 8). Everything the hub holds about the signed-in
 -- member, put together when they ask and never stored. Leaves out secrets
 -- (the member's AI key), the identity of any reviewer, other people's
@@ -2438,5 +2162,137 @@ grant execute on function public.takedown_held_storage_ids() to service_role;
 grant execute on function public.takedown_case_queue() to authenticated, service_role;
 grant execute on function public.list_copyright_appeals() to authenticated, service_role;
 grant execute on function public.file_appeal(text, uuid, text) to authenticated;
+
+
+-- ============================================================================
+-- Moderation retention: 1 year after the account closes (Carita's decision,
+-- 27 Nov 2026, 16:34). Sets the four retention settings from the old default
+-- 1095 days to 365. A value Carita already changed by hand is left alone. The
+-- 365-day floor in the purge functions stays. (If a setting row is missing, the
+-- purge functions fall back to 1095, so nothing is ever deleted too early.)
+-- ============================================================================
+update public.hub_settings set value = '365'::jsonb
+ where key in ('consent_retention_after_close_days', 'copyright_strike_retention_after_close_days',
+               'ban_hash_retention_days', 'takedown_record_retention_days')
+   and value = '1095'::jsonb;
+
+
+-- Leo's rules, section 0.5 (27 Nov 2026): notice and decision records are kept while
+-- the member's account is open and for 1 year after it closes; for people without
+-- an account (notice senders), 1 year after our decision. The item 3 tables have no
+-- foreign key to profiles or auth.users, so the 30-day account erase never deletes
+-- them; it only stamps the closing day. Item states and their history now carry
+-- that closing day too, and the purge counts only from it (never from an old
+-- event date while the account is still open).
+alter table public.content_states add column if not exists account_closed_at timestamptz;
+alter table public.content_state_events add column if not exists account_closed_at timestamptz;
+create index if not exists content_states_closed_idx on public.content_states (account_closed_at) where account_closed_at is not null;
+create index if not exists content_state_events_closed_idx on public.content_state_events (account_closed_at) where account_closed_at is not null;
+
+-- The history stays append-only; the only change allowed is stamping the closing day once.
+create or replace function private.takedown_records_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if current_setting('app.takedown_purge_ok', true) = 'on' then return old; end if;
+    raise exception 'These records are kept for the retention period and cannot be deleted.' using errcode = '42501';
+  end if;
+  if tg_table_name = 'content_state_events' then
+    if old.account_closed_at is null and new.account_closed_at is not null
+       and (to_jsonb(new) - 'account_closed_at') = (to_jsonb(old) - 'account_closed_at') then
+      return new;
+    end if;
+    raise exception 'The state history cannot be changed.' using errcode = '42501';
+  elsif tg_table_name = 'counter_notices' then
+    if (new.notice_id, new.user_id, new.target_type, new.target_id, new.full_name, new.postal_address, new.phone, new.email,
+        new.material_description, new.explanation, new.signature, new.received_at, new.restore_earliest_at, new.restore_latest_at)
+       is distinct from
+       (old.notice_id, old.user_id, old.target_type, old.target_id, old.full_name, old.postal_address, old.phone, old.email,
+        old.material_description, old.explanation, old.signature, old.received_at, old.restore_earliest_at, old.restore_latest_at) then
+      raise exception 'A counter-notice cannot be edited after it is sent.' using errcode = '42501';
+    end if;
+  elsif tg_table_name = 'copyright_appeals' then
+    if (new.appellant, new.user_id, new.subject, new.notice_id, new.strike_id, new.message, new.created_at, new.window_ends_at)
+       is distinct from
+       (old.appellant, old.user_id, old.subject, old.notice_id, old.strike_id, old.message, old.created_at, old.window_ends_at)
+       or (old.status <> 'open' and new.status is distinct from old.status) then
+      raise exception 'An appeal cannot be edited after it is sent or decided.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.stamp_takedown_records_on_account_erase()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_at timestamptz := case when old.account_status = 'deleted' and old.account_status_changed_at is not null
+                           then old.account_status_changed_at else now() end;
+begin
+  update public.counter_notices set account_closed_at = v_at where user_id = old.id and account_closed_at is null;
+  update public.copyright_appeals set account_closed_at = v_at where user_id = old.id and account_closed_at is null;
+  update public.content_states set account_closed_at = v_at where author_id = old.id and account_closed_at is null;
+  update public.content_state_events set account_closed_at = v_at where author_id = old.id and account_closed_at is null;
+  return old;
+end;
+$$;
+
+-- Server only (daily job): delete case records whose year is up. Members' records:
+-- takedown_record_retention_days after the account closed (never while it is open).
+-- Notice senders' appeals: the same number of days after our decision.
+create or replace function public.purge_closed_takedown_records()
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_days integer := private.int_setting('takedown_record_retention_days', 1095, 365, 3650);
+  v_cut timestamptz := now() - make_interval(days => v_days);
+  v_stamped integer;
+  v_cn integer;
+  v_ap integer;
+  v_ev integer;
+  v_st integer;
+begin
+  perform private.require_server();
+  -- Start the clock for any account that was removed without the trigger (defensive).
+  update public.counter_notices c set account_closed_at = now()
+   where account_closed_at is null and not exists (select 1 from public.profiles p where p.id = c.user_id);
+  get diagnostics v_stamped = row_count;
+  update public.copyright_appeals a set account_closed_at = now()
+   where user_id is not null and account_closed_at is null and not exists (select 1 from public.profiles p where p.id = a.user_id);
+  update public.content_states s set account_closed_at = now()
+   where account_closed_at is null and not exists (select 1 from public.profiles p where p.id = s.author_id);
+  update public.content_state_events e set account_closed_at = now()
+   where account_closed_at is null and not exists (select 1 from public.profiles p where p.id = e.author_id);
+  perform set_config('app.takedown_purge_ok', 'on', true);
+  delete from public.counter_notices where account_closed_at < v_cut;
+  get diagnostics v_cn = row_count;
+  delete from public.copyright_appeals
+   where (appellant = 'member' and account_closed_at < v_cut)
+      or (appellant = 'notice_sender' and decided_at < v_cut);
+  get diagnostics v_ap = row_count;
+  delete from public.content_state_events where account_closed_at < v_cut;
+  get diagnostics v_ev = row_count;
+  perform set_config('app.takedown_purge_ok', 'off', true);
+  delete from public.content_states where account_closed_at < v_cut;
+  get diagnostics v_st = row_count;
+  return jsonb_build_object('closed_stamped', v_stamped, 'counter_notices', v_cn, 'appeals', v_ap, 'events', v_ev, 'states', v_st);
+end;
+$$;
+
+revoke execute on function private.takedown_records_guard() from public, anon, authenticated;
+revoke execute on function private.stamp_takedown_records_on_account_erase() from public, anon, authenticated;
+revoke execute on function public.purge_closed_takedown_records() from public, anon, authenticated;
+grant execute on function public.purge_closed_takedown_records() to service_role;
 
 

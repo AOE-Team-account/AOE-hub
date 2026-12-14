@@ -1408,5 +1408,6 @@
   "login.resendDone": "如果该邮箱需要确认，我们已发送了新的链接。请查看收件箱和垃圾邮件文件夹。",
   "login.resendWait": "{n} 秒后可再次发送",
   "login.resendNeedEmail": "请先在上方输入你的邮箱。",
-  "onboarding.q2.hint": "可以多选。"
+  "onboarding.q2.hint": "可以多选。",
+  "staff.takedown.watcherHelp": "关于文件和帖子的版权通知。关于评论的案件以及带有版权警告的案件由 Creator 处理。在根据反通知恢复内容之前，请先询问 Creator 是否收到了已提起诉讼的报告。"
 }
