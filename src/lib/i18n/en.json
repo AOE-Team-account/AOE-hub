@@ -1399,5 +1399,7 @@
   "takedown.agentTitle": "Our DMCA designated agent",
   "takedown.agentBody": "Carita Huang, AOE Team, 4319-193 Victor Lewis, Winnipeg, MB R3P 2A3, Canada. Telephone +1 604-639-7833. U.S. Copyright Office registration DMCA-1089279 (effective December 11, 2026).",
   "takedown.agentDirectory": "U.S. Copyright Office DMCA directory",
-  "takedown.agentPolicy": "How notices and counter-notices work: Copyright and Takedown Policy"
+  "takedown.agentPolicy": "How notices and counter-notices work: Copyright and Takedown Policy",
+  "common.savedCheck": "Saved ✓",
+  "aiKey.modelHint": "Model name (e.g. {model})"
 }

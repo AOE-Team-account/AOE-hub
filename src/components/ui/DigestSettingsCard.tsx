@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DigestOptIn } from "@/components/ui/DigestOptIn";
 import { DigestCountries } from "@/components/ui/DigestCountries";
-import { Button } from "@/components/ui/Button";
+import { SaveButton, useSaveState } from "@/components/ui/SaveButton";
 
 // Settings: the member's own switch for the weekly best-posts email. It shows the saved choice, and, when a
 // parent or guardian switched it off with the link in an email, the date. Turning it on here is allowed
@@ -15,7 +15,8 @@ export function DigestSettingsCard() {
   const [on, setOn] = useState(false);
   const [countries, setCountries] = useState<string[]>([]);
   const [parentOffAt, setParentOffAt] = useState<string | null>(null);
-  const [state, setState] = useState<"idle" | "busy" | "saved" | "error">("idle");
+  const save_ = useSaveState();
+  const state = save_.status;
 
   useEffect(() => {
     fetch("/api/digest/preferences", { cache: "no-store" })
@@ -32,17 +33,17 @@ export function DigestSettingsCard() {
   }, []);
 
   async function save() {
-    setState("busy");
+    save_.begin();
     const res = await fetch("/api/digest/preferences", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ opt_in: on, countries }),
     }).catch(() => null);
     if (res && res.ok) {
-      setState("saved");
+      save_.succeed();
       if (on) setParentOffAt(null);
     } else {
-      setState("error");
+      save_.fail();
     }
   }
 
@@ -54,10 +55,10 @@ export function DigestSettingsCard() {
       {loaded && (
         <>
           {dateText && <p className="tiny" style={{ margin: "0 0 6px" }}>{t("digest.settings.offByLink", { date: dateText })}</p>}
-          <DigestOptIn checked={on} onChecked={(v) => { setOn(v); setState("idle"); }} />
-          {on && <DigestCountries value={countries} onChange={(v) => { setCountries(v); setState("idle"); }} />}
+          <DigestOptIn checked={on} onChecked={(v) => { setOn(v); save_.reset(); }} />
+          {on && <DigestCountries value={countries} onChange={(v) => { setCountries(v); save_.reset(); }} />}
           <div className="row" style={{ gap: 8, marginTop: 10, alignItems: "center" }}>
-            <Button variant="primary" onClick={save} disabled={state === "busy"}>{state === "busy" ? t("common.saving") : t("common.save")}</Button>
+            <SaveButton status={state} onClick={save} />
             {state === "saved" && <span className="tiny" role="status">{t("digest.settings.saved")}</span>}
             {state === "error" && <span className="tiny" role="status" style={{ color: "#b5471f" }}>{t("digest.page.error")}</span>}
           </div>

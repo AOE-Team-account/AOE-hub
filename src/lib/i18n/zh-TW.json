@@ -1399,5 +1399,7 @@
   "takedown.agentTitle": "我們的 DMCA 指定代理人",
   "takedown.agentBody": "Carita Huang，AOE Team，4319-193 Victor Lewis, Winnipeg, MB R3P 2A3, Canada。電話 +1 604-639-7833。美國版權局登記號 DMCA-1089279（2026 年 12 月 11 日生效）。",
   "takedown.agentDirectory": "美國版權局 DMCA 指定代理人名錄",
-  "takedown.agentPolicy": "通知和反通知如何處理：《版權與下架政策》"
+  "takedown.agentPolicy": "通知和反通知如何處理：《版權與下架政策》",
+  "common.savedCheck": "已儲存 ✓",
+  "aiKey.modelHint": "模型名稱（例如 {model}）"
 }
