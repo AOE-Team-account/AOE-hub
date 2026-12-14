@@ -259,7 +259,15 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
                   <p className="tiny">{t("staff.removePictureHelp")}</p>
                 </div>
               ) : r.targetType === "user" ? (
-                <p className="muted">{t("staff.reportAboutAccount", { name: r.userName || t("staff.member") })}</p>
+                <>
+                  <p className="muted">{t("staff.reportAboutAccount", { name: r.userName || t("staff.member") })}</p>
+                  <p className="tiny" style={{ margin: "0 0 6px" }}>
+                    <strong>{recordText(t, data.summaries[r.targetId])}</strong>
+                    {data.summaries[r.targetId] && data.summaries[r.targetId].status !== "active"
+                      ? ` · ${STATUS_KEY[data.summaries[r.targetId].status] ? t(STATUS_KEY[data.summaries[r.targetId].status]) : data.summaries[r.targetId].status}`
+                      : ""}
+                  </p>
+                </>
               ) : (
                 <p className="muted">{t("staff.itemGone")}</p>
               )}
@@ -269,6 +277,11 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
                 )}
                 {r.targetType === "user" && (
                   <Link href={`/u/${r.targetId}`} className="btn small">{t("staff.viewProfile")}</Link>
+                )}
+                {r.targetType === "user" && canSuspend && r.targetId !== data.viewerId && data.summaries[r.targetId]?.status === "active" && (
+                  <Button size="small" variant="danger" onClick={() => open({ type: "suspend", userId: r.targetId, userName: r.userName })}>
+                    {t("staff.suspendAccount")}
+                  </Button>
                 )}
                 {r.targetType === "profile-picture" && r.targetId !== data.viewerId && (
                   <Button size="small" variant="danger" disabled={busy} onClick={() => removePicture(r)}>{t("staff.removePicture")}</Button>

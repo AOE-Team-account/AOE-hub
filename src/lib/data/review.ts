@@ -244,7 +244,8 @@ export async function loadReviewData(supabase: SupabaseClient, viewerId: string,
     .filter((i) => kinds.includes(i.kind))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  const authorIds = [...new Set([...byKey.values()].map((i) => i.authorId))];
+  // Authors of the items shown, plus the accounts that reports are about (so an account report shows its record and status).
+  const authorIds = [...new Set([...[...byKey.values()].map((i) => i.authorId), ...want.user])];
   const summaries: Record<string, Summary> = {};
   if (authorIds.length) {
     const { data } = await supabase.rpc("warning_summaries", { p_user_ids: authorIds });
