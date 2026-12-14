@@ -98,3 +98,41 @@ revoke execute on function private.clear_pins_when_badge_lost() from public, ano
 drop trigger if exists user_roles_clear_pins on public.user_roles;
 create trigger user_roles_clear_pins after delete on public.user_roles
   for each row when (old.role in ('answerer', 'verified')) execute function private.clear_pins_when_badge_lost();
+
+-- The Creator's "take a role away" used to delete the person's pins whenever the Verified role was removed,
+-- even if they were still an Answerer. Replaced: same function, only that deletion is removed; pins now
+-- clear only when the person has lost BOTH badge roles (trigger above).
+create or replace function public.revoke_role(p_user_id uuid, p_role text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_def public.role_definitions;
+  v_n integer;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can take roles away.';
+  end if;
+  select * into v_def from public.role_definitions where code = p_role;
+  if not found or p_role = 'creator' then raise exception 'That role cannot be removed here.'; end if;
+
+  delete from public.user_roles where user_id = p_user_id and role = p_role;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then return; end if;
+
+  -- (Changed in migration 40: pins are NOT cleared here. The trigger user_roles_clear_pins clears them
+  --  only when the person no longer holds either the Answerer or the Verified badge.)
+  -- Their answers stop feeding the AI at once; if they still hold the other
+  -- badge role, the next index run puts them back.
+  if p_role in ('answerer', 'verified') then
+    perform private.drop_kb_answers_by(p_user_id);
+  end if;
+  perform private.log_activity(v_uid, 'role-revoked', 'user', p_user_id, p_user_id, null, jsonb_build_object('role', p_role));
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, format('The Creator has removed your %s role. Your account stays as it is.', v_def.label),
+          'role-revoked', jsonb_build_object('role', p_role));
+end;
+$$;
