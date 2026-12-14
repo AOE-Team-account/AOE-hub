@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import { creatorLocked } from "@/lib/creator-lock";
 
 type Row = {
   id: string;
@@ -31,7 +32,8 @@ export function NotifierMisuseCard() {
   const [rows, setRows] = useState<Row[]>([]);
   const [now, setNow] = useState(0);
   const load = useCallback(async () => {
-    const { data } = await createClient().rpc("list_notifier_misuse");
+    const { data, error } = await createClient().rpc("list_notifier_misuse");
+    if (error) await creatorLocked(error.message);
     setRows((data ?? []) as Row[]);
     setNow(Date.now());
   }, []);
@@ -84,7 +86,7 @@ export function NotifierMisuseCard() {
           d.emailed === false ? `${base} ${t("nm.noMail")}` : base,
         );
         await load();
-      } else {
+      } else if (!(await creatorLocked(d.error, res.status))) {
         setMessage(t("nm.failed", { error: d.error || String(res.status) }));
       }
     } catch {
@@ -105,7 +107,7 @@ export function NotifierMisuseCard() {
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.ok) {
         await load();
-      } else {
+      } else if (!(await creatorLocked(d.error, res.status))) {
         setMessage(t("nm.failed", { error: d.error || String(res.status) }));
       }
     } catch {

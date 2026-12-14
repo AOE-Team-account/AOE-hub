@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import { creatorLocked } from "@/lib/creator-lock";
 
 type Row = {
   id: string;
@@ -33,7 +34,8 @@ export function CanadianNoticeCard() {
   const [rows, setRows] = useState<Row[]>([]);
   const [now, setNow] = useState(0);
   const load = useCallback(async () => {
-    const { data } = await createClient().rpc("list_canadian_notices");
+    const { data, error } = await createClient().rpc("list_canadian_notices");
+    if (error) await creatorLocked(error.message);
     setRows((data ?? []) as Row[]);
     setNow(Date.now());
   }, []);
@@ -70,7 +72,7 @@ export function CanadianNoticeCard() {
       if (res.ok) {
         setFailure("");
         await load();
-      } else {
+      } else if (!(await creatorLocked(d.error, res.status))) {
         setFailure(t("nc.failed", { error: d.error || String(res.status) }));
       }
     } catch {

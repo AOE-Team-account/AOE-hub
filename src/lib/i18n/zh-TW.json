@@ -1448,5 +1448,7 @@
   "staff.liftNote": "備註（可選）",
   "staff.done.lifted": "已解除暫停。",
   "creator.action.liftSuspension": "解除了一個暫停",
-  "staff.strikes.watcherHelp": "針對普通成員的版權警告。您可以給予或清除警告（每小時最多 10 次更改），每次都會通知 Creator。員工賬號以及關閉賬號只能由 Creator 處理。"
+  "staff.strikes.watcherHelp": "針對普通成員的版權警告。您可以給予或清除警告（每小時最多 10 次更改），每次都會通知 Creator。員工賬號以及關閉賬號只能由 Creator 處理。",
+  "creator.locked.message": "您的 Creator 面板因 30 分鐘未使用而已鎖定。請重新解鎖。",
+  "creator.locked.unlock": "解鎖"
 }

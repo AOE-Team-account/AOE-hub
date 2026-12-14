@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
+import { creatorLocked } from "@/lib/creator-lock";
 import type { UiKey } from "@/lib/i18n/strings";
 
 interface PoolRow {
@@ -40,7 +41,7 @@ export function KeyPool() {
     const res = await fetch("/api/creator/ai-keys");
     const data = await res.json().catch(() => ({}));
     if (res.ok) { setRows(data.keys ?? []); setFileRows(data.fileKeys ?? []); }
-    else setError(data?.error ?? t("creator.pool.readFail"));
+    else if (!(await creatorLocked(data?.error, res.status))) setError(data?.error ?? t("creator.pool.readFail"));
   }, [t]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -51,7 +52,7 @@ export function KeyPool() {
     const res = await fetch("/api/creator/ai-keys", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) { setError(data?.error ?? t("creator.didNotWork")); return false; }
+    if (!res.ok) { if (!(await creatorLocked(data?.error, res.status))) setError(data?.error ?? t("creator.didNotWork")); return false; }
     setMessage(body.action === "test" ? (data.ok ? `${t("creator.pool.working")} ${data.note ?? ""}` : data.note) : done);
     await load();
     return true;
@@ -62,7 +63,7 @@ export function KeyPool() {
     const res = await fetch("/api/creator/ai-keys", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "test-all" }) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setError(data?.error ?? t("creator.didNotWork"));
+    if (!res.ok) { if (!(await creatorLocked(data?.error, res.status))) setError(data?.error ?? t("creator.didNotWork")); return; }
     const map: Record<string, { ok: boolean; note: string }> = {};
     for (const r of data.results as { source: string; label: string; hint: string; ok: boolean; note: string }[]) {
       if (r.source === "file") map[`${r.label}|${r.hint}`] = { ok: r.ok, note: r.note };

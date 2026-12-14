@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { cleanEmail, isPlausibleEmail } from "@/lib/blocked-emails";
+import { creatorLocked } from "@/lib/creator-lock";
 
 interface Row { id: string; email: string; note: string | null; added_at: string }
 
@@ -39,7 +40,7 @@ export function BlockedEmailsCard() {
     const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
     if (query) params.set("q", query);
     const res = await fetch(`/api/creator/blocked-emails?${params}`);
-    if (!res.ok) { setLoadFailed(true); return; }
+    if (!res.ok) { if (!(await creatorLocked(null, res.status))) setLoadFailed(true); return; }
     setLoadFailed(false);
     const d = (await res.json().catch(() => ({}))) as { items?: Row[]; total?: number };
     setRows(d.items ?? []);
@@ -61,6 +62,7 @@ export function BlockedEmailsCard() {
     const d = (await res.json().catch(() => ({}))) as { error?: string };
     setBusy(false);
     if (!res.ok) {
+      if (await creatorLocked(d.error, res.status)) return false;
       const text = d.error === "invalid_email" ? t("creator.block.invalid")
         : d.error === "already_blocked" ? t("creator.block.already")
         : d.error === "note_too_long" ? t("creator.block.noteTooLong")

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
+import { creatorLocked } from "@/lib/creator-lock";
 import { AiDataCard } from "./AiDataCard";
 
 interface PhilosophyBook {
@@ -44,7 +45,7 @@ function KnowledgeTools() {
     const res = await fetch("/api/creator/knowledge");
     const data = await res.json().catch(() => ({}));
     if (res.ok) setStatus(data);
-    else setError(data?.error ?? t("creator.kn.readFail"));
+    else if (!(await creatorLocked(data?.error, res.status))) setError(data?.error ?? t("creator.kn.readFail"));
   }, [t]);
 
   useEffect(() => {
@@ -62,7 +63,7 @@ function KnowledgeTools() {
         const res = await fetch("/api/creator/knowledge/index", { method: "POST" });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setError(data?.error ?? t("creator.ai.indexFail"));
+          if (!(await creatorLocked(data?.error, res.status))) setError(data?.error ?? t("creator.ai.indexFail"));
           break;
         }
         await refresh();
@@ -88,7 +89,7 @@ function KnowledgeTools() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setBusy(null);
-      setError(data?.error ?? t("creator.kn.addFail"));
+      if (!(await creatorLocked(data?.error, res.status))) setError(data?.error ?? t("creator.kn.addFail"));
       return;
     }
     setTitle("");
@@ -106,7 +107,7 @@ function KnowledgeTools() {
     const data = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
-      setError(data?.error ?? t("creator.kn.deleteFail"));
+      if (!(await creatorLocked(data?.error, res.status))) setError(data?.error ?? t("creator.kn.deleteFail"));
       return;
     }
     setMessage(t("creator.kn.removed", { title: bookTitle }));

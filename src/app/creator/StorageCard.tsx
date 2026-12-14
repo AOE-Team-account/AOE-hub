@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
+import { creatorLocked } from "@/lib/creator-lock";
 import { formatBytes } from "@/lib/format";
 
 interface State { bytes: number; objects: number; checked_at: string; level: number }
@@ -20,6 +21,7 @@ export function StorageCard() {
   const load = useCallback(async () => {
     const res = await fetch("/api/creator/storage");
     if (res.ok) apply(await res.json());
+    else await creatorLocked(null, res.status);
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -33,7 +35,7 @@ export function StorageCard() {
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (res.ok) apply(d);
-    else setError(d.error || t("creator.storage.failed"));
+    else if (!(await creatorLocked(d.error, res.status))) setError(d.error || t("creator.storage.failed"));
   }
 
   const pct = state ? Math.min(100, Math.round((state.bytes / free) * 100)) : 0;
