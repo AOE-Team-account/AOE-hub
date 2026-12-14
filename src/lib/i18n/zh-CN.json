@@ -1409,7 +1409,7 @@
   "login.resendWait": "{n} 秒后可再次发送",
   "login.resendNeedEmail": "请先在上方输入你的邮箱。",
   "onboarding.q2.hint": "可以多选。",
-  "staff.takedown.watcherHelp": "关于文件和帖子的版权通知。关于评论的案件以及带有版权警告的案件由 Creator 处理。在根据反通知恢复内容之前，请先询问 Creator 是否收到了已提起诉讼的报告。",
+  "staff.takedown.watcherHelp": "关于文件、帖子和评论的版权通知。在根据反通知恢复内容之前，请先询问 Creator 是否收到了已提起诉讼的报告。",
   "blocklist.title": "封禁清单：禁止的文件和链接",
   "blocklist.help": "指纹在此清单上的文件无法再次上传。含有被封禁网站或网址的帖子、评论和文件页面会被拒绝。Watcher 和 Creator 可以添加和删除条目，每次更改都会被记录。",
   "blocklist.empty": "封禁清单是空的。",
@@ -1440,8 +1440,9 @@
   "creator.action.blocklistRemove": "从封禁清单中移除了条目",
   "staff.liftSuspension": "解除暂停",
   "staff.title.lift": "解除此暂停",
-  "staff.help.lift": "{name} 将立即可以重新登录、发帖和评论，并会收到通知。员工账号以及由 Creator 施加的暂停只能由 Creator 解除。Creator 会收到通知。",
+  "staff.help.lift": "{name} 将立即可以重新登录、发帖和评论，并会收到通知。员工账号只能由 Creator 更改。Creator 会收到通知。",
   "staff.liftNote": "备注（可选）",
   "staff.done.lifted": "已解除暂停。",
-  "creator.action.liftSuspension": "解除了一个暂停"
+  "creator.action.liftSuspension": "解除了一个暂停",
+  "staff.strikes.watcherHelp": "针对普通成员的版权警告。您可以给予或清除警告（每小时最多 10 次更改），每次都会通知 Creator。员工账号以及关闭账号只能由 Creator 处理。"
 }

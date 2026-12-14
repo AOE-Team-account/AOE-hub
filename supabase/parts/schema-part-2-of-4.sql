@@ -2474,3 +2474,96 @@ begin
 end;
 $$;
 
+-- ============================================================================
+-- Write protection (security hardening, 2026-10-11)
+-- Found by testing against the live project: Supabase grants every API role
+-- full write access to every public table and execute on every public
+-- function by default, so (a) the earlier column revokes did nothing — a
+-- member could set their own counters; and (b) server-only functions were
+-- callable by anyone holding the public key. Row-level security still decided
+-- WHICH rows, but not WHICH COLUMNS or which functions.
+--
+-- From here on: browsers (anon / authenticated) can write only the exact
+-- columns listed below, and call only the functions listed below. Everything
+-- else goes through SECURITY DEFINER functions or the server's service role.
+-- ============================================================================
+
+-- ---- Tables: strip all direct writes, then grant back exactly what's used --
+do $$
+declare
+  t record;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('revoke insert, update, delete, truncate, references, trigger on public.%I from anon, authenticated', t.tablename);
+  end loop;
+end $$;
+
+-- Tables created later must not get open write access by default either.
+alter default privileges in schema public revoke insert, update, delete, truncate on tables from anon, authenticated;
+
+-- Internal tables: the API roles have no business even reading them.
+revoke all on public.kb_documents, public.kb_chunks, public.post_views from anon, authenticated;
+revoke all on public.warnings, public.account_referrals from anon, authenticated;
+revoke all on public.kb_document_models, public.ai_provider_state from anon, authenticated;
+revoke all on public.ui_languages, public.ui_strings, public.content_translations, public.translation_usage from anon, authenticated;
+revoke all on public.ui_string_tries, public.ui_fill_rest from anon, authenticated;
+revoke all on public.upload_usage, public.member_upload_limits from anon, authenticated;
+revoke all on public.hub_ai_keys from anon, authenticated;
+revoke insert, update, delete on public.takedown_notices, public.appeals from anon, authenticated;
+revoke insert, update, delete on public.post_media from anon, authenticated;
+revoke insert, update, delete, truncate on public.ai_key_help from anon, authenticated;
+revoke all on public.hub_settings, public.creator_access, public.creator_sessions, public.creator_recovery_keys, public.creator_security_events from anon, authenticated;
+revoke all on public.restrictions from anon;
+
+-- profiles (AOE-SEC-03): the browser may read only the public columns.
+-- Region, language, onboarding answers, referral source, age check and the
+-- account-status details are private: only the owner reads them, through
+-- my_profile(). Staff tools read them through their own checked functions.
+revoke select on public.profiles from anon, authenticated;
+grant select (id, name, display_name, member_since, followers_count, following_count, files_count,
+              avatar_path, profile_frame, profile_background, post_font)
+  on public.profiles to anon, authenticated;
+
+create or replace function public.my_profile()
+returns setof public.profiles
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select * from public.profiles where id = auth.uid();
+$$;
+revoke execute on function public.my_profile() from public, anon;
+grant execute on function public.my_profile() to authenticated, service_role;
+
+-- profiles: only the person's own presentation fields. Counters,
+-- account status and age attestation are changed by functions/triggers only.
+grant update (name, display_name, onboarding_experience, onboarding_reason, referral_source, region, language, profile_frame, profile_background, post_font)
+  on public.profiles to authenticated;
+
+grant insert, delete on public.follows to authenticated;
+
+-- file_posts / experience_posts: members create their own; views, pinned,
+-- announcement flags, deletion fields are never client-written.
+-- A file post is created only by the upload route, through create_file_post()
+-- (AOE-SEC-05: no empty "file" posts straight through the API). Deleting is done
+-- by the hub's server (/api/my-content/delete), which removes stored files first
+-- and keeps reported items as evidence (AOE-SEC-12), so members get no direct delete.
+revoke insert, delete on public.file_posts from authenticated;
+
+grant insert (author_id, category, title, body, made_with_ai) on public.experience_posts to authenticated;
+grant insert (user_id, host, note) on public.link_host_requests to authenticated;
+revoke delete on public.experience_posts from authenticated;
+
+-- file_assets: written only by the upload route (service role) and the scan
+-- cron — a member must never be able to mark their own file "clean".
+-- (No grants at all: reads go through the select policy.)
+
+grant insert (parent_type, parent_id, parent_comment_id, author_id, type, body) on public.comments to authenticated;
+revoke delete on public.comments from authenticated;
+
+grant insert (target_type, target_id, reason, details, reported_by, urgent) on public.reports to authenticated;
+
+grant update (read) on public.notifications to authenticated;
+
+
