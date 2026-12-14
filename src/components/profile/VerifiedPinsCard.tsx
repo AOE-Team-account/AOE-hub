@@ -12,13 +12,16 @@ interface Option {
   flagged: boolean;
 }
 
-// Verified members choose what appears in "From verified voices": one of their
-// own posts and one of their own files. Nothing is picked for them.
+type Board = "post" | "file";
+
+// Answerers and Verified members choose what appears in the pinned area of the
+// boards: a few of their own posts and files (the database sets the limit).
+// Nothing is picked for them.
 export function VerifiedPinsCard() {
   const { t } = useLanguage();
   const [posts, setPosts] = useState<Option[]>([]);
   const [files, setFiles] = useState<Option[]>([]);
-  const [pinned, setPinned] = useState<{ post?: string; file?: string }>({});
+  const [pinned, setPinned] = useState<{ board: Board; id: string }[]>([]);
   const [choice, setChoice] = useState<{ post: string; file: string }>({ post: "", file: "" });
   const [message, setMessage] = useState<string | null>(null);
 
@@ -28,7 +31,7 @@ export function VerifiedPinsCard() {
     const uid = auth.user?.id;
     if (!uid) return;
     const [p, f, pins] = await Promise.all([
-      supabase.from("experience_posts").select("id, title, body").eq("author_id", uid).order("created_at", { ascending: false }).limit(50),
+      supabase.from("experience_posts").select("id, title, body").eq("author_id", uid).eq("board", "experience").order("created_at", { ascending: false }).limit(50),
       supabase.from("file_posts").select("id, title").eq("author_id", uid).order("created_at", { ascending: false }).limit(50),
       supabase.from("verified_pins").select("board, item_id").eq("user_id", uid),
     ]);
@@ -40,9 +43,7 @@ export function VerifiedPinsCard() {
     }
     setPosts((p.data ?? []).map((r) => ({ id: r.id as string, label: ((r.title as string) || (r.body as string)).slice(0, 70), flagged: noticed.has(r.id as string) })));
     setFiles((f.data ?? []).map((r) => ({ id: r.id as string, label: r.title as string, flagged: noticed.has(r.id as string) })));
-    const cur: { post?: string; file?: string } = {};
-    (pins.data ?? []).forEach((r) => { cur[r.board as "post" | "file"] = r.item_id as string; });
-    setPinned(cur);
+    setPinned((pins.data ?? []).map((r) => ({ board: r.board as Board, id: r.item_id as string })));
   }
 
   useEffect(() => {
@@ -50,37 +51,38 @@ export function VerifiedPinsCard() {
     load();
   }, []);
 
-  async function pin(board: "post" | "file") {
+  async function pin(board: Board) {
     setMessage(null);
     const { error } = await createClient().rpc("pin_my_item", { p_board: board, p_item_id: choice[board] });
-    if (error) return setMessage(friendlyError(t, error.message, { extra: [[/pinned|not available/i, "pins.cannotPin"]] }));
+    if (error) return setMessage(friendlyError(t, error.message, { extra: [[/pin up to/i, "pins.limit"], [/pinned|not available/i, "pins.cannotPin"]] }));
+    setChoice((c) => ({ ...c, [board]: "" }));
     await load();
   }
-  async function unpin(board: "post" | "file") {
+  async function unpin(board: Board, id: string) {
     setMessage(null);
-    await createClient().rpc("unpin_my_item", { p_board: board });
+    await createClient().rpc("unpin_my_item", { p_board: board, p_item_id: id });
     await load();
   }
 
-  const row = (board: "post" | "file", title: string, options: Option[]) => {
-    const current = options.find((o) => o.id === pinned[board]);
+  const row = (board: Board, title: string, options: Option[]) => {
+    const mine = pinned.filter((p) => p.board === board);
+    const free = options.filter((o) => !o.flagged && !mine.some((m) => m.id === o.id));
     return (
       <div style={{ marginTop: 10 }}>
         <p className="tiny" style={{ marginBottom: 4 }}>{title}</p>
-        {current ? (
-          <div className="row between wrap" style={{ gap: 8 }}>
-            <span className="muted" style={{ margin: 0 }}>{t("pins.current", { label: current.label })}</span>
-            <Button size="small" onClick={() => unpin(board)}>{t("pins.unpin")}</Button>
+        {mine.map((m) => (
+          <div key={m.id} className="row between wrap" style={{ gap: 8, marginBottom: 4 }}>
+            <span className="muted" style={{ margin: 0 }}>{t("pins.current", { label: options.find((o) => o.id === m.id)?.label ?? "…" })}</span>
+            <Button size="small" onClick={() => unpin(board, m.id)}>{t("pins.unpin")}</Button>
           </div>
-        ) : (
-          <div className="row" style={{ gap: 8 }}>
-            <select value={choice[board]} onChange={(e) => setChoice((c) => ({ ...c, [board]: e.target.value }))}>
-              <option value="">{t("pins.choose")}</option>
-              {options.filter((o) => !o.flagged).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
-            <Button size="small" variant="primary" disabled={!choice[board]} onClick={() => pin(board)}>{t("pins.pin")}</Button>
-          </div>
-        )}
+        ))}
+        <div className="row" style={{ gap: 8 }}>
+          <select value={choice[board]} onChange={(e) => setChoice((c) => ({ ...c, [board]: e.target.value }))}>
+            <option value="">{t("pins.choose")}</option>
+            {free.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+          <Button size="small" variant="primary" disabled={!choice[board]} onClick={() => pin(board)}>{t("pins.pin")}</Button>
+        </div>
       </div>
     );
   };
