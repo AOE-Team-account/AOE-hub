@@ -1,154 +1,6 @@
 -- AOEhub database setup, part 2 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- The hub's own AI key pool (Step 7). The Creator adds keys for the hub's
--- answer, translation and search AI in the Creator panel; they are stored
--- encrypted in Supabase Vault, exactly like members' own keys, and can never
--- be shown again — only a label and the last four characters. Keys in the
--- server's settings file keep working alongside these.
--- ============================================================================
-create table if not exists public.hub_ai_keys (
-  id uuid primary key default gen_random_uuid(),
-  provider text not null check (provider in ('google', 'groq', 'qwen-intl', 'qwen-cn')),
-  label text not null check (char_length(label) between 1 and 60),
-  hint text not null,
-  key_hash text not null unique,
-  vault_secret_id uuid not null,
-  active boolean not null default true,
-  sort_order integer generated always as identity,
-  created_at timestamptz not null default now(),
-  created_by uuid,
-  last_check_at timestamptz,
-  last_check_ok boolean,
-  last_check_note text
-);
-alter table public.hub_ai_keys enable row level security;
-
-create or replace function public.delete_vault_secret_for_hub_key()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  delete from vault.secrets where id = old.vault_secret_id;
-  return old;
-end;
-$$;
-
-drop trigger if exists hub_ai_keys_delete_secret on public.hub_ai_keys;
-create trigger hub_ai_keys_delete_secret after delete on public.hub_ai_keys
-  for each row execute function public.delete_vault_secret_for_hub_key();
-
-create or replace function public.add_hub_ai_key(p_provider text, p_label text, p_key text)
-returns uuid
-language plpgsql
-security definer
-volatile
-set search_path = public, extensions
-as $$
-declare
-  v_id uuid := gen_random_uuid();
-  v_secret uuid;
-  v_hash text;
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
-  if p_provider not in ('google', 'groq', 'qwen-intl', 'qwen-cn') then raise exception 'Unsupported service.'; end if;
-  if p_label is null or char_length(btrim(p_label)) not between 1 and 60 then raise exception 'Give the key a short name (up to 60 characters).'; end if;
-  if p_key is null or char_length(p_key) not between 8 and 512 or p_key !~ '^[A-Za-z0-9._~+/=-]+$' then raise exception 'That does not look like an API key.'; end if;
-  v_hash := encode(digest(p_key, 'sha256'), 'hex');
-  if exists (select 1 from public.hub_ai_keys where key_hash = v_hash) then raise exception 'That key is already in the pool.'; end if;
-  v_secret := vault.create_secret(p_key, 'hub_ai_key_' || v_id::text, 'AOEhub hub AI key');
-  insert into public.hub_ai_keys (id, provider, label, hint, key_hash, vault_secret_id, created_by)
-  values (v_id, p_provider, btrim(p_label), right(p_key, 4), v_hash, v_secret, auth.uid());
-  perform private.log_activity(auth.uid(), 'setting-changed', null, null, null, null, jsonb_build_object('key', 'hub_ai_key_added', 'provider', p_provider, 'label', btrim(p_label)));
-  return v_id;
-end;
-$$;
-
-create or replace function public.set_hub_ai_key_active(p_id uuid, p_active boolean)
-returns void
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
-  update public.hub_ai_keys set active = coalesce(p_active, active) where id = p_id;
-  if not found then raise exception 'No such key.'; end if;
-  perform private.log_activity(auth.uid(), 'setting-changed', null, null, null, null, jsonb_build_object('key', 'hub_ai_key_active', 'id', p_id, 'active', p_active));
-end;
-$$;
-
-create or replace function public.remove_hub_ai_key(p_id uuid)
-returns void
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Unlock the Creator panel first.'; end if;
-  delete from public.hub_ai_keys where id = p_id;
-  if not found then raise exception 'No such key.'; end if;
-  perform private.log_activity(auth.uid(), 'setting-changed', null, null, null, null, jsonb_build_object('key', 'hub_ai_key_removed', 'id', p_id));
-end;
-$$;
-
--- Creator panel list: never includes the key itself.
-create or replace function public.list_hub_ai_keys()
-returns table (id uuid, provider text, label text, hint text, active boolean, created_at timestamptz,
-               last_check_at timestamptz, last_check_ok boolean, last_check_note text)
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-begin
-  if auth.uid() is null or not private.creator_unlocked(false) then raise exception 'Unlock the Creator panel first.'; end if;
-  return query
-    select k.id, k.provider, k.label, k.hint, k.active, k.created_at, k.last_check_at, k.last_check_ok, k.last_check_note
-      from public.hub_ai_keys k order by k.sort_order;
-end;
-$$;
-
--- Server only (service role): the decrypted keys the AI code uses, active ones
--- first in the order they were added; and the result of a test.
-create or replace function public.hub_ai_key_secrets(p_only_active boolean default true)
-returns table (id uuid, provider text, label text, api_key text)
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-begin
-  -- Returns the hub's decrypted AI keys: server only, checked here too (AOE-SEC-07).
-  perform private.require_server();
-  return query
-  select k.id, k.provider, k.label, v.decrypted_secret
-    from public.hub_ai_keys k
-    join vault.decrypted_secrets v on v.id = k.vault_secret_id
-   where (not p_only_active or k.active)
-   order by k.sort_order;
-end;
-$$;
-revoke execute on function public.hub_ai_key_secrets(boolean) from public, anon, authenticated;
-grant execute on function public.hub_ai_key_secrets(boolean) to service_role;
-
-create or replace function public.record_hub_ai_key_check(p_id uuid, p_ok boolean, p_note text)
-returns void
-language sql
-volatile
-security definer
-set search_path = public
-as $$
-  update public.hub_ai_keys set last_check_at = now(), last_check_ok = p_ok, last_check_note = left(p_note, 200) where id = p_id;
-$$;
-revoke execute on function public.record_hub_ai_key_check(uuid, boolean, text) from public, anon, authenticated;
-grant execute on function public.record_hub_ai_key_check(uuid, boolean, text) to service_role;
-
--- ============================================================================
 -- Moderation actions (chat6: Roles & moderation powers; Trust & safety)
 -- Every one of these checks the caller's role on the server, every time,
 -- writes the activity log, and tells the affected person privately. None of
@@ -2566,4 +2418,98 @@ grant insert (target_type, target_id, reason, details, reported_by, urgent) on p
 
 grant update (read) on public.notifications to authenticated;
 
+
+-- ============================================================================
+-- Size and speed limits for what members write (AOE-SEC-05). Members write posts,
+-- comments and reports straight into the database, so the limits live here, not
+-- only in the browser. NOT VALID: only new and changed rows are checked.
+-- The hub's own server jobs (no signed-in member) are not speed-limited.
+-- ============================================================================
+alter table public.experience_posts drop constraint if exists experience_posts_body_len;
+alter table public.experience_posts add constraint experience_posts_body_len check (char_length(body) between 1 and 20000) not valid;
+alter table public.experience_posts drop constraint if exists experience_posts_title_len;
+alter table public.experience_posts add constraint experience_posts_title_len check (title is null or char_length(title) <= 300) not valid;
+alter table public.comments drop constraint if exists comments_body_len;
+alter table public.comments add constraint comments_body_len check (char_length(body) between 1 and 5000) not valid;
+alter table public.file_posts drop constraint if exists file_posts_title_len;
+alter table public.file_posts add constraint file_posts_title_len check (char_length(title) between 1 and 300) not valid;
+alter table public.file_posts drop constraint if exists file_posts_description_len;
+alter table public.file_posts add constraint file_posts_description_len check (char_length(description) <= 10000) not valid;
+alter table public.reports drop constraint if exists reports_details_len;
+alter table public.reports add constraint reports_details_len check (details is null or char_length(details) <= 5000) not valid;
+
+create or replace function private.limit_member_writes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_n integer;
+begin
+  if v_uid is null then return new; end if;  -- the hub's own server jobs
+  if tg_table_name = 'comments' then
+    select count(*) into v_n from public.comments where author_id = v_uid and created_at > now() - interval '10 minutes';
+    if v_n >= 20 then raise exception 'You are commenting very quickly. Please wait a few minutes.'; end if;
+  elsif tg_table_name = 'experience_posts' then
+    select count(*) into v_n from public.experience_posts where author_id = v_uid and created_at > now() - interval '1 day';
+    if v_n >= 10 then raise exception 'You can share up to 10 posts a day. Please try again tomorrow.'; end if;
+  elsif tg_table_name = 'reports' then
+    select count(*) into v_n from public.reports where reported_by = v_uid and created_at > now() - interval '1 hour';
+    if v_n >= 30 then raise exception 'You have sent many reports this hour. Please wait a little.'; end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists comments_limit_writes on public.comments;
+create trigger comments_limit_writes before insert on public.comments
+  for each row execute function private.limit_member_writes();
+drop trigger if exists experience_posts_limit_writes on public.experience_posts;
+create trigger experience_posts_limit_writes before insert on public.experience_posts
+  for each row execute function private.limit_member_writes();
+drop trigger if exists reports_limit_writes on public.reports;
+create trigger reports_limit_writes before insert on public.reports
+  for each row execute function private.limit_member_writes();
+
+-- The upload route creates file posts with this (server only), after its own checks.
+create or replace function public.create_file_post(
+  p_author uuid, p_title text, p_description text, p_section text, p_media_type text,
+  p_authorship text, p_remix_of uuid, p_made_with_ai boolean
+)
+returns setof public.file_posts
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+begin
+  perform private.require_server();
+  if not private.can_participate(p_author) then
+    raise exception 'This account cannot post right now.' using errcode = '42501';
+  end if;
+  if (select count(*) from public.file_posts where author_id = p_author and created_at > now() - interval '1 day') >= 30 then
+    raise exception 'You can share up to 30 file posts a day. Please try again tomorrow.';
+  end if;
+  return query
+  insert into public.file_posts (author_id, title, description, section, media_type, authorship, remix_of_post_id, made_with_ai)
+  values (p_author, p_title, p_description, p_section, p_media_type, p_authorship, p_remix_of, coalesce(p_made_with_ai, false))
+  returning *;
+end;
+$$;
+revoke execute on function public.create_file_post(uuid, text, text, text, text, text, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.create_file_post(uuid, text, text, text, text, text, uuid, boolean) to service_role;
+
+-- AOE-SEC-21: a file of a suspended (or deleted) member cannot be downloaded by
+-- direct link; the asset follows its post's author, like the post itself.
+drop policy if exists "clean file assets are publicly readable" on public.file_assets;
+create policy "clean file assets are publicly readable" on public.file_assets
+  for select using (
+    (scan_status = 'clean'
+       and exists (select 1 from public.file_posts p
+                    where p.id = file_post_id and p.deleted_at is null and private.author_is_active(p.author_id)))
+    or exists (select 1 from public.file_posts where id = file_post_id and author_id = auth.uid() and deleted_at is null)
+    or private.reviewer_can(auth.uid(), 'file', 'view')
+  );
 

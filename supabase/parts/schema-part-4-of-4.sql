@@ -1,86 +1,6 @@
 -- AOEhub database setup, part 4 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Accounts are 18+ only by default (policy item 5; Carita's decision of 27 Nov
--- 2026; Leo's rules section 5: Terms 2.1-2.2, Privacy 11.1).
---  * minimum_signup_age (hub setting, 18; never under 18 here: allowing 13-17
---    would first need the parental-consent rules in Leo's section 5, which are
---    UNDECIDED and not built).
---  * Every new account must carry the sign-up form's age confirmation
---    (age_attested_min) at or above that age, and accepted_terms as true or the
---    exact string "true", or the database refuses to create it (AOE-SIGNUP-01).
---    The Supabase "Before User Created" hook checks the same first, so the
---    person sees a plain message (/api/auth-hooks/before-user-created).
---  * Accounts the hub's own server creates (the AOEhub system account) are marked
---    with app_metadata aoe_created_by_server = true, which only the server can set,
---    and skip the age and terms checks. An account added by hand in the Supabase
---    dashboard needs user metadata {"age_attested_min": 18, "accepted_terms": true}.
---  * Only the confirmed minimum and the time are stored (profiles.age_attested_min,
---    age_attested_at): no birth date. Existing accounts keep their old 13+ value.
--- ============================================================================
-insert into public.hub_settings (key, value) values ('minimum_signup_age', '18'::jsonb)
-on conflict (key) do nothing;
-
-create or replace function public.minimum_signup_age()
-returns integer
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select private.int_setting('minimum_signup_age', 18, 18, 120);
-$$;
-
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_age integer;
-  v_min integer := private.int_setting('minimum_signup_age', 18, 18, 120);
-  v_lang text;
-begin
-  -- The sign-up form records an age confirmation and terms acceptance as metadata.
-  v_age := case when (new.raw_user_meta_data ->> 'age_attested_min') ~ '^[0-9]{1,3}$'
-                then (new.raw_user_meta_data ->> 'age_attested_min')::integer end;
-  if coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') <> 'true'
-     and (v_age is null or v_age < v_min) then
-    raise exception 'Accounts are only for people aged % or older.', v_min using errcode = '22023';
-  end if;
-  if coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') <> 'true'
-     and (new.raw_user_meta_data ->> 'accepted_terms') is distinct from 'true' then
-    raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
-  end if;
-  if v_age is not null and v_age < 13 then v_age := null; end if;
-
-  insert into public.profiles (id, name, age_attested_min, age_attested_at)
-  values (new.id, coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
-          v_age, case when v_age is not null then now() end);
-
-  -- One "I agree" box at sign-up covers the Terms and the Copyright and Takedown
-  -- Policy (policy item 1). The CURRENT versions are recorded (never versions the
-  -- browser sends), with the screen language when the form sends a valid one.
-  if (new.raw_user_meta_data ->> 'accepted_terms') = 'true' then
-    v_lang := new.raw_user_meta_data ->> 'ui_language';
-    if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
-    insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
-    select new.id, t.v, c.v, 'signup', v_lang
-      from (select private.current_policy_version('terms') as v) t,
-           (select private.current_policy_version('copyright') as v) c
-     where t.v is not null and c.v is not null;
-  end if;
-  return new;
-end;
-$$;
-
-revoke execute on function public.minimum_signup_age() from public, anon, authenticated;
-grant execute on function public.minimum_signup_age() to service_role;
-revoke execute on function public.handle_new_user() from public, anon, authenticated;
-
-
--- ============================================================================
 -- Canadian notice and notice (policy item 9; Leo's rules section 6; Copyright
 -- Act s.41.25-41.26; Copyright Policy section 3A).
 --  * The Creator marks a Canadian-only notice for forwarding, confirming it has no
@@ -2518,6 +2438,146 @@ begin
   select target_type into v_type from public.takedown_notices where id = p_notice;
   if v_type is null or v_type not in ('file', 'experience-post') then
     raise exception 'Only the Creator can handle this case.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+
+-- ============================================================================
+-- Migration 38: Watchers handle comment cases and lift Creator suspensions
+-- ============================================================================
+
+-- Watchers: copyright cases about comments, and lifting suspensions the Creator put on (owner's choice, Dec 14 2026).
+--
+-- 1. Takedown cases: a Watcher may now also handle cases about COMMENTS (before: files and posts only).
+--    private.require_takedown_staff, takedown_case_queue and list_copyright_appeals are the migration 34/37
+--    versions with the "files and posts only" test relaxed to "the notice points at an item". A notice that
+--    points nowhere (no target) is still the Creator's alone.
+-- 2. lift_suspension: a Watcher may also lift a suspension that the Creator put on. Still never on staff or
+--    yourself, at most 5 lifts per hour, logged as the undo of the suspension, and the Creator is told.
+-- Needs migrations 34, 36 and 37. Safe to run twice.
+
+create or replace function private.require_takedown_staff(p_staff uuid, p_notice uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_type text;
+begin
+  if p_staff is not null and private.has_role(p_staff, 'creator') then return; end if;
+  if p_staff is null or not private.has_role(p_staff, 'watcher') then
+    raise exception 'Only the Creator can do this.' using errcode = '42501';
+  end if;
+  select target_type into v_type from public.takedown_notices where id = p_notice;
+  if v_type is null then
+    raise exception 'Only the Creator can handle this case.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+create or replace function public.takedown_case_queue()
+ RETURNS TABLE(notice_id uuid, notice_status text, notice_received_at timestamp with time zone, target_type text, target_id uuid, content_state text, state_changed_at timestamp with time zone, decided_at timestamp with time zone, sender_told_at timestamp with time zone, sender_appeal_ends_at timestamp with time zone, counter_notice_id uuid, counter_notice_status text, counter_notice_received_at timestamp with time zone, restore_earliest_at timestamp with time zone, restore_latest_at timestamp with time zone, sent_to_claimant_at timestamp with time zone, suit_reported_at timestamp with time zone, open_appeals integer)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_all boolean := private.creator_unlocked(true);
+begin
+  -- The Creator sees every case. A Watcher (after two-step sign-in) sees cases about files and posts.
+  if auth.uid() is null or not (v_all or private.watcher_ready(auth.uid())) then
+    raise exception 'Only the Creator or a Watcher can see takedown cases.' using errcode = '42501';
+  end if;
+  return query
+    select n.id, n.status, n.created_at, n.target_type, n.target_id,
+           coalesce(s.state, 'live'), s.changed_at, d.decided_at, d.sender_told_at, d.sender_appeal_ends_at,
+           c.id, c.status, c.received_at, c.restore_earliest_at, c.restore_latest_at, c.sent_to_claimant_at, c.suit_reported_at,
+           (select count(*)::integer from public.copyright_appeals a where a.notice_id = n.id and a.status = 'open')
+      from public.takedown_notices n
+      left join public.content_states s on s.target_type = n.target_type and s.target_id = n.target_id
+      left join public.takedown_notice_decisions d on d.notice_id = n.id
+      left join lateral (select * from public.counter_notices c0 where c0.notice_id = n.id
+                          order by c0.received_at desc limit 1) c on true
+     where (v_all or n.target_type is not null)
+       and (n.status = 'open' or c.status in ('received', 'forwarded', 'suit_reported')
+        or exists (select 1 from public.copyright_appeals a where a.notice_id = n.id and a.status = 'open'))
+     order by coalesce(c.restore_latest_at, n.created_at);
+end;
+$function$;
+
+create or replace function public.list_copyright_appeals()
+ RETURNS TABLE(id uuid, appellant text, subject text, notice_id uuid, strike_id uuid, message text, created_at timestamp with time zone, window_ends_at timestamp with time zone, reply_due_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_all boolean := private.creator_unlocked(true);
+begin
+  -- The Creator sees every appeal. A Watcher sees appeals about notices on files and posts.
+  if auth.uid() is null or not (v_all or private.watcher_ready(auth.uid())) then
+    raise exception 'Only the Creator or a Watcher can see copyright appeals.' using errcode = '42501';
+  end if;
+  return query
+    select a.id, a.appellant, a.subject, a.notice_id, a.strike_id, a.message, a.created_at, a.window_ends_at,
+           (private.business_day_bounds(private.business_date_after(a.created_at,
+              private.int_setting('sla_appeal_reply_business_days', 14, 1, 60)))).ends_at
+      from public.copyright_appeals a
+     where a.status = 'open'
+       and (v_all or exists (select 1 from public.takedown_notices n0
+                              where n0.id = a.notice_id and n0.target_type is not null))
+     order by a.created_at;
+end;
+$function$;
+
+create or replace function public.lift_suspension(p_user_id uuid, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_status text;
+  v_prior bigint;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if not private.reviewer_can(v_uid, 'user', 'lift') then raise exception 'You are not allowed to lift suspensions.'; end if;
+  if p_user_id = v_uid then raise exception 'You cannot change your own account here.'; end if;
+  if private.is_reviewer(p_user_id) then
+    raise exception 'Staff accounts cannot be changed here. Ask the Creator.';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then raise exception 'Keep the note under 500 characters.'; end if;
+
+  if (select count(*) from public.activity_log
+       where actor_id = v_uid and action = 'lift-suspension' and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'Too many suspensions lifted in the last hour. Ask the Creator.';
+  end if;
+
+  select account_status into v_status from public.profiles where id = p_user_id for update;
+  if v_status is null then raise exception 'That person does not exist.'; end if;
+  if v_status <> 'suspended' then raise exception 'That account is not suspended.'; end if;
+
+  perform private.apply_account_status(v_uid, p_user_id, 'active', null);
+
+  -- Logged as the undo of the suspension it lifts (like the Creator's lift in set_account_status).
+  select l.id into v_prior from public.activity_log l
+   where l.target_kind = 'user' and l.target_id = p_user_id and l.action = 'suspend'
+     and not exists (select 1 from public.activity_log u where u.undoes = l.id)
+   order by l.id desc limit 1;
+  perform private.log_activity(v_uid, 'lift-suspension', 'user', p_user_id, p_user_id, null,
+                               jsonb_build_object('note', v_note), v_prior);
+
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, 'Your suspension was lifted. You can use your account again.', 'account-restored',
+          jsonb_build_object('from', 'suspended'));
+  if not private.has_role(v_uid, 'creator') then
+    perform private.notify_creators('A Watcher lifted a suspension. Open the Creator panel → Activity log to see it. You can suspend the account again there.',
+                                    'suspension-lifted', jsonb_build_object('user_id', p_user_id));
   end if;
 end;
 $$;

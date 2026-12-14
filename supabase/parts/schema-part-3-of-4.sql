@@ -1,100 +1,6 @@
 -- AOEhub database setup, part 3 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Size and speed limits for what members write (AOE-SEC-05). Members write posts,
--- comments and reports straight into the database, so the limits live here, not
--- only in the browser. NOT VALID: only new and changed rows are checked.
--- The hub's own server jobs (no signed-in member) are not speed-limited.
--- ============================================================================
-alter table public.experience_posts drop constraint if exists experience_posts_body_len;
-alter table public.experience_posts add constraint experience_posts_body_len check (char_length(body) between 1 and 20000) not valid;
-alter table public.experience_posts drop constraint if exists experience_posts_title_len;
-alter table public.experience_posts add constraint experience_posts_title_len check (title is null or char_length(title) <= 300) not valid;
-alter table public.comments drop constraint if exists comments_body_len;
-alter table public.comments add constraint comments_body_len check (char_length(body) between 1 and 5000) not valid;
-alter table public.file_posts drop constraint if exists file_posts_title_len;
-alter table public.file_posts add constraint file_posts_title_len check (char_length(title) between 1 and 300) not valid;
-alter table public.file_posts drop constraint if exists file_posts_description_len;
-alter table public.file_posts add constraint file_posts_description_len check (char_length(description) <= 10000) not valid;
-alter table public.reports drop constraint if exists reports_details_len;
-alter table public.reports add constraint reports_details_len check (details is null or char_length(details) <= 5000) not valid;
-
-create or replace function private.limit_member_writes()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_n integer;
-begin
-  if v_uid is null then return new; end if;  -- the hub's own server jobs
-  if tg_table_name = 'comments' then
-    select count(*) into v_n from public.comments where author_id = v_uid and created_at > now() - interval '10 minutes';
-    if v_n >= 20 then raise exception 'You are commenting very quickly. Please wait a few minutes.'; end if;
-  elsif tg_table_name = 'experience_posts' then
-    select count(*) into v_n from public.experience_posts where author_id = v_uid and created_at > now() - interval '1 day';
-    if v_n >= 10 then raise exception 'You can share up to 10 posts a day. Please try again tomorrow.'; end if;
-  elsif tg_table_name = 'reports' then
-    select count(*) into v_n from public.reports where reported_by = v_uid and created_at > now() - interval '1 hour';
-    if v_n >= 30 then raise exception 'You have sent many reports this hour. Please wait a little.'; end if;
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists comments_limit_writes on public.comments;
-create trigger comments_limit_writes before insert on public.comments
-  for each row execute function private.limit_member_writes();
-drop trigger if exists experience_posts_limit_writes on public.experience_posts;
-create trigger experience_posts_limit_writes before insert on public.experience_posts
-  for each row execute function private.limit_member_writes();
-drop trigger if exists reports_limit_writes on public.reports;
-create trigger reports_limit_writes before insert on public.reports
-  for each row execute function private.limit_member_writes();
-
--- The upload route creates file posts with this (server only), after its own checks.
-create or replace function public.create_file_post(
-  p_author uuid, p_title text, p_description text, p_section text, p_media_type text,
-  p_authorship text, p_remix_of uuid, p_made_with_ai boolean
-)
-returns setof public.file_posts
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-begin
-  perform private.require_server();
-  if not private.can_participate(p_author) then
-    raise exception 'This account cannot post right now.' using errcode = '42501';
-  end if;
-  if (select count(*) from public.file_posts where author_id = p_author and created_at > now() - interval '1 day') >= 30 then
-    raise exception 'You can share up to 30 file posts a day. Please try again tomorrow.';
-  end if;
-  return query
-  insert into public.file_posts (author_id, title, description, section, media_type, authorship, remix_of_post_id, made_with_ai)
-  values (p_author, p_title, p_description, p_section, p_media_type, p_authorship, p_remix_of, coalesce(p_made_with_ai, false))
-  returning *;
-end;
-$$;
-revoke execute on function public.create_file_post(uuid, text, text, text, text, text, uuid, boolean) from public, anon, authenticated;
-grant execute on function public.create_file_post(uuid, text, text, text, text, text, uuid, boolean) to service_role;
-
--- AOE-SEC-21: a file of a suspended (or deleted) member cannot be downloaded by
--- direct link; the asset follows its post's author, like the post itself.
-drop policy if exists "clean file assets are publicly readable" on public.file_assets;
-create policy "clean file assets are publicly readable" on public.file_assets
-  for select using (
-    (scan_status = 'clean'
-       and exists (select 1 from public.file_posts p
-                    where p.id = file_post_id and p.deleted_at is null and private.author_is_active(p.author_id)))
-    or exists (select 1 from public.file_posts where id = file_post_id and author_id = auth.uid() and deleted_at is null)
-    or private.reviewer_can(auth.uid(), 'file', 'view')
-  );
-
--- ============================================================================
 -- Shared rate limits (AOE-SEC-04). Counters every server process shares and that
 -- survive a restart. Buckets are fingerprints (hashes) made by the server, never
 -- raw addresses. Server only. Old windows are cleared as it goes.
@@ -2545,5 +2451,85 @@ grant execute on function public.record_baseless_notice(uuid, uuid, text, text, 
 grant execute on function public.lift_notifier_suspension(uuid, uuid) to service_role;
 grant execute on function public.purge_notice_sender_records() to service_role;
 grant execute on function public.list_notifier_misuse() to authenticated, service_role;
+
+
+-- ============================================================================
+-- Accounts are 18+ only by default (policy item 5; Carita's decision of 27 Nov
+-- 2026; Leo's rules section 5: Terms 2.1-2.2, Privacy 11.1).
+--  * minimum_signup_age (hub setting, 18; never under 18 here: allowing 13-17
+--    would first need the parental-consent rules in Leo's section 5, which are
+--    UNDECIDED and not built).
+--  * Every new account must carry the sign-up form's age confirmation
+--    (age_attested_min) at or above that age, and accepted_terms as true or the
+--    exact string "true", or the database refuses to create it (AOE-SIGNUP-01).
+--    The Supabase "Before User Created" hook checks the same first, so the
+--    person sees a plain message (/api/auth-hooks/before-user-created).
+--  * Accounts the hub's own server creates (the AOEhub system account) are marked
+--    with app_metadata aoe_created_by_server = true, which only the server can set,
+--    and skip the age and terms checks. An account added by hand in the Supabase
+--    dashboard needs user metadata {"age_attested_min": 18, "accepted_terms": true}.
+--  * Only the confirmed minimum and the time are stored (profiles.age_attested_min,
+--    age_attested_at): no birth date. Existing accounts keep their old 13+ value.
+-- ============================================================================
+insert into public.hub_settings (key, value) values ('minimum_signup_age', '18'::jsonb)
+on conflict (key) do nothing;
+
+create or replace function public.minimum_signup_age()
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select private.int_setting('minimum_signup_age', 18, 18, 120);
+$$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_age integer;
+  v_min integer := private.int_setting('minimum_signup_age', 18, 18, 120);
+  v_lang text;
+begin
+  -- The sign-up form records an age confirmation and terms acceptance as metadata.
+  v_age := case when (new.raw_user_meta_data ->> 'age_attested_min') ~ '^[0-9]{1,3}$'
+                then (new.raw_user_meta_data ->> 'age_attested_min')::integer end;
+  if coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') <> 'true'
+     and (v_age is null or v_age < v_min) then
+    raise exception 'Accounts are only for people aged % or older.', v_min using errcode = '22023';
+  end if;
+  if coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') <> 'true'
+     and (new.raw_user_meta_data ->> 'accepted_terms') is distinct from 'true' then
+    raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
+  end if;
+  if v_age is not null and v_age < 13 then v_age := null; end if;
+
+  insert into public.profiles (id, name, age_attested_min, age_attested_at)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
+          v_age, case when v_age is not null then now() end);
+
+  -- One "I agree" box at sign-up covers the Terms and the Copyright and Takedown
+  -- Policy (policy item 1). The CURRENT versions are recorded (never versions the
+  -- browser sends), with the screen language when the form sends a valid one.
+  if (new.raw_user_meta_data ->> 'accepted_terms') = 'true' then
+    v_lang := new.raw_user_meta_data ->> 'ui_language';
+    if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
+    insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
+    select new.id, t.v, c.v, 'signup', v_lang
+      from (select private.current_policy_version('terms') as v) t,
+           (select private.current_policy_version('copyright') as v) c
+     where t.v is not null and c.v is not null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.minimum_signup_age() from public, anon, authenticated;
+grant execute on function public.minimum_signup_age() to service_role;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
 
 
