@@ -18,7 +18,8 @@ const REASON_KEYS = {
 
 // Members who reached the copyright strike limit, their strikes, and the buttons
 // that give or clear a strike or close an account. All checks are server-side.
-export function CopyrightStrikesCard() {
+// In the Watcher panel (forWatcher) the card can give and clear strikes but not close accounts.
+export function CopyrightStrikesCard({ forWatcher = false }: { forWatcher?: boolean }) {
   const { t, lang } = useLanguage();
   const [queue, setQueue] = useState<QueueRow[] | null>(null);
   const [strikes, setStrikes] = useState<Record<string, StrikeRow[]>>({});
@@ -76,12 +77,12 @@ export function CopyrightStrikesCard() {
   return (
     <div className="card">
       <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t("creator.strikes.title")}</p>
-      <p className="muted" style={{ marginBottom: 10 }}>{t("creator.strikes.help")}</p>
+      <p className="muted" style={{ marginBottom: 10 }}>{forWatcher ? t("staff.strikes.watcherHelp") : t("creator.strikes.help")}</p>
 
-      <label className="row" style={{ gap: 8, marginBottom: 10, alignItems: "flex-start", cursor: "pointer" }}>
+      {!forWatcher && <label className="row" style={{ gap: 8, marginBottom: 10, alignItems: "flex-start", cursor: "pointer" }}>
         <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />
         <span className="tiny">{t("creator.strikes.alsoBlockEmail")}</span>
-      </label>
+      </label>}
 
       {queue !== null && queue.length === 0 && (
         <p className="tiny" style={{ marginBottom: 10 }}>{t("creator.strikes.empty")}</p>
@@ -99,10 +100,12 @@ export function CopyrightStrikesCard() {
                 setOpenFor(next);
                 if (next) loadMember(next);
               }}>{t("creator.strikes.show")}</Button>
-              <Button size="small" variant="danger" disabled={busy} onClick={() => {
-                if (!window.confirm(t("creator.strikes.closeConfirm") + (alsoBlock ? " " + t("creator.strikes.closeConfirmBlock") : ""))) return;
-                send({ action: "close", user_id: m.user_id, reason: "repeat_infringer", block_email: alsoBlock });
-              }}>{t("creator.strikes.close")}</Button>
+              {!forWatcher && (
+                <Button size="small" variant="danger" disabled={busy} onClick={() => {
+                  if (!window.confirm(t("creator.strikes.closeConfirm") + (alsoBlock ? " " + t("creator.strikes.closeConfirmBlock") : ""))) return;
+                  send({ action: "close", user_id: m.user_id, reason: "repeat_infringer", block_email: alsoBlock });
+                }}>{t("creator.strikes.close")}</Button>
+              )}
             </div>
           </div>
           {openFor === m.user_id && (
@@ -151,15 +154,17 @@ export function CopyrightStrikesCard() {
             disabled={busy || memberId.trim() === ""}
             onClick={() => send({ action: "add", user_id: memberId.trim(), notice_id: noticeId.trim() === "" ? null : noticeId.trim() })}
           >{t("creator.strikes.add")}</Button>
-          <Button
-            size="small"
-            variant="danger"
-            disabled={busy || memberId.trim() === ""}
-            onClick={() => {
-              if (!window.confirm(t("creator.strikes.closeConfirm") + (alsoBlock ? " " + t("creator.strikes.closeConfirmBlock") : ""))) return;
-              send({ action: "close", user_id: memberId.trim(), reason: "deliberate_copying", block_email: alsoBlock });
-            }}
-          >{t("creator.strikes.closeDeliberate")}</Button>
+          {!forWatcher && (
+            <Button
+              size="small"
+              variant="danger"
+              disabled={busy || memberId.trim() === ""}
+              onClick={() => {
+                if (!window.confirm(t("creator.strikes.closeConfirm") + (alsoBlock ? " " + t("creator.strikes.closeConfirmBlock") : ""))) return;
+                send({ action: "close", user_id: memberId.trim(), reason: "deliberate_copying", block_email: alsoBlock });
+              }}
+            >{t("creator.strikes.closeDeliberate")}</Button>
+          )}
         </div>
       </div>
 

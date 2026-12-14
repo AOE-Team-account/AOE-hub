@@ -6,10 +6,12 @@ import { banHash, banHashMethod, banHashSecretSet } from "@/lib/moderation/ban-h
 
 export const runtime = "nodejs";
 
-// Policy item 2: the Creator gives or clears a copyright strike, or closes an account
-// for repeated (or deliberate) copyright infringement. Every write goes through the
-// database's server-only functions; this route first checks, as the signed-in person,
-// that the Creator panel is unlocked (can_manage_copyright_strikes). Closing needs the
+// Policy item 2: the Creator or a Watcher gives or clears a copyright strike; only the Creator
+// closes an account for repeated (or deliberate) copyright infringement. Every write goes through the
+// database's server-only functions; this route first checks, as the signed-in person, that the
+// Creator panel is unlocked or a Watcher finished two-step sign-in (can_handle_takedown_cases) for
+// add and clear, and that the Creator panel is unlocked (can_manage_copyright_strikes) for close.
+// A Watcher can never change the strikes of staff or of themselves (migration 37). Closing needs the
 // strike limit (or the "deliberate copying" reason) and stores only a keyed hash of
 // the email (BAN_HASH_SECRET), so a new sign-up with it can be refused.
 // Reading the queue and the strike list is done in the panel with the Creator-only
@@ -34,8 +36,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  const { data: allowed } = await supabase.rpc("can_manage_copyright_strikes");
-  if (allowed !== true) return NextResponse.json({ error: "Unlock the Creator panel first." }, { status: 403 });
+  const { data: allowed } = await supabase.rpc(action === "close" ? "can_manage_copyright_strikes" : "can_handle_takedown_cases");
+  if (allowed !== true) return NextResponse.json({ error: "Unlock the Creator panel (or finish two-step sign-in as a Watcher) first." }, { status: 403 });
 
   const svc = createServiceRoleClient();
   let result: { data: unknown; error: { code?: string; message: string } | null };
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
 
   if (result.error) {
     if (result.error.code === "22023") return NextResponse.json({ error: result.error.message }, { status: 409 });
-    if (result.error.code === "42501") return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+    if (result.error.code === "42501") return NextResponse.json({ error: /^Only the Creator/.test(result.error.message) ? result.error.message : "Not allowed." }, { status: 403 });
     console.error(`copyright-strikes ${action} failed:`, result.error.message);
     return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   }

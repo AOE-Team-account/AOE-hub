@@ -1409,7 +1409,7 @@
   "login.resendWait": "You can resend in {n}s",
   "login.resendNeedEmail": "Type your email above first.",
   "onboarding.q2.hint": "You can pick more than one.",
-  "staff.takedown.watcherHelp": "Copyright notices about files and posts. Cases about comments, and cases with a copyright strike, are handled by the Creator. Before putting an item back after a counter-notice, ask the Creator whether a court action was reported.",
+  "staff.takedown.watcherHelp": "Copyright notices about files, posts and comments. Before putting an item back after a counter-notice, ask the Creator whether a court action was reported.",
   "blocklist.title": "Block list: banned files and links",
   "blocklist.help": "Files with a fingerprint on this list cannot be uploaded again. Posts, comments and file pages with a blocked site or address are refused. Watchers and the Creator can add and remove entries; every change is logged.",
   "blocklist.empty": "The block list is empty.",
@@ -1440,8 +1440,9 @@
   "creator.action.blocklistRemove": "removed from the block list",
   "staff.liftSuspension": "Lift suspension",
   "staff.title.lift": "Lift this suspension",
-  "staff.help.lift": "{name} can sign in, post and comment again straight away, and is told. Staff accounts, and suspensions the Creator put on, can only be lifted by the Creator. The Creator is told.",
+  "staff.help.lift": "{name} can sign in, post and comment again straight away, and is told. Staff accounts can only be changed by the Creator. The Creator is told.",
   "staff.liftNote": "Note (optional)",
   "staff.done.lifted": "Suspension lifted.",
-  "creator.action.liftSuspension": "Lifted a suspension"
+  "creator.action.liftSuspension": "Lifted a suspension",
+  "staff.strikes.watcherHelp": "Copyright strikes for normal members. You can give a strike or clear one (up to 10 changes an hour); the Creator is told each time. Staff accounts and closing an account are for the Creator only."
 }
