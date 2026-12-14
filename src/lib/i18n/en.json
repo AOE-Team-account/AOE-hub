@@ -1401,5 +1401,11 @@
   "takedown.agentDirectory": "U.S. Copyright Office DMCA directory",
   "takedown.agentPolicy": "How notices and counter-notices work: Copyright and Takedown Policy",
   "common.savedCheck": "Saved ✓",
-  "aiKey.modelHint": "Model name (e.g. {model})"
+  "aiKey.modelHint": "Model name (e.g. {model})",
+  "turnstile.loading": "Loading safety check…",
+  "login.resend": "Resend confirmation email",
+  "login.resendSending": "Sending…",
+  "login.resendDone": "If that email needs confirming, we've sent a new link. Please check your inbox and spam folder.",
+  "login.resendWait": "You can resend in {n}s",
+  "login.resendNeedEmail": "Type your email above first."
 }
