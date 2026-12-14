@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { BYO_PROVIDERS, providersForRegion, type ByoProviderId } from "@/lib/ai/byo-providers";
 import { createClient } from "@/lib/supabase/client";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { SaveButton, useSaveState } from "@/components/ui/SaveButton";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
@@ -39,7 +40,10 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
   const [providerChoice, setProviderChoice] = useState<ByoProviderId | null>(null);
   const [modelChoice, setModelChoice] = useState<string | null>(null);
   const provider: ByoProviderId = providerChoice ?? (region ? providersForRegion(region)[0] : "google");
-  const model = modelChoice ?? BYO_PROVIDERS[provider].defaultModel;
+  // The model box starts empty (the grey hint shows an example). Only a model the member already saved for this
+  // service is shown. Left empty, the server uses the service's default model.
+  const model = modelChoice ?? (saved?.hasKey && saved.provider === provider ? (saved.model ?? "") : "");
+  const saveState = useSaveState();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,29 +69,35 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
   function pickProvider(id: ByoProviderId) {
     setProviderChoice(id);
     setModelChoice(null);
+    saveState.reset();
   }
 
   async function save(): Promise<boolean> {
     setBusy(true);
     setError(null);
     setNote(null);
+    saveState.begin();
     try {
       const res = await fetch("/api/ai/key", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider, model, key }),
+        body: JSON.stringify({ provider, model: model.trim(), key }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(res.status === 429 || res.status === 401 ? friendlyError(t, data?.error, { status: res.status }) : t("aiKey.errorSave"));
+        saveState.fail();
         return false;
       }
       setSaved(data);
+      setModelChoice(null);
+      saveState.succeed();
       setKey("");
       setNote(t("aiKey.saved"));
       return true;
     } catch {
       setError(t("aiKey.errorServer"));
+      saveState.fail();
       return false;
     } finally {
       setBusy(false);
@@ -126,18 +136,32 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
           <option key={id} value={id}>{BYO_PROVIDERS[id].label}</option>
         ))}
       </select>
+      {/* Not a login box: a non-login name, "new-password" (browsers do not fill a saved password into it) and the
+          password-manager opt-outs, so the member's account password is never filled in here. */}
       <PasswordInput
-        autoComplete="off"
+        name="provider-api-key"
+        id="provider-api-key"
+        autoComplete="new-password"
+        data-1p-ignore
+        data-lpignore="true"
+        data-form-type="other"
         spellCheck={false}
         placeholder={saved?.hasKey ? t("aiKey.replacePlaceholder") : t("aiKey.pastePlaceholder")}
+        aria-label={t("aiKey.pastePlaceholder")}
         value={key}
-        onChange={(e) => setKey(e.target.value)}
+        onChange={(e) => { setKey(e.target.value); saveState.reset(); }}
         style={{ marginTop: 8 }}
       />
       <input
-        placeholder={t("aiKey.modelPlaceholder")}
+        name="provider-model-name"
+        id="provider-model-name"
+        autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
+        data-form-type="other"
+        placeholder={t("aiKey.modelHint", { model: info.defaultModel })}
         value={model}
-        onChange={(e) => setModelChoice(e.target.value)}
+        onChange={(e) => { setModelChoice(e.target.value); saveState.reset(); }}
         style={{ marginTop: 8 }}
         aria-label={t("aiKey.modelLabel")}
       />
@@ -176,9 +200,7 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
       </p>
       <div className="row" style={{ gap: 8, marginTop: 8 }}>
         {standalone && (
-          <button className="btn primary small" disabled={busy || !key.trim()} onClick={save}>
-            {busy ? t("aiKey.checking") : t("aiKey.saveKey")}
-          </button>
+          <SaveButton size="small" status={saveState.status} onClick={save} disabled={busy || !key.trim()} idleKey="aiKey.saveKey" savingKey="aiKey.checking" />
         )}
         {standalone && saved?.hasKey && (
           <button className="btn small" disabled={busy} onClick={remove}>
