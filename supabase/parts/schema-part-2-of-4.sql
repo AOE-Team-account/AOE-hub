@@ -2513,3 +2513,145 @@ create policy "clean file assets are publicly readable" on public.file_assets
     or private.reviewer_can(auth.uid(), 'file', 'view')
   );
 
+-- ============================================================================
+-- Shared rate limits (AOE-SEC-04). Counters every server process shares and that
+-- survive a restart. Buckets are fingerprints (hashes) made by the server, never
+-- raw addresses. Server only. Old windows are cleared as it goes.
+-- ============================================================================
+create table if not exists public.rate_limit_counters (
+  bucket text not null,
+  window_start timestamptz not null,
+  hits integer not null default 0,
+  primary key (bucket, window_start)
+);
+alter table public.rate_limit_counters enable row level security;
+revoke all on public.rate_limit_counters from anon, authenticated;
+
+create or replace function public.take_rate_limit(p_bucket text, p_limit integer, p_window_seconds integer)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_window integer := greatest(coalesce(p_window_seconds, 60), 1);
+  v_start timestamptz := to_timestamp(floor(extract(epoch from now()) / v_window) * v_window);
+  v_hits integer;
+begin
+  perform private.require_server();
+  if p_bucket is null or length(p_bucket) > 100 then raise exception 'Bad bucket.'; end if;
+  insert into public.rate_limit_counters as c (bucket, window_start, hits)
+  values (p_bucket, v_start, 1)
+  on conflict (bucket, window_start) do update set hits = c.hits + 1
+  returning hits into v_hits;
+  if random() < 0.01 then
+    delete from public.rate_limit_counters where window_start < now() - interval '2 days';
+  end if;
+  return v_hits <= greatest(p_limit, 0);
+end;
+$$;
+revoke execute on function public.take_rate_limit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.take_rate_limit(text, integer, integer) to service_role;
+
+-- The hub AI's daily allowance (questions a day), kept in translation_usage under
+-- the kinds 'hub-ai' and 'hub-ai-guest'. The Creator can change these numbers.
+insert into public.hub_settings (key, value) values
+  ('hub_ai_daily_cap', '1500'::jsonb),
+  ('hub_ai_guest_daily_cap', '300'::jsonb)
+on conflict (key) do nothing;
+-- Each member's own daily share of the hub AI (AOE-SEC-28). 0 = members can't ask.
+insert into public.hub_settings (key, value) values
+  ('hub_ai_member_daily_cap', '100'::jsonb)
+on conflict (key) do nothing;
+-- How long consent records are kept after an account closes (policy item 1;
+-- Privacy Policy section 13). Days; never less than 365 whatever is set.
+insert into public.hub_settings (key, value) values
+  ('consent_retention_after_close_days', '365'::jsonb)
+on conflict (key) do nothing;
+
+-- ---- Functions: only the listed ones are callable from a browser ----------
+do $$
+declare
+  f record;
+begin
+  for f in
+    select p.oid::regprocedure as sig
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.prokind = 'f'
+       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+  loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f.sig);
+    execute format('grant execute on function %s to service_role', f.sig);
+  end loop;
+end $$;
+
+-- Functions members may call (always as themselves; each checks auth.uid()).
+grant execute on function public.set_my_ai_key(text, text, text) to authenticated;
+grant execute on function public.remove_my_ai_key() to authenticated;
+grant execute on function public.soft_delete_item(text, uuid, text) to authenticated;
+grant execute on function public.dismiss_report(uuid, text) to authenticated;
+grant execute on function public.undo_activity(bigint) to authenticated;
+grant execute on function public.restore_item(text, uuid) to authenticated;
+grant execute on function public.list_trash() to authenticated;
+grant execute on function public.grant_role(uuid, text) to authenticated;
+grant execute on function public.revoke_role(uuid, text) to authenticated;
+grant execute on function public.accept_terms(text, text) to authenticated;
+grant execute on function public.pending_terms(text) to authenticated;
+grant execute on function public.post_announcement(text, text) to authenticated;
+grant execute on function public.warn_user(text, uuid, text) to authenticated;
+grant execute on function public.set_notice(text, uuid, text) to authenticated;
+grant execute on function public.remove_notice(text, uuid) to authenticated;
+grant execute on function public.suspend_account(uuid, text) to authenticated;
+grant execute on function public.set_account_status(uuid, text, text) to authenticated;
+grant execute on function public.delete_my_account() to authenticated;
+grant execute on function public.restrict_account(uuid, text) to authenticated;
+grant execute on function public.report_to_creator(uuid) to authenticated;
+grant execute on function public.decide_referral(uuid, text) to authenticated;
+grant execute on function public.warning_summaries(uuid[]) to authenticated;
+grant execute on function public.person_evidence(uuid) to authenticated;
+grant execute on function public.find_people(text) to authenticated;
+grant execute on function public.creator_status() to authenticated;
+grant execute on function public.set_creator_code(text, text) to authenticated;
+grant execute on function public.verify_creator_code(text) to authenticated;
+grant execute on function public.use_recovery_key(text) to authenticated;
+grant execute on function public.create_recovery_keys() to authenticated;
+grant execute on function public.lock_creator_panel() to authenticated;
+grant execute on function public.creator_security_events_list() to authenticated;
+grant execute on function public.get_hub_settings() to authenticated;
+grant execute on function public.set_hub_setting(text, jsonb) to authenticated;
+grant execute on function public.member_upload_limit(uuid) to authenticated;
+grant execute on function public.export_my_data() to authenticated;
+grant execute on function public.my_standing() to authenticated;
+grant execute on function public.file_appeal(text, uuid, text) to authenticated;
+grant execute on function public.list_appeals() to authenticated;
+grant execute on function public.decide_appeal(uuid, text, text) to authenticated;
+grant execute on function public.remove_profile_picture(uuid, uuid) to authenticated;
+grant execute on function public.add_link_host(text, text) to authenticated;
+grant execute on function public.remove_link_host(text) to authenticated;
+grant execute on function public.resolve_link_host_request(uuid, boolean) to authenticated;
+grant execute on function public.add_hub_ai_key(text, text, text) to authenticated;
+grant execute on function public.set_hub_ai_key_active(uuid, boolean) to authenticated;
+grant execute on function public.remove_hub_ai_key(uuid) to authenticated;
+grant execute on function public.list_hub_ai_keys() to authenticated;
+grant execute on function public.set_member_upload_limit(uuid, integer, bigint) to authenticated;
+grant execute on function public.set_member_one_time_max(uuid, bigint) to authenticated;
+grant execute on function public.my_two_step_status() to authenticated;
+grant execute on function public.set_ai_key_help(text, text[], text, boolean) to authenticated;
+grant execute on function public.list_ai_key_help() to authenticated;
+grant execute on function public.ask_for_two_step(uuid) to authenticated;
+grant execute on function public.pin_my_item(text, uuid) to authenticated;
+grant execute on function public.unpin_my_item(text) to authenticated;
+grant execute on function public.creator_account_queue() to authenticated;
+grant execute on function public.my_profile() to authenticated;
+-- list_expired_storage, purge_expired, get_upload_max_file, consume_one_time_max, claim_scan: server (service role) only.
+-- record_view, record_download, record_account_deletion,
+-- get_user_ai_key, match_kb_chunks: server (service role) only.
+-- record_consent, purge_closed_consent_records: server (service role) only.
+-- add_copyright_strike, clear_copyright_strike, close_account_for_infringement, is_email_banned,
+-- purge_closed_strike_records: server (service role) only (granted in the strikes section).
+-- Takedown case functions (set_takedown_decision, file_counter_notice, restore_after_counter_notice,
+-- process_takedown_timers, ...): server (service role) only (granted in the appeal windows section).
+
