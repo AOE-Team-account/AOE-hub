@@ -22,9 +22,9 @@ export function toggleReason(current: readonly Reason[], clicked: Reason): Reaso
   return without.includes(clicked) ? without.filter((r) => r !== clicked) : [...without, clicked];
 }
 
-/** What goes into profiles.onboarding_reason today. That column only accepts ONE of the four words (a database
- *  check), so the first real answer is kept, or "notsure" when nothing was picked. When the column is widened
- *  (see the report), return picked.join(",") here instead and nothing else has to change. */
-export function reasonForColumn(picked: readonly Reason[]): Reason {
-  return picked.find((r) => r !== "notsure") ?? "notsure";
+/** What goes into profiles.onboarding_reason: every chosen answer, as a list (the column is text[] since migration 32).
+ *  When nothing real was picked, the list is just ["notsure"]. */
+export function reasonForColumn(picked: readonly Reason[]): Reason[] {
+  const real = picked.filter((r) => r !== "notsure");
+  return real.length > 0 ? [...real] : ["notsure"];
 }
