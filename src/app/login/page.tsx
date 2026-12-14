@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -30,16 +30,47 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const ts = useTurnstile();
+  // "Resend confirmation email": shown after a "not confirmed" sign-in error. A short cooldown stops repeat clicks.
+  const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendNote, setResendNote] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((n) => n - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+
+  async function resendConfirmation() {
+    if (!email.trim()) {
+      setResendNote(t("login.resendNeedEmail"));
+      return;
+    }
+    setResendBusy(true);
+    setResendNote(null);
+    // The answer is always the same, so nobody can use this to find out which emails have accounts.
+    await createClient()
+      .auth.resend({ type: "signup", email: email.trim(), options: { captchaToken: ts.token, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` } })
+      .catch(() => null);
+    ts.reset();
+    setResendBusy(false);
+    setResendNote(t("login.resendDone"));
+    setCooldown(60);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNeedsConfirm(false);
+    setResendNote(null);
     setLoading(true);
     const supabase = createClient();
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: ts.token } });
     setLoading(false);
     ts.reset();
     if (signInError) {
+      if (/not confirmed/i.test(signInError.message)) setNeedsConfirm(true);
       // A suspended or deleted account is blocked at sign-in by the auth service.
       setError(
         /banned/i.test(signInError.message)
@@ -76,6 +107,14 @@ function LoginForm() {
           <p className="muted" style={{ color: "#b5471f", marginTop: 10 }}>
             {error}
           </p>
+        )}
+        {needsConfirm && (
+          <div style={{ marginTop: 8 }}>
+            <Button type="button" size="small" onClick={resendConfirmation} disabled={resendBusy || cooldown > 0 || !ts.ready}>
+              {resendBusy ? t("login.resendSending") : cooldown > 0 ? t("login.resendWait", { n: cooldown }) : t("login.resend")}
+            </Button>
+            {resendNote && <p className="tiny" role="status" style={{ marginTop: 8 }}>{resendNote}</p>}
+          </div>
         )}
         {ts.widget}
         <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !ts.ready}>
