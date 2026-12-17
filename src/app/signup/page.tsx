@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
-import { useTurnstile } from "@/components/ui/Turnstile";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
@@ -34,7 +33,6 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
-  const ts = useTurnstile();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -82,10 +80,9 @@ export default function SignupPage() {
       // screen language; policy item 1). The Privacy Policy is shown, not agreed to.
       // The link in the confirmation email signs the person in and opens the first-time questions
       // on whichever address this page is on (test or real).
-      options: { captchaToken: ts.token, data: { name, birth_month: Number(birthMonth), birth_year: Number(birthYear), accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
+      options: { data: { name, birth_month: Number(birthMonth), birth_year: Number(birthYear), accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
     });
     setLoading(false);
-    ts.reset();
     if (signUpError) {
       // Never say whether an email already has an account (AOE-SEC-19): that case looks
       // exactly like a new sign-up ("check your email"). Password rules are still shown.
@@ -185,8 +182,7 @@ export default function SignupPage() {
             {error}
           </p>
         )}
-        {ts.widget}
-        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !agreed || !birthMonth || !birthYear || !ts.ready}>
+        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !agreed || !birthMonth || !birthYear}>
           {loading ? t("signup.submitting") : t("common.signUpFree")}
         </Button>
       </form>
