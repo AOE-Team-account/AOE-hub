@@ -58,7 +58,7 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
         return (
           <div key={i.id as string} className="row wrap" style={{ gap: 8, padding: "4px 0" }}>
             <Link href={href} style={{ fontWeight: 500, fontSize: 14, minWidth: 0, flex: "1 1 220px" }}>
-              <Translated type={board === "file" ? "file" : "experience-post"} id={i.id as string} field={field} text={text} as="span" marker style={{ display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
+              <Translated type={board === "file" ? "file" : "experience-post"} id={i.id as string} field={field} text={text} as="span" marker toggle style={{ display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
             </Link>
             <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
             <RoleBadges roles={badges[authorId]} />

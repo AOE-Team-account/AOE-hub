@@ -29,7 +29,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -41,6 +41,8 @@ export function Translated({
   note?: boolean;
   /** For short texts with no note line (notifications, notices): a small "(machine-translated)" mark after a translation. */
   marker?: boolean;
+  /** Short lists with no note line (profile lists, pinned area): a small "Show original" / "Show translation" switch under a translation. */
+  toggle?: boolean;
   /** Draw the text with its formatting (bold, lists, headings …), safely: see RichText. */
   rich?: boolean;
   /** Kept so existing pages can still pass it; the "Translate" button now covers the paused case. */
@@ -92,6 +94,18 @@ export function Translated({
         <p className="tiny" style={{ margin: "2px 0 8px" }}>
           {t("translate.from", { language: result?.source ? languageLabel(result.source, lang) : "…" })}
           {" · "}
+          <button
+            type="button"
+            onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
+            style={{ background: "none", border: 0, padding: 0, color: "var(--accent-link)", cursor: "pointer", font: "inherit" }}
+          >
+            {showOriginal ? t("translate.showTranslation") : t("translate.showOriginal")}
+          </button>
+          {!showOriginal && <>{" · "}{t("translate.machine")}</>}
+        </p>
+      )}
+      {toggle && !note && translated && (
+        <p className="tiny" style={{ margin: "2px 0 4px" }}>
           <button
             type="button"
             onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
