@@ -715,7 +715,6 @@ export default function SupportPageClient() {
       logo file will have unknown dimensions, and the CSS sizes it. */}
       <div className="hero">
         <HeroArt />
-        {/* [PLACEHOLDER: bigger logo file] — see placeholders.ts LOGO_SRC. */}
         {/* Plain <img> is deliberate: replacement logo size is unknown. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

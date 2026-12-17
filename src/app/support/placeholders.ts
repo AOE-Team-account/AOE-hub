@@ -4,7 +4,7 @@
 
 // Current logo file is public/aoe-logo.png (copy of taskMNO-aoe-logo.png,
 // 501x404). Swap in a bigger logo file later and keep this token greppable.
-export const LOGO_SRC = "/aoe-logo.png"; // [PLACEHOLDER: bigger logo file]
+export const LOGO_SRC = "/aoe-logo.png";
 
 // PayPal button href ONLY (Job 2). Real PayPal.Me link given by Carita on Dec 17, 2026.
 export const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/AOEivan";
