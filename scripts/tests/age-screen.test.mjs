@@ -108,9 +108,9 @@ test("the route sets an httpOnly one-year cookie and its message does not name t
 
 test("the sign-up form shows no age limit and starts blank (all three languages)", () => {
   const agree = {
-    en: "I agree to the <t>Terms of Use</t> and the <y>Copyright and Takedown Policy</y>. If I am under 18, or under the age of majority where I live, I have my parent or legal guardian's permission.",
-    "zh-CN": "我同意《<t>使用条款</t>》和《<y>版权与下架政策</y>》。如我未满 18 周岁，或未满我所在地的成年年龄，我已获得父母或法定监护人的同意。",
-    "zh-TW": "我同意《<t>使用條款</t>》和《<y>版權與下架政策</y>》。如我未滿 18 週歲，或未滿我所在地的成年年齡，我已獲得父母或法定監護人的同意。",
+    en: "I am 13 or older and meet the minimum age where I live. I agree to the <t>Terms of Use</t> and the <y>Copyright and Takedown Policy</y>. If I am under 18, or under the age of majority where I live, I have my parent or legal guardian's permission.",
+    "zh-CN": "我已年满 13 周岁，并达到我所在地的最低年龄。我同意《<t>使用条款</t>》和《<y>版权与下架政策</y>》。如我未满 18 周岁，或未满我所在地的成年年龄，我已获得父母或法定监护人的同意。",
+    "zh-TW": "我已年滿 13 週歲，並達到我所在地的最低年齡。我同意《<t>使用條款</t>》和《<y>版權與下架政策</y>》。如我未滿 18 週歲，或未滿我所在地的成年年齡，我已獲得父母或法定監護人的同意。",
   };
   for (const l of ["en", "zh-CN", "zh-TW"]) {
     const t = JSON.parse(readFileSync(new URL(`../../src/lib/i18n/${l}.json`, import.meta.url), "utf8"));
