@@ -9,14 +9,20 @@ const i18n = { en: JSON.parse(read("src/lib/i18n/en.json")), "zh-CN": JSON.parse
 const LICENCE = "https://creativecommons.org/licenses/by-nc/4.0/";
 const LEO = "/home/box/projects/AOE-Hub/files/cc-by-nc-strings-2026-12-06/leo-cc-strings.md";
 
-test("upload.freeNotice and the file page label are exactly Leo's strings", { skip: !fs.existsSync(LEO) && "Leo's strings file is not on this computer" }, () => {
+test("upload.freeNotice is the Dec 17 licence-picker wording (Carita approved), and the file page label is exactly Leo's string", { skip: !fs.existsSync(LEO) && "Leo's strings file is not on this computer" }, () => {
   const s = fs.readFileSync(LEO, "utf8");
   const a = s.split("## (b)")[0];
   const c = s.split("## (c)")[1];
   const line = (block, lang) => block.match(new RegExp(`^${lang}: (.+)$`, "m"))[1].trim();
-  assert.equal(i18n.en["upload.freeNotice"], line(a, "EN"));
-  assert.equal(i18n["zh-CN"]["upload.freeNotice"], line(a, "zh-CN"));
-  assert.equal(i18n["zh-TW"]["upload.freeNotice"], line(a, "zh-TW"));
+  // Dec 17, 2026: the upload confirmation now refers to the licence the member chooses (default CC BY-NC 4.0).
+  const NOTICE = {
+    en: "I own this file or have the rights to share it under the licence I have chosen (or under CC BY-NC 4.0 if I have not chosen one). I also give AOEhub the licence in section 5.4 to operate the Site.",
+    "zh-CN": "我拥有此文件，或有权按我选择的许可（如未选择，则按 CC BY-NC 4.0）分享它。我也授予 AOEhub 第 5.4 条所述的许可，用于运营本网站。",
+    "zh-TW": "我擁有此檔案，或有權按我選擇的許可（如未選擇，則按 CC BY-NC 4.0）分享它。我也授予 AOEhub 第 5.4 條所述的許可，用於運營本網站。",
+  };
+  assert.equal(i18n.en["upload.freeNotice"], NOTICE.en);
+  assert.equal(i18n["zh-CN"]["upload.freeNotice"], NOTICE["zh-CN"]);
+  assert.equal(i18n["zh-TW"]["upload.freeNotice"], NOTICE["zh-TW"]);
   assert.equal(i18n.en["file.licence"], line(c, "EN"));
   assert.equal(i18n["zh-CN"]["file.licence"], line(c, "zh-CN"));
   assert.equal(i18n["zh-TW"]["file.licence"], line(c, "zh-TW"));
@@ -36,7 +42,9 @@ test("the upload page and the file page link to the licence, opening safely", ()
 test("the final Terms already carry CC BY-NC 4.0 and the old remix bullet is gone", () => {
   const en = read("content/policies/terms.en.md");
   const zh = read("content/policies/terms.zh-CN.md");
-  assert.match(en, /Everything you upload is shared under CC BY-NC 4\.0/);
+  // Dec 17, 2026: members choose a licence for each upload; CC BY-NC 4.0 is the default.
+  assert.match(en, /If you do not choose a licence, CC BY-NC 4\.0 applies/);
+  assert.doesNotMatch(en, /There are no other choices/);
   assert.match(zh, /CC BY-NC 4\.0/);
   assert.doesNotMatch(en, /remix it \(with or without credit\)/);
 });

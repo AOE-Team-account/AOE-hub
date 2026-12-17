@@ -38,16 +38,30 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
   const block = (name) => src.split(`## ${name}\n`)[1].split("\n## ")[0];
   const parse = (b) => Object.fromEntries(b.split("\n").filter((l) => l.startsWith("policyUpdate.")).map((l) => { const i = l.indexOf(": "); return [l.slice(0, i), l.slice(i + 2).trim()]; }));
   const en = parse(block("English")), cn = parse(block("简体中文"));
+  // Dec 17, 2026: the summary now says members choose a licence for each upload (default CC BY-NC 4.0). Carita approved.
+  const SUMMARY_OLD = {
+    en: "From now on, everything you upload is shared under CC BY-NC 4.0.",
+    "zh-CN": "从现在起，您上传的所有内容均按 CC BY-NC 4.0 共享。",
+  };
+  const SUMMARY_NEW = {
+    en: "From now on, members choose a licence for each upload, and if none is chosen, CC BY-NC 4.0 applies.",
+    "zh-CN": "从现在起，会员为每次上传选择一种许可；如未选择，则适用 CC BY-NC 4.0。",
+  };
   for (const k of Object.keys(en)) {
+    if (k === "policyUpdate.summary") {
+      assert.ok(en[k].includes(SUMMARY_OLD.en) && cn[k].includes(SUMMARY_OLD["zh-CN"]));
+      en[k] = en[k].replace(SUMMARY_OLD.en, SUMMARY_NEW.en);
+      cn[k] = cn[k].replace(SUMMARY_OLD["zh-CN"], SUMMARY_NEW["zh-CN"]);
+    }
     assert.equal(J.en[k], en[k], `en ${k}`);
     assert.equal(J["zh-CN"][k], cn[k], `zh-CN ${k}`);
     assert.equal(J["zh-TW"][k], toZhTW(cn[k]), `zh-TW ${k}`);
   }
 });
 
-test("the zh-TW summary's CC sentence uses the approved upload-notice wording (均依…分享)", () => {
+test("the zh-TW summary says members choose a licence for each upload, default CC BY-NC 4.0 (Dec 17)", () => {
   const s = J["zh-TW"]["policyUpdate.summary"];
-  assert.ok(s.includes("從現在起，您上傳的所有內容均依 CC BY-NC 4.0 分享。"));
+  assert.ok(s.includes("從現在起，會員為每次上傳選擇一種許可；如未選擇，則適用 CC BY-NC 4.0。"));
   assert.ok(!s.includes("均按") && !s.includes("共享"));
   assert.equal(toZhTW(J["zh-CN"]["policyUpdate.summary"]), s);
 });

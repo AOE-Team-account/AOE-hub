@@ -8,7 +8,7 @@ status: final
 
 **Alpha Omega Education · https://aoe.ai**
 
-These Terms are provided in English and Simplified Chinese. English, Simplified Chinese and Traditional Chinese are the official versions, and the Traditional Chinese version may be converted automatically from the Simplified Chinese version. If they differ, the English version prevails, to the extent permitted by law. AI translations may contain mistakes.
+These Terms are provided in English, with Simplified and Traditional Chinese translations for reference. Only the English version is binding; if a translation differs, the English version prevails, to the extent permitted by law. Translations may contain mistakes.
 
 ## 1. Who we are and this agreement
 
@@ -16,9 +16,9 @@ AOEhub (the "Site") is a free, non-commercial website that helps homeschooling f
 
 **You do not pay to use AOEhub, and we do not earn money from it.**
 
-These Terms include the Community and Safety Rules in section 6. Our **Copyright and Takedown Policy** (https://aoe.ai/policy/copyright) forms part of these Terms. Our **Privacy Policy** (https://aoe.ai/policy/privacy) explains how we handle personal information; it is shown to you, not signed as a contract.
+These Terms include the Community and Safety Rules in section 6. Our **Copyright and Takedown Policy** ([/policy/copyright](/policy/copyright)) forms part of these Terms. Our **Privacy Policy** ([/policy/privacy](/policy/privacy)) explains how we handle personal information; it is shown to you, not signed as a contract.
 
-**How you agree (account holders).** At sign-up you see links to these Terms and the Copyright and Takedown Policy next to an **empty box**: *"I agree to the Terms of Use and the Copyright and Takedown Policy. If I am under 18, or under the age of majority where I live, I have my parent or legal guardian's permission."* You must tick it yourself; we never tick it for you. Without it, no account is created. When we make an important change (section 16) you must tick the box again before using the affected features. Ordinary sign-in does not ask again. We record which versions you agreed to, the date and time (UTC), how you agreed and the screen language.
+**How you agree (account holders).** At sign-up you see links to these Terms and the Copyright and Takedown Policy next to an **empty box**: *"I am 13 or older and meet the minimum age where I live. I agree to the Terms of Use and the Copyright and Takedown Policy. If I am under 18, or under the age of majority where I live, I have my parent or legal guardian's permission."* You must tick it yourself; we never tick it for you. Without it, no account is created. When we make an important change (section 16) you must tick the box again before using the affected features. Ordinary sign-in does not ask again. We record which versions you agreed to, the date and time (UTC), how you agreed and the screen language.
 
 **Guests.** Anyone may read public pages without an account and without ticking a box. Guests cannot post, upload, comment, message or download, and must still follow the law and section 6.
 
@@ -43,10 +43,10 @@ Whether members under 18 (or under the age of majority where they live, if highe
 - **AOE Experience Board:** members share experience, ask questions and discuss teaching methods and educational philosophy. The **Videos** tag links to educational videos hosted elsewhere.
 - **File Board:** members upload, browse, download and remix educational resources. AOE Team also publishes its own free materials here, such as our kindergarten-to-grade-1 curriculum and education-philosophy books.
 - **Buzzora Board:** short summaries of homeschooling law, policy and funding news, with links to the original sources. **Buzzora content is generated with third-party AI services from public news only. We do not send members' personal information to those services.** The summaries may be inaccurate, incomplete or out of date, and are not legal advice. Always check the original. If you find an error, please tell us at info@aoe.name.
-- **Site search AI:** a site-wide search assistant (similar to a notebook-style tool) that can answer questions about material on AOEhub, including members' uploads. Queries and indexed content are processed only on our own servers and are not sent to a third-party AI service. Answers may be inaccurate or incomplete. They are for general reference only and are not professional or legal advice. If you find an error, please tell us at info@aoe.name. Our Privacy Policy explains this in more detail.
+- **Site search AI:** a site-wide search assistant (similar to a notebook-style tool) that can answer questions about material on AOEhub, including members' uploads. Queries and indexed content are processed by outside AI providers: Google Gemini (United States) first, with Groq (United States) and Qwen by Alibaba Cloud (Singapore for its international service, or mainland China for its China service) as backups. Answers may be inaccurate or incomplete. They are for general reference only and are not professional or legal advice. If you find an error, please tell us at info@aoe.name. Our Privacy Policy explains this in more detail.
 - Where the Videos feature uses **YouTube API Services**, the YouTube Terms of Service (https://www.youtube.com/t/terms) also apply.
 
-**AI-generated content.** Parts of AOEhub are created or maintained with AI. The site search AI is a local model we run on our own servers. Buzzora summaries are generated with third-party AI services from public news only; we do not send members' personal information to those services. This content may be inaccurate, incomplete or out of date. It is for general reference only and is not professional, legal or other advice. Please check original sources. Report errors to info@aoe.name. Our Privacy Policy explains how this AI is run.
+**AI-generated content.** Parts of AOEhub are created or maintained with AI. The site search AI, site translation and the automatic check of new posts and comments use outside AI providers: Google Gemini (United States) first, with Groq (United States) and Qwen by Alibaba Cloud (Singapore for its international service, or mainland China for its China service) as backups. Buzzora summaries are generated with third-party AI services from public news only; we do not send members' personal information to those services. This content may be inaccurate, incomplete or out of date. It is for general reference only and is not professional, legal or other advice. Please check original sources. Report errors to info@aoe.name. Our Privacy Policy explains how this AI is run.
 
 Showing something on AOEhub does not mean we have checked its accuracy, legality or quality. We may set fair-use limits (for example on uploads or automated requests); these are not fees. Any future feature that involves payment will have its own terms, shown before you use it.
 
@@ -56,7 +56,7 @@ Give accurate information; keep your password (at least 8 characters) and recove
 
 ## 5. Your content
 
-Uploading involves two licences: a required licence to us so we can operate the Site (section 5.4), and the CC BY-NC 4.0 licence under which other people may use each upload (section 5.5).
+Uploading involves two licences: a required licence to us so we can operate the Site (section 5.4), and a licence you choose for how other people may use each upload (section 5.5).
 
 **5.1 You keep ownership.** Uploading does not transfer your copyright to us.
 
@@ -66,11 +66,16 @@ Uploading involves two licences: a required licence to us so we can operate the 
 
 **5.4 Permission you give us (required).** Each time you upload or post, you give us a worldwide, non-exclusive, royalty-free licence, limited to operating the Site: to host, store, copy and display the content; make thumbnails, previews and format changes; index it for the Site's search and for the site search AI, including so that the AI can generate answers on the Site; scan, review or restrict it for security and moderation; make backups; and let our service providers do these things for us. This licence is required in order to use the Site's upload and posting features. It lasts while the content is hosted, plus the time reasonably needed for backups, legal duties, and copies others already obtained under section 5.5. It does not make us the owner.
 
-**5.5 Permission you give other users.** Everything you upload is shared under CC BY-NC 4.0 (Creative Commons Attribution-NonCommercial 4.0 International): others may share and adapt it for non-commercial purposes only, with credit, on the terms of that licence. There are no other choices. You keep ownership, and you must have the right to share it (section 5.2).
+**5.5 Permission you give other users.** For each upload, you choose how others may use it. The choices are:
 
-**The licence is shown with the upload.** If you later delete the upload, the licence already granted for copies others have already obtained under CC BY-NC 4.0 does not end. Others can view and download it. Once copies are shared, we cannot track every copy. Licence text: https://creativecommons.org/licenses/by-nc/4.0/
+- **All rights reserved:** others may view and download it on AOEhub, but may not copy, adapt, share or reuse it further without your separate permission, except as the law already allows (for example, fair dealing or fair use).
+- **CC BY-NC 4.0** (Creative Commons Attribution-NonCommercial 4.0 International): others may share and adapt it for non-commercial purposes only, with credit, on the terms of that licence. Licence text: https://creativecommons.org/licenses/by-nc/4.0/
+- **CC BY 4.0** (Creative Commons Attribution 4.0 International): others may share and adapt it, including for commercial purposes, with credit, on the terms of that licence. Licence text: https://creativecommons.org/licenses/by/4.0/
+- **CC0 1.0** (CC0 1.0 Universal Public Domain Dedication): you waive copyright and related rights to the extent the law allows, so others may use the work freely. Licence text: https://creativecommons.org/publicdomain/zero/1.0/
 
-Before each upload you confirm: *"Everything I upload here is shared under CC BY-NC 4.0 (Creative Commons Attribution-NonCommercial 4.0 International). Other people may download, share and adapt it for non-commercial use, with credit to me. I confirm that I own this file or have the right to share it."* Uploading also gives us the licence in section 5.4.
+**If you do not choose a licence, CC BY-NC 4.0 applies.** Uploads made before this choice was offered stay under CC BY-NC 4.0. **The licence is shown with the upload.** You keep ownership, and you must have the right to share it under the licence you choose (section 5.2), including any material in it that belongs to someone else. You may change the licence later, but a later change does not take back a licence already granted: a Creative Commons licence already granted (including CC0) is irrevocable, including for copies others have already obtained. If you later delete the upload, licences already granted do not end. Others can view and download it. Once copies are shared, we cannot track every copy.
+
+Before each upload you confirm: *"I own this file or have the rights to share it under the licence I have chosen (or under CC BY-NC 4.0 if I have not chosen one). I also give AOEhub the licence in section 5.4 to operate the Site."* Uploading also gives us the licence in section 5.4.
 
 **5.6 Internet Archive.** Files larger than 50 MB are stored publicly on the Internet Archive, but only if you separately confirm on the upload page. Such files may stay available permanently; deleting your account does not guarantee removal from the archive.
 
@@ -88,6 +93,7 @@ Before each upload you confirm: *"Everything I upload here is shared under CC BY
 - Content encouraging children to hide dangerous or unlawful activity from caregivers (but helping a child reach a trusted adult or child-protection service is always allowed).
 - Lesser scams, misleading claims, advertising or repeated self-promotion, presenting paid content as free, spam and off-topic posts.
 - Copyright infringement (handled by the strike rule in section 9).
+- **Terrorism and violent extremism.** Content that praises, supports, glorifies or promotes terrorism or violent extremism, or that recruits for or spreads the propaganda of a terrorist organisation or terrorist activity, including organisations listed under section 83.05 of the *Criminal Code* of Canada. We may remove such content.
 
 **6.4 Protect children's privacy.** Do not publish information that could identify a child (full name with photo, address, school, contact details, ID or medical information). Use first names, nicknames or anonymous examples. We may remove such material.
 
@@ -98,14 +104,14 @@ Before each upload you confirm: *"Everything I upload here is shared under CC BY
 ## 7. How we moderate
 
 - **People decide.** Moderation decisions are made by authorized people (the Creator, Watchers and Deacons) who look at the content and its context. We do not pre-screen all content and rely mainly on reports.
-- **Automated tools** are used for malware scanning, rate limits and suspicious-activity checks, and sorting reports by urgency. A tool may hold back a file before a person reviews it. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (a local model on our own servers) and Buzzora (generated with third-party AI services from public news only) are described in section 3. **No AI decides whether to warn, restrict or remove a member.**
+- **Automated tools** are used for malware scanning, rate limits and suspicious-activity checks, and sorting reports by urgency. A tool may hold back a file before a person reviews it. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (outside AI providers, see section 3) and Buzzora (generated with third-party AI services from public news only) are described in section 3. **No AI decides whether to warn, restrict or remove a member.**
 - **What we may do:** dismiss a report, add a notice, warn, remove or restrict content, temporarily restrict participation, suspend an account during investigation, or close it. **We may remove any comment, post or file, or suspend or close any account, at any time, without notice and without giving a reason.**
 - **Warnings:** 10 green = 1 yellow; 5 yellow = 1 red; 3 red = a one-week posting restriction; 5 red may lead to account closure. Serious violations (6.2) may lead to immediate closure.
 - **Statement of reasons.** When we act against your content or account, we may tell you what we did, the rule or law relied on, the facts, whether an automated tool was involved, how long it lasts and how to challenge it, but we do not have to, and we may act without notice and without giving a reason (except for copyright notices, see section 9).
 
 ## 8. Reporting, notices and appeals
 
-**8.1 How to report.** Members can use the **Report** or **Urgent Safety Report** button. Anyone, with or without an account, can use the form at https://aoe.ai/takedown or email info@aoe.name. Please include: (a) the exact URL; (b) why you believe the content is illegal or breaks these Terms (and which law, if known); (c) your name and email (not required for reports of child sexual abuse material); and (d) a statement that you believe in good faith that the report is accurate and complete. If you give an email, we send a receipt and later our decision. **Copyright notices** should follow the Copyright and Takedown Policy and go to our designated copyright agent named there.
+**8.1 How to report.** Members can use the **Report** or **Urgent Safety Report** button. Anyone, with or without an account, can email info@aoe.name. Please include: (a) the exact URL; (b) why you believe the content is illegal or breaks these Terms (and which law, if known); (c) your name and email (not required for reports of child sexual abuse material); and (d) a statement that you believe in good faith that the report is accurate and complete. If you give an email, we send a receipt and later our decision. **Copyright notices** should use the form at [/takedown](/takedown), or follow the Copyright and Takedown Policy and go to our designated copyright agent named there.
 
 **8.2 How we handle notices.** A person reads every report. For a clear, complete notice about specific material, we remove or block it quickly, may tell the uploader, and put it back if we were wrong. For an unclear notice, or one that needs careful judgement, we review first and the material may stay up meanwhile. If we learn of clearly illegal material in other ways, we act quickly without waiting for a report. **Copyright notices are different: we tell the uploader so they can respond or send a counter-notice (section 9 and the Copyright and Takedown Policy).**
 
@@ -155,7 +161,7 @@ We may update these Terms for changes in the law, features, safety needs or how 
 
 ## 17. Language
 
-The English, Simplified Chinese and Traditional Chinese versions are official. The Traditional Chinese version may be converted automatically from the Simplified Chinese version. Other translations are for convenience only. If the official versions differ, the English version prevails, to the extent permitted by law. AI translations may contain mistakes.
+The English version is the only official version. The Simplified and Traditional Chinese versions and any other translations are for convenience only. If a translation differs from the English version, the English version prevails, to the extent permitted by law. Translations may contain mistakes.
 
 ## 18. General
 
