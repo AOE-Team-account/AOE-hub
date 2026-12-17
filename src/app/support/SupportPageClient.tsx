@@ -16,6 +16,22 @@ function sanitizeAmount(raw: string): string {
   return cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, "");
 }
 
+// PayPal.Me accepts the amount and currency at the end of the link: /5USD, /10CAD.
+// The tiles say CA$, so those links ask for Canadian dollars. The $5 tile uses the
+// 5USD link Carita gave on Dec 17, 2026. With no amount chosen, the plain link is used.
+function paypalHref(selected: number | null, customAmount: string): string {
+  if (!PAYPAL_ME_URL.startsWith("https://www.paypal.com/paypalme/")) return PAYPAL_ME_URL;
+  const base = PAYPAL_ME_URL.replace(/\/+$/, "");
+  if (selected === 1) return `${base}/5USD`;
+  if (selected === 2) return `${base}/10CAD`;
+  if (selected === 3) return `${base}/20CAD`;
+  if (selected === 4) {
+    const n = Number(customAmount);
+    if (customAmount && Number.isFinite(n) && n > 0) return `${base}/${n}CAD`;
+  }
+  return base;
+}
+
 function CheckIcon() {
   return (
     <svg
@@ -829,14 +845,13 @@ export default function SupportPageClient() {
           })}
         </div>
         <p className="names-note">{nowrapPhrases(t("support.namesNote"))}</p>
-        {/* PayPal CTA is a link to PAYPAL_ME_URL (https://www.paypal.com/paypalme/AOEivan, Dec 17, 2026).
-        The selected tile / custom amount is NOT appended to the URL: the giver types the amount on PayPal.
+        {/* PayPal CTA links to PAYPAL_ME_URL plus the chosen amount (see paypalHref, Dec 17, 2026).
         It opens in a new tab so the support page stays open. */}
         <a
           className="cta"
           href={
             ageOk && !PAYPAL_ME_URL.includes("[PLACEHOLDER:")
-              ? PAYPAL_ME_URL
+              ? paypalHref(selected, customAmount)
               : undefined
           }
           target="_blank"
