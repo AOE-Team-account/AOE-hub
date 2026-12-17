@@ -4,6 +4,7 @@ import { getBadgeMap } from "@/lib/data/badges";
 import { getServerT } from "@/lib/i18n/server";
 import { RoleBadges } from "@/components/ui/RoleBadges";
 import { CreatorUnpinButton } from "@/components/boards/CreatorUnpinButton";
+import { Translated } from "@/components/ui/Translated";
 
 const CAP = 5;
 
@@ -48,11 +49,16 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
       <p className="label" style={{ fontWeight: 500, margin: "0 0 8px" }}>{t("pins.title")}</p>
       {shown.map((i) => {
         const href = board === "file" ? `/files/${i.id}` : `/experience/${i.id}`;
-        const text = board === "file" ? (i.title as string) : ((i.title as string) || (i.body as string) || "").slice(0, 90);
+        // The full original goes to Translated (it is matched to the saved text), cut to one line by CSS,
+        // so the pinned area is shown in the reader's language like the rest of the board.
+        const field = board === "file" ? "title" : i.title ? "title" : "body";
+        const text = (board === "file" ? (i.title as string) : ((i.title as string) || (i.body as string) || "")) ?? "";
         const authorId = i.author_id as string;
         return (
           <div key={i.id as string} className="row wrap" style={{ gap: 8, padding: "4px 0" }}>
-            <Link href={href} style={{ fontWeight: 500, fontSize: 14 }}>{text}</Link>
+            <Link href={href} style={{ fontWeight: 500, fontSize: 14, minWidth: 0, flex: "1 1 220px" }}>
+              <Translated type={board === "file" ? "file" : "experience-post"} id={i.id as string} field={field} text={text} as="span" marker style={{ display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
+            </Link>
             <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
             <RoleBadges roles={badges[authorId]} />
             <CreatorUnpinButton board={board} itemId={i.id as string} />
