@@ -8,6 +8,7 @@ import { ensureSystemUser } from "./system-user";
 import { getSetting } from "./settings";
 import { canonicalUrl, cleanText, parseJson, sha1 } from "./text";
 import type { BuzzKind } from "@/lib/types";
+import { collectFromPipi } from "./pipi-slack";
 
 // The daily Buzzora job: find candidate news, keep only the big legal and
 // policy developments from trusted sites, read each article, write a short
@@ -81,6 +82,13 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
   const { count: today } = await db.from("experience_posts").select("id", { count: "exact", head: true }).eq("board", "buzzora").eq("is_ai", true).gte("created_at", startOfTodayUtc());
   report.remainingToday = Math.max(0, Math.min(cap - (today ?? 0), opts.maxPosts ?? cap));
   if (report.remainingToday <= 0) { report.log.push(`Daily limit reached (${cap}).`); return report; }
+
+  // 0. news from Muse (Pipi) in Slack #buzzora-news comes first (Dec 17, 2026). Only when there is no
+  //    valid item from Pipi does the job use the GDELT + Bing search below.
+  const pipi = await collectFromPipi({ dry, limit: report.remainingToday });
+  report.log.push(...pipi.log);
+  report.posted.push(...pipi.posted);
+  if (pipi.used) { report.log.push("Used the items from Pipi; the usual search was not needed."); return report; }
 
   // 1. find candidates
   const extra = (await getSetting<string[]>("buzzora_extra_domains", [])).filter((d) => typeof d === "string");
