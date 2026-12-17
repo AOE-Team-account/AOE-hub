@@ -13,7 +13,7 @@ import { Translated } from "@/components/ui/Translated";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { NoticeBox } from "@/components/review/NoticeBox";
-import { ReportButton } from "@/components/ui/ReportButton";
+import { CommentMenu } from "@/components/discussion/CommentMenu";
 
 const TYPE_LABEL_KEY: Record<CommentType, UiKey> = {
   question: "discussion.type.question",
@@ -48,16 +48,40 @@ export function Discussion({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Comments and replies posted on this page, shown straight away (the server
+  // list can lag behind or be cached). Once the server list contains them, the
+  // server copy is used.
+  const [added, setAdded] = useState<{ comment: Comment; parentCommentId: string | null }[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
+
   // Re-sync when the parent Server Component re-fetches after router.refresh().
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setComments(initialComments);
   }, [initialComments]);
 
+  const serverIds = new Set<string>();
+  for (const c of comments) { serverIds.add(c.id); for (const r of c.replies ?? []) serverIds.add(r.id); }
+  const merged: Comment[] = comments.map((c) => ({ ...c, replies: [...(c.replies ?? [])] }));
+  for (const a of added) {
+    if (serverIds.has(a.comment.id)) continue;
+    if (a.parentCommentId === null) merged.push(a.comment);
+    else {
+      const parent = merged.find((c) => c.id === a.parentCommentId);
+      if (parent) parent.replies = [...(parent.replies ?? []), a.comment];
+    }
+  }
+  const gone = new Set(removed);
+  const visible = merged
+    .filter((c) => !gone.has(c.id))
+    .map((c) => ({ ...c, replies: (c.replies ?? []).filter((r) => !gone.has(r.id)) }));
+
   // Comments from Answerers and Verified members are pinned to the top of the
   // thread (oldest first within each group, as before).
-  const isTop = (id: string) => authors[id]?.badges.some((b) => b === "answerer" || b === "verified") ?? false;
-  const sortedComments = [...comments.filter((c) => isTop(c.authorId)), ...comments.filter((c) => !isTop(c.authorId))];
+  // A just-posted comment's author may not be in the server's author list yet: use the signed-in person.
+  const shownAuthors: Record<string, User | undefined> = user ? { [user.id]: user, ...authors } : authors;
+  const isTop = (id: string) => shownAuthors[id]?.badges.some((b) => b === "answerer" || b === "verified") ?? false;
+  const sortedComments = [...visible.filter((c) => isTop(c.authorId)), ...visible.filter((c) => !isTop(c.authorId))];
 
   function openCompose() {
     if (requireAuth()) setComposeOpen((v) => !v);
@@ -68,13 +92,19 @@ export function Discussion({
     setSubmitting(true);
     setError(null);
     const supabase = createClient();
-    const { error: insertError } = await supabase
+    const text = body.trim();
+    const { data: created, error: insertError } = await supabase
       .from("comments")
-      .insert({ parent_type: parentType, parent_id: parentId, author_id: user.id, type, body: body.trim() });
+      .insert({ parent_type: parentType, parent_id: parentId, author_id: user.id, type, body: text })
+      .select("id, created_at")
+      .single();
     setSubmitting(false);
     if (insertError) {
       setError(friendlyWriteMessage(t, insertError));
       return;
+    }
+    if (created) {
+      setAdded((all) => [...all, { parentCommentId: null, comment: { id: created.id, parentType, parentId, authorId: user.id, type, body: text, createdAt: created.created_at } }]);
     }
     setBody("");
     setComposeOpen(false);
@@ -84,9 +114,9 @@ export function Discussion({
   return (
     <div className="card">
       <p role="heading" aria-level={2} className="title" style={{ marginBottom: 12 }}>{t("discussion.title")}</p>
-      {comments.length === 0 && <p className="muted">{t("discussion.none")}</p>}
+      {visible.length === 0 && <p className="muted">{t("discussion.none")}</p>}
       {sortedComments.map((comment) => (
-        <CommentRow key={comment.id} comment={comment} authors={authors} postAuthorId={postAuthorId} notices={notices} parentType={parentType} parentId={parentId} />
+        <CommentRow key={comment.id} comment={comment} authors={shownAuthors} postAuthorId={postAuthorId} notices={notices} parentType={parentType} parentId={parentId} onDeleted={(id) => setRemoved((all) => [...all, id])} onReplied={(parentCommentId, reply) => setAdded((all) => [...all, { parentCommentId, comment: reply }])} />
       ))}
 
       <Button style={{ width: "100%", marginTop: 12 }} onClick={openCompose}>
@@ -112,31 +142,6 @@ export function Discussion({
   );
 }
 
-/** The author of a comment or reply can delete it (migration 51, delete_my_comment). */
-function DeleteOwnComment({ commentId, authorId }: { commentId: string; authorId: string }) {
-  const { user } = useAuth();
-  const { t } = useLanguage();
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  if (!user || user.id !== authorId) return null;
-  async function remove() {
-    if (!window.confirm(t("discussion.deleteConfirm"))) return;
-    setBusy(true);
-    setFailed(false);
-    const { error } = await createClient().rpc("delete_my_comment", { p_id: commentId });
-    setBusy(false);
-    if (error) { setFailed(true); return; }
-    router.refresh();
-  }
-  return (
-    <>
-      <button type="button" className="link-btn" onClick={remove} disabled={busy}>{t("common.delete")}</button>
-      {failed && <span className="tiny" role="alert" style={{ color: "#b5471f" }}>{t("discussion.deleteFailed")}</span>}
-    </>
-  );
-}
-
 function CommentRow({
   comment,
   authors,
@@ -144,6 +149,8 @@ function CommentRow({
   notices,
   parentType,
   parentId,
+  onDeleted,
+  onReplied,
 }: {
   comment: Comment;
   authors: Record<string, User | undefined>;
@@ -151,6 +158,8 @@ function CommentRow({
   notices: Record<string, { tier: string; body: string }>;
   parentType: "file" | "experience-post";
   parentId: string;
+  onDeleted: (id: string) => void;
+  onReplied: (parentCommentId: string, reply: Comment) => void;
 }) {
   const { t } = useLanguage();
   const { requireAuth, user } = useAuth();
@@ -173,13 +182,19 @@ function CommentRow({
     if (!replyBody.trim() || !user) return;
     setReplying(true);
     setReplyError(null);
-    const { error } = await createClient()
+    const text = replyBody.trim();
+    const { data: created, error } = await createClient()
       .from("comments")
-      .insert({ parent_type: parentType, parent_id: parentId, parent_comment_id: comment.id, author_id: user.id, type: comment.type, body: replyBody.trim() });
+      .insert({ parent_type: parentType, parent_id: parentId, parent_comment_id: comment.id, author_id: user.id, type: comment.type, body: text })
+      .select("id, created_at")
+      .single();
     setReplying(false);
     if (error) {
       setReplyError(friendlyWriteMessage(t, error));
       return;
+    }
+    if (created) {
+      onReplied(comment.id, { id: created.id, parentType, parentId, authorId: user.id, type: comment.type, body: text, createdAt: created.created_at });
     }
     setReplyBody("");
     setReplyOpen(false);
@@ -202,8 +217,7 @@ function CommentRow({
         <Badge variant="neutral">{t(TYPE_LABEL_KEY[comment.type])}</Badge>
         {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
         <span className="tiny">{new Date(comment.createdAt).toLocaleDateString()}</span>
-        <ReportButton targetType="comment" targetId={comment.id} />
-        <DeleteOwnComment commentId={comment.id} authorId={comment.authorId} />
+        <CommentMenu commentId={comment.id} authorId={comment.authorId} onDeleted={onDeleted} />
       </div>
       <NoticeBox notice={notices[comment.id]} itemKey={`comment:${comment.id}`} />
       <Translated type="comment" id={comment.id} field="body" text={comment.body} className="muted" note />
@@ -217,8 +231,7 @@ function CommentRow({
             <div className="row" style={{ gap: 6, marginBottom: 2 }}>
               <span style={{ fontSize: 12, fontWeight: 500 }}>{replyAuthor?.name}</span>
               {reply.authorId === postAuthorId && <Badge style={{ fontSize: 10 }}>{t("discussion.author")}</Badge>}
-              <ReportButton targetType="comment" targetId={reply.id} />
-              <DeleteOwnComment commentId={reply.id} authorId={reply.authorId} />
+              <CommentMenu commentId={reply.id} authorId={reply.authorId} onDeleted={onDeleted} />
             </div>
             <NoticeBox notice={notices[reply.id]} itemKey={`comment:${reply.id}`} />
             <Translated type="comment" id={reply.id} field="body" text={reply.body} className="muted" style={{ margin: 0, fontSize: 13 }} note />
