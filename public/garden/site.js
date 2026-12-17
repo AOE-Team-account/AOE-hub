@@ -2,7 +2,7 @@
 
 const supplementalEnglish = {
   destinationDetail: "The AOEhub team will connect this page before launch.",
-  signupDetail: "Sign-up is not connected yet. Membership is for adults 18 and older. Children never get accounts.",
+  signupDetail: "Sign-up is not connected yet. Membership is for people aged 13 and over (older where the country's law sets a higher age).",
   foundState: "Found",
   unfoundState: "To discover",
   gardenPrompt: "Tap the lantern, sunstone, or book to explore.",
@@ -20,7 +20,7 @@ const translations = {
   "zh-Hans": {
     chapterScrollHint: "滑动查看更多",
     destinationDetail: "AOEhub 团队将在正式上线前接入此页面。",
-    signupDetail: "注册功能尚未接入。只有年满 18 岁的成人可成为会员，儿童不会获得账号。",
+    signupDetail: "注册功能尚未接入。年满 13 岁（如所在国家法律规定的年龄更高，则从其规定）的人可以成为会员。",
     login: "登录",
     signup: "注册",
     signupFree: "免费注册",
@@ -127,7 +127,7 @@ const translations = {
   "zh-Hant": {
     chapterScrollHint: "滑動查看更多",
     destinationDetail: "AOEhub 團隊將在正式上線前接入此頁面。",
-    signupDetail: "註冊功能尚未接入。只有年滿 18 歲的成人可成為會員，兒童不會獲得帳號。",
+    signupDetail: "註冊功能尚未接入。年滿 13 歲（如所在國家法律規定的年齡更高，則從其規定）的人可以成為會員。",
     login: "登入",
     signup: "註冊",
     signupFree: "免費註冊",
