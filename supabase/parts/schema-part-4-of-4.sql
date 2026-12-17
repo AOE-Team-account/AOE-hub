@@ -1,171 +1,6 @@
 -- AOEhub database setup, part 4 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Sign-up country list (migration 21). Default: 43 codes (31 EU, EEA and UK codes, plus CH, GG, JE, IM, GI, AX, GF, GP, MQ, RE, YT, MF from migration 24).
--- The live sign-up hook stays off until Carita says yes.
--- ============================================================================
-insert into public.hub_settings (key, value) values ('signup_blocked_countries', '["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH","GG","JE","IM","GI","AX","GF","GP","MQ","RE","YT","MF"]'::jsonb)
-on conflict (key) do nothing;
-
-create or replace function public.signup_blocked_countries()
-returns text[]
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce(
-    (
-      select array_agg(code order by code)
-      from (
-        select distinct upper(btrim(x)) as code
-        from (
-          select jsonb_array_elements_text(value) as x
-          from public.hub_settings
-          where key = 'signup_blocked_countries'
-            and jsonb_typeof(value) = 'array'
-        ) elems
-        where upper(btrim(x)) ~ '^[A-Z]{2}$'
-      ) codes
-    ),
-    '{}'::text[]
-  );
-$$;
-
-revoke execute on function public.signup_blocked_countries() from public, anon, authenticated;
-grant execute on function public.signup_blocked_countries() to service_role;
-
-
-
-
--- ============================================================================
--- Appeal window in months, shown to signed-in members (migration 22).
--- ============================================================================
--- Appeal window in months, shown to members on copyright cases.
--- Reads the appeal_window_months setting (default 6, clamped to 6..24).
--- Safe to run more than once: create or replace only, no inserts or updates.
-create or replace function public.copyright_appeal_window_months()
-returns integer
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select private.int_setting('appeal_window_months', 6, 6, 24);
-$$;
-revoke execute on function public.copyright_appeal_window_months() from public, anon;
-grant execute on function public.copyright_appeal_window_months() to authenticated;
--- Checks:
---   select public.copyright_appeal_window_months();
---   select has_function_privilege('authenticated', 'public.copyright_appeal_window_months()', 'execute');
-
-
-
--- ============================================================================
--- Private helpers (AOE-INF-08). Functions in the private schema are callable by
--- the server only, except the few that row-level-security policies use (a policy
--- runs as the visitor, so the visitor needs EXECUTE on them). The private schema
--- is not exposed by the API either; this is a second lock.
--- A NEW private helper used in a policy must be added to the grant list below.
--- Keep this block at the very end of the file.
--- ============================================================================
-revoke execute on all functions in schema private from public, anon, authenticated;
-grant execute on all functions in schema private to service_role;
--- Run by a person after a restore only (policy item 10, RESTORE.md); never by the server.
-revoke execute on function private.reapply_erasures(timestamptz, boolean) from service_role;
-revoke execute on function private.export_erasure_tombstones(timestamptz) from service_role;
-revoke execute on function private.import_erasure_tombstones(jsonb) from service_role;
-grant execute on function private.author_is_active(uuid) to anon, authenticated;
-grant execute on function private.can_participate(uuid) to anon, authenticated;
-grant execute on function private.creator_unlocked(boolean) to anon, authenticated;
-grant execute on function private.is_reviewer(uuid) to anon, authenticated;
-grant execute on function private.report_kind(text) to anon, authenticated;
-grant execute on function private.reviewer_can(uuid, text, text) to anon, authenticated;
-
-
--- ============================================================================
--- Sign-up age screen: birth month and year, minimum age 13 (supabase/migrations/20261206_26_signup_birth_month_year.sql).
--- ============================================================================
-update public.hub_settings set value = '13'::jsonb where key = 'minimum_signup_age' and value = '18'::jsonb;
-insert into public.hub_settings (key, value) values ('minimum_signup_age', '13'::jsonb)
-on conflict (key) do nothing;
-
-create or replace function public.minimum_signup_age()
-returns integer
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select private.int_setting('minimum_signup_age', 13, 13, 120);
-$$;
-
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_age integer;
-  v_min integer := private.int_setting('minimum_signup_age', 13, 13, 120);
-  v_lang text;
-  v_server boolean := coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') = 'true';
-  v_m integer;
-  v_y integer;
-  v_now integer := extract(year from now() at time zone 'utc')::integer * 12 + extract(month from now() at time zone 'utc')::integer;
-begin
-  if not v_server then
-    -- The sign-up form records a birth month and year, and terms acceptance, as metadata.
-    v_m := case when (new.raw_user_meta_data ->> 'birth_month') ~ '^[0-9]{1,2}$' then (new.raw_user_meta_data ->> 'birth_month')::integer end;
-    v_y := case when (new.raw_user_meta_data ->> 'birth_year') ~ '^[0-9]{4}$' then (new.raw_user_meta_data ->> 'birth_year')::integer end;
-    if v_m is null or v_y is null or v_m < 1 or v_m > 12
-       or v_y * 12 + v_m > v_now                       -- a future date
-       or v_y < extract(year from now() at time zone 'utc')::integer - 120
-       or v_now < (v_y + v_min) * 12 + v_m then         -- not yet at the minimum age
-      raise exception 'Sorry, we can''t create an account for you right now.' using errcode = '22023';
-    end if;
-    if (new.raw_user_meta_data ->> 'accepted_terms') is distinct from 'true' then
-      raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
-    end if;
-    v_age := v_min;
-  end if;
-
-  -- Birth month and year were only needed for the check above. Drop them so they
-  -- are not kept in sign-up metadata, the access token, or later account updates.
-  -- Safe here: this trigger is AFTER INSERT, so the update does not run it again.
-  if new.raw_user_meta_data ? 'birth_month' or new.raw_user_meta_data ? 'birth_year' then
-    update auth.users
-       set raw_user_meta_data = raw_user_meta_data - 'birth_month' - 'birth_year'
-     where id = new.id;
-    new.raw_user_meta_data := new.raw_user_meta_data - 'birth_month' - 'birth_year';
-  end if;
-
-  insert into public.profiles (id, name, age_attested_min, age_attested_at)
-  values (new.id, coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
-          v_age, case when v_age is not null then now() end);
-
-  -- One "I agree" box at sign-up covers the Terms and the Copyright and Takedown
-  -- Policy (policy item 1). The CURRENT versions are recorded (never versions the
-  -- browser sends), with the screen language when the form sends a valid one.
-  if (new.raw_user_meta_data ->> 'accepted_terms') = 'true' then
-    v_lang := new.raw_user_meta_data ->> 'ui_language';
-    if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
-    insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
-    select new.id, t.v, c.v, 'signup', v_lang
-      from (select private.current_policy_version('terms') as v) t,
-           (select private.current_policy_version('copyright') as v) c
-     where t.v is not null and c.v is not null;
-  end if;
-  return new;
-end;
-$$;
-
-revoke execute on function public.minimum_signup_age() from public, anon, authenticated;
-grant execute on function public.minimum_signup_age() to service_role;
-revoke execute on function public.handle_new_user() from public, anon, authenticated;
-
--- ============================================================================
 -- Migration 20261206_27: policy version 1.0 (not applied; mirrors supabase/migrations/20261206_27_policy_version_1_0.sql)
 -- ============================================================================
 -- Policy version 1.0 (Leo's final Terms of Use, Privacy Policy and Copyright and Takedown
@@ -2818,3 +2653,185 @@ grant select (id, author_id, title, description, section, media_type, authorship
 --        has_column_privilege('anon', 'public.file_posts', 'deleted_by', 'select'),
 --        has_column_privilege('authenticated', 'public.file_posts', 'deleted_reason', 'select'),
 --        has_column_privilege('anon', 'public.file_posts', 'title', 'select');
+
+
+-- ============================================================================
+-- Migration 20261217_51: comment delete by author, report target check, appeal and dismiss messages (Dec 17, 2026).
+-- ============================================================================
+
+-- Migration 51 (Dec 17, 2026): tester's signed-in round, part 2.
+--  (10) Authors can delete their own comments: delete_my_comment(id) moves the
+--       comment to the trash (soft delete), the same way posts are kept when
+--       they are reported. Only the author may do it.
+--  (12) A report must point at something that exists: a trigger refuses a
+--       report about a made-up file, post, comment, user or profile picture.
+--  (14) file_copyright_appeal: a removal appeal about anything that is not the
+--       member's own removed item gets one generic answer.
+--       dismiss_report: a person who may not dismiss reports is refused before
+--       the function says whether the report exists.
+-- Safe to run more than once. Mirrors the end of supabase/schema.sql.
+
+-- (10) ------------------------------------------------------------------
+create or replace function public.delete_my_comment(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+begin
+  if v_uid is null then raise exception 'Sign in required.' using errcode = '42501'; end if;
+  select author_id into v_author from public.comments where id = p_id and deleted_at is null;
+  -- Same answer for "not there" and "not yours".
+  if v_author is null or v_author <> v_uid then
+    raise exception 'That is not yours.' using errcode = '42501';
+  end if;
+  -- Same rule as writing: an account that is suspended or restricted cannot act.
+  if not private.can_participate(v_uid) then
+    raise exception 'This account cannot do that right now.' using errcode = '42501';
+  end if;
+  update public.comments
+     set deleted_at = now(), deleted_by = v_uid, deleted_reason = 'author-deleted'
+   where id = p_id and author_id = v_uid and deleted_at is null;
+  perform private.drop_kb_for_comment(p_id);
+end;
+$$;
+revoke execute on function public.delete_my_comment(uuid) from public, anon;
+grant execute on function public.delete_my_comment(uuid) to authenticated;
+
+-- (12) ------------------------------------------------------------------
+create or replace function private.report_target_exists()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_ok boolean;
+begin
+  if new.target_type = 'file' then
+    select exists (select 1 from public.file_posts where id = new.target_id) into v_ok;
+  elsif new.target_type = 'experience-post' then
+    select exists (select 1 from public.experience_posts where id = new.target_id) into v_ok;
+  elsif new.target_type = 'comment' then
+    select exists (select 1 from public.comments where id = new.target_id) into v_ok;
+  elsif new.target_type in ('user', 'profile-picture') then
+    select exists (select 1 from public.profiles where id = new.target_id) into v_ok;
+  else
+    v_ok := false;
+  end if;
+  if not v_ok then
+    raise exception 'That item does not exist.' using errcode = '23503';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.report_target_exists() from public, anon, authenticated;
+drop trigger if exists reports_target_exists on public.reports;
+create trigger reports_target_exists
+  before insert on public.reports
+  for each row execute function private.report_target_exists();
+
+-- (14) ------------------------------------------------------------------
+create or replace function public.file_copyright_appeal(p_user uuid, p_subject text, p_subject_id uuid, p_message text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_from timestamptz;
+  v_notice uuid;
+  v_strike uuid;
+  v_end timestamptz;
+  v_id uuid;
+begin
+  perform private.require_server();
+  if p_user is null then raise exception 'Sign in required.' using errcode = '42501'; end if;
+  if p_message is null or char_length(btrim(p_message)) not between 10 and 3000 then
+    raise exception 'Please explain in 10 to 3,000 characters.' using errcode = '22023';
+  end if;
+  if (select count(*) from public.copyright_appeals where user_id = p_user and created_at > now() - interval '1 day') >= 3 then
+    raise exception 'You have sent several appeals today. Please wait a day.' using errcode = '22023';
+  end if;
+  if p_subject = 'strike' then
+    select created_at, notice_id, id into v_from, v_notice, v_strike from public.copyright_strikes
+     where id = p_subject_id and user_id = p_user and cleared_at is null;
+    if v_from is null then raise exception 'That strike is not on your record.' using errcode = '22023'; end if;
+  elsif p_subject = 'removal' then
+    -- The ownership check is part of this lookup. Whatever the reason (no such
+    -- notice, not removed, someone else's item), the answer is the same.
+    select s.changed_at, s.notice_id into v_from, v_notice from public.content_states s
+      join public.takedown_notices n on n.id = s.notice_id
+     where s.notice_id = p_subject_id and s.state = 'removed' and s.target_type = n.target_type and s.target_id = n.target_id
+       and private.item_author(case n.target_type when 'experience-post' then 'post' else n.target_type end, n.target_id) = p_user;
+    if v_from is null then raise exception 'This appeal cannot be sent for that item.' using errcode = '22023'; end if;
+  else
+    raise exception 'Unknown kind of appeal.' using errcode = '22023';
+  end if;
+  v_end := private.appeal_window_end(v_from);
+  if now() > v_end then raise exception 'The time to appeal this decision has ended.' using errcode = '22023'; end if;
+  begin
+    insert into public.copyright_appeals (appellant, user_id, subject, notice_id, strike_id, message, window_ends_at)
+    values ('member', p_user, p_subject, v_notice, v_strike, btrim(p_message), v_end) returning id into v_id;
+  exception when unique_violation then
+    raise exception 'You already have an appeal open for this.' using errcode = '23505';
+  end;
+  perform private.notify_creators('A copyright appeal arrived.', 'copyright-appeal', jsonb_build_object('appeal_id', v_id));
+  return jsonb_build_object('id', v_id, 'window_ends_at', v_end);
+end;
+$$;
+
+create or replace function public.dismiss_report(p_report_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_report public.reports;
+  v_kind text;
+  v_author uuid;
+  v_reason public.moderation_reasons;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+
+  -- Permission first: someone who may not dismiss any kind of report is refused
+  -- before learning whether the report exists.
+  if not (private.reviewer_can(v_uid, 'file', 'dismiss')
+          or private.reviewer_can(v_uid, 'post', 'dismiss')
+          or private.reviewer_can(v_uid, 'comment', 'dismiss')
+          or private.reviewer_can(v_uid, 'user', 'dismiss')
+          or private.reviewer_can(v_uid, 'picture', 'dismiss')) then
+    raise exception 'You are not allowed to dismiss this kind of report.';
+  end if;
+
+  select * into v_report from public.reports where id = p_report_id and status = 'open';
+  if not found then raise exception 'That report does not exist or is already settled.'; end if;
+
+  v_kind := private.report_kind(v_report.target_type);
+  if not private.reviewer_can(v_uid, v_kind, 'dismiss') then
+    raise exception 'You are not allowed to dismiss this kind of report.';
+  end if;
+
+  select * into v_reason from public.moderation_reasons
+   where code = p_reason and active and 'dismiss' = any (applies_to);
+  if not found then raise exception 'Pick a reason from the list.'; end if;
+
+  v_author := private.item_author(v_kind, v_report.target_id);
+  if v_author = v_uid then
+    raise exception 'This one is yours. Another reviewer will handle it.';
+  end if;
+
+  update public.reports set status = 'dismissed' where id = p_report_id;
+
+  perform private.log_activity(
+    v_uid, 'dismiss-report', 'report', p_report_id, v_author, p_reason,
+    jsonb_build_object('reason_label', v_reason.label, 'report_target_type', v_report.target_type,
+                       'report_target_id', v_report.target_id, 'report_reason', v_report.reason)
+  );
+end;
+$$;
