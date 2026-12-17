@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { accountHint } from "@/lib/auth/account-hint";
 import { useAuth } from "@/contexts/AuthContext";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -59,8 +60,13 @@ function LoginForm() {
     // Before Dec 17, 2026 a failed resend still said "sent". Now a failure says it was not sent
     // (a rate limit says to wait). The message never says whether the email has an account.
     if (failed) {
-      setResendNote(failed.status === 429 || /rate limit|too many|seconds/i.test(failed.message) ? t("forgot.slowDown") : t("login.resendFailed"));
-      return;
+      const limited = failed.status === 429 || /rate limit|too many|seconds/i.test(failed.message);
+      // Errors that depend on whether the email has an account (or is already
+      // confirmed) get the same note as a success, so nobody can look that up.
+      if (limited || !accountHint(failed)) {
+        setResendNote(limited ? t("forgot.slowDown") : t("login.resendFailed"));
+        return;
+      }
     }
     setResendNote(t("login.resendDone"));
     setCooldown(60);

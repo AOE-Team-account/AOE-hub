@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { accountHint } from "@/lib/auth/account-hint";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -47,7 +48,9 @@ function ForgotPassword() {
     // never says whether the email has an account.
     if (err) {
       if (err.status === 429 || /rate limit|too many|seconds/i.test(err.message)) return setError(t("forgot.slowDown"));
-      return setError(t("forgot.notSent"));
+      // An answer that depends on whether the email has an account is treated as
+      // "sent", so this page never tells whether an email is registered.
+      if (!accountHint(err)) return setError(t("forgot.notSent"));
     }
     setSent(true);
   }
