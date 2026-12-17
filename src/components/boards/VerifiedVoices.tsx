@@ -38,6 +38,7 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
   ]);
   const names = new Map((people ?? []).map((p) => [p.id as string, (p.display_name as string) || (p.name as string)]));
 
+  const pinnerOf = new Map(pins.map((p) => [p.item_id as string, p.user_id as string]));
   const shown = pins
     .map((p) => byId.get(p.item_id as string))
     .filter((i): i is Record<string, string | null> => Boolean(i))
@@ -61,7 +62,7 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
             </Link>
             <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
             <RoleBadges roles={badges[authorId]} />
-            <CreatorUnpinButton board={board} itemId={i.id as string} />
+            <CreatorUnpinButton board={board} itemId={i.id as string} pinnerId={pinnerOf.get(i.id as string) ?? ""} />
           </div>
         );
       })}

@@ -1,27 +1,49 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 
-// Shown only to the Creator: take any member's pin off the pinned area.
-// (The database checks the Creator role again; this button is just the way in.)
-export function CreatorUnpinButton({ board, itemId }: { board: "post" | "file"; itemId: string }) {
+// Unpin from the pinned area of a board. Shown only to the person who pinned the item and to the Creator
+// (the database checks both again). Before Dec 17, 2026 only the Creator saw it, and when the Creator panel
+// had locked (30 minutes without use) the database silently removed nothing and the button showed no error,
+// so the pin looked impossible to remove. Now a locked panel is said plainly, with a link to unlock it.
+export function CreatorUnpinButton({ board, itemId, pinnerId }: { board: "post" | "file"; itemId: string; pinnerId: string }) {
   const { t } = useLanguage();
   const { user } = useAuth();
   const router = useRouter();
-  if (!user?.isCreator) return null;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<"locked" | "error" | null>(null);
+  if (!user || !(user.isCreator || user.id === pinnerId)) return null;
   return (
-    <Button
-      size="small"
-      onClick={async () => {
-        await createClient().rpc("unpin_my_item", { p_board: board, p_item_id: itemId });
-        router.refresh();
-      }}
-    >
-      {t("pins.unpin")}
-    </Button>
+    <span className="row wrap" style={{ gap: 6, alignItems: "center" }}>
+      <Button
+        size="small"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setProblem(null);
+          const { error } = await createClient().rpc("unpin_my_item", { p_board: board, p_item_id: itemId });
+          setBusy(false);
+          if (error) {
+            setProblem(/Unlock the Creator panel/i.test(error.message) ? "locked" : "error");
+            return;
+          }
+          router.refresh();
+        }}
+      >
+        {t("pins.unpin")}
+      </Button>
+      {problem === "locked" && (
+        <span className="tiny" role="alert">
+          {t("pins.unpinLocked")} <Link href="/creator">{t("pins.openCreator")}</Link>
+        </span>
+      )}
+      {problem === "error" && <span className="tiny" role="alert">{t("pins.unpinError")}</span>}
+    </span>
   );
 }

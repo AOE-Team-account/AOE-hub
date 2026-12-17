@@ -298,9 +298,6 @@
   "profile.unfollow": "取消關注",
   "pins.title": "解答者與認證成員的置頂",
   "pins.intro": "作為解答者或認證成員，您最多可以把自己的 3 個帖子或檔案置頂到版塊頂部，所有已登入的成員都能看到。完全由您自己選擇。如果稽核人員給置頂內容加了提示或警告，它會被取消置頂，直到您再次置頂。",
-  "pins.post": "您置頂的帖子",
-  "pins.file": "您置頂的檔案",
-  "pins.current": "已置頂：{label}",
   "pins.unpin": "取消置頂",
   "pins.choose": "選擇您的一項……",
   "pins.pin": "置頂",
@@ -1487,5 +1484,14 @@
   "aiKey.custom.urlLabel": "API 位址（https://…）",
   "aiKey.custom.modelPh": "模型名稱（必填，例如 deepseek-chat）",
   "aiKey.custom.badUrl": "這個 API 位址不能使用。它必須以 https:// 開頭，並且是公開的網址。",
-  "aiKey.custom.missing": "請填寫服務名稱、API 位址和模型名稱。"
+  "aiKey.custom.missing": "請填寫服務名稱、API 位址和模型名稱。",
+  "pins.yours": "你的置頂（{n}）",
+  "pins.none": "還沒有置頂內容。",
+  "pins.group.post": "你的貼文",
+  "pins.group.file": "你的檔案",
+  "pins.kind.post": "貼文",
+  "pins.kind.file": "檔案",
+  "pins.unpinLocked": "要取消別人的置頂，請先解鎖你的Creator 面板。",
+  "pins.openCreator": "打開Creator 面板",
+  "pins.unpinError": "無法取消置頂，請再試一次。"
 }
