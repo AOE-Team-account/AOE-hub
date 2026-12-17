@@ -12,7 +12,6 @@ import { Toggle } from "@/components/ui/Toggle";
 import { useAuth } from "@/contexts/AuthContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import { AiKeyForm } from "@/components/ai/AiKeyForm";
-import { RegionPicker } from "@/components/ai/RegionPicker";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
@@ -106,10 +105,7 @@ export default function SettingsPage() {
         <section className="settings-block">
           <p className="label">{t("settings.aiTitle")}</p>
           <p className="tiny" style={{ marginBottom: 10 }}>{t("settings.aiBody")}</p>
-          <p className="label" style={{ marginTop: 14 }}>{t("settings.regionQuestion")}</p>
-          <RegionPicker value={user?.region ?? null} saveNow />
-          <p className="tiny" style={{ margin: "6px 0 12px" }}>{t("settings.regionHint")}</p>
-          <AiKeyForm region={user?.region ?? null} />
+          <AiKeyForm />
         </section>
       )}
 

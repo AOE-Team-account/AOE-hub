@@ -30,7 +30,7 @@ function languageLabel(code: string, ui: string): string {
 export function Translated({
   type, id, field, text, as: Tag = "p", className, style, note = false, noteWhenPaused = false, marker = false, rich = false,
 }: {
-  type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal";
+  type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
   field: string;
   text: string;

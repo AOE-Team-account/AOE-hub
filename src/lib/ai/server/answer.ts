@@ -1,6 +1,7 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { BYO_PROVIDERS, type ByoProviderId } from "../byo-providers";
+import { BYO_PROVIDERS, CUSTOM_PROVIDER_ID, type ByoProviderId } from "../byo-providers";
+import { checkPublicHttpsUrl } from "@/lib/buzzora/safe-fetch";
 import type { AIHistoryTurn, AIReply, AISource, LanguageCode } from "../types";
 import { AIProviderError, chatComplete, type ChatMessage } from "./chat-providers";
 import type { ChatTarget } from "./config";
@@ -66,6 +67,15 @@ async function resolveTarget(userId: string | null): Promise<{ target: ChatTarge
     const db = createServiceRoleClient();
     const { data } = await db.rpc("get_user_ai_key", { p_user_id: userId });
     const row = Array.isArray(data) ? data[0] : null;
+    if (row && row.provider === CUSTOM_PROVIDER_ID && typeof row.base_url === "string") {
+      // The member's own service: the address is checked again before each use (public internet only).
+      try {
+        await checkPublicHttpsUrl(row.base_url);
+        return { target: { kind: "openai-compatible", baseUrl: row.base_url, apiKey: row.api_key, model: row.model }, ownKey: true };
+      } catch {
+        return { target: null, ownKey: false };
+      }
+    }
     if (row) {
       const p = BYO_PROVIDERS[row.provider as ByoProviderId];
       if (p) {

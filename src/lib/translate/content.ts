@@ -8,6 +8,7 @@ import { AIProviderError } from "@/lib/ai/server/chat-providers";
 import { contentCap, refundBudget, takeBudget } from "./budget";
 import { guessScript, looksEnglish, primaryLanguage } from "./detect";
 import { englishNameOf } from "./languages";
+import { KEY_HELP_ID, keyHelpId, keyHelpText, type KeyHelpRow } from "@/lib/ai/key-help-text";
 
 // Translation of what members write (posts, file descriptions, comments,
 // reviewer notices, notifications). The text is always read from the database
@@ -15,7 +16,7 @@ import { englishNameOf } from "./languages";
 // something they are not allowed to see. Each result is remembered, so a text
 // is translated at most once per language, for everyone.
 
-export type ItemType = "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal";
+export type ItemType = "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
 
 export interface ItemRequest {
   type: ItemType;
@@ -38,6 +39,8 @@ const FIELDS: Record<ItemType, string[]> = {
   notice: ["body"],
   notification: ["body"],
   appeal: ["message"],
+  // The free AI-key help (Settings and the first-sign-in questions); id "<provider>:<region>".
+  "key-help": ["text"],
 };
 
 export const MAX_ITEMS_PER_REQUEST = 60;
@@ -61,7 +64,7 @@ export function parseRequests(raw: unknown): ItemRequest[] {
     const { type, id, field } = r as Record<string, unknown>;
     if (typeof type !== "string" || typeof id !== "string" || typeof field !== "string") continue;
     if (!(type in FIELDS) || !FIELDS[type as ItemType].includes(field)) continue;
-    const idOk = type === "notice" ? /^(file|post|comment):/.test(id) && UUID.test(id.split(":")[1] ?? "") : UUID.test(id);
+    const idOk = type === "key-help" ? KEY_HELP_ID.test(id) : type === "notice" ? /^(file|post|comment):/.test(id) && UUID.test(id.split(":")[1] ?? "") : UUID.test(id);
     if (!idOk) continue;
     const req = { type: type as ItemType, id, field };
     if (seen.has(keyOf(req))) continue;
@@ -96,6 +99,15 @@ async function loadSources(viewer: SupabaseClient, reqs: ItemRequest[]): Promise
       }
     })
   );
+
+  const helpIds = idsOf("key-help");
+  if (helpIds.length) {
+    const { data } = await viewer.from("ai_key_help").select("provider_id, region, title, steps, note");
+    for (const row of (data ?? []) as KeyHelpRow[]) {
+      const id = keyHelpId(row);
+      if (helpIds.includes(id)) texts.set(`key-help:${id}:text`, keyHelpText(row));
+    }
+  }
 
   const noticeIds = idsOf("notice");
   if (noticeIds.length) {

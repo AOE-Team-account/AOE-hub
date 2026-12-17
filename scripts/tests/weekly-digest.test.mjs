@@ -44,26 +44,22 @@ test("the sign-up form has no weekly email box any more and sends no digest answ
   assert.doesNotMatch(all, /clientIp|client-ip|geo\/country|countryForIp|x-forwarded-for/i);
 });
 
-test("the unticked opt-in box sits right after the country picker on first sign-in and on /policies-update, with the new label", () => {
+test("the unticked opt-in box is on first sign-in and on /policies-update with the new label; no country picker any more", () => {
   const onboarding = read("src/app/onboarding/page.tsx");
   const update = read("src/app/policies-update/page.tsx");
-  const rightAfter = /<DigestCountries [^/]*\/>\s*<DigestOptIn [^/]*labelKey="digest\.optInLabel" \/>/g;
-  assert.equal((onboarding.match(rightAfter) ?? []).length, 1, "onboarding: one box, right after the countries");
-  assert.equal((onboarding.match(/<DigestOptIn /g) ?? []).length, 1);
-  assert.equal((update.match(rightAfter) ?? []).length, 2, "/policies-update: both views (notice only, and with policies)");
+  assert.equal((onboarding.match(/<DigestOptIn [^/]*labelKey="digest\.optInLabel" \/>/g) ?? []).length, 1);
   assert.equal((update.match(/<DigestOptIn /g) ?? []).length, 2);
+  for (const src of [onboarding, update, read("src/components/ui/DigestSettingsCard.tsx")]) assert.doesNotMatch(src, /DigestCountries|countries: digestCountries/);
   // Onboarding saves a tick as opt-in; an unticked box never switches anything off.
-  assert.match(onboarding, /opt_in: digestOptIn \? true : cur\?\.opt_in === true/);
-  // /policies-update shows the saved countries and saves them with the choice only when the member changed something.
-  assert.match(update, /setDigestCountries\(Array\.isArray\(d\.countries\)/);
-  assert.match(update, /digestTouched\.current \? \{ opt_in: digest, countries: digestCountries, notice_seen: true \}/);
-  // Settings keeps its own label and toggle.
+  assert.match(onboarding, /if \(digestOptIn\) \{/);
+  assert.match(onboarding, /JSON\.stringify\(\{ opt_in: true \}\)/);
+  assert.match(update, /digestTouched\.current \? \{ opt_in: digest, notice_seen: true \}/);
   assert.match(read("src/components/ui/DigestSettingsCard.tsx"), /<DigestOptIn checked=\{on\}/);
   assert.doesNotMatch(read("src/components/ui/DigestSettingsCard.tsx"), /digest\.optInLabel/);
   const want = {
-    en: "I want weekly emails about the countries I selected and the top pinned AOE Experience Board posts",
-    "zh-CN": "我想收到每周邮件，了解我所选国家的动态，以及 AOE 经验分享板的热门置顶帖子",
-    "zh-TW": "我想收到每週郵件，瞭解我所選國家的動態，以及 AOE 經驗分享板的熱門置頂貼文",
+    en: "I want weekly emails with news, new laws and regulations, and the top pinned AOE Experience Board posts",
+    "zh-CN": "我想收到每周邮件，了解新闻、新法律和法规，以及 AOE 经验分享板的热门置顶帖子",
+    "zh-TW": "我想收到每週郵件，瞭解新聞、新法律和法規，以及 AOE 經驗分享板的熱門置頂貼文",
   };
   for (const [lang, text] of Object.entries(want)) {
     const tab = JSON.parse(readFileSync(new URL(`../../src/lib/i18n/${lang}.json`, import.meta.url), "utf8"));

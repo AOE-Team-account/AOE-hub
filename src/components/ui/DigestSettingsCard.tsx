@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DigestOptIn } from "@/components/ui/DigestOptIn";
-import { DigestCountries } from "@/components/ui/DigestCountries";
 import { SaveButton, useSaveState } from "@/components/ui/SaveButton";
 
 // Settings: the member's own switch for the weekly best-posts email. It shows the saved choice, and, when a
@@ -13,7 +12,6 @@ export function DigestSettingsCard() {
   const { t, lang } = useLanguage();
   const [loaded, setLoaded] = useState(false);
   const [on, setOn] = useState(false);
-  const [countries, setCountries] = useState<string[]>([]);
   const [parentOffAt, setParentOffAt] = useState<string | null>(null);
   const save_ = useSaveState();
   const state = save_.status;
@@ -24,7 +22,6 @@ export function DigestSettingsCard() {
       .then((d: { opt_in?: boolean; countries?: string[]; parent_off_at?: string | null } | null) => {
         if (d) {
           setOn(d.opt_in === true);
-          setCountries(Array.isArray(d.countries) ? d.countries : []);
           setParentOffAt(d.parent_off_at ?? null);
         }
         setLoaded(true);
@@ -37,7 +34,7 @@ export function DigestSettingsCard() {
     const res = await fetch("/api/digest/preferences", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ opt_in: on, countries }),
+      body: JSON.stringify({ opt_in: on }),
     }).catch(() => null);
     if (res && res.ok) {
       save_.succeed();
@@ -56,7 +53,6 @@ export function DigestSettingsCard() {
         <>
           {dateText && <p className="tiny" style={{ margin: "0 0 6px" }}>{t("digest.settings.offByLink", { date: dateText })}</p>}
           <DigestOptIn checked={on} onChecked={(v) => { setOn(v); save_.reset(); }} />
-          {on && <DigestCountries value={countries} onChange={(v) => { setCountries(v); save_.reset(); }} />}
           <div className="row" style={{ gap: 8, marginTop: 10, alignItems: "center" }}>
             <SaveButton status={state} onClick={save} />
             {state === "saved" && <span className="tiny" role="status">{t("digest.settings.saved")}</span>}

@@ -1,5 +1,5 @@
 // Other AI assistants the hub AI points to when a question is not for it.
-// Chinese readers get assistants that work in mainland China; everyone else gets the international ones.
+// Everyone sees all of them, wherever they are; readers of Chinese see the Chinese ones first.
 export interface OtherAi { name: string; url: string }
 
 const INTERNATIONAL: OtherAi[] = [
@@ -17,5 +17,5 @@ const CHINESE: OtherAi[] = [
 ];
 
 export function otherAisFor(lang: string): OtherAi[] {
-  return lang.startsWith("zh") ? CHINESE : INTERNATIONAL;
+  return lang.startsWith("zh") ? [...CHINESE, ...INTERNATIONAL] : [...INTERNATIONAL, ...CHINESE];
 }
