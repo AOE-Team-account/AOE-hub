@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { ItemMenu } from "@/components/ui/ItemMenu";
@@ -103,8 +104,10 @@ export function ExperienceBoardClient({
             <span style={{ fontSize: 12, fontWeight: 500 }}>{t("exp.pinnedAnnouncement")}</span>
             <Badge>AOEhub</Badge>
           </div>
-          {pinned.title && <Translated type="experience-post" id={pinned.id} field="title" text={pinned.title} className="title" style={{ margin: "0 0 4px" }} />}
-          <Translated type="experience-post" id={pinned.id} field="body" text={pinned.body} className="muted" rich note />
+          <Link href={`/experience/${pinned.id}`} style={{ display: "block", color: "inherit", textDecoration: "none" }}>
+            {pinned.title && <Translated type="experience-post" id={pinned.id} field="title" text={pinned.title} previewWords={25} className="title" style={{ margin: "0 0 4px", fontSize: 18 }} />}
+            <Translated type="experience-post" id={pinned.id} field="body" text={pinned.body} className="muted" previewWords={25} />
+          </Link>
         </div>
       )}
 
@@ -135,12 +138,12 @@ export function ExperienceBoardClient({
               <span className="tiny">{timeAgo(post.createdAt, t)}</span>
               {post.isAnnouncement || post.linkUrl ? <ReportButton targetType="experience-post" targetId={post.id} /> : <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
             </div>
-            {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 4px" }} />}
+            {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} previewWords={40} className="title" style={{ margin: "0 0 4px" }} />}
             {post.imageId && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={`/api/media/${post.imageId}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 260, borderRadius: 10, margin: "4px 0 8px", display: "block" }} />
             )}
-            <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" rich note />
+            <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" previewWords={40} />
             {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
             <p className="tiny">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })}</p>
           </ClickableCard>

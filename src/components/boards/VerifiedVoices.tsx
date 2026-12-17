@@ -52,13 +52,22 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
         const href = board === "file" ? `/files/${i.id}` : `/experience/${i.id}`;
         // The full original goes to Translated (it is matched to the saved text), cut to one line by CSS,
         // so the pinned area is shown in the reader's language like the rest of the board.
-        const field = board === "file" ? "title" : i.title ? "title" : "body";
-        const text = (board === "file" ? (i.title as string) : ((i.title as string) || (i.body as string) || "")) ?? "";
+        const isFile = board === "file";
+        const title = (i.title as string) || "";
+        const body = ((isFile ? i.description : i.body) as string) || "";
+        const titleField = isFile || title ? "title" : "body";
+        const titleText = isFile ? title : title || body;
         const authorId = i.author_id as string;
         return (
           <div key={i.id as string} className="row wrap" style={{ gap: 8, padding: "4px 0" }}>
-            <Link href={href} style={{ fontWeight: 500, fontSize: 14, minWidth: 0, flex: "1 1 220px" }}>
-              <Translated type={board === "file" ? "file" : "experience-post"} id={i.id as string} field={field} text={text} as="span" marker toggle style={{ display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
+            <Link href={href} style={{ fontWeight: 600, fontSize: 16, minWidth: 0, flex: "1 1 220px", color: "inherit" }}>
+              <Translated type={isFile ? "file" : "experience-post"} id={i.id as string} field={titleField} text={titleText} as="span" marker toggle previewWords={25} style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
+              {!isFile && title && body && (
+                <Translated type="experience-post" id={i.id as string} field="body" text={body} className="muted" previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
+              )}
+              {isFile && body && (
+                <Translated type="file" id={i.id as string} field="description" text={body} className="muted" previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
+              )}
             </Link>
             <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
             <RoleBadges roles={badges[authorId]} />

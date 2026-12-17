@@ -114,14 +114,14 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
             </div>
             <div className="body">
               <div className="row between">
-                <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: 0 }} />
+                <Translated type="file" id={file.id} field="title" text={file.title} previewWords={40} className="title" style={{ margin: 0 }} />
                 <span className="row" style={{ gap: 4 }}>
                   {file.assets.some((a) => a.isGame && a.scanStatus === "clean") && <Badge variant="neutral">{t("game.playable")}</Badge>}
                   {file.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
                   <Badge>{t(file.authorship === "original" ? "files.badge.original" : file.authorship === "remix" ? "files.badge.remix" : "files.badge.found")}</Badge>
                 </span>
               </div>
-              <Translated type="file" id={file.id} field="description" text={file.description} className="muted" rich note />
+              <Translated type="file" id={file.id} field="description" text={file.description} className="muted" previewWords={40} />
               <div className="row tiny wrap" style={{ gap: 12 }}>
                 {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
                 <span>{t("files.views", { n: file.views.toLocaleString() })}</span>

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { friendlyError } from "@/lib/i18n/friendly-error";
+import { previewText } from "@/lib/text/preview";
 
 type Board = "post" | "file";
 
@@ -44,8 +45,8 @@ export function VerifiedPinsCard() {
       (n ?? []).forEach((r) => noticed.add(r.item_id as string));
     }
     setOptions([
-      ...(p.data ?? []).map((r) => ({ board: "post" as const, id: r.id as string, label: ((r.title as string) || (r.body as string) || "").slice(0, 70), flagged: noticed.has(r.id as string) })),
-      ...(f.data ?? []).map((r) => ({ board: "file" as const, id: r.id as string, label: ((r.title as string) || "").slice(0, 70), flagged: noticed.has(r.id as string) })),
+      ...(p.data ?? []).map((r) => ({ board: "post" as const, id: r.id as string, label: previewText((r.title as string) || (r.body as string) || "", 25), flagged: noticed.has(r.id as string) })),
+      ...(f.data ?? []).map((r) => ({ board: "file" as const, id: r.id as string, label: previewText((r.title as string) || "", 25), flagged: noticed.has(r.id as string) })),
     ]);
     setPinned((pins.data ?? []).map((r) => ({ board: r.board as Board, id: r.item_id as string })));
   }
@@ -109,7 +110,7 @@ export function VerifiedPinsCard() {
         <div key={m.board + ":" + m.id} className="row between wrap" style={{ gap: 8, marginBottom: 4 }}>
           <span className="muted" style={{ margin: 0, minWidth: 0 }}>
             <span className="tiny">{kind(m.board)}: </span>
-            {options.find((o) => o.board === m.board && o.id === m.id)?.label ?? "…"}
+            <span style={{ fontWeight: 600, fontSize: 16 }}>{options.find((o) => o.board === m.board && o.id === m.id)?.label ?? "…"}</span>
           </span>
           <Button size="small" disabled={busy} onClick={() => unpin(m.board, m.id)}>{t("pins.unpin")}</Button>
         </div>
