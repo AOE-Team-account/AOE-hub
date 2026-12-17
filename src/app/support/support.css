@@ -172,6 +172,11 @@ html:lang(zh-TW) .thankyou-page {
 :is(.support-page, .thankyou-page) .age.is-focus .box { outline: 3px solid var(--accent); outline-offset: 3px; }
 :is(.support-page, .thankyou-page) .locked { font-size: 14px; color: var(--text-secondary); margin-top: 10px; }
 
+:is(.support-page, .thankyou-page) .currency { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 0; }
+:is(.support-page, .thankyou-page) .currency-label { font-size: 15px; margin-inline-end: 4px; }
+:is(.support-page, .thankyou-page) .currency-btn { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid #868a7c; background: transparent; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+:is(.support-page, .thankyou-page) .currency-btn.is-on { border-color: #3F6B4F; background: #3F6B4F; color: #fff; }
+:is(.support-page, .thankyou-page) .currency-btn:focus-visible { outline: 3px solid #3F6B4F; outline-offset: 2px; }
 :is(.support-page, .thankyou-page) .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin: 26px 0 14px; }
 :is(.support-page, .thankyou-page) .tile { position: relative; border-radius: 22px; padding: 6px 10px 18px; background: rgba(255,255,255,.55); border: 1.5px solid #CFD3C4; display: flex; flex-direction: column; align-items: center; min-height: 228px; }
 :is(.support-page, .thankyou-page) .tile .illus { width: 100%; max-width: 176px; height: auto; margin: 0 auto -4px; }

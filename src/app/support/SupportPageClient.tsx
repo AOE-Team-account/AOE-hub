@@ -17,17 +17,18 @@ function sanitizeAmount(raw: string): string {
 }
 
 // PayPal.Me accepts the amount and currency at the end of the link: /5USD, /10CAD.
-// The tiles say CA$, so those links ask for Canadian dollars. The $5 tile uses the
-// 5USD link Carita gave on Dec 17, 2026. With no amount chosen, the plain link is used.
-function paypalHref(selected: number | null, customAmount: string): string {
+// Since Dec 17, 2026 the giver picks US$ (the default) or CA$ above the tiles, and every
+// tile and the own-amount box use that currency. With no amount chosen, the plain link is used.
+export type GiftCurrency = "USD" | "CAD";
+export const CURRENCY_SIGN: Record<GiftCurrency, string> = { USD: "US$", CAD: "CA$" };
+const TILE_AMOUNTS: Record<number, number> = { 1: 5, 2: 10, 3: 20 };
+function paypalHref(selected: number | null, customAmount: string, currency: GiftCurrency): string {
   if (!PAYPAL_ME_URL.startsWith("https://www.paypal.com/paypalme/")) return PAYPAL_ME_URL;
   const base = PAYPAL_ME_URL.replace(/\/+$/, "");
-  if (selected === 1) return `${base}/5USD`;
-  if (selected === 2) return `${base}/10CAD`;
-  if (selected === 3) return `${base}/20CAD`;
+  if (selected !== null && TILE_AMOUNTS[selected]) return `${base}/${TILE_AMOUNTS[selected]}${currency}`;
   if (selected === 4) {
     const n = Number(customAmount);
-    if (customAmount && Number.isFinite(n) && n > 0) return `${base}/${n}CAD`;
+    if (customAmount && Number.isFinite(n) && n > 0) return `${base}/${n}${currency}`;
   }
   return base;
 }
@@ -518,6 +519,8 @@ export default function SupportPageClient() {
   const [ageFocus, setAgeFocus] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [customAmount, setCustomAmount] = useState("");
+  // US$ or CA$, chosen above the tiles. Kept on this page only (not saved anywhere).
+  const [currency, setCurrency] = useState<GiftCurrency>("USD");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   // Shown under a row when BOTH copy methods fail: the address text has been
   // selected on the page for manual copy, and this key's message says so.
@@ -616,17 +619,17 @@ export default function SupportPageClient() {
     {
       n: 1,
       name: t("support.tiles.1.name"),
-      amount: t("support.tiles.1.amount"),
+      amount: t("support.give", { amount: CURRENCY_SIGN[currency] + TILE_AMOUNTS[1] }),
     },
     {
       n: 2,
       name: t("support.tiles.2.name"),
-      amount: t("support.tiles.2.amount"),
+      amount: t("support.give", { amount: CURRENCY_SIGN[currency] + TILE_AMOUNTS[2] }),
     },
     {
       n: 3,
       name: t("support.tiles.3.name"),
-      amount: t("support.tiles.3.amount"),
+      amount: t("support.give", { amount: CURRENCY_SIGN[currency] + TILE_AMOUNTS[3] }),
     },
     { n: 4, name: t("support.tiles.4.name"), amount: null as string | null },
   ];
@@ -787,6 +790,14 @@ export default function SupportPageClient() {
           <span className="txt">{t("support.age")}</span>
         </button>
         {!ageOk && <p className="locked">{t("support.locked")}</p>}
+        <div className="currency" role="radiogroup" aria-label={t("support.currency.label")}>
+          <span className="currency-label" aria-hidden="true">{t("support.currency.label")}</span>
+          {(["USD", "CAD"] as const).map((c) => (
+            <button key={c} type="button" role="radio" aria-checked={currency === c} className={"currency-btn" + (currency === c ? " is-on" : "")} onClick={() => setCurrency(c)}>
+              {t(c === "USD" ? "support.currency.usd" : "support.currency.cad")}
+            </button>
+          ))}
+        </div>
         <div className="tiles" role="radiogroup" aria-labelledby="pick-h">
           {tiles.map((tile) => {
             const isSelected = ageOk && selected === tile.n;
@@ -819,7 +830,7 @@ export default function SupportPageClient() {
                   <p className="amt">{tile.amount}</p>
                 ) : (
                   <div className="own">
-                    <span className="pre">{t("support.own.prefix")}</span>
+                    <span className="pre">{CURRENCY_SIGN[currency]}</span>
                     <input
                       className="val"
                       type="text"
@@ -851,7 +862,7 @@ export default function SupportPageClient() {
           className="cta"
           href={
             ageOk && !PAYPAL_ME_URL.includes("[PLACEHOLDER:")
-              ? paypalHref(selected, customAmount)
+              ? paypalHref(selected, customAmount, currency)
               : undefined
           }
           target="_blank"
