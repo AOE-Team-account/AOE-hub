@@ -125,6 +125,12 @@ export function TopBar() {
                   <Link href="/experience/new" onClick={() => setOpenDropdown(null)}>
                     {t("nav.shareExperience")}
                   </Link>
+                  {/* The Creator and Watchers post to the Buzzora Board (the board shows their form). */}
+                  {user?.roles.some((r) => r === "creator" || r === "watcher") && (
+                    <Link href="/buzzora?new=1" onClick={() => setOpenDropdown(null)}>
+                      {t("buzz.new.open")}
+                    </Link>
+                  )}
                 </div>
               </div>
               )}

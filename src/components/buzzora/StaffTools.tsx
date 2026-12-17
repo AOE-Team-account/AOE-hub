@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -22,7 +22,12 @@ export function BuzzComposer() {
   const staff = useIsBuzzStaff();
   const { t } = useLanguage();
   const router = useRouter();
+  // Opened straight away when the "+" menu sends the person here (/buzzora?new=1).
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
+  }, []);
   const [f, setF] = useState({ kind: "news" as BuzzKind, country: "", title: "", summary: "", limits: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
