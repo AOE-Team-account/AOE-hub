@@ -1579,5 +1579,7 @@
   "editor.strike": "刪除線",
   "editor.size": "文字大小",
   "editor.sizeSmall": "小",
-  "editor.sizeLarge": "大"
+  "editor.sizeLarge": "大",
+  "forgot.notSent": "目前無法發送重設連結。請幾分鐘後再試。",
+  "login.resendFailed": "目前無法發送確認郵件。請幾分鐘後再試。"
 }

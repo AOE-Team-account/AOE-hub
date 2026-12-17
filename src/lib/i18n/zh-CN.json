@@ -1579,5 +1579,7 @@
   "editor.strike": "删除线",
   "editor.size": "文字大小",
   "editor.sizeSmall": "小",
-  "editor.sizeLarge": "大"
+  "editor.sizeLarge": "大",
+  "forgot.notSent": "目前无法发送重置链接。请几分钟后再试。",
+  "login.resendFailed": "目前无法发送确认邮件。请几分钟后再试。"
 }

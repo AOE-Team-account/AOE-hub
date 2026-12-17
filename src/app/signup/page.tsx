@@ -71,7 +71,10 @@ export default function SignupPage() {
     // use the hub to look up whether an address is on the list, apart from trying to sign up
     // (which Supabase protects with its captcha).
     const supabase = createClient();
-    const { data, error: signUpError } = await supabase.auth.signUp({
+    let data: Awaited<ReturnType<typeof supabase.auth.signUp>>["data"];
+    let signUpError: { message: string; status?: number } | null;
+    try {
+      ({ data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       // Recorded by the database when the account is created: the age check passed
@@ -81,7 +84,13 @@ export default function SignupPage() {
       // The link in the confirmation email signs the person in and opens the first-time questions
       // on whichever address this page is on (test or real).
       options: { data: { name, birth_month: Number(birthMonth), birth_year: Number(birthYear), accepted_terms: true, ui_language: lang }, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` },
-    });
+      }));
+    } catch {
+      // Network trouble: say so instead of leaving the button stuck on "Signing up".
+      setLoading(false);
+      setError(t("error.network"));
+      return;
+    }
     setLoading(false);
     if (signUpError) {
       // Never say whether an email already has an account (AOE-SEC-19): that case looks
