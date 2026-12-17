@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
+import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { platformName } from "@/lib/buzzora/platforms";
 import type { BuzzKind, VideoPlatform } from "@/lib/types";
 import { friendlyError } from "@/lib/i18n/friendly-error";
@@ -36,6 +37,8 @@ export function BuzzComposer() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // The summary box is no longer a required textarea, so check it here.
+    if (f.summary.trim().length < 40) { setError(true); return; }
     setBusy(true); setError(false);
     const res = await fetch("/api/buzzora/post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(f) });
     setBusy(false);
@@ -56,9 +59,10 @@ export function BuzzComposer() {
       <label className="field-label">{t("buzz.new.headline")}</label>
       <input required value={f.title} onChange={set("title")} maxLength={140} />
       <label className="field-label">{t("buzz.new.summary")}</label>
-      <textarea required value={f.summary} onChange={set("summary")} rows={5} maxLength={1600} />
+      {/* Same formatting toolbar as Post an Experience. Saved as typed; shown with RichText. */}
+      <RichTextEditor value={f.summary} onChange={(v) => setF((p) => ({ ...p, summary: v }))} minHeight={120} maxLength={1600} />
       <label className="field-label">{t("buzz.new.limits")}</label>
-      <textarea value={f.limits} onChange={set("limits")} rows={2} maxLength={600} />
+      <RichTextEditor value={f.limits} onChange={(v) => setF((p) => ({ ...p, limits: v }))} minHeight={70} maxLength={600} />
       <label className="field-label">{t("buzz.new.publisher")}</label>
       <input required value={f.sourcePublisher} onChange={set("sourcePublisher")} maxLength={80} />
       <label className="field-label">{t("buzz.new.sourceTitle")}</label>
