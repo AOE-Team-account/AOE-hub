@@ -7,6 +7,7 @@ import { TextStyle, Color, FontSize } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { tidyPastedHtml } from "@/lib/html/paste";
 
 // The formatting editor (Tiptap, Dec 17, 2026). What you see while writing is what everyone sees:
 // the text box uses the same "rich-html" look as the finished post. It hands back HTML; the hub's
@@ -23,17 +24,6 @@ export const TEXT_COLORS = ["#1f2933", "#b5471f", "#c0392b", "#2e7d32", "#1565c0
 export const HIGHLIGHTS = ["#fff59d", "#c8e6c9", "#bbdefb", "#f8bbd0", "#ffe0b2"];
 
 const LINK_OK = /^(?:https:\/\/[^\s]+|mailto:[^\s@]+@[^\s@]+)$/i;
-
-/** Word and similar apps: sizes in pt become px (the only units the hub keeps), Office-only styles go. */
-export function tidyPastedHtml(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/font-size:\s*([\d.]+)pt/gi, (_m, pt: string) => {
-      const px = Math.round(Math.min(48, Math.max(10, (parseFloat(pt) * 4) / 3)));
-      return "font-size: " + px + "px";
-    })
-    .replace(/mso-[a-z-]+\s*:[^;"']*;?/gi, "");
-}
 
 type Props = {
   id?: string;
