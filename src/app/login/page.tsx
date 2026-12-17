@@ -10,7 +10,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 import { contactSentence } from "@/lib/site";
 import { Button } from "@/components/ui/Button";
-import { useTurnstile } from "@/components/ui/Turnstile";
 import { safeReturnPath } from "@/lib/safe-return-path";
 
 const loginHelpLinkStyle = {
@@ -29,7 +28,6 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const ts = useTurnstile();
   // "Resend confirmation email": shown after a "not confirmed" sign-in error. A short cooldown stops repeat clicks.
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
@@ -51,9 +49,8 @@ function LoginForm() {
     setResendNote(null);
     // The answer is always the same, so nobody can use this to find out which emails have accounts.
     await createClient()
-      .auth.resend({ type: "signup", email: email.trim(), options: { captchaToken: ts.token, emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` } })
+      .auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` } })
       .catch(() => null);
-    ts.reset();
     setResendBusy(false);
     setResendNote(t("login.resendDone"));
     setCooldown(60);
@@ -66,9 +63,8 @@ function LoginForm() {
     setResendNote(null);
     setLoading(true);
     const supabase = createClient();
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: ts.token } });
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-    ts.reset();
     if (signInError) {
       if (/not confirmed/i.test(signInError.message)) setNeedsConfirm(true);
       // A suspended or deleted account is blocked at sign-in by the auth service.
@@ -119,14 +115,13 @@ function LoginForm() {
         )}
         {needsConfirm && (
           <div style={{ marginTop: 8 }}>
-            <Button type="button" size="small" onClick={resendConfirmation} disabled={resendBusy || cooldown > 0 || !ts.ready}>
+            <Button type="button" size="small" onClick={resendConfirmation} disabled={resendBusy || cooldown > 0}>
               {resendBusy ? t("login.resendSending") : cooldown > 0 ? t("login.resendWait", { n: cooldown }) : t("login.resend")}
             </Button>
             {resendNote && <p className="tiny" role="status" style={{ marginTop: 8 }}>{resendNote}</p>}
           </div>
         )}
-        {ts.widget}
-        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading || !ts.ready}>
+        <Button variant="primary" type="submit" style={{ width: "100%", marginTop: 18 }} disabled={loading}>
           {loading ? t("login.submitting") : t("login.submit")}
         </Button>
       </form>
