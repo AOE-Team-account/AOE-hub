@@ -5,7 +5,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // signature (HMAC-SHA256) made with a key only the server knows, so nobody can make or change one.
 // Nothing is stored for it, and it keeps working (switching OFF is always allowed). The caller passes
 // the key (the hub's signingKey("aoehub-weekly-digest")) so this file stays pure and testable.
-export type DigestTokenPurpose = "u" | "p";
+// "a" = an Answerer stopping the daily new-questions email (migration 45).
+export type DigestTokenPurpose = "u" | "p" | "a";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const sign = (key: Uint8Array, purpose: string, userId: string) => createHmac("sha256", key).update(`${purpose}.${userId}`).digest("base64url");
@@ -19,7 +20,7 @@ export function checkDigestToken(key: Uint8Array, token: unknown): { purpose: Di
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [purpose, userId, sig] = parts;
-  if ((purpose !== "u" && purpose !== "p") || !UUID.test(userId)) return null;
+  if ((purpose !== "u" && purpose !== "p" && purpose !== "a") || !UUID.test(userId)) return null;
   const want = Buffer.from(sign(key, purpose, userId));
   const got = Buffer.from(sig);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;

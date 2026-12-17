@@ -18,11 +18,14 @@ export async function POST(request: Request) {
   const token = new URL(request.url).searchParams.get("t");
   const checked = checkDigestToken(signingKey("aoehub-weekly-digest"), token);
   if (!checked) return NextResponse.json({ error: "This link is not valid." }, { status: 400 });
-  const { error } = await createServiceRoleClient().rpc("digest_turn_off", { p_user: checked.userId, p_parent: checked.purpose === "p" });
+  // Token "a" = an Answerer stopping the daily new-questions email (the weekly email is not touched).
+  const { error } = checked.purpose === "a"
+    ? await createServiceRoleClient().rpc("answerer_digest_turn_off", { p_user: checked.userId })
+    : await createServiceRoleClient().rpc("digest_turn_off", { p_user: checked.userId, p_parent: checked.purpose === "p" });
   if (error) {
     console.error("digest unsubscribe failed:", error.message);
     return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   }
   // Same answer whether or not the account still exists.
-  return NextResponse.json({ ok: true, by: checked.purpose === "p" ? "parent" : "member" });
+  return NextResponse.json({ ok: true, by: checked.purpose === "p" ? "parent" : checked.purpose === "a" ? "answerer" : "member" });
 }
