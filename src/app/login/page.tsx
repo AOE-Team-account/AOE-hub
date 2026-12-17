@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { accountHint } from "@/lib/auth/account-hint";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,7 +21,6 @@ const loginHelpLinkStyle = {
 } as const;
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { consumePendingReturn } = useAuth();
   const { t } = useLanguage();
@@ -117,7 +116,10 @@ function LoginForm() {
       const me = Array.isArray(rows) ? rows.find((r: { id?: string }) => r.id === signInData.user?.id) : null;
       unfinished = !!me && !me.onboarded_at;
     } catch { /* go on to the page they asked for */ }
-    router.push(unfinished && !target.startsWith("/onboarding") ? `/onboarding?next=${encodeURIComponent(target)}` : target);
+    const dest = unfinished && !target.startsWith("/onboarding") ? `/onboarding?next=${encodeURIComponent(target)}` : target;
+    // A full page load, so the next page is drawn with the new session. A client
+    // navigation could keep showing the filled-in login form.
+    window.location.assign(dest);
   }
 
   return (
