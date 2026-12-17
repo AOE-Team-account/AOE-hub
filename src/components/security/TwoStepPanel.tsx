@@ -72,6 +72,8 @@ export function TwoStepPanel({ onVerified }: { onVerified?: () => void }) {
     setQr(null);
     setSecret(null);
     await refresh();
+    // A Watcher/Deacon invitation waiting for two-step sign-in is taken up now (RoleMessageModal shows it).
+    window.dispatchEvent(new Event("aoe-role-messages"));
     onVerified?.();
   }
 
