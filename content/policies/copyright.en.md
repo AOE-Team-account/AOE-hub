@@ -8,7 +8,7 @@ status: final
 
 **Alpha Omega Education · https://aoe.ai**
 
-This Policy forms part of the AOEhub Terms of Use. It is provided in English and Simplified Chinese. English, Simplified Chinese and Traditional Chinese are the official versions, and the Traditional Chinese version may be converted automatically from the Simplified Chinese version. If they differ, the English version prevails, to the extent permitted by law. AI translations may contain mistakes. Copyright owners do not need an account to use it.
+This Policy forms part of the AOEhub Terms of Use. It is provided in English, with Simplified and Traditional Chinese translations for reference. Only the English version is binding; if a translation differs, the English version prevails, to the extent permitted by law. Translations may contain mistakes. Copyright owners do not need an account to use it.
 
 ## 1. Our approach
 
@@ -25,13 +25,13 @@ Two licences apply when a member uploads a file (Terms of Use sections 5.4 and 5
 
 **Licence to us.** Members give us a required, non-exclusive, royalty-free licence, limited to operating the Site: to host and display the file, index it for site search, generate AI answers on the Site, and make backups.
 
-**Licence to other users.** Everything a member uploads is shared under CC BY-NC 4.0, with no other choices. The licence is shown with the upload. A Creative Commons licence already granted for copies others have already obtained is not taken back.
+**Licence to other users.** Each member chooses a licence for each upload (All rights reserved, CC BY-NC 4.0, CC BY 4.0 or CC0 1.0); if none is chosen, CC BY-NC 4.0 applies. Uploads made before this choice was offered stay under CC BY-NC 4.0. The licence is shown with the upload. A Creative Commons licence already granted (including for copies others have already obtained) is not taken back (Terms of Use section 5.5).
 
 Please respect the licence shown with each file. CC BY-NC 4.0 allows non-commercial use only, with credit; commercial use (selling it, putting it in a paid product, or using it on a site that earns money from ads or subscriptions) needs the rights holder's separate permission. If you find uploaded work being used against the licence shown, report it under section 4.
 
 ## 4. How to send a copyright notice
 
-Send your notice to our designated agent: use the form at **https://aoe.ai/takedown**, email **info@aoe.name** with the subject "Copyright notice", or write to the address below. Our DMCA designated agent information (17 U.S.C. § 512(c)(2); 37 C.F.R. § 201.38):
+Send your notice to our designated agent: use the form at [/takedown](/takedown), email **info@aoe.name** with the subject "Copyright notice", or write to the address below. Our DMCA designated agent information (17 U.S.C. § 512(c)(2); 37 C.F.R. § 201.38):
 
 - **Registration number:** DMCA-1089279 (effective December 11, 2026), listed in the U.S. Copyright Office's DMCA Designated Agent Directory: https://www.copyright.gov/dmca-directory/
 - **Service provider:** Carita Huang (also known as AOE Hub, AOE Team, aoe.ai and aoe.name)
@@ -132,7 +132,7 @@ AOEhub is a free, nonprofit website where homeschooling families may share and h
 
 Romans 12:18 If it be possible, as much as lieth in you, live peaceably with all men.
 
-If something on this site concerns your copyright, please write and tell us. We will handle it right away. Please email info@aoe.name, or use the form at https://aoe.ai/takedown. See Sections 4 and 5 of this Policy for what a notice should include and how we handle it.
+If something on this site concerns your copyright, please write and tell us. We will handle it right away. Please email info@aoe.name, or use the form at [/takedown](/takedown). See Sections 4 and 5 of this Policy for what a notice should include and how we handle it.
 
 We do not wish to quarrel. Following the example of Christ, we commit this matter to God, who judges righteously.
 
@@ -142,7 +142,7 @@ This section is a statement of our faith and does not change the Terms of Use or
 
 ## 14. Contact
 
-- **Copyright notices and counter-notices (DMCA designated agent, registration DMCA-1089279):** Carita Huang, AOE Team, 4319-193 Victor Lewis, Winnipeg, MB R3P 2A3, Canada; telephone +1 604-639-7833; info@aoe.name; https://aoe.ai/takedown
+- **Copyright notices and counter-notices (DMCA designated agent, registration DMCA-1089279):** Carita Huang, AOE Team, 4319-193 Victor Lewis, Winnipeg, MB R3P 2A3, Canada; telephone +1 604-639-7833; info@aoe.name; [/takedown](/takedown)
 - **Other questions:** info@aoe.name
 - **Operator: Carita Huang, info@aoe.name**
 
