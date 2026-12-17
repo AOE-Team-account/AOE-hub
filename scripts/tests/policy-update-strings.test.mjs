@@ -20,10 +20,10 @@ test("no policyUpdate.* string has DRAFT, 草稿, a [ placeholder, or 'Terms and
   }
 });
 
-test("the tick box names the Terms of Use and the Copyright and Takedown Policy, and covers under-18s", () => {
-  assert.match(J.en["policyUpdate.consentBox"], /<t>Terms of Use<\/t>.*<y>Copyright and Takedown Policy<\/y>.*under 18.*parent or guardian/);
-  assert.match(J["zh-CN"]["policyUpdate.consentBox"], /<t>《使用条款》<\/t>.*<y>《版权与下架政策》<\/y>.*未满 18 岁.*父母或监护人/);
-  assert.match(J["zh-TW"]["policyUpdate.consentBox"], /<t>《使用條款》<\/t>.*<y>《版權與下架政策》<\/y>.*未滿 18 歲.*父母或監護人/);
+test("the tick box names the Terms of Use and the Copyright and Takedown Policy, and covers members under the minimum age (13, or the country's higher digital-consent age)", () => {
+  assert.match(J.en["policyUpdate.consentBox"], /<t>Terms of Use<\/t>.*<y>Copyright and Takedown Policy<\/y>.*under 13.*parent or guardian/);
+  assert.match(J["zh-CN"]["policyUpdate.consentBox"], /<t>《使用条款》<\/t>.*<y>《版权与下架政策》<\/y>.*未满 13 周岁.*父母或监护人/);
+  assert.match(J["zh-TW"]["policyUpdate.consentBox"], /<t>《使用條款》<\/t>.*<y>《版權與下架政策》<\/y>.*未滿 13 週歲.*父母或監護人/);
   assert.match(J.en["policyUpdate.privacyNotice"], /<p>Privacy Policy<\/p>/);
   for (const l of ["zh-CN", "zh-TW"]) assert.match(J[l]["policyUpdate.privacyNotice"], /<p>《隐私政策》|<p>《隱私政策》/);
 });
@@ -47,7 +47,21 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
     en: "From now on, members choose a licence for each upload, and if none is chosen, CC BY-NC 4.0 applies.",
     "zh-CN": "从现在起，会员为每次上传选择一种许可；如未选择，则适用 CC BY-NC 4.0。",
   };
+  // Dec 17, 2026: the age wording now follows the rule "13, or the country's higher digital-consent age".
+  const AGE_OLD = { en: "and anyone under 18 needs a parent's or guardian's permission.", "zh-CN": "未满 18 岁的人需要父母或监护人同意。" };
+  const AGE_NEW = { en: "and anyone under that age needs a parent's or guardian's permission.", "zh-CN": "未满该年龄的人需要父母或监护人同意。" };
+  const CONSENT_OLD = { en: "If I am under 18, my parent or guardian agrees too.", "zh-CN": "如我未满 18 岁，我的父母或监护人也同意。" };
   for (const k of Object.keys(en)) {
+    if (k === "policyUpdate.summary") {
+      assert.ok(en[k].includes(AGE_OLD.en) && cn[k].includes(AGE_OLD["zh-CN"]));
+      en[k] = en[k].replace(AGE_OLD.en, AGE_NEW.en);
+      cn[k] = cn[k].replace(AGE_OLD["zh-CN"], AGE_NEW["zh-CN"]);
+    }
+    if (k === "policyUpdate.consentBox") {
+      assert.ok(en[k].includes(CONSENT_OLD.en) && cn[k].includes(CONSENT_OLD["zh-CN"]));
+      en[k] = J.en[k];
+      cn[k] = J["zh-CN"][k];
+    }
     if (k === "policyUpdate.summary") {
       assert.ok(en[k].includes(SUMMARY_OLD.en) && cn[k].includes(SUMMARY_OLD["zh-CN"]));
       en[k] = en[k].replace(SUMMARY_OLD.en, SUMMARY_NEW.en);
