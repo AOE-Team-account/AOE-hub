@@ -176,7 +176,7 @@ create table if not exists public.role_definitions (
 comment on table public.role_definitions is 'The kinds of role that exist. Add a row to add a role (e.g. a seller role later); roles are independent of each other.';
 
 insert into public.role_definitions (code, label, description, is_reviewer, is_public_badge, sort_order) values
-  ('creator',  'Creator',  'Total power over the hub. Does not post; uses an ordinary account for that. Invisible to everyone else.', true,  false, 1),
+  ('creator',  'Creator',  'Total power over the hub. Can comment, post and upload (since Dec 18, 2026). Invisible to everyone else.', true,  false, 1),
   ('watcher',  'Watcher',  'Sees every post, comment, file and report; can add a notice, warn, delete or dismiss. Invisible to everyone else.', true,  false, 2),
   ('deacon',   'Deacon',   'Like a Watcher, but for posts and comments only, never files. Invisible to everyone else.', true,  false, 3),
   ('answerer', 'Answerer', 'Posts, files and comments are pinned to the top. Shows the A badge.', false, true,  4),
@@ -845,8 +845,8 @@ as $$
 $$;
 
 -- May this account post, upload or comment right now? Decided by account
--- standing, never by role lists. The Creator never posts: the Creator uses an
--- ordinary account for that (memory doc: Creator role).
+-- standing, never by role lists. Since migration 56 (Dec 18, 2026) the Creator
+-- account can comment, post and upload too (owner decision).
 create or replace function private.can_participate(p_user uuid)
 returns boolean
 language sql
@@ -856,8 +856,7 @@ set search_path = public
 as $$
   select p_user is not null
      and private.author_is_active(p_user)
-     and not private.is_restricted(p_user)
-     and not private.has_role(p_user, 'creator');
+     and not private.is_restricted(p_user);
 $$;
 
 create or replace function private.notify_creators(p_body text, p_kind text, p_data jsonb)

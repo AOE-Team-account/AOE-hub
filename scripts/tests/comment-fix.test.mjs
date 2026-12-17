@@ -8,7 +8,9 @@ const read = (f) => fs.readFileSync(new URL(f, root), "utf8");
 const rls = { code: "42501", message: 'new row violates row-level security policy for table "comments"' };
 
 test("Comment fix: a refusal is 'account can't post' only for a real restriction or suspension", () => {
-  assert.equal(friendlyWriteKey(rls, { isCreator: true, accountStatus: "active" }), "error.creatorCantPost");
+  // Since migration 56 (Dec 18, 2026) the Creator can comment and post, so it gets the normal reasons.
+  assert.equal(friendlyWriteKey(rls, { isCreator: true, accountStatus: "active" }), "error.notAllowed");
+  assert.equal(friendlyWriteKey(rls, { isCreator: true, accountStatus: "active", restrictedUntil: new Date(Date.now() + 86400000).toISOString() }), "error.accountCantPost");
   assert.equal(friendlyWriteKey(rls, { isCreator: false, accountStatus: "active", restrictedUntil: new Date(Date.now() + 86400000).toISOString() }), "error.accountCantPost");
   assert.equal(friendlyWriteKey(rls, { isCreator: false, accountStatus: "suspended" }), "error.accountCantPost");
   assert.equal(friendlyWriteKey(rls, { isCreator: false, accountStatus: "active", restrictedUntil: new Date(Date.now() - 86400000).toISOString() }), "error.notAllowed");

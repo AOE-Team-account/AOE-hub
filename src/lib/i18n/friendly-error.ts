@@ -50,15 +50,13 @@ export interface WriterInfo {
 
 /**
  * For a failed database write (post, comment, reply, upload). Only a real restriction or
- * suspension gets the "account can't post" message. The Creator account is never allowed to
- * post or comment (it uses an ordinary account for that), so it gets its own message. Other
+ * suspension gets the "account can't post" message. Other
  * refusals (42501) say "not allowed". Blocked links, rate limits and so on keep their own messages.
  */
 export function friendlyWriteKey(error: { code?: string; message?: string } | null | undefined, writer?: WriterInfo, opts: FriendlyOptions = {}): UiKey {
   const text = error?.message ?? "";
   const refused = error?.code === "42501" || /row-level security|permission denied/i.test(text);
   if (refused && !/block list/i.test(text)) {
-    if (writer?.isCreator) return "error.creatorCantPost";
     const restricted = Boolean(writer?.restrictedUntil && new Date(writer.restrictedUntil).getTime() > Date.now());
     if (restricted || writer?.accountStatus === "suspended") return "error.accountCantPost";
     if (writer) return "error.notAllowed";
