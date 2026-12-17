@@ -14,10 +14,10 @@ test("(10) authors can delete their own comments through delete_my_comment, show
   assert.match(mig, /deleted_reason = 'author-deleted'/);
   assert.match(mig, /grant execute on function public\.delete_my_comment\(uuid\) to authenticated;/);
   const ui = read("src/components/discussion/Discussion.tsx");
-  assert.match(ui, /if \(!user \|\| user\.id !== authorId\) return null;/);
-  assert.equal((ui.match(/<DeleteOwnComment /g) ?? []).length, 2); // comments and replies
-  assert.match(ui, /rpc\("delete_my_comment", \{ p_id: commentId \}\)/);
-  for (const lang of ["en", "zh-CN", "zh-TW"]) {
+  assert.match(read("src/components/discussion/CommentMenu.tsx"), /const mine = sameId\(user\?\.id, authorId\) \|\| sameId\(sessionId, authorId\);/);
+  assert.equal((ui.match(/<CommentMenu /g) ?? []).length, 2); // comments and replies
+  assert.match(read("src/components/discussion/CommentMenu.tsx"), /rpc\("delete_my_comment", \{ p_id: commentId \}\)/);
+    for (const lang of ["en", "zh-CN", "zh-TW"]) {
     const d = JSON.parse(read(`src/lib/i18n/${lang}.json`));
     assert.ok(d["discussion.deleteConfirm"] && d["discussion.deleteFailed"] && d["common.delete"], lang);
   }

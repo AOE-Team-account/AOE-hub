@@ -6,6 +6,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useReport } from "@/contexts/ReportContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { EditContentModal, type EditKind } from "@/components/ui/EditContentModal";
+import { useSessionUserId } from "@/lib/auth/use-session-user-id";
+
+/** Same id, ignoring letter case and spaces (ids are uuids). */
+export function sameId(a: string | null | undefined, b: string | null | undefined): boolean {
+  return !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+}
 
 // The "⋯" menu on a post or a file. The person who wrote it sees Edit and Delete;
 // everyone else who is signed in sees Report. A signed-out visitor who taps Report
@@ -18,7 +24,8 @@ export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const wrap = useRef<HTMLSpanElement | null>(null);
-  const mine = !!user && user.id === authorId;
+  const sessionId = useSessionUserId();
+  const mine = sameId(user?.id, authorId) || sameId(sessionId, authorId);
 
   useEffect(() => {
     if (!open) return;
