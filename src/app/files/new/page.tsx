@@ -2,7 +2,7 @@
 
 import { LicencePicker } from "@/components/files/LicencePicker";
 import { DEFAULT_LICENCE, type Licence } from "@/lib/files/licences";
-import { HtmlEditor } from "@/components/ui/HtmlEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRequireAuthPage } from "@/contexts/AuthContext";

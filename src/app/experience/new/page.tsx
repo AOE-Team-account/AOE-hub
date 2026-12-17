@@ -10,7 +10,7 @@ import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { uploadPreviews } from "@/lib/media-client";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
-import { HtmlEditor } from "@/components/ui/HtmlEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
 import { PinOnPostOption, pinAfterPost, useCanPin } from "@/components/profile/PinOnPost";
 import type { ExperienceCategory } from "@/lib/types";
 import { validCustomKind, CUSTOM_KIND_MAX } from "@/lib/posts/custom-kind";
