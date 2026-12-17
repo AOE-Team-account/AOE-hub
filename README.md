@@ -98,6 +98,9 @@ Check on the live host which header the proxy really writes, then set **one** of
 | `SITE_PRIVATE` | `true` = private test site (noindex); `false` = public. Unset counts as private. |
 | `CRON_SECRET` | Secret. Long random text that protects the `/api/cron/*` job addresses. Also a GitHub secret (see below). |
 | `APP_SIGNING_SECRET` | Secret, 32+ random characters. Signs game links, AI answers and the weekly-email unsubscribe links. Strongly recommended; if missing, a key is derived from the Supabase server key and a warning is logged. |
+| `SLACK_BUZZORA_TOKEN` | Secret. Bot token of the Slack app that reads #buzzora-news for the daily Buzzora job (see "Buzzora news from Muse"). On the hub's server only. |
+| `SLACK_BUZZORA_CHANNEL` | Optional. Slack channel ID to read (default `C0CT45LV41M`, #buzzora-news). |
+| `SLACK_BUZZORA_USER` | Optional. The only Slack user whose messages are read (default `U0CL0BN0Q8H`, Muse/Pipi). |
 | `CLIENT_IP_HEADER` or `TRUSTED_PROXY_COUNT` | Real visitor address for rate limits (see above). Set only one. |
 
 ### Sign-up protection
@@ -166,6 +169,25 @@ The job addresses live under `src/app/api/cron/`. Each one is a `POST` that need
 | Every 15 minutes | `check-pending-scans`, `index-knowledge` | Finishes uploads whose virus check was still waiting; updates the AI's search data. |
 | Every day 03:17 | `purge-trash`, `storage-check`, `rescan`, `purge-blocked-email-records`, then `buzzora`, `video-picks`, `auto-check` | Erases what is 30 days past deletion; warns at 8, 9 and 10 GB of storage; re-checks stored files against fresh virus signatures; deletes 1-year blocked-email records; refreshes Buzzora (news and laws) and Videos; runs the daily automatic policy check (reports only, never deletes or warns). The first four run even if an earlier one fails, and then the job fails so it is noticed. |
 | Every Monday 01:41 | `weekly-digest` | Sends the best-posts email to members who opted in (not to those emailed in the last 6 days). Needs `BREVO_API_KEY` in the hub. A manual run does not send real emails. |
+
+## Buzzora news from Muse (Pipi) in Slack
+
+Since Dec 17, 2026 the daily Buzzora job (`/api/cron/buzzora`) first reads the last 26 hours of **#buzzora-news** in the Carita Slack and keeps only messages from Muse (Pipi), user `U0CL0BN0Q8H`. Each item looks like:
+
+```
+TITLE: ... | COUNTRY: ... | TYPE: News/Law/Regulation | DATE: YYYY-MM-DD | LINK: https://... | SUMMARY: ...
+```
+
+(fields may be on separate lines; several items may be in one message, separated by a line of `---`). Items need an https link that opens, must not repeat a Buzzora post already on the board (same link or same title), and pass the blocked-links check and a moderation check. They are posted as AOEhub with the usual "AI-collected summary. Check the source. Not legal advice." label. If there is no valid item from Pipi that day, the job uses the usual GDELT + Bing search. The job logs counts only.
+
+**Where the settings go:** the job runs on the hub's own server (the cPanel Node.js app), not on GitHub. GitHub Actions only calls the job's address with `CRON_SECRET`. So put `SLACK_BUZZORA_TOKEN` (and, only if different, `SLACK_BUZZORA_CHANNEL` and `SLACK_BUZZORA_USER`) in **cPanel → Setup Node.js App → the hub's app → Environment variables**, then restart the app. Do not put them in GitHub secrets.
+
+**Slack app setup:**
+1. Go to https://api.slack.com/apps, choose **Create New App → From scratch**, name it (for example "AOEhub Buzzora reader") and pick the **Carita** workspace.
+2. Open **OAuth & Permissions**. Under **Bot Token Scopes** add `channels:history` (use `groups:history` instead if #buzzora-news is private).
+3. Click **Install to Workspace** (top of the same page) and allow it.
+4. Copy the **Bot User OAuth Token** (starts with `xoxb-`) and paste it as `SLACK_BUZZORA_TOKEN` on the server (step above). Never paste it into chat, code or git.
+5. In Slack, open #buzzora-news and type `/invite @AOEhub Buzzora reader` (the app's name), so the app can read the channel.
 
 ## GitHub workflows (`.github/workflows/`)
 
