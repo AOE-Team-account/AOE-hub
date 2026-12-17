@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     }
     providerId = CUSTOM_PROVIDER_ID;
     if (!MODEL_NAME_PATTERN.test(model)) return NextResponse.json({ error: "That model name isn't valid." }, { status: 400 });
-    target = { kind: "openai-compatible", baseUrl, apiKey: key, model };
+    target = { kind: "openai-compatible", baseUrl, apiKey: key, model, memberUrl: true };
   } else {
     const provider = BYO_PROVIDERS[body.provider as ByoProviderId];
     if (!provider) return NextResponse.json({ error: "Choose a provider." }, { status: 400 });

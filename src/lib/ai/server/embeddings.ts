@@ -46,6 +46,7 @@ async function embedGeminiBatch(model: string, key: string, batch: string[], kin
   try {
     res = await fetch(`${GEMINI_BASE}/models/${model}:batchEmbedContents`, {
       method: "POST",
+      redirect: "manual", // never follow a redirect (Dec 17, 2026, F3)
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         requests: batch.map((text) => ({
@@ -123,6 +124,7 @@ async function embedOpenAiCompatible(texts: string[], kind: EmbedKind): Promise<
     try {
       res = await fetch(`${cfg.baseUrl.replace(/\/+$/, "")}/embeddings`, {
         method: "POST",
+      redirect: "manual", // never follow a redirect (Dec 17, 2026, F3)
         headers: { "content-type": "application/json", ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}) },
         body: JSON.stringify({ model: cfg.model, input: batch }),
         signal: AbortSignal.timeout(120_000),

@@ -1,5 +1,6 @@
 import "server-only";
 import type { ChatTarget } from "./config";
+import { postPublicHttpsPinned } from "@/lib/buzzora/safe-fetch";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -21,7 +22,28 @@ function trimSlash(url: string) {
   return url.replace(/\/+$/, "");
 }
 
-async function post(url: string, headers: Record<string, string>, body: unknown) {
+/** A member's own AI address: checked, pinned to the checked IP, no redirects, generic errors (F3). */
+async function postPinned(url: string, headers: Record<string, string>, body: unknown) {
+  let status: number;
+  let text: string;
+  try {
+    ({ status, text } = await postPublicHttpsPinned(url, { "content-type": "application/json", ...headers }, JSON.stringify(body), { timeoutMs: TIMEOUT_MS }));
+  } catch {
+    throw new AIProviderError("Could not reach the AI service.");
+  }
+  if (status < 200 || status >= 300) {
+    if (status === 401 || status === 403) throw new AIProviderError("The AI service rejected the API key.", status);
+    throw new AIProviderError("The AI service returned an error.", status);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new AIProviderError("The AI service returned an answer that could not be read.");
+  }
+}
+
+async function post(url: string, headers: Record<string, string>, body: unknown, memberUrl = false) {
+  if (memberUrl) return postPinned(url, headers, body);
   let res: Response;
   try {
     res = await fetch(url, {
@@ -74,7 +96,8 @@ export async function chatComplete(
   const data = await post(
     `${trimSlash(target.baseUrl)}/chat/completions`,
     target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {},
-    { model: target.model, messages, max_tokens: maxTokens, temperature, stream: false, ...(target.extraBody ?? {}) }
+    { model: target.model, messages, max_tokens: maxTokens, temperature, stream: false, ...(target.extraBody ?? {}) },
+    target.memberUrl === true
   );
   const text = data?.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim()) throw new AIProviderError("The AI service returned an empty answer.");
