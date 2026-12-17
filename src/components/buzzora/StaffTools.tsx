@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
-import { HtmlEditor } from "@/components/ui/HtmlEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
 import { platformName } from "@/lib/buzzora/platforms";
 import type { BuzzKind, VideoPlatform } from "@/lib/types";
 import { friendlyError } from "@/lib/i18n/friendly-error";

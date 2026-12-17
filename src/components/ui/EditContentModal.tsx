@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { HtmlEditor } from "@/components/ui/HtmlEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
 import { markdownToHtml } from "@/lib/html/markdown-to-html";
 import { cleanCustomKind, validCustomKind, CUSTOM_KIND_MAX } from "@/lib/posts/custom-kind";
 import type { ExperienceCategory } from "@/lib/types";

@@ -1,6 +1,6 @@
 "use client";
 
-import { HtmlEditor } from "@/components/ui/HtmlEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
