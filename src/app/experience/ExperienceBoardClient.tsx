@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
+import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ReportButton } from "@/components/ui/ReportButton";
 import { Translated } from "@/components/ui/Translated";
 import { Card } from "@/components/ui/Card";
@@ -103,7 +104,7 @@ export function ExperienceBoardClient({
             <Badge>AOEhub</Badge>
           </div>
           {pinned.title && <Translated type="experience-post" id={pinned.id} field="title" text={pinned.title} className="title" style={{ margin: "0 0 4px" }} />}
-          <Translated type="experience-post" id={pinned.id} field="body" text={pinned.body} className="muted" note />
+          <Translated type="experience-post" id={pinned.id} field="body" text={pinned.body} className="muted" rich note />
         </div>
       )}
 
@@ -132,14 +133,14 @@ export function ExperienceBoardClient({
               {isAnswerer(post.authorId) && <Badge variant="neutral">{t("exp.pinned")}</Badge>}
               {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
               <span className="tiny">{timeAgo(post.createdAt, t)}</span>
-              <ReportButton targetType="experience-post" targetId={post.id} />
+              {post.isAnnouncement || post.linkUrl ? <ReportButton targetType="experience-post" targetId={post.id} /> : <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
             </div>
             {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 4px" }} />}
             {post.imageId && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={`/api/media/${post.imageId}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 260, borderRadius: 10, margin: "4px 0 8px", display: "block" }} />
             )}
-            <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" style={post.linkUrl ? { whiteSpace: "pre-line" } : undefined} note />
+            <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" rich note />
             {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
             <p className="tiny">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })}</p>
           </ClickableCard>

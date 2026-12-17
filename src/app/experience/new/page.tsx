@@ -11,6 +11,7 @@ import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { uploadPreviews } from "@/lib/media-client";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
+import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { PinOnPostOption, pinAfterPost, useCanPin } from "@/components/profile/PinOnPost";
 import type { ExperienceCategory } from "@/lib/types";
 
@@ -81,12 +82,7 @@ export default function NewExperiencePostPage() {
       </select>
 
       <label className="field-label">{t("xnew.story")}</label>
-      <textarea
-        placeholder={t("xnew.storyPlaceholder")}
-        style={{ minHeight: 140 }}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-      />
+      <RichTextEditor placeholder={t("xnew.storyPlaceholder")} value={body} onChange={setBody} maxLength={20000} />
 
       <PreviewPicker single images={previewImages} videos={[]} onChange={(i) => setPreviewImages(i)} />
 

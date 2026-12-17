@@ -9,6 +9,7 @@ import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { Translated } from "@/components/ui/Translated";
+import { ItemMenu } from "@/components/ui/ItemMenu";
 import { Badge } from "@/components/ui/Badge";
 import { MediaGallery } from "@/components/ui/MediaGallery";
 import { GamePlayer } from "@/components/files/GamePlayer";
@@ -20,6 +21,7 @@ import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 import { ScanWatcher } from "@/components/files/ScanWatcher";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { DownloadButton, RemixButton } from "@/components/files/FileDetailActions";
+import { FilePreview, canPreview } from "@/components/files/FilePreview";
 
 function collectAuthorIds(comments: Awaited<ReturnType<typeof listFileComments>>): string[] {
   const ids: string[] = [];
@@ -86,9 +88,10 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             {file.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
             <span className="tiny">{t("file.postedBy")}</span>
             {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
+            <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
           </div>
           <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: "0 0 8px" }} />
-          <Translated type="file" id={file.id} field="description" text={file.description} className="muted" note noteWhenPaused />
+          <Translated type="file" id={file.id} field="description" text={file.description} className="muted" rich note noteWhenPaused />
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
             <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>{t("file.licence")}</a>
@@ -142,6 +145,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                   {asset.scanStatus === "flagged" && t("file.flaggedNote")}
                   {asset.scanStatus === "error" && t("file.errorNote")}
                 </p>
+                {asset.scanStatus === "clean" && canPreview(asset.label, asset.mimeType) && <FilePreview assetId={asset.id} />}
               </div>
               <DownloadButton assetId={asset.id} scanStatus={asset.scanStatus} />
             </div>

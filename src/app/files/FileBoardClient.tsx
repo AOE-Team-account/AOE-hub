@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
-import { ReportButton } from "@/components/ui/ReportButton";
+import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ClickableCard } from "@/components/ui/ClickableCard";
 import { Badge } from "@/components/ui/Badge";
 import { Translated } from "@/components/ui/Translated";
@@ -121,11 +121,11 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
                   <Badge>{t(file.authorship === "original" ? "files.badge.original" : file.authorship === "remix" ? "files.badge.remix" : "files.badge.found")}</Badge>
                 </span>
               </div>
-              <Translated type="file" id={file.id} field="description" text={file.description} className="muted" note />
+              <Translated type="file" id={file.id} field="description" text={file.description} className="muted" rich note />
               <div className="row tiny wrap" style={{ gap: 12 }}>
                 {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
                 <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
-                <ReportButton targetType="file" targetId={file.id} />
+                <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
               </div>
             </div>
           </ClickableCard>

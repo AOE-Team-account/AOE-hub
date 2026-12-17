@@ -10,6 +10,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { Badge } from "@/components/ui/Badge";
 import { Translated } from "@/components/ui/Translated";
+import { ItemMenu } from "@/components/ui/ItemMenu";
 import { VideoLink } from "@/components/video/VideoLink";
 import { Discussion } from "@/components/discussion/Discussion";
 import { NoticeBox } from "@/components/review/NoticeBox";
@@ -73,13 +74,14 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
             {new Date(post.createdAt).toLocaleDateString(lang)} · {t("files.views", { n: post.views })}
           </span>
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
+          {!post.isAnnouncement && !post.linkUrl && <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
         </div>
         {post.imageId && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/api/media/${post.imageId}`} alt="" style={{ maxWidth: "100%", maxHeight: 420, borderRadius: 10, margin: "4px 0 10px", display: "block" }} />
         )}
         {post.linkUrl && post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 6px" }} />}
-        <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" style={post.linkUrl ? { whiteSpace: "pre-line" } : undefined} note noteWhenPaused />
+        <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" rich note noteWhenPaused />
         {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
       </div>
 

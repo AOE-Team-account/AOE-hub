@@ -1,5 +1,6 @@
 "use client";
 
+import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRequireAuthPage } from "@/contexts/AuthContext";
@@ -222,11 +223,7 @@ export default function UploadFilePage() {
       <input placeholder={t("upload.titlePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
 
       <label className="field-label">{t("upload.description")}</label>
-      <textarea
-        placeholder={t("upload.descriptionPlaceholder")}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-      />
+      <RichTextEditor placeholder={t("upload.descriptionPlaceholder")} value={description} onChange={setDescription} maxLength={10000} minHeight={110} />
 
       <label className="field-label">{t("upload.mediaType")}</label>
       <ChipRow options={MEDIA_TYPES.map((o) => ({ value: o.value, label: t(o.key) }))} value={mediaType} onChange={setMediaType} />
