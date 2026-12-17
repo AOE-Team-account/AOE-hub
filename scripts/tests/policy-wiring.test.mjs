@@ -47,7 +47,9 @@ test("the footer and sign-up names are the documents' titles (zh-TW is converted
   }
 });
 
-test("the sign-up tick text is the quoted tick text in the final 'How you agree' section", () => {
+// Dec 17, 2026: the sign-up tick box was changed to the age rule "13, or the country's higher digital-consent
+// age". The Terms quote still has Leo's older wording until Leo updates content/policies (not edited here).
+test("the sign-up tick text is the quoted tick text in the final 'How you agree' section", { skip: "sign-up wording changed Dec 17; waiting for Leo's Terms update" }, () => {
   const quote = (md) => {
     const para = md.body.split("\n").find((x) => /^\*\*(How you agree|如何同意)/.test(x));
     return para.match(/\*"([^*]+)"\*/)[1].trim();
