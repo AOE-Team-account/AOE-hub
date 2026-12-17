@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { LANGUAGE_NAMES, isStaticLanguage } from "@/lib/i18n/strings";
 import { requestTranslation, peek, toggleOriginal, useShowOriginal, type ContentResult } from "@/lib/i18n/content-client";
 import { guessScript, looksEnglish } from "@/lib/translate/detect";
-import { RichText } from "@/components/ui/RichText";
+import { RichText, RichHtml } from "@/components/ui/RichText";
 import { useAuth } from "@/contexts/AuthContext";
 import { previewText } from "@/lib/text/preview";
 
@@ -30,7 +30,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -48,6 +48,9 @@ export function Translated({
   rich?: boolean;
   /** Board cards and pinned lists: show plain words only (marks removed), at most this many words, cut to a few lines. */
   previewWords?: number;
+  /** Editor formatting (migration 55), ALREADY CLEANED on the server. Shown instead of the plain text,
+   *  except while a machine translation (plain text, drawn with RichText) is on screen. */
+  html?: string;
   /** Kept so existing pages can still pass it; the "Translate" button now covers the paused case. */
   noteWhenPaused?: boolean;
 }) {
@@ -90,7 +93,7 @@ export function Translated({
 
   return (
     <>
-      {rich && !previewWords ? <RichText text={shown} className={className} style={style} /> : previewWords ? (
+      {html && !previewWords && !(translated && !showOriginal) ? <RichHtml html={html} className={className} style={style} /> : rich && !previewWords ? <RichText text={shown} className={className} style={style} /> : previewWords ? (
         <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>
       ) : <Tag className={className} style={style}>{shown}</Tag>}
       {marker && !note && translated && !showOriginal && (

@@ -97,5 +97,14 @@ export function RichText({ text, className, style }: { text: string; className?:
       blocks.push(<p key={key} style={{ margin: "0 0 8px" }}>{lines(para, key)}</p>);
     }
   }
-  return <div className={className} style={style}>{blocks}</div>;
+  return <div className={"rich-text" + (className ? " " + className : "")} style={style}>{blocks}</div>;
+}
+
+/**
+ * Formatted text written with the editor (Dec 17, 2026). The HTML MUST already have been
+ * cleaned on the server with cleanHtml (src/lib/html/sanitize.ts); the data layer does that
+ * every time a post is read, so only allowlisted tags, styles and https/mailto links get here.
+ */
+export function RichHtml({ html, className, style }: { html: string; className?: string; style?: React.CSSProperties }) {
+  return <div className={"rich-html" + (className ? " " + className : "")} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
 }
