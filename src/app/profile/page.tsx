@@ -8,8 +8,11 @@ import { createClient } from "@/lib/supabase/client";
 import { VerifiedPinsCard } from "@/components/profile/VerifiedPinsCard";
 import { EditContentModal, type EditKind } from "@/components/ui/EditContentModal";
 import { Translated } from "@/components/ui/Translated";
+import { cardParts } from "@/lib/text/preview";
+import { CardPreview } from "@/components/ui/CardPreview";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/profile/Avatar";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { BACKGROUND_CODES, FONT_CODES, FRAME_CODES, lookStyle } from "@/lib/profile-look";
 import { formatBytes } from "@/lib/format";
 import type { UiKey } from "@/lib/i18n/strings";
@@ -56,7 +59,7 @@ export default function ProfilePage() {
         supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, created_at, updated_at").eq("author_id", user.id).order("created_at", { ascending: false }),
         supabase
           .from("experience_posts")
-          .select("id, author_id, category, title, body, views, created_at, pinned, is_announcement")
+          .select("id, author_id, category, title, body, views, created_at, pinned, is_announcement, board, link_url")
           .eq("author_id", user.id)
           .eq("is_announcement", false)
           .order("created_at", { ascending: false }),
@@ -90,6 +93,8 @@ export default function ProfilePage() {
           createdAt: p.created_at,
           pinned: p.pinned,
           isAnnouncement: p.is_announcement,
+          board: p.board ?? "experience",
+          linkUrl: p.link_url ?? undefined,
         }))
       );
     })();
@@ -218,37 +223,52 @@ export default function ProfilePage() {
 
       <p className="label" style={{ fontWeight: 500, margin: "0 0 8px" }}>{t("profile.myFiles")}</p>
       {myFiles.length === 0 && <p className="muted">{t("profile.noFiles")}</p>}
+      <div className="board-grid">
       {myFiles.map((f) => (
-        <div className="card row between" key={f.id}>
-          <div>
-            <Translated toggle type="file" id={f.id} field="title" text={f.title} style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
-            <p className="tiny">{t("files.views", { n: f.views.toLocaleString() })}</p>
+        <div className="card board-card profile-card" key={f.id}>
+          <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
+            <AuthorAvatar userId={user.id} name={user.name} initials={user.initials} avatarV={user.avatarV} frame={user.frame} />
+            <span style={{ fontWeight: 500, fontSize: 13 }}>{user.name}</span>
           </div>
-          <div className="row" style={{ gap: 6 }}>
+          <Translated type="file" id={f.id} field="title" text={f.title} previewWords={40} className="title card-title" style={{ margin: "0 0 4px" }} />
+          <Translated type="file" id={f.id} field="description" text={cardParts(f.title, f.description).preview || " "} className="muted card-body" previewWords={40} />
+          <div className="row between wrap card-foot" style={{ gap: 6 }}>
+          <p className="tiny" style={{ margin: 0 }}>{t("files.views", { n: f.views.toLocaleString() })}</p>
+          <div className="row card-actions" style={{ gap: 6 }}>
             <Button size="small" onClick={() => setEditingItem({ kind: "file", id: f.id })}>{t("profile.update")}</Button>
             <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>
               {t("common.delete")}
             </Button>
           </div>
+          </div>
+          <Link href={`/files/${f.id}`} className="card-cover" aria-label={f.title} tabIndex={-1} />
         </div>
       ))}
+      </div>
 
       <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.myPosts")}</p>
       {myPosts.length === 0 && <p className="muted">{t("profile.noPosts")}</p>}
+      <div className="board-grid">
       {myPosts.map((p) => (
-        <div className="card row between" key={p.id}>
-          <div>
-            <Translated toggle type="experience-post" id={p.id} field={p.title ? "title" : "body"} text={p.title ?? p.body} as="div" style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
-            <p className="tiny">{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
+        <div className="card board-card profile-card" key={p.id}>
+          <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
+            {p.board === "buzzora" || p.linkUrl ? <AuthorAvatar logo name="AOEhub" /> : <AuthorAvatar userId={user.id} name={user.name} initials={user.initials} avatarV={user.avatarV} frame={user.frame} />}
+            <span style={{ fontWeight: 500, fontSize: 13 }}>{p.board === "buzzora" || p.linkUrl ? "AOEhub" : user.name}</span>
           </div>
-          <div className="row" style={{ gap: 6 }}>
+          <CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={40} />
+          <div className="row between wrap card-foot" style={{ gap: 6 }}>
+          <p className="tiny" style={{ margin: 0 }}>{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
+          <div className="row card-actions" style={{ gap: 6 }}>
             <Button size="small" onClick={() => setEditingItem({ kind: "post", id: p.id })}>{t("profile.update")}</Button>
             <Button size="small" variant="danger" onClick={() => deletePost(p.id)}>
               {t("common.delete")}
             </Button>
           </div>
+          </div>
+          <Link href={p.board === "buzzora" ? `/buzzora/${p.id}` : `/experience/${p.id}`} className="card-cover" aria-label={p.title ?? undefined} tabIndex={-1} />
         </div>
       ))}
+      </div>
       {editingItem && (
         <EditContentModal
           kind={editingItem.kind}

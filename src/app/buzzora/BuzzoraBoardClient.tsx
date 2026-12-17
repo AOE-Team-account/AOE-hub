@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { ReportButton } from "@/components/ui/ReportButton";
-import { Translated } from "@/components/ui/Translated";
+import { CardPreview } from "@/components/ui/CardPreview";
 import { Badge } from "@/components/ui/Badge";
 import { ClickableCard } from "@/components/ui/ClickableCard";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { BuzzSources } from "@/components/buzzora/BuzzSources";
 import { BuzzComposer } from "@/components/buzzora/StaffTools";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -43,22 +44,26 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
 
       {shown.length === 0 && <p className="muted">{t("buzz.empty")}</p>}
 
+      <div className="board-grid">
       {shown.map((post) => (
-        <ClickableCard key={post.id} href={`/buzzora/${post.id}`}>
-          <div className="row wrap" style={{ gap: 6, marginBottom: 6 }}>
+        <ClickableCard key={post.id} href={`/buzzora/${post.id}`} className="board-card">
+          <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
+            <AuthorAvatar logo name="AOEhub" />
             <span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span>
             {post.buzzKind && <Badge>{t(TAB_KEYS[post.buzzKind])}</Badge>}
             {post.country && <Badge variant="neutral">{post.country}</Badge>}
             <span className="tiny">{new Date(post.createdAt).toLocaleDateString(lang)}</span>
             <ReportButton targetType="experience-post" targetId={post.id} />
           </div>
-          {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} previewWords={40} className="title" style={{ margin: "0 0 4px" }} />}
-          <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" previewWords={40} />
-          {post.sources && <BuzzSources sources={post.sources} />}
-          <p className="tiny" style={{ margin: "2px 0" }}>{post.isAi ? t("buzz.aiLabel") : t("buzz.staffLabel")}</p>
-          <p className="tiny">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })}</p>
+          <CardPreview type="experience-post" id={post.id} title={post.title} body={post.body} words={40} />
+          <div className="card-foot">
+            {post.sources ? <BuzzSources sources={post.sources} /> : <div className="buzz-sources buzz-sources-empty" aria-hidden="true" />}
+            <p className="tiny" style={{ margin: "2px 0" }}>{post.isAi ? t("buzz.aiLabel") : t("buzz.staffLabel")}</p>
+            <p className="tiny">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })}</p>
+          </div>
         </ClickableCard>
       ))}
+      </div>
     </>
   );
 }

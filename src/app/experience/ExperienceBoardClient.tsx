@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ReportButton } from "@/components/ui/ReportButton";
-import { Translated } from "@/components/ui/Translated";
+import { CardPreview } from "@/components/ui/CardPreview";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { ClickableCard } from "@/components/ui/ClickableCard";
@@ -107,8 +108,7 @@ export function ExperienceBoardClient({
             <Badge>AOEhub</Badge>
           </div>
           <Link href={`/experience/${pinned.id}`} style={{ display: "block", color: "inherit", textDecoration: "none" }}>
-            {pinned.title && <Translated type="experience-post" id={pinned.id} field="title" text={pinned.title} previewWords={25} className="title" style={{ margin: "0 0 4px", fontSize: 18 }} />}
-            <Translated type="experience-post" id={pinned.id} field="body" text={pinned.body} className="muted" previewWords={25} />
+            <CardPreview type="experience-post" id={pinned.id} title={pinned.title} body={pinned.body} words={25} titleStyle={{ fontSize: 18 }} bodyClass="muted card-body pinned-body" reserve={false} />
           </Link>
         </div>
       )}
@@ -128,29 +128,34 @@ export function ExperienceBoardClient({
         </p>
       )}
 
+      <div className="board-grid">
       {feed.map((post) => {
         const author = authors[post.authorId];
         return (
-          <ClickableCard key={post.id} href={`/experience/${post.id}`} style={author && !post.isAnnouncement ? lookStyle(author) : undefined}>
-            <div className="row wrap" style={{ gap: 6, marginBottom: 6 }}>
-              {post.isAnnouncement || post.linkUrl ? <span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span> : author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
+          <ClickableCard key={post.id} href={`/experience/${post.id}`} className="board-card" style={author && !post.isAnnouncement ? lookStyle(author) : undefined}>
+            <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
+              {post.isAnnouncement || post.linkUrl ? (
+                <><AuthorAvatar logo name="AOEhub" /><span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span></>
+              ) : author && (
+                <><AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} /><AuthorLink userId={author.id} name={author.name} badges={author.badges} /></>
+              )}
               {post.isAnnouncement ? <Badge>{t("exp.fromAoehub")}</Badge> : post.category === "custom" && post.customKind ? <Badge>{post.customKind}</Badge> : post.category && <Badge>{t(CATEGORY_LABEL_KEYS[post.category])}</Badge>}
               {isAnswerer(post.authorId) && <Badge variant="neutral">{t("exp.pinned")}</Badge>}
               {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
               <span className="tiny">{timeAgo(post.createdAt, t)}</span>
               {post.isAnnouncement || post.linkUrl ? <ReportButton targetType="experience-post" targetId={post.id} /> : <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
             </div>
-            {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} previewWords={40} className="title" style={{ margin: "0 0 4px" }} />}
+            <CardPreview type="experience-post" id={post.id} title={post.title} body={post.body} words={40} />
             {post.imageId && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/media/${post.imageId}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 260, borderRadius: 10, margin: "4px 0 8px", display: "block" }} />
+              <img src={`/api/media/${post.imageId}`} alt="" loading="lazy" className="card-image" style={{ width: "100%", height: 180, objectFit: "cover", borderRadius: 10, margin: "4px 0 8px", display: "block" }} />
             )}
-            <Translated type="experience-post" id={post.id} field="body" text={post.body} className="muted" previewWords={40} />
             {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
-            <p className="tiny">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })}</p>
+            <p className="tiny card-foot">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })}</p>
           </ClickableCard>
         );
       })}
+      </div>
     </>
   );
 }
