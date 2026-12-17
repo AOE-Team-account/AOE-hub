@@ -1,3 +1,4 @@
+import type { Licence } from "@/lib/files/licences";
 // Core domain types for AOEhub.
 //
 // Phase 1 note: these are the shapes the UI is built against. Phase 2
@@ -115,6 +116,8 @@ export interface FilePost {
   updatedAt?: string;
   assets: FileAsset[];
   madeWithAi?: boolean;
+  /** The licence the owner chose for this file (default CC BY-NC 4.0). */
+  licence?: Licence;
   /** Preview pictures and videos that passed the check, in order. */
   media?: { id: string; kind: "image" | "video" }[];
 }

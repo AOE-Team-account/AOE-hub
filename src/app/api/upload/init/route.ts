@@ -1,3 +1,4 @@
+import { cleanLicence, DEFAULT_LICENCE } from "@/lib/files/licences";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   const authorship = str("authorship");
   const remixOfPostId = str("remixOfPostId") || null;
   const madeWithAi = body.madeWithAi === true;
+  const licence = cleanLicence(body.licence) ?? DEFAULT_LICENCE;
   const labels = Array.isArray(body.labels) ? (body.labels as unknown[]).map((l) => (typeof l === "string" ? l.slice(0, 120) : "")) : [];
   const specs: FileSpec[] = (Array.isArray(body.files) ? (body.files as unknown[]) : []).slice(0, MAX_FILES + 1).map((f) => {
     const o = (f ?? {}) as Record<string, unknown>;
@@ -134,7 +136,7 @@ export async function POST(request: Request) {
   const { data: post, error: postError } = await svc
     .rpc("create_file_post", {
       p_author: user.id, p_title: title, p_description: description, p_section: section, p_media_type: mediaType,
-      p_authorship: authorship, p_remix_of: remixOfPostId, p_made_with_ai: madeWithAi,
+      p_authorship: authorship, p_remix_of: remixOfPostId, p_made_with_ai: madeWithAi, p_licence: licence,
     })
     .single<{ id: string }>();
   if (postError || !post) {

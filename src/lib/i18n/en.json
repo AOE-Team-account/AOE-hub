@@ -1531,5 +1531,16 @@
   "answererDigest.page.done": "Done. The daily questions email is switched off.",
   "translate.translate": "Translate",
   "translate.translating": "Translating…",
-  "translate.failed": "Translation did not work this time. You can try again."
+  "translate.failed": "Translation did not work this time. You can try again.",
+  "upload.licenceLabel": "Licence for this file",
+  "upload.licenceHelp": "What does this licence mean?",
+  "upload.licence.ccByNc": "CC BY-NC 4.0 (default)",
+  "upload.licence.ccBy": "CC BY 4.0",
+  "upload.licence.cc0": "CC0 1.0 (public domain)",
+  "upload.licence.allRights": "All rights reserved",
+  "upload.licence.ccByNc.help": "Others may download, share and adapt your file for non-commercial use, if they credit you.",
+  "upload.licence.ccBy.help": "Others may download, share and adapt your file for any use, even commercial, if they credit you.",
+  "upload.licence.cc0.help": "You give up your rights as far as the law allows. Others may use your file for any purpose without asking or crediting you.",
+  "upload.licence.allRights.help": "Others may view and download your file for personal use, but may not share or adapt it without your permission.",
+  "file.licenceIs": "Licence: {licence}"
 }
