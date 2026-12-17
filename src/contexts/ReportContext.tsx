@@ -29,8 +29,10 @@ export function ReportProvider({ children }: { children: ReactNode }) {
       },
       closeReport: () => setTarget(null),
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [target]
+    // requireAuth must be the CURRENT one: with only [target] here, the menu kept the
+    // first version (made before the session had loaded), so a signed-in member was
+    // still asked to sign in when they tapped "⋯".
+    [target, requireAuth]
   );
 
   return <ReportContext.Provider value={value}>{children}</ReportContext.Provider>;
