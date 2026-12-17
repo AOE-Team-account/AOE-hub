@@ -298,9 +298,6 @@
   "profile.unfollow": "取消关注",
   "pins.title": "解答者与认证成员的置顶",
   "pins.intro": "作为解答者或认证成员，您最多可以把自己的 3 个帖子或文件置顶到版块顶部，所有已登录的成员都能看到。完全由您自己选择。如果审核人员给置顶内容加了提示或警告，它会被取消置顶，直到您再次置顶。",
-  "pins.post": "您置顶的帖子",
-  "pins.file": "您置顶的文件",
-  "pins.current": "已置顶：{label}",
   "pins.unpin": "取消置顶",
   "pins.choose": "选择您的一项……",
   "pins.pin": "置顶",
@@ -1487,5 +1484,14 @@
   "aiKey.custom.urlLabel": "API 地址（https://…）",
   "aiKey.custom.modelPh": "模型名称（必填，例如 deepseek-chat）",
   "aiKey.custom.badUrl": "这个 API 地址不能使用。它必须以 https:// 开头，并且是公开的网址。",
-  "aiKey.custom.missing": "请填写服务名称、API 地址和模型名称。"
+  "aiKey.custom.missing": "请填写服务名称、API 地址和模型名称。",
+  "pins.yours": "你的置顶（{n}）",
+  "pins.none": "还没有置顶内容。",
+  "pins.group.post": "你的帖子",
+  "pins.group.file": "你的文件",
+  "pins.kind.post": "帖子",
+  "pins.kind.file": "文件",
+  "pins.unpinLocked": "要取消别人的置顶，请先解锁你的Creator 面板。",
+  "pins.openCreator": "打开Creator 面板",
+  "pins.unpinError": "无法取消置顶，请再试一次。"
 }
