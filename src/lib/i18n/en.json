@@ -1583,5 +1583,12 @@
   "forgot.notSent": "The reset link could not be sent right now. Please try again in a few minutes.",
   "login.resendFailed": "The confirmation email could not be sent right now. Please try again in a few minutes.",
   "discussion.deleteConfirm": "Delete this comment? This cannot be undone.",
-  "discussion.deleteFailed": "Could not delete the comment. Please try again."
+  "discussion.deleteFailed": "Could not delete the comment. Please try again.",
+  "xnew.cat.custom": "Custom",
+  "xnew.customKind": "Your kind of post",
+  "xnew.customKindPh": "For example: Garden club",
+  "xnew.customKindHelp": "Up to 30 characters. It shows as a tag on your post.",
+  "exp.cat.custom": "Custom",
+  "exp.cat.other": "Other",
+  "edit.kind": "What kind of post is this?"
 }

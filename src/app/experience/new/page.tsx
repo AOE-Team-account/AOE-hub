@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { PinOnPostOption, pinAfterPost, useCanPin } from "@/components/profile/PinOnPost";
 import type { ExperienceCategory } from "@/lib/types";
+import { cleanCustomKind, validCustomKind, CUSTOM_KIND_MAX } from "@/lib/posts/custom-kind";
 
 const CATEGORIES: { value: ExperienceCategory; key: UiKey }[] = [
   { value: "question", key: "xnew.cat.question" },
@@ -24,6 +25,7 @@ const CATEGORIES: { value: ExperienceCategory; key: UiKey }[] = [
   { value: "philosophy", key: "exp.cat.philosophy" },
   { value: "reflections", key: "exp.cat.reflections" },
   { value: "just-sharing", key: "exp.cat.justSharing" },
+  { value: "custom", key: "xnew.cat.custom" },
 ];
 
 export default function NewExperiencePostPage() {
@@ -33,6 +35,8 @@ export default function NewExperiencePostPage() {
   const router = useRouter();
   const [acknowledged, setAcknowledged] = useState(false);
   const [category, setCategory] = useState<ExperienceCategory>("starting-out");
+  const [customKind, setCustomKind] = useState("");
+  const customBad = category === "custom" && !validCustomKind(customKind);
   const [body, setBody] = useState("");
   const [madeWithAi, setMadeWithAi] = useState(false);
   const [pinIt, setPinIt] = useState(false);
@@ -44,13 +48,13 @@ export default function NewExperiencePostPage() {
   if (!ready) return null;
 
   async function submit() {
-    if (!user || !body.trim()) return;
+    if (!user || !body.trim() || customBad) return;
     setSubmitting(true);
     setError(null);
     const supabase = createClient();
     const { data: created, error: insertError } = await supabase
       .from("experience_posts")
-      .insert({ author_id: user.id, category, body: body.trim(), made_with_ai: madeWithAi })
+      .insert({ author_id: user.id, category, body: body.trim(), made_with_ai: madeWithAi, ...(category === "custom" ? { custom_kind: cleanCustomKind(customKind) } : {}) })
       .select("id")
       .single();
     if (insertError || !created) {
@@ -80,6 +84,13 @@ export default function NewExperiencePostPage() {
           <option key={c.value} value={c.value}>{t(c.key)}</option>
         ))}
       </select>
+      {category === "custom" && (
+        <>
+          <label className="field-label" htmlFor="custom-kind">{t("xnew.customKind")}</label>
+          <input id="custom-kind" value={customKind} maxLength={CUSTOM_KIND_MAX} placeholder={t("xnew.customKindPh")} onChange={(e) => setCustomKind(e.target.value)} aria-describedby="custom-kind-help" />
+          <p id="custom-kind-help" className="tiny">{t("xnew.customKindHelp")}</p>
+        </>
+      )}
 
       <label className="field-label">{t("xnew.story")}</label>
       <RichTextEditor placeholder={t("xnew.storyPlaceholder")} value={body} onChange={setBody} maxLength={20000} />
@@ -115,7 +126,7 @@ export default function NewExperiencePostPage() {
       <Button
         variant="primary"
         style={{ width: "100%", marginTop: 14 }}
-        disabled={!acknowledged || !body.trim() || submitting}
+        disabled={!acknowledged || !body.trim() || customBad || submitting}
         onClick={submit}
       >
         {submitting ? t("discussion.posting") : t("xnew.post")}

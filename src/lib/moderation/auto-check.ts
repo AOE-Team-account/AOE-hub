@@ -79,12 +79,12 @@ export async function runAutoCheck(opts: { dry?: boolean; max?: number } = {}): 
   const { data: sys } = await db.from("hub_settings").select("value").eq("key", "system_user_id").maybeSingle();
   const systemId = typeof sys?.value === "string" ? sys.value : null;
   const [{ data: posts }, { data: comments }, { data: files }] = await Promise.all([
-    db.from("experience_posts").select("id, title, body, author_id").is("deleted_at", null).gte("created_at", since).order("created_at").limit(500),
+    db.from("experience_posts").select("id, title, body, custom_kind, author_id").is("deleted_at", null).gte("created_at", since).order("created_at").limit(500),
     db.from("comments").select("id, body, author_id").is("deleted_at", null).gte("created_at", since).order("created_at").limit(1000),
     db.from("file_posts").select("id, title, description, author_id").is("deleted_at", null).gte("created_at", since).order("created_at").limit(500),
   ]);
   let items: Item[] = [
-    ...(posts ?? []).filter((p) => p.author_id !== systemId).map((p) => ({ type: "experience-post" as const, id: p.id, text: `${p.title ? p.title + "\n" : ""}${p.body}` })),
+    ...(posts ?? []).filter((p) => p.author_id !== systemId).map((p) => ({ type: "experience-post" as const, id: p.id, text: `${p.title ? p.title + "\n" : ""}${p.custom_kind ? p.custom_kind + "\n" : ""}${p.body}` })),
     ...(comments ?? []).filter((c) => c.author_id !== systemId).map((c) => ({ type: "comment" as const, id: c.id, text: c.body })),
     ...(files ?? []).filter((f) => f.author_id !== systemId).map((f) => ({ type: "file" as const, id: f.id, text: f.title + "\n" + (f.description ?? "") })),
   ];

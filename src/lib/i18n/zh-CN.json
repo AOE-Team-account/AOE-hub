@@ -1583,5 +1583,12 @@
   "forgot.notSent": "目前无法发送重置链接。请几分钟后再试。",
   "login.resendFailed": "目前无法发送确认邮件。请几分钟后再试。",
   "discussion.deleteConfirm": "要删除这条评论吗？此操作无法撤销。",
-  "discussion.deleteFailed": "无法删除评论，请再试一次。"
+  "discussion.deleteFailed": "无法删除评论，请再试一次。",
+  "xnew.cat.custom": "自定义",
+  "xnew.customKind": "你的帖子类别",
+  "xnew.customKindPh": "例如：园艺小组",
+  "xnew.customKindHelp": "最多 30 个字符。它会作为标签显示在你的帖子上。",
+  "exp.cat.custom": "自定义",
+  "exp.cat.other": "其他",
+  "edit.kind": "这是哪一类帖子？"
 }
