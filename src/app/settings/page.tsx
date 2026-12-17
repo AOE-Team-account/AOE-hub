@@ -24,7 +24,7 @@ export default function SettingsPage() {
   const { themeKey, setThemeKey, dark, setDark, textZoom, setTextZoom } = useTheme();
   const { t, machineTranslated } = useLanguage();
   const [notifyOn, setNotifyOn] = useState(true);
-  const { status, signOut, user } = useAuth();
+  const { status, signOut } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -132,14 +132,6 @@ export default function SettingsPage() {
           <p className="label">{t("settings.deleteTitle")}</p>
           <p className="tiny" style={{ marginBottom: 10 }}>{t("settings.deleteBody")}</p>
           <Button variant="danger" onClick={() => setDeleteOpen(true)}>{t("settings.deleteTitle")}</Button>
-        </section>
-      )}
-
-      {status === "authed" && (
-        <section className="settings-block">
-          <Link href="/support" className="tiny">
-            {t("nav.optionalSupport")}
-          </Link>
         </section>
       )}
 

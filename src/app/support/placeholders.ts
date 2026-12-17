@@ -6,8 +6,8 @@
 // 501x404). Swap in a bigger logo file later and keep this token greppable.
 export const LOGO_SRC = "/aoe-logo.png"; // [PLACEHOLDER: bigger logo file]
 
-// PayPal button href ONLY (Job 2). Not a real URL — do not invent one.
-export const PAYPAL_ME_URL = "[PLACEHOLDER: PayPal.Me URL]";
+// PayPal button href ONLY (Job 2). Real PayPal.Me link given by Carita on Dec 17, 2026.
+export const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/AOEivan";
 
 // USDT-on-Tron (TRC-20) row switch (Job 2). Set false to hide the Tron row.
 // Hidden: Carita's gifts use one Solana address for USDC and USDT; no Tron.
