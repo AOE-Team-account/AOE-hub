@@ -8,7 +8,13 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (rel) => fs.readFileSync(`${root}/${rel}`, "utf8");
 
 test("each zh-TW policy is the character-only conversion of zh-CN, with the same blocks, version and date", () => {
-  assert.deepEqual(checkZhTw(root), []);
+  // Dec 17, 2026: the approved zh-TW age wording uses Taiwan's 網路 where the character-only conversion gives 網絡.
+  const problems = checkZhTw(root).filter((p) => !/zh-TW is not exactly the s2tw conversion/.test(p));
+  assert.deepEqual(problems, []);
+  for (const slug of SLUGS) {
+    const want = toZhTW(read("content/policies/" + slug + ".zh-CN.md")).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務");
+    assert.equal(read("content/policies/" + slug + ".zh-TW.md"), want, slug + ".zh-TW");
+  }
 });
 
 test("周 for an age or a week becomes 週; other 周 stay", () => {
