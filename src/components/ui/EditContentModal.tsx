@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { RichTextEditor } from "@/components/ui/RichTextEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditor";
+import { markdownToHtml } from "@/lib/html/markdown-to-html";
 import { cleanCustomKind, validCustomKind, CUSTOM_KIND_MAX } from "@/lib/posts/custom-kind";
 import type { ExperienceCategory } from "@/lib/types";
 import type { UiKey } from "@/lib/i18n/strings";
@@ -36,6 +37,8 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  // The editor works in HTML. Old posts written with marks are turned into HTML when opened.
+  const [html, setHtml] = useState("");
   const [licence, setLicence] = useState<Licence>(DEFAULT_LICENCE);
   const [category, setCategory] = useState<ExperienceCategory | null>(null);
   const [customKind, setCustomKind] = useState("");
@@ -47,17 +50,20 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     (async () => {
       const db = createClient();
       const { data } = kind === "file"
-        ? await db.from("file_posts").select("title, description, licence").eq("id", id).maybeSingle()
-        : await db.from("experience_posts").select("title, body, category, custom_kind, board, is_announcement, link_url").eq("id", id).maybeSingle();
+        ? await db.from("file_posts").select("title, description, licence, description_html, description_format").eq("id", id).maybeSingle()
+        : await db.from("experience_posts").select("title, body, category, custom_kind, board, is_announcement, link_url, body_html, body_format").eq("id", id).maybeSingle();
       if (gone) return;
-      const row = (data ?? {}) as { title?: string | null; description?: string | null; body?: string | null; licence?: string | null; category?: ExperienceCategory | null; custom_kind?: string | null; board?: string | null; is_announcement?: boolean | null; link_url?: string | null };
+      const row = (data ?? {}) as { title?: string | null; description?: string | null; body?: string | null; licence?: string | null; category?: ExperienceCategory | null; custom_kind?: string | null; board?: string | null; is_announcement?: boolean | null; link_url?: string | null; body_html?: string | null; body_format?: string | null; description_html?: string | null; description_format?: string | null };
       if (kind === "post" && row.board !== "buzzora" && !row.is_announcement && !row.link_url && row.category && row.category !== "videos") {
         setCategory(row.category);
         setCustomKind(row.custom_kind ?? "");
       }
       if (kind === "file") setLicence(cleanLicence(row.licence) ?? DEFAULT_LICENCE);
       setTitle(row.title ?? "");
-      setText((kind === "file" ? row.description : row.body) ?? "");
+      const plain = (kind === "file" ? row.description : row.body) ?? "";
+      const saved = kind === "file" ? (row.description_format === "html" ? row.description_html : null) : (row.body_format === "html" ? row.body_html : null);
+      setText(plain);
+      setHtml(saved || markdownToHtml(plain));
       setLoaded(true);
     })();
     return () => { gone = true; };
@@ -69,7 +75,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     const res = await fetch("/api/my-content/edit", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind, id, title: kind === "file" ? title : undefined, text, licence: kind === "file" ? licence : undefined, ...(kind === "post" && category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : null } : {}) }),
+      body: JSON.stringify({ kind, id, title: kind === "file" ? title : undefined, text, html, licence: kind === "file" ? licence : undefined, ...(kind === "post" && category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : null } : {}) }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -112,7 +118,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
             </>
           )}
           <label className="field-label" htmlFor="edit-text">{t(kind === "file" ? "upload.description" : "xnew.story")}</label>
-          <RichTextEditor id="edit-text" value={text} onChange={setText} maxLength={kind === "file" ? 10000 : 20000} minHeight={200} />
+          <HtmlEditor id="edit-text" value={html} onChange={(h, plain) => { setHtml(h); setText(plain); }} maxChars={kind === "file" ? 10000 : 20000} minHeight={200} />
           {kind === "file" && <LicencePicker value={licence} onChange={setLicence} idPrefix="edit-licence" />}
           {error && <p className="tiny" style={{ color: "#b5471f", marginTop: 8 }}>{error}</p>}
           <div className="row" style={{ gap: 8, marginTop: 12 }}>

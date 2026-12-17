@@ -22,11 +22,14 @@ test("staff Buzzora text still drops HTML, control and direction characters, and
 test("the Watchers' news form uses the same formatting toolbar as Post an Experience", () => {
   const form = read("src/components/buzzora/StaffTools.tsx");
   const composer = form.slice(form.indexOf("export function BuzzComposer"), form.indexOf("export function BuzzMove"));
-  assert.equal((composer.match(/<RichTextEditor/g) ?? []).length, 2); // summary and limits
+  // Since Dec 17, 2026 both boxes use the formatting editor (HtmlEditor) that Post an Experience uses.
+  assert.equal((composer.match(/<HtmlEditor/g) ?? []).length, 2); // summary and limits
   assert.doesNotMatch(composer, /<textarea/);
-  assert.match(read("src/app/experience/new/page.tsx"), /<RichTextEditor/);
+  assert.match(read("src/app/experience/new/page.tsx"), /<HtmlEditor/);
   const route = read("src/app/api/buzzora/post/route.ts");
-  assert.match(route, /summary = cleanFormattedText\(b\.summary, 1600\), limits = cleanFormattedText\(b\.limits, 600\)/);
+  assert.match(route, /summary0 = cleanFormattedText\(b\.summary, 1600\), limits0 = cleanFormattedText\(b\.limits, 600\)/);
+  assert.match(route, /prepareHtml\(b\.summaryHtml, 1600\)/);
+  assert.match(route, /prepareHtml\(b\.limitsHtml, 600\)/);
 });
 
 test("Buzzora list and post page draw the body with its formatting, with translation and Show original", () => {

@@ -10,6 +10,7 @@ import { PART_SIZE_BYTES, SINGLE_PUT_MAX_BYTES, presignPart, presignSinglePut, s
 import { GAME_MAX_BYTES } from "@/lib/games";
 import { ABSOLUTE_MAX_FILE_BYTES, DEFAULT_MAX_FILE_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
 import type { MediaType } from "@/lib/types";
+import { prepareHtml } from "@/lib/html/sanitize";
 
 export const runtime = "nodejs";
 
@@ -40,7 +41,10 @@ export async function POST(request: Request) {
   }
   const str = (k: string) => (typeof body[k] === "string" ? (body[k] as string).trim() : "");
   const title = str("title");
-  const description = str("description");
+  // The formatting editor sends HTML (Dec 17, 2026): cleaned here, its plain text is the description.
+  const descriptionPrepared = typeof body.descriptionHtml === "string" && body.descriptionHtml ? prepareHtml(body.descriptionHtml, 10000) : null;
+  if (typeof body.descriptionHtml === "string" && body.descriptionHtml && !descriptionPrepared) return NextResponse.json({ error: "The description must be 1 to 10000 characters." }, { status: 400 });
+  const description = descriptionPrepared ? descriptionPrepared.text : str("description");
   const section = str("section");
   const mediaType = str("mediaType");
   const authorship = str("authorship");
@@ -142,6 +146,11 @@ export async function POST(request: Request) {
   if (postError || !post) {
     await refund(specs.length + links.length, totalBytes);
     return NextResponse.json({ error: postError ? friendlyWriteError(postError) : "Could not create the post." }, { status: 500 });
+  }
+  if (descriptionPrepared) {
+    // Only the server writes formatting (migration 55). The plain description is already saved.
+    const { error: htmlError } = await svc.from("file_posts").update({ description_html: descriptionPrepared.html, description_format: "html" }).eq("id", post.id);
+    if (htmlError) console.error("Saving the description formatting failed:", htmlError.message);
   }
 
   const files: { assetId: string; label: string; size: number; type: string; upload: InstructionSingle | InstructionMultipart }[] = [];

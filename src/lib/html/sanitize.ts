@@ -50,7 +50,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
       const ok = /^https:\/\/[^\s]+$/i.test(href) || /^mailto:[^\s]+$/i.test(href);
       return ok
         ? { tagName: "a", attribs: { href, rel: "noopener noreferrer nofollow", target: "_blank" } }
-        : { tagName: "span", attribs: {} }; // a link to anything else keeps its words, not the link
+        : { tagName: "span", attribs: {} as Record<string, string> }; // a link to anything else keeps its words, not the link
     },
   },
 };
@@ -58,7 +58,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
 /** Clean editor HTML. Returns "" for anything that is not a string or is far too long. */
 export function cleanHtml(input: unknown): string {
   if (typeof input !== "string" || input.length > HTML_MAX * 3) return "";
-  const out = sanitizeHtml(input.replace(/\u0000/g, ""), OPTIONS).trim();
+  // Control characters and direction-changing characters (which can hide or reorder text) go first.
+  const out = sanitizeHtml(input.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ""), OPTIONS).trim();
   return out.length > HTML_MAX ? "" : out;
 }
 
