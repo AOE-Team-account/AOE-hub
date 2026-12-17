@@ -11,13 +11,27 @@ export const AGE_GATE_COOKIE = "aoe_age_gate";
 export const AGE_GATE_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 365; // 1 year
 
 /**
- * The age limit for a sign-up. `region` is reserved for a regional rule (for
- * example Quebec 14) once a reliable province source exists: none does today
- * (the geo file is country-only), so every visitor gets the same number.
+ * Countries whose own law sets a HIGHER age than 13 for a child to sign up to an
+ * online service without a parent (the "digital age of consent"). Everyone else
+ * gets 13. Sources: GDPR Article 8 and each EU/EEA country's own law (2026), China
+ * (PIPL, under 14), South Korea (PIPA, under 14). Keys are ISO country codes, the
+ * same codes the country file gives. Many of these countries are also on the
+ * blocked-sign-up list today; the table still applies if that list changes.
+ * (Quebec's 14 cannot be used yet: the country file has no provinces.)
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function minSignupAge(region?: string | null): number {
-  return MIN_SIGNUP_AGE;
+export const COUNTRY_MIN_SIGNUP_AGE: Readonly<Record<string, number>> = {
+  AT: 14, BG: 14, CN: 14, CY: 14, CZ: 15, DE: 16, ES: 14, FR: 15, GR: 15, HR: 16,
+  HU: 16, IE: 16, IT: 14, KR: 14, LI: 16, LT: 14, LU: 16, NL: 16, PL: 16, RO: 16,
+  SI: 15, SK: 16,
+};
+
+/**
+ * The age limit for a sign-up: 13, or the country's own higher age (table above).
+ * `country` is the ISO code from the visitor's address; unknown or missing means 13.
+ */
+export function minSignupAge(country?: string | null): number {
+  const code = typeof country === "string" ? country.trim().toUpperCase() : "";
+  return Math.max(MIN_SIGNUP_AGE, COUNTRY_MIN_SIGNUP_AGE[code] ?? 0);
 }
 
 /**
@@ -25,9 +39,9 @@ export function minSignupAge(region?: string | null): number {
  * Returns null when the setting is missing or not a whole number, so the caller
  * can fail closed (the same way the blocked-countries lookup does).
  */
-export function effectiveMinSignupAge(raw: unknown): number | null {
+export function effectiveMinSignupAge(raw: unknown, country?: string | null): number | null {
   if (typeof raw !== "number" || !Number.isInteger(raw)) return null;
-  return Math.max(minSignupAge(), raw);
+  return Math.max(minSignupAge(country), raw);
 }
 
 export type Birth = { month: number; year: number };
@@ -140,9 +154,10 @@ export function ageCheckOutcome(
   input: AgeCheckInput,
   setting: { data: unknown; error?: unknown },
   now: Date = new Date(),
+  country?: string | null,
 ): AgeCheckOutcome {
   if (setting.error) return { status: 500 };
-  const min = effectiveMinSignupAge(setting.data);
+  const min = effectiveMinSignupAge(setting.data, country);
   if (min === null) return { status: 500 };
   const { ok, setCookie } = ageCheckDecision(input, min, now);
   return ok ? { status: 200 } : { status: 403, setCookie };

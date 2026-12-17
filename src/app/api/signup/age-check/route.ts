@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
+import { clientIp } from "@/lib/client-ip";
+import { countryForIp } from "@/lib/geo/country";
 import { AGE_GATE_COOKIE, AGE_GATE_COOKIE_MAX_AGE_S, ageCheckOutcome } from "@/lib/age";
 
 export const runtime = "nodejs";
@@ -9,7 +11,7 @@ export const runtime = "nodejs";
 // or sending a missing, invalid or future date, gets a refusal that does not say
 // what the limit is, plus an httpOnly cookie that refuses every later try from the
 // same browser for a year (so going back and typing another date does not help).
-// The limit is max(13, the hub setting minimum_signup_age), the same as the
+// The limit is max(13, the country's own age, the hub setting minimum_signup_age), the same as the
 // Before-User-Created hook. If that setting cannot be read, the check fails
 // closed with 500 (no cookie). A request from another site is refused without a
 // cookie. Nothing is stored or logged here.
@@ -38,6 +40,8 @@ export async function POST(request: Request) {
     // Unreadable body: treated as a missing date.
   }
   const { data, error } = await createServiceRoleClient().rpc("minimum_signup_age");
+  // 13, or the visitor's country's own higher age (src/lib/age.ts). Unknown country: 13.
+  const country = await countryForIp(clientIp(request)).catch(() => null);
   const result = ageCheckOutcome({
     cookieHeader: request.headers.get("cookie"),
     secFetchSite: request.headers.get("sec-fetch-site"),
@@ -46,7 +50,7 @@ export async function POST(request: Request) {
     host: request.headers.get("host"),
     month: body?.month,
     year: body?.year,
-  }, { data, error });
+  }, { data, error }, new Date(), country);
   if (result.status === 200) return NextResponse.json({ ok: true });
   if (result.status === 500) return unavailable();
   return refuse(result.setCookie);
