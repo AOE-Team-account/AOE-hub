@@ -114,7 +114,10 @@ test("migration 27 adds the 1.0 rows (material for the Terms and the Copyright P
   assert.match(mig, /\('copyright', '1\.0', 'hub', '[^']*', true,/);
   assert.match(mig, /\('privacy',\s+'1\.0', 'hub', '[^']*', false,/);
   assert.match(mig, /on conflict \(kind, version\) do nothing/);
-  for (const f of ["supabase/schema.sql", "supabase/parts/schema-part-4-of-4.sql"]) assert.ok(read(f).includes(mig), `${f} contains migration 27`);
+  assert.ok(read("supabase/schema.sql").includes(mig), "supabase/schema.sql contains migration 27");
+  // The parts are split by size, so migration 27 can move between parts as schema.sql grows.
+  const parts = ["supabase/parts/schema-part-1-of-4.sql", "supabase/parts/schema-part-2-of-4.sql", "supabase/parts/schema-part-3-of-4.sql", "supabase/parts/schema-part-4-of-4.sql"];
+  assert.equal(parts.filter((f) => read(f).includes(mig)).length, 1, "exactly one schema part contains migration 27");
 });
 
 test("migration 28 renames the moderation reasons, only where the old text is, and is mirrored after 27", () => {
