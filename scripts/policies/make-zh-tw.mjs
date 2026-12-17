@@ -43,7 +43,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
 // Sentences that the app already has in approved zh-CN and zh-TW wording (src/lib/i18n). Where a policy
 // repeats one, the approved zh-TW sentence is used as it is, not the s2tw conversion of the zh-CN one.
-const SHARED_KEYS = ["upload.freeNotice"];
+const SHARED_KEYS = ["upload.freeNotice", "signup.agreeTerms"]; // signup.agreeTerms keeps its approved 網路 (s2tw would give 網絡)
 
 /** Fixed phrases with approved zh-TW wording, for UI strings only, not the policy md files (the CC sentence in policyUpdate.summary uses the upload-notice words 均依…分享). */
 const PHRASES = [["均按 CC BY-NC 4.0 共享", "均依 CC BY-NC 4.0 分享"]];
