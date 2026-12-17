@@ -20,10 +20,10 @@ test("no policyUpdate.* string has DRAFT, 草稿, a [ placeholder, or 'Terms and
   }
 });
 
-test("the tick box names the Terms of Use and the Copyright and Takedown Policy, and covers members under the minimum age (13, or the country's higher digital-consent age)", () => {
-  assert.match(J.en["policyUpdate.consentBox"], /<t>Terms of Use<\/t>.*<y>Copyright and Takedown Policy<\/y>.*under 13.*parent or guardian/);
-  assert.match(J["zh-CN"]["policyUpdate.consentBox"], /<t>《使用条款》<\/t>.*<y>《版权与下架政策》<\/y>.*未满 13 周岁.*父母或监护人/);
-  assert.match(J["zh-TW"]["policyUpdate.consentBox"], /<t>《使用條款》<\/t>.*<y>《版權與下架政策》<\/y>.*未滿 13 週歲.*父母或監護人/);
+test("the tick box names the Terms of Use and the Copyright and Takedown Policy, and covers members under the age their country sets for agreeing to an online service on their own", () => {
+  assert.match(J.en["policyUpdate.consentBox"], /<t>Terms of Use<\/t>.*<y>Copyright and Takedown Policy<\/y>.*under the age my country sets for agreeing to an online service on my own.*parent or guardian/);
+  assert.match(J["zh-CN"]["policyUpdate.consentBox"], /<t>《使用条款》<\/t>.*<y>《版权与下架政策》<\/y>.*可自行同意使用网络服务的年龄.*父母或监护人/);
+  assert.match(J["zh-TW"]["policyUpdate.consentBox"], /<t>《使用條款》<\/t>.*<y>《版權與下架政策》<\/y>.*可自行同意使用網路服務的年齡.*父母或監護人/);
   assert.match(J.en["policyUpdate.privacyNotice"], /<p>Privacy Policy<\/p>/);
   for (const l of ["zh-CN", "zh-TW"]) assert.match(J[l]["policyUpdate.privacyNotice"], /<p>《隐私政策》|<p>《隱私政策》/);
 });
@@ -49,7 +49,7 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
   };
   // Dec 17, 2026: the age wording now follows the rule "13, or the country's higher digital-consent age".
   const AGE_OLD = { en: "and anyone under 18 needs a parent's or guardian's permission.", "zh-CN": "未满 18 岁的人需要父母或监护人同意。" };
-  const AGE_NEW = { en: "and anyone under that age needs a parent's or guardian's permission.", "zh-CN": "未满该年龄的人需要父母或监护人同意。" };
+  const AGE_NEW = { en: "and anyone under the age their country sets for agreeing to an online service on their own needs a parent's or guardian's permission.", "zh-CN": "未达到其所在国家规定的可自行同意使用网络服务的年龄的人，需要父母或监护人同意。" };
   const CONSENT_OLD = { en: "If I am under 18, my parent or guardian agrees too.", "zh-CN": "如我未满 18 岁，我的父母或监护人也同意。" };
   for (const k of Object.keys(en)) {
     if (k === "policyUpdate.summary") {
@@ -69,7 +69,8 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
     }
     assert.equal(J.en[k], en[k], `en ${k}`);
     assert.equal(J["zh-CN"][k], cn[k], `zh-CN ${k}`);
-    assert.equal(J["zh-TW"][k], toZhTW(cn[k]), `zh-TW ${k}`);
+    // Dec 17, 2026: the approved zh-TW age wording uses Taiwan's 網路 where the conversion gives 網絡.
+    assert.equal(J["zh-TW"][k], toZhTW(cn[k]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務"), `zh-TW ${k}`);
   }
 });
 
@@ -77,5 +78,5 @@ test("the zh-TW summary says members choose a licence for each upload, default C
   const s = J["zh-TW"]["policyUpdate.summary"];
   assert.ok(s.includes("從現在起，會員為每次上傳選擇一種許可；如未選擇，則適用 CC BY-NC 4.0。"));
   assert.ok(!s.includes("均按") && !s.includes("共享"));
-  assert.equal(toZhTW(J["zh-CN"]["policyUpdate.summary"]), s);
+  assert.equal(toZhTW(J["zh-CN"]["policyUpdate.summary"]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務"), s);
 });

@@ -47,9 +47,8 @@ test("the footer and sign-up names are the documents' titles (zh-TW is converted
   }
 });
 
-// Dec 17, 2026: the sign-up tick box was changed to the age rule "13, or the country's higher digital-consent
-// age". The Terms quote still has Leo's older wording until Leo updates content/policies (not edited here).
-test("the sign-up tick text is the quoted tick text in the final 'How you agree' section", { skip: "sign-up wording changed Dec 17; waiting for Leo's Terms update" }, () => {
+// Dec 17, 2026: re-enabled after Leo updated the Terms quote to the new age rule (13 or the country minimum age; parent permission only under the country's digital-consent age).
+test("the sign-up tick text is the quoted tick text in the final 'How you agree' section", () => {
   const quote = (md) => {
     const para = md.body.split("\n").find((x) => /^\*\*(How you agree|如何同意)/.test(x));
     return para.match(/\*"([^*]+)"\*/)[1].trim();
@@ -57,7 +56,8 @@ test("the sign-up tick text is the quoted tick text in the final 'How you agree'
   const strip = (s) => s.replace(/<\/?[ty]>/g, "");
   assert.equal(strip(en["signup.agreeTerms"]), quote(policyMd("terms", "en")));
   assert.equal(strip(zhCN["signup.agreeTerms"]), quote(policyMd("terms", "zh-CN")));
-  assert.equal(strip(zhTW["signup.agreeTerms"]), toTW(quote(policyMd("terms", "zh-CN"))));
+  // Dec 17, 2026: zh-TW is compared with the committed zh-TW Terms, which use the Taiwan wording 網路 (Carita's approved text).
+  assert.equal(strip(zhTW["signup.agreeTerms"]), quote(policyMd("terms", "zh-TW")));
 });
 
 test("zh-TW is converted one character at a time (tw), never with phrase rewording (twp)", () => {

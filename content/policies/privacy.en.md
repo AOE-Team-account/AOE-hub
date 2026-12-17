@@ -26,7 +26,7 @@ Members (people who have an account under the Terms of Use); visitors reading pu
 
 | **Category** | **Examples** | **Source** |
 |---|---|---|
-| Account | email, name and optional display name, password (stored hashed by our sign-in provider), age-check results (whether you meet the minimum age; whether you are under 18 or the local age of majority, if higher; and the date of the check — **not your birth date**), versions of the Terms you agreed to and when | you |
+| Account | email, name and optional display name, password (stored hashed by our sign-in provider), age-check results (whether you meet the minimum age; whether you are under the age your country sets for agreeing to an online service on your own; and the date of the check — **not your birth date**), versions of the Terms you agreed to and when | you |
 | Weekly email settings | whether the weekly email is on or off, and the countries you choose for its news, new laws and regulations (countries only, not your precise location; not the IP country used at sign-up) | you |
 | Sign-up country check | the country your IP address points to, used only to block sign-up from the EU/EEA/UK/Switzerland/Guernsey/Jersey/Isle of Man/Gibraltar (if the country cannot be told, sign-up is refused); not stored with your account | automatic |
 | Preferences | interface language; your own answer on whether you use AOEhub from mainland China; optional onboarding answers (e.g. homeschool / unschool, how you found us) | you |
@@ -44,7 +44,7 @@ Please do not upload sensitive information (health, ID documents) or anything th
 | **Purpose** | **Legal basis (where the law asks for one)** |
 |---|---|
 | Creating and running accounts; hosting and showing your content | performing our agreement with you |
-| Checking the minimum age and whether you are under 18 | legal obligation where required; otherwise legitimate interest in applying the age rules in the Terms |
+| Checking the minimum age and whether you are under your country's digital-consent age | legal obligation where required; otherwise legitimate interest in applying the age rules in the Terms |
 | Moderation, safety, reports, copyright notices, strike records, legal claims | legal obligation and legitimate interest in a safe, lawful service |
 | Security, abuse prevention, fixing errors | legitimate interest; legal obligation for security |
 | Replying to you; telling you about important changes | legitimate interest; our agreement with you |
@@ -105,8 +105,8 @@ We use only cookies and browser storage that are strictly necessary: sign-in coo
 The age rules are set out in full in the Terms of Use, section 2. In short:
 
 - **Minimum age for an account is 13; you must also follow the minimum age where you live if it is higher (for example, 14 in Quebec). At sign-up we ask for your month and year of birth as a neutral question (nothing is pre-filled, and we do not hint at the minimum age).** New accounts cannot be created from the EU, EEA, UK, Switzerland, Guernsey, Jersey, the Isle of Man or Gibraltar (Terms section 2.4), so the GDPR and UK ages of digital consent (13 to 16, depending on the country) do not currently apply to new sign-ups.
-- If you are **under 18**, or under the age of majority where you live if that is higher, you need a parent or legal guardian's permission, and that adult is responsible for supervising your use. Parents and guardians may ask us to review or delete a child's personal information at info@aoe.name.
-- Whether members under 18 (or under the local age of majority, if higher) may post publicly or upload follows the law where they live. Where that law requires it, a parent or legal guardian's consent is needed. Parents and guardians may ask us to remove a child's post or upload at info@aoe.name.
+- If you are **under the age your country sets for agreeing to an online service on your own**, you need a parent or legal guardian's permission, and that adult is responsible for supervising your use. Parents and guardians may ask us to review or delete a child's personal information at info@aoe.name.
+- Whether members under the age their country sets for agreeing to an online service on their own may post publicly or upload follows the law where they live. Where that law requires it, a parent or legal guardian's consent is needed. Parents and guardians may ask us to remove a child's post or upload at info@aoe.name.
 - A person **below the minimum age** may use the Site only through a parent's or guardian's account, with that adult present and supervising. We do not offer accounts or personal profile pages below the minimum age, and we do no advertising or profiling of children.
 - **We do not knowingly collect personal information from anyone below the minimum age.** If we learn that an account was created by a person below that age, or that such a child has given us personal information, we close the account where applicable and delete that information promptly, except anything the law requires us to keep.
 - Members must not post information that identifies a child (Terms of Use section 6.4).
