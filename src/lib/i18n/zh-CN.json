@@ -1528,5 +1528,8 @@
   "answererDigest.page.title": "停止每日问题邮件？",
   "answererDigest.page.body": "你将不再收到给解答者的每日新问题邮件。你仍然是解答者，并且仍会在通知里看到新问题。",
   "answererDigest.page.button": "是的，停止",
-  "answererDigest.page.done": "已完成。每日问题邮件已关闭。"
+  "answererDigest.page.done": "已完成。每日问题邮件已关闭。",
+  "translate.translate": "翻译",
+  "translate.translating": "正在翻译…",
+  "translate.failed": "这次翻译没有成功，可以再试一次。"
 }

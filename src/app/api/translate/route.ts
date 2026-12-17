@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 import { languageIsAvailable } from "@/lib/translate/languages";
 import { parseRequests, translateItems } from "@/lib/translate/content";
 
@@ -12,9 +13,8 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Please sign in to use translation.", code: "sign_in_required" }, { status: 401 });
-  }
+  // Signed-out visitors used to be refused (401), so they always saw the original text. They now get the
+  // translations that are already saved, and never start a new AI translation.
 
   let body: { lang?: unknown; items?: unknown };
   try {
@@ -30,9 +30,11 @@ export async function POST(request: Request) {
   if (items.length === 0) return NextResponse.json({ results: {} });
 
   // Translations have their own rate limit (AOE-SEC-04).
-  const limited = await rateLimitedShared(`tr:u:${user.id}`, 60, 60_000);
+  const limited = user
+    ? await rateLimitedShared(`tr:u:${user.id}`, 60, 60_000)
+    : await rateLimitedShared(`tr:ip:${clientIp(request) ?? "none"}`, 60, 60_000);
   if (limited) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
 
-  const results = await translateItems(supabase, items, lang, available.englishName);
+  const results = await translateItems(supabase, items, lang, available.englishName, { cacheOnly: !user });
   return NextResponse.json({ results });
 }

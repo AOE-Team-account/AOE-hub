@@ -202,7 +202,19 @@ async function aiTranslate(pieces: AiPiece[], targetName: string): Promise<Map<s
     ],
     { maxTokens: Math.min(8192, Math.max(800, Math.round(total * 1.3) + 400)), temperature: 0.1 }
   );
-  const parsed = parseJson(reply.text) as { items?: { id?: unknown; source?: unknown; translation?: unknown }[] } | null;
+  let parsed = parseJson(reply.text) as { items?: { id?: unknown; source?: unknown; translation?: unknown }[] } | null;
+  if (!parsed || !Array.isArray(parsed.items)) {
+    // The AI sometimes answers with broken JSON (on the live site on Dec 16, 2026, four tries in a row gave
+    // nothing back and the post stayed in Chinese). One more try through the same hub AI, then give up.
+    const again = await hubChat(
+      [
+        { role: "system", content: system },
+        { role: "user", content: JSON.stringify({ items: input }) },
+      ],
+      { maxTokens: Math.min(8192, Math.max(800, Math.round(total * 2) + 600)), temperature: 0.1 }
+    );
+    parsed = parseJson(again.text) as { items?: { id?: unknown; source?: unknown; translation?: unknown }[] } | null;
+  }
   const out = new Map<string, { source: string | null; text: string }>();
   for (const item of parsed?.items ?? []) {
     const idx = Number(item.id) - 1;
@@ -215,7 +227,7 @@ async function aiTranslate(pieces: AiPiece[], targetName: string): Promise<Map<s
   return out;
 }
 
-export async function translateItems(viewer: SupabaseClient, rawReqs: ItemRequest[], lang: string, targetName: string): Promise<Record<string, ItemResult>> {
+export async function translateItems(viewer: SupabaseClient, rawReqs: ItemRequest[], lang: string, targetName: string, opts: { cacheOnly?: boolean } = {}): Promise<Record<string, ItemResult>> {
   const results: Record<string, ItemResult> = {};
   const reqs = rawReqs.slice(0, MAX_ITEMS_PER_REQUEST);
   const sources = await loadSources(viewer, reqs);
@@ -259,6 +271,12 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
       continue;
     }
     needAi.push({ req, hash, text: text.slice(0, MAX_TEXT) });
+  }
+
+  // Signed-out visitors get only translations that are already saved (no AI is spent for them).
+  if (opts.cacheOnly) {
+    for (const n of needAi) results[keyOf(n.req)] = { text: null, source: null, status: "paused" };
+    needAi.length = 0;
   }
 
   if (needAi.length > 0) {
