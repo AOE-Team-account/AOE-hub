@@ -4,10 +4,12 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ClickableCard } from "@/components/ui/ClickableCard";
 import { Badge } from "@/components/ui/Badge";
 import { Translated } from "@/components/ui/Translated";
+import { cardParts } from "@/lib/text/preview";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import { lookStyle } from "@/lib/profile-look";
@@ -93,10 +95,11 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
         </select>
       </div>
 
+      <div className="board-grid">
       {filtered.map((file) => {
         const author = authors[file.authorId];
         return (
-          <ClickableCard key={file.id} href={`/files/${file.id}`} className="file-card" style={author ? lookStyle(author) : undefined}>
+          <ClickableCard key={file.id} href={`/files/${file.id}`} className="file-card board-card" style={author ? lookStyle(author) : undefined}>
             <div className="preview-img" style={{ overflow: "hidden" }}>
               {file.media?.find((m) => m.kind === "image") ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -112,17 +115,18 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
                 </>
               )}
             </div>
-            <div className="body">
-              <div className="row between">
-                <Translated type="file" id={file.id} field="title" text={file.title} previewWords={40} className="title" style={{ margin: 0 }} />
+            <div className="body card-col">
+              <div className="row between card-title-row">
+                <Translated type="file" id={file.id} field="title" text={file.title} previewWords={40} className="title card-title" style={{ margin: 0 }} />
                 <span className="row" style={{ gap: 4 }}>
                   {file.assets.some((a) => a.isGame && a.scanStatus === "clean") && <Badge variant="neutral">{t("game.playable")}</Badge>}
                   {file.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
                   <Badge>{t(file.authorship === "original" ? "files.badge.original" : file.authorship === "remix" ? "files.badge.remix" : "files.badge.found")}</Badge>
                 </span>
               </div>
-              <Translated type="file" id={file.id} field="description" text={file.description} className="muted" previewWords={40} />
-              <div className="row tiny wrap" style={{ gap: 12 }}>
+              <Translated type="file" id={file.id} field="description" text={cardParts(file.title, file.description).preview || " "} className="muted card-body" previewWords={40} />
+              <div className="row tiny wrap card-foot" style={{ gap: 8 }}>
+                {author && <AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} size={24} />}
                 {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
                 <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
                 <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
@@ -131,6 +135,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
           </ClickableCard>
         );
       })}
+      </div>
 
       {filtered.length === 0 && <p className="muted">{t("files.none")}</p>}
     </>

@@ -20,7 +20,7 @@ test("A: previews drop the formatting marks", () => {
 
 test("A: board cards and pinned lists use previews", () => {
   for (const f of ["src/app/experience/ExperienceBoardClient.tsx", "src/app/buzzora/BuzzoraBoardClient.tsx", "src/app/files/FileBoardClient.tsx"]) {
-    assert.match(read(f), /previewWords=\{40\}/, f);
+    assert.match(read(f), /previewWords=\{40\}|<CardPreview /, f); // CardPreview draws the preview with previewWords
   }
   assert.match(read("src/app/experience/ExperienceBoardClient.tsx"), /href=\{`\/experience\/\$\{pinned\.id\}`\}/);
   assert.match(read("src/components/boards/VerifiedVoices.tsx"), /previewWords=\{25\}/);

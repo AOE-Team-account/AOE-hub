@@ -4,11 +4,32 @@ import { listFilePosts } from "@/lib/data/files";
 import { listExperiencePosts } from "@/lib/data/experience";
 import { getServerT } from "@/lib/i18n/server";
 import { BackLink } from "@/components/ui/BackLink";
-import { Translated } from "@/components/ui/Translated";
+import { CardPreview } from "@/components/ui/CardPreview";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { Avatar } from "@/components/profile/Avatar";
 import { ReportProfilePicture } from "@/components/profile/ReportProfilePicture";
 import { lookStyle } from "@/lib/profile-look";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import Link from "next/link";
+
+// Same clamped preview cards as the boards (Dec 17, 2026): a long essay no longer covers the page.
+function ProfileCard({ href, author, logo, preview, foot }: {
+  href: string; author: { id: string; name: string; initials: string; avatarV?: string; frame: string };
+  logo?: boolean; preview: React.ReactNode; foot: React.ReactNode;
+}) {
+  return (
+    <div className="card board-card profile-card">
+      <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
+        {logo ? <AuthorAvatar logo name="AOEhub" /> : <AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} />}
+        <span style={{ fontWeight: 500, fontSize: 13 }}>{logo ? "AOEhub" : author.name}</span>
+      </div>
+      {preview}
+      <p className="tiny card-foot">{foot}</p>
+      <Link href={href} className="card-cover" aria-label={typeof foot === "string" ? foot : undefined} tabIndex={-1} />
+    </div>
+  );
+}
+
 
 export default async function PublicProfilePage({ params }: PageProps<"/u/[userId]">) {
   const { t, lang } = await getServerT();
@@ -43,24 +64,35 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
       {userFiles.length > 0 && (
         <>
           <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("u.files")}</p>
+          <div className="board-grid">
           {userFiles.map((f) => (
-            <div className="card" key={f.id}>
-              <Translated toggle type="file" id={f.id} field="title" text={f.title} style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
-              <p className="tiny">{t("u.fileBoard", { n: f.views.toLocaleString() })}</p>
-            </div>
+            <ProfileCard
+              key={f.id}
+              href={`/files/${f.id}`}
+              author={user}
+              preview={<CardPreview type="file" id={f.id} title={f.title} body={f.description} bodyField="description" words={40} />}
+              foot={t("u.fileBoard", { n: f.views.toLocaleString() })}
+            />
           ))}
+          </div>
         </>
       )}
 
       {userPosts.length > 0 && (
         <>
           <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("u.recentPosts")}</p>
+          <div className="board-grid">
           {userPosts.map((p) => (
-            <div className="card" key={p.id}>
-              <Translated toggle type="experience-post" id={p.id} field={p.title ? "title" : "body"} text={p.title ?? p.body} as="div" style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
-              <p className="tiny">{t("u.expBoard", { n: p.replyCount })}</p>
-            </div>
+            <ProfileCard
+              key={p.id}
+              href={p.board === "buzzora" ? `/buzzora/${p.id}` : `/experience/${p.id}`}
+              author={user}
+              logo={p.board === "buzzora" || !!p.linkUrl}
+              preview={<CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={40} />}
+              foot={t("u.expBoard", { n: p.replyCount })}
+            />
           ))}
+          </div>
         </>
       )}
     </>

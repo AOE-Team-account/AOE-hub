@@ -290,6 +290,65 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
   input.wysi-picker { width: 44px; height: 44px; }
 }
 
+/* Board and profile cards (Dec 17, 2026): every card the same size. Titles are cut to 2 lines and
+   previews to 3 lines, short posts keep the space, and the bottom row sits at the bottom of the card.
+   On wide screens the cards sit two per row and stretch to the same height; on phones one per row. */
+.board-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
+@media (min-width: 760px) { .board-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.board-grid > .card { margin-bottom: 0; }
+.board-card { display: flex; flex-direction: column; min-width: 0; height: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.board-card.file-card { display: flex; flex-direction: column; }
+.board-card .card-col { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.board-card .card-meta { align-items: center; }
+.board-card .card-title, .pin .card-title, .pinned-row .card-title {
+  display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2 !important; overflow: hidden;
+  min-height: calc(2 * 1.5em); height: calc(2 * 1.5em);
+  overflow-wrap: anywhere; word-break: break-word; min-width: 0;
+}
+/* Signed-in viewers can get a "Translate" retry line under a preview; hide it on cards so all cards stay the same height. */
+.board-card > p.tiny { display: none; }
+.board-card .card-title-row .card-title { flex: 1 1 120px; }
+.board-card .card-body, .pin .card-body, .pinned-row .muted {
+  display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3 !important; overflow: hidden;
+  overflow-wrap: anywhere; word-break: break-word; min-width: 0;
+  min-height: calc(3 * 1.55em);
+}
+.board-card .card-body { margin-bottom: 8px; }
+.board-card .card-foot { margin-top: auto; padding-top: 4px; }
+.board-card .card-foot a { overflow-wrap: anywhere; }
+/* Buzzora cards: keep the sources block to its heading plus one line, so cards with and without sources match. */
+.board-card .buzz-sources p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-card .buzz-sources { min-height: calc(2 * 1.5em + 2px); }
+.board-card .buzz-sources-empty { margin: 6px 0 4px; }
+.board-card .card-foot p { margin: 2px 0; }
+.board-card img, .pin img { max-width: 100%; }
+.pin, .pinned-row { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+.pinned-row > a { overflow-wrap: anywhere; word-break: break-word; }
+/* Profile cards: a link covers the card so the whole card opens the item; buttons stay above it. */
+.profile-card { position: relative; cursor: pointer; }
+.profile-card .card-cover { position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+.profile-card .card-actions, .profile-card a:not(.card-cover), .profile-card button { position: relative; z-index: 1; }
+.author-avatar { vertical-align: middle; }
+
+/* Pinned lists: the title on its own line, bolder; the body under it, smaller and normal weight. */
+.pinned-row .pinned-title, .pin .card-title {
+  display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2 !important; overflow: hidden;
+  font-weight: 700; line-height: 1.35;
+}
+.pinned-row .pinned-body, .pin .pinned-body { display: block !important; font-weight: 400; font-size: 13.5px; margin: 2px 0 0; }
+/* Previews always use the normal site fonts, even when the author chose the typewriter (mono) post font,
+   and even if pasted code or <pre>/<code> styling leaked in. */
+.board-card, .board-card *, .pinned-row, .pinned-row *, .pin, .pin *,
+.board-card pre, .board-card code, .board-card kbd, .board-card samp {
+  font-family: var(--font-body) !important;
+}
+.board-card .title, .board-card .card-title, .pin .card-title, .pinned-row .pinned-title { font-family: var(--font-heading) !important; }
+.board-card pre, .board-card code { white-space: normal; background: none; padding: 0; }
+
+/* Card titles: on their own line, slightly bigger and bold. */
+.board-card .card-title { font-size: 17px; font-weight: 700; }
+.board-card .card-title-empty { visibility: hidden; }
+
 /* Phones: keep the floating AI button away from the board tabs at the top. */
 @media (max-width: 600px) {
   .ai-fab-fixed.ai-fab-default { top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); right: 12px; }

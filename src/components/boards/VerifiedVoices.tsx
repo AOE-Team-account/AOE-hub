@@ -5,6 +5,9 @@ import { getServerT } from "@/lib/i18n/server";
 import { RoleBadges } from "@/components/ui/RoleBadges";
 import { CreatorUnpinButton } from "@/components/boards/CreatorUnpinButton";
 import { Translated } from "@/components/ui/Translated";
+import { cardParts } from "@/lib/text/preview";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import { initialsFromName } from "@/lib/profile";
 
 const CAP = 5;
 
@@ -33,9 +36,11 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
 
   const authorIds = [...new Set((items ?? []).map((i) => (i as unknown as { author_id: string }).author_id))];
   const [{ data: people }, badges] = await Promise.all([
-    authorIds.length ? supabase.from("profiles").select("id, name, display_name").in("id", authorIds) : { data: [] },
+    authorIds.length ? supabase.from("profiles").select("id, name, display_name, avatar_path").in("id", authorIds) : { data: [] },
     getBadgeMap(supabase, authorIds),
   ]);
+  // Public picture version, same rule as userFromProfileRow (avatar_path is a public column).
+  const avatars = new Map((people ?? []).map((p) => [p.id as string, p.avatar_path ? String(p.avatar_path).split("/").pop()!.slice(0, 8) : undefined]));
   const names = new Map((people ?? []).map((p) => [p.id as string, (p.display_name as string) || (p.name as string)]));
 
   const pinnerOf = new Map(pins.map((p) => [p.item_id as string, p.user_id as string]));
@@ -55,20 +60,24 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
         const isFile = board === "file";
         const title = (i.title as string) || "";
         const body = ((isFile ? i.description : i.body) as string) || "";
-        const titleField = isFile || title ? "title" : "body";
-        const titleText = isFile ? title : title || body;
+        // Title: the post's own title, or its body's first heading; the heading is dropped from the preview.
+        const parts = isFile ? { title, preview: body, titleFromBody: false } : cardParts(title, body);
+        const titleField = parts.titleFromBody ? "body" : "title";
+        const titleText = parts.title;
+        const bodyText = parts.preview;
         const authorId = i.author_id as string;
         return (
-          <div key={i.id as string} className="row wrap" style={{ gap: 8, padding: "4px 0" }}>
+          <div key={i.id as string} className="row wrap pinned-row" style={{ gap: 8, padding: "4px 0" }}>
             <Link href={href} style={{ fontWeight: 600, fontSize: 16, minWidth: 0, flex: "1 1 220px", color: "inherit" }}>
-              <Translated type={isFile ? "file" : "experience-post"} id={i.id as string} field={titleField} text={titleText} as="span" marker toggle previewWords={25} style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
-              {!isFile && title && body && (
-                <Translated type="experience-post" id={i.id as string} field="body" text={body} className="muted" previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
+              {titleText && <Translated type={isFile ? "file" : "experience-post"} id={i.id as string} field={titleField} text={titleText} as="span" marker toggle previewWords={25} className="pinned-title" style={{ display: "block", fontWeight: 700, WebkitLineClamp: 2 }} />}
+              {!isFile && bodyText && (
+                <Translated type="experience-post" id={i.id as string} field="body" text={bodyText} className={titleText ? "muted pinned-body" : "pinned-title"} previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
               )}
               {isFile && body && (
-                <Translated type="file" id={i.id as string} field="description" text={body} className="muted" previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
+                <Translated type="file" id={i.id as string} field="description" text={body} className="muted pinned-body" previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
               )}
             </Link>
+            <AuthorAvatar userId={authorId} name={names.get(authorId) ?? t("verified.aMember")} initials={names.get(authorId) ? initialsFromName(names.get(authorId)!) : "?"} avatarV={avatars.get(authorId)} size={24} />
             <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
             <RoleBadges roles={badges[authorId]} />
             <CreatorUnpinButton board={board} itemId={i.id as string} pinnerId={pinnerOf.get(i.id as string) ?? ""} />
