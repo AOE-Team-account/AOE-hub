@@ -54,6 +54,10 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
 const POST_COLUMNS =
   "id, author_id, category, title, body, views, pinned, is_announcement, created_at, deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform";
 
+// Comment columns visitors and members may read (migration 50 hides deleted_by and deleted_reason).
+const COMMENT_COLUMNS =
+  "id, parent_type, parent_id, parent_comment_id, author_id, type, body, created_at, deleted_at";
+
 async function replyCountsFor(postIds: string[]): Promise<Record<string, number>> {
   if (postIds.length === 0) return {};
   const supabase = await createClient();
@@ -106,7 +110,7 @@ export async function listExperienceComments(postId: string): Promise<Comment[]>
   const supabase = await createClient();
   const { data } = await supabase
     .from("comments")
-    .select("*")
+    .select(COMMENT_COLUMNS)
     .eq("parent_type", "experience-post")
     .eq("parent_id", postId)
     .order("created_at", { ascending: true });
