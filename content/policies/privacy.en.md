@@ -8,7 +8,7 @@ status: final
 
 **Alpha Omega Education · https://aoe.ai**
 
-This Policy is provided in English and Simplified Chinese. English, Simplified Chinese and Traditional Chinese are the official versions, and the Traditional Chinese version may be converted automatically from the Simplified Chinese version. If they differ, the English version prevails, to the extent permitted by law. AI translations may contain mistakes. Please read it with our Terms of Use and Copyright and Takedown Policy.
+This Policy is provided in English, with Simplified and Traditional Chinese translations for reference. Only the English version is binding; if a translation differs, the English version prevails, to the extent permitted by law. Translations may contain mistakes. Please read it with our Terms of Use and Copyright and Takedown Policy.
 
 ## 1. Who we are
 
@@ -34,7 +34,7 @@ Members (people who have an account under the Terms of Use); visitors reading pu
 | Community activity | items you view or download (counted at most once a day), follows, notifications; your own history is not public | automatic |
 | Reports, notices and moderation | reports, copyright notices and counter-notices (including names, addresses, phone numbers and statements in them), decisions, warnings, strikes, appeals, flags raised by an automated check of new posts and comments, blocked email addresses on our block list | you or third parties; block list entries are added by the site creator |
 | Security and technical | IP address, browser and device, sign-in times, security and error logs, rate-limit records, upload metadata | automatic |
-| Information processed for the site search AI | site-search questions; members' uploads and other site material indexed for the site search AI | you and us; processed only on our own servers |
+| Information processed for the site search AI, site translation and the automatic check | search questions, members' uploads and other site material indexed for search, text being translated, and new posts and comments being checked | you and us; sent to outside AI providers (section 7) |
 | Public source text used for Buzzora | public news and similar public sources used to write Buzzora summaries | public sources; processed with third-party AI services. Members' personal information is not sent to those services |
 
 Please do not upload sensitive information (health, ID documents) or anything that identifies a child.
@@ -78,19 +78,23 @@ Each provider gets only what it needs for its job, under its terms and the law.
 | Brevo | sign-up, password-reset and system emails, and the weekly email | email address and messages |
 | GitHub | source code | code only; no member content |
 | Internet Archive | public storage of files over 50 MB, only with your separate confirmation | the file and its description, possibly permanently |
+| Google Gemini API (USA) | site search, search indexing, site translation, and the automatic check of new posts and comments (tried first) | search questions, members' uploads and other site material indexed for search, text being translated, and new posts and comments being checked |
+| Groq (USA) | backup for the same AI features when Gemini is unavailable | the same text |
+| Qwen by Alibaba Cloud (Singapore, or mainland China for its China service) | later backup for the same AI features | the same text |
 
-We do not use advertising networks or analytics trackers, and we do not use a third-party AI provider to run the site search AI (see section 7). Buzzora summaries are generated with third-party AI services from public news only; members' personal information is not sent to those services, so they are not listed above as recipients of personal information. If we add or change providers in a way that materially affects your information, we will update this Policy and give notice.
+We do not use advertising networks or analytics trackers, and the site search AI, site translation and the automatic check use outside AI providers, listed above (see section 7). Buzzora summaries are generated with third-party AI services from public news only; members' personal information is not sent to those services, so they are not listed above as recipients of personal information. If we add or change providers in a way that materially affects your information, we will update this Policy and give notice.
 
 ## 7. AI services
 
-AOEhub uses AI for two main purposes:
+AOEhub uses AI for these main purposes:
 
-- **Site search AI.** A site-wide search assistant (similar to a notebook-style tool) that can answer questions about material on AOEhub, including content that members upload. **Search queries and the indexed content used to answer them are processed only on our own servers. They are not sent to a third-party AI service.** If you delete an upload, we remove it from the search index as well (copies may remain in backups for a limited time, as section 10 explains).
+- **Site search AI.** A site-wide search assistant (similar to a notebook-style tool) that can answer questions about material on AOEhub, including content that members upload. **Search queries and the indexed content used to answer them are processed by outside AI providers: Google Gemini (United States) first, with Groq (United States) and Qwen by Alibaba Cloud (Singapore for its international service, or mainland China for its China service) as backups.** If you delete an upload, we remove it from the search index as well (copies may remain in backups for a limited time, as section 10 explains).
+- **Site translation and the automatic check.** Site translation, including translating pages into your language, and the automatic check that reads new posts and comments and may flag them for a person to review, use the same outside AI providers.
 - **Buzzora.** Short summaries of homeschooling law, policy and funding news. **Buzzora content is generated with third-party AI services from public news only. We do not send members' personal information to those services.** The summaries may be inaccurate, incomplete or out of date. They are not legal advice.
 
 Answers and summaries are for general reference only. They may be wrong. They are not professional or legal advice.
 
-We do not send passwords to any AI service, and we do not collect payment details. If we ever start sending members' personal information or site-search queries to an external AI provider, we will update this Policy first and tell you.
+We do not send passwords to any AI service, and we do not collect payment details. Because our Google Gemini key uses Google's free tier, Google may use the text sent to it to improve its products, and human reviewers may read it. Please do not put personal details, or details that identify a child, in search questions, posts, comments, uploads or other text that is sent to these AI features.
 
 ## 8. Cookies
 
@@ -130,7 +134,7 @@ If you have made a request or complaint, we keep the related information until i
 
 ## 11. International transfers
 
-We are in Canada and our providers are in Canada, the United States and elsewhere, so your information may be processed outside your country. The site search AI is run on our own servers and is not sent to a third-party AI service (section 7). Public news text used to write Buzzora summaries may be processed by third-party AI services; we do not send members' personal information to those services. Where the law requires, we use the appropriate safeguards it requires (such as contract terms with our providers) or another lawful route. Where China's PIPL applies, we will tell you who receives the information abroad and obtain any separate consent and transfer route it requires before transferring.
+We are in Canada and our providers are in Canada, the United States and elsewhere, so your information may be processed outside your country. Text used by the site search AI, site translation and the automatic check is sent to outside AI providers, including in the United States, Singapore and mainland China (sections 6 and 7). Public news text used to write Buzzora summaries may be processed by third-party AI services; we do not send members' personal information to those services. Where the law requires, we use the appropriate safeguards it requires (such as contract terms with our providers) or another lawful route. Where China's PIPL applies, we will tell you who receives the information abroad and obtain any separate consent and transfer route it requires before transferring.
 
 ## 12. Your rights
 
@@ -148,7 +152,7 @@ We use encrypted connections, hashed passwords through our sign-in provider, rol
 
 ## 14. Automated tools
 
-We use automated tools for counting views and downloads, spotting suspicious activity, malware scanning and sorting reports by urgency. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (a local model on our own servers) and Buzzora (generated with third-party AI services from public news only) are described in section 7. People make moderation decisions. We do not use AI to decide whether to warn, restrict or remove a member. Urgent technical steps (such as quarantining malware) may happen before a person reviews them, and our decision notice says when a tool was involved.
+We use automated tools for counting views and downloads, spotting suspicious activity, malware scanning and sorting reports by urgency. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (outside AI providers, see section 7) and Buzzora (generated with third-party AI services from public news only) are described in section 7. People make moderation decisions. We do not use AI to decide whether to warn, restrict or remove a member. Urgent technical steps (such as quarantining malware) may happen before a person reviews them, and our decision notice says when a tool was involved.
 
 ## 15. Outside websites
 

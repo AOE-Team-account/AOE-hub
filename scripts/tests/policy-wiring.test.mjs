@@ -85,7 +85,15 @@ test("every /policy/ link and aoe.ai link in the imported texts goes to a route 
       for (const m of text.matchAll(/\]\((\/[^)\s]*)\)/g)) assert.ok(routes.has(m[1].split("?")[0]), `${slug}.${lang}.md links to ${m[1]}`);
     }
   }
-  assert.ok(seen.has("/policy/copyright") && seen.has("/policy/privacy") && seen.has("/takedown"));
+  // Dec 17, 2026: the policy links are now relative (/policy/..., /takedown), because aoe.ai still serves the old site.
+  const rel = new Set();
+  for (const slug of ["terms", "privacy", "copyright"]) {
+    for (const lang of ["en", "zh-CN"]) {
+      for (const m of read("content/policies/" + slug + "." + lang + ".md").matchAll(/\]\((\/[^)\s]*)\)/g)) rel.add(m[1]);
+    }
+  }
+  assert.ok(rel.has("/policy/copyright") && rel.has("/policy/privacy") && rel.has("/takedown"));
+  assert.ok(!seen.has("/policy/copyright") && !seen.has("/policy/privacy") && !seen.has("/takedown"), "no absolute aoe.ai policy or takedown links");
 });
 
 test("a web address in the policy text ends at Chinese characters and full-width punctuation", () => {
