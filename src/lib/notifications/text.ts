@@ -74,6 +74,74 @@ export function notificationText(t: T, n: NotificationLike): string | null {
       return m ? t("notif.questionAsked", { title: m[1] }) : null;
     }
   }
+  // Other notices the database or the server writes in English (Dec 17, 2026): shown from the site's own
+  // translations, so they never depend on the AI translation being available.
+  const b = n.body.trim();
+  let m: RegExpExecArray | null;
+  switch (n.kind) {
+    case "account-restored":
+      if (b === "Your account was restored.") return t("notif.accountRestoredOnly");
+      break;
+    case "warning": {
+      m = /^You received a (.+?) warning: ([\s\S]+)\. Your record: ([\s\S]+)\. Repeated warnings lead to restrictions\. ?(Your account is restricted for one week: you can read and download, but not post, upload or comment\.)?$/.exec(b);
+      if (m) return t("notif.warning", { level: m[1], reason: m[2], record: m[3] }) + (m[4] ? " " + t("notif.restrictedWeek") : "");
+      break;
+    }
+    case "warning-withdrawn":
+      m = /^A warning was withdrawn\. Your record is now: ([\s\S]+)\.$/.exec(b);
+      if (m) return t("notif.warningWithdrawn", { record: m[1] });
+      break;
+    case "account-suspended":
+      m = /^Your account was suspended while the hub's Creator reviews it\. Reason: ([\s\S]+)\.$/.exec(b);
+      if (m) return t("notif.accountSuspended", { reason: m[1] });
+      break;
+    case "restriction":
+      if (b === "Your account is restricted for one week: you can read and download, but not post, upload or comment.") return t("notif.restrictedWeek");
+      break;
+    case "security-alert":
+      if (b.startsWith("A recovery key was just used to open the Creator panel.")) return t("notif.recoveryKeyUsed");
+      break;
+    case "profile-picture-removed":
+      if (b.startsWith("Please change your profile picture.")) return t("notif.profilePictureRemoved");
+      break;
+    case "link-host-request":
+      m = /^Your request was approved: links to (\S+) are now allowed\.$/.exec(b);
+      if (m) return t("notif.linkHostApproved", { host: m[1] });
+      m = /^Your request for links to (\S+) was not approved this time\.$/.exec(b);
+      if (m) return t("notif.linkHostDeclined", { host: m[1] });
+      break;
+    case "appeal-decided":
+      if (b.startsWith("Your appeal was accepted.")) return t("notif.appealAccepted") + b.slice("Your appeal was accepted.".length);
+      if (b.startsWith("Your appeal was reviewed and the decision stands.")) return t("notif.appealStands") + b.slice("Your appeal was reviewed and the decision stands.".length);
+      break;
+    case "counter-notice-rejected":
+      if (b === "Your counter-notice could not be accepted. Check the reason and try again.") return t("notif.counterRejected");
+      break;
+    case "counter-notice-closed":
+      if (b === "Your counter-notice case is closed.") return t("notif.counterClosed");
+      break;
+    case "scan-flagged":
+      m = /^A virus or something harmful was caught by our scanner in "([\s\S]*)"\. Please fix the file and upload it again, or contact us at (\S+)\.$/.exec(b);
+      if (m) return t("notif.scanFlagged", { name: m[1], contact: m[2] });
+      m = /^A file you shared, "([\s\S]*)", was checked again with newer virus information and a virus or something harmful was caught\. It has been removed\. Please contact us at (\S+) if you have questions\.$/.exec(b);
+      if (m) return t("notif.rescanFlagged", { name: m[1], contact: m[2] });
+      m = /^A stored file \("([\s\S]*)"\) was caught by the weekly virus re-check \(([\s\S]*)\) and removed\.$/.exec(b);
+      if (m) return t("notif.rescanStored", { name: m[1], signature: m[2] });
+      break;
+    case "scan-failed":
+      m = /^Your file "([\s\S]*)" failed to upload\. Please upload it again now or after a few minutes\. If you have any questions or problems, contact us at (\S+)\.$/.exec(b);
+      if (m) return t("notif.scanFailed", { name: m[1], contact: m[2] });
+      break;
+    case "storage-warning":
+      m = /^Storage warning: The hub's main storage \(Cloudflare R2\) now holds ([\d.]+) GB\./.exec(b);
+      if (m) return t(b.includes("is used up") ? "notif.storageFull" : "notif.storageNear", { gb: m[1] });
+      break;
+    case "takedown-notice":
+      if (b.startsWith("A takedown notice arrived from a sender whose notices are suspended.")) return t("notif.takedownSuspendedSender");
+      if (b === "A formal copyright takedown notice arrived. Open the Creator panel to see it.") return t("notif.takedownCreator");
+      if (b === "A formal copyright takedown notice arrived. Open the Watcher panel to see it under Copyright notices.") return t("notif.takedownWatcher");
+      break;
+  }
   // Older removal notices (before Dec 17, 2026) named the reason; show the neutral wording instead.
   if (/^Your (file|post|comment) was removed because it broke our rules: /.test(n.body)) return t("notice.contentRemoved") + " " + t("notice.appealRoute");
   const fixed = FIXED[n.body.trim()];
