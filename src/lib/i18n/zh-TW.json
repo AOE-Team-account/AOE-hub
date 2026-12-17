@@ -1004,7 +1004,7 @@
   "policy.versionEffective": "版本 {version} · 生效日期：{date}",
   "policy.draft": "草稿：此文本仍在完善中，尚未定稿。",
   "policy.converted": "此繁體中文文本由官方簡體中文文本自動轉換而來。如有出入，以英文版為準。",
-  "policy.englishOfficial": "正式文本為英文、簡體中文和繁體中文。您正在閱讀的是英文版。如有出入，以英文版為準。",
+  "policy.englishOfficial": "英文版為正式文本。簡體中文版和繁體中文版僅供參考。如有出入，以英文版為準。",
   "policy.translate": "翻譯成我的語言",
   "policy.translating": "正在翻譯…",
   "policy.unofficial": "非官方的機器翻譯，可能有錯誤。如有出入，以英文版為準。",
