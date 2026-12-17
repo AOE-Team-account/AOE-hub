@@ -31,12 +31,16 @@ test("upload.freeNotice is the Dec 17 licence-picker wording (Carita approved), 
 test("the upload page and the file page link to the licence, opening safely", () => {
   for (const f of ["src/app/files/new/page.tsx", "src/app/files/[fileId]/page.tsx"]) {
     const src = read(f);
-    const a = src.match(new RegExp(`<a href="${LICENCE}"[^>]*>`));
+    // Dec 17, 2026 licence picker: the file page links to the file's stored licence (CC links only).
+    const a = f.includes("[fileId]") ? src.match(/<a href=\{url\}[^>]*>/) : src.match(new RegExp(`<a href="${LICENCE}"[^>]*>`));
     assert.ok(a, `${f} links to the licence`);
     assert.match(a[0], /target="_blank"/);
     assert.match(a[0], /rel="noopener noreferrer"/);
   }
-  assert.match(read("src/app/files/[fileId]/page.tsx"), /t\("file\.licence"\)/);
+  const page = read("src/app/files/[fileId]/page.tsx");
+  assert.match(page, /file\.licence \?\? DEFAULT_LICENCE/);
+  assert.match(page, /t\("file\.licenceIs"/);
+  assert.match(read("src/lib/files/licences.ts"), /"cc-by-nc-4\.0": "https:\/\/creativecommons\.org\/licenses\/by-nc\/4\.0\/"/);
 });
 
 test("the final Terms already carry CC BY-NC 4.0 and the old remix bullet is gone", () => {

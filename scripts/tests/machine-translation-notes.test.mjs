@@ -27,7 +27,9 @@ test("the 'Translated from … · Show original' note carries the may-contain-mi
 });
 
 test("silent translations (notifications, review notices) ask for the small marker", () => {
-  assert.match(read("src/components/layout/TopBar.tsx"), /type="notification"[^\n]*\bmarker\b/);
+  // Dec 17, 2026: the bell draws each notification through NotificationRow (NotificationItem.tsx).
+  assert.match(read("src/components/layout/TopBar.tsx"), /<NotificationRow n=\{n\} \/>/);
+  assert.match(read("src/components/layout/NotificationItem.tsx"), /type="notification"[^\n]*\bmarker\b/);
   assert.match(read("src/components/review/NoticeBox.tsx"), /type="notice"[^\n]*\bmarker\b/);
   assert.match(read("src/components/review/ReviewPanel.tsx"), /type="notice"[^\n]*\bmarker\b/);
 });

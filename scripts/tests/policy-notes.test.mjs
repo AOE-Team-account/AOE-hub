@@ -9,12 +9,15 @@ const en = load("en");
 const zhCN = load("zh-CN");
 const zhTW = load("zh-TW");
 
-test("policy.englishOfficial names all three official languages and says English controls", () => {
-  assert.match(en["policy.englishOfficial"], /English, Simplified Chinese and Traditional Chinese/);
-  assert.match(en["policy.englishOfficial"], /English text controls/);
-  assert.match(zhCN["policy.englishOfficial"], /英文、简体中文和繁体中文/);
+test("policy.englishOfficial says English is the official version, the Chinese versions are for reference only, and English controls (Dec 17)", () => {
+  assert.match(en["policy.englishOfficial"], /English version is the official text/);
+  assert.match(en["policy.englishOfficial"], /for reference only/);
+  assert.match(en["policy.englishOfficial"], /English version controls/);
+  assert.match(zhCN["policy.englishOfficial"], /英文版为正式文本/);
+  assert.match(zhCN["policy.englishOfficial"], /仅供参考/);
   assert.match(zhCN["policy.englishOfficial"], /以英文版为准/);
-  assert.match(zhTW["policy.englishOfficial"], /英文、簡體中文和繁體中文/);
+  assert.match(zhTW["policy.englishOfficial"], /英文版為正式文本/);
+  assert.match(zhTW["policy.englishOfficial"], /僅供參考/);
   assert.match(zhTW["policy.englishOfficial"], /以英文版為準/);
 });
 
