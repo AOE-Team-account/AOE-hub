@@ -180,7 +180,7 @@ export function AiFab() {
     : {};
 
   return (
-    <div className="ai-fab-fixed" ref={fabRef} style={fabStyle}>
+    <div className={pos ? "ai-fab-fixed" : "ai-fab-fixed ai-fab-default"} ref={fabRef} style={fabStyle}>
       <button
         id="ai-fab-btn"
         ref={btnRef}

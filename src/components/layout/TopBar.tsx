@@ -80,6 +80,7 @@ export function TopBar() {
         )}
 
         <div className="search-wrap">
+          <label htmlFor="site-search" className="sr-only">{t("nav.searchPlaceholder")}</label>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.3-4.3" />

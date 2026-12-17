@@ -16,6 +16,10 @@ export function RichTextEditor({
   const { t } = useLanguage();
   const box = useRef<HTMLTextAreaElement | null>(null);
   const [preview, setPreview] = useState(false);
+  // The link button opens a small box under the toolbar instead of a browser prompt.
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("https://");
+  const savedSel = useRef<{ start: number; end: number } | null>(null);
 
   function apply(w: Wrap) {
     const el = box.current;
@@ -27,10 +31,16 @@ export function RichTextEditor({
     let selEnd: number;
     if (w.line) {
       // Add the mark at the start of every selected line.
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      const block = value.slice(lineStart, end) || "";
+      // A selection that begins right after a line break (or ends with one)
+      // must not pull in the line before (or after).
+      let from = start;
+      let to = end;
+      while (from < to && value[from] === "\n") from++;
+      while (to > from && value[to - 1] === "\n") to--;
+      const lineStart = from > 0 ? value.lastIndexOf("\n", from - 1) + 1 : 0;
+      const block = value.slice(lineStart, to) || "";
       const marked = block.split("\n").map((l, i) => (w.prefix === "1. " ? `${i + 1}. ` : w.prefix) + l).join("\n");
-      next = value.slice(0, lineStart) + marked + value.slice(end);
+      next = value.slice(0, lineStart) + marked + value.slice(to);
       selStart = lineStart;
       selEnd = lineStart + marked.length;
     } else {
@@ -45,9 +55,19 @@ export function RichTextEditor({
   }
 
   function link() {
-    const url = window.prompt(t("editor.linkPrompt"), "https://");
-    if (!url || !/^https:\/\/[^\s)]+$/.test(url.trim())) return;
-    apply({ before: "[", after: `](${url.trim()})` });
+    const el = box.current;
+    savedSel.current = el ? { start: el.selectionStart ?? value.length, end: el.selectionEnd ?? value.length } : null;
+    setLinkUrl("https://");
+    setLinkOpen((o) => !o);
+  }
+
+  function addLink() {
+    const url = linkUrl.trim();
+    if (!/^https:\/\/[^\s)]+$/.test(url)) return;
+    const el = box.current;
+    if (el && savedSel.current) el.setSelectionRange(savedSel.current.start, savedSel.current.end);
+    setLinkOpen(false);
+    apply({ before: "[", after: `](${url})` });
   }
 
   // Static list (no functions that touch the text box), so nothing reads the ref while drawing.
@@ -78,7 +98,7 @@ export function RichTextEditor({
 
   return (
     <div>
-      <div className="row wrap" role="toolbar" aria-label={t("editor.toolbar")} style={{ gap: 4, marginBottom: 6 }}>
+      <div className="row wrap editor-toolbar" role="toolbar" aria-label={t("editor.toolbar")} style={{ gap: 4, marginBottom: 6 }}>
         {tools.map((b) => (
           <button key={b.key} type="button" className="btn small" title={b.title} aria-label={b.title} disabled={preview} onClick={() => runTool(b.key)} style={{ minWidth: 34, ...b.style }}>{b.label}</button>
         ))}
@@ -99,6 +119,22 @@ export function RichTextEditor({
           {preview ? t("editor.write") : t("editor.preview")}
         </button>
       </div>
+      {linkOpen && !preview && (
+        <div className="row wrap" style={{ gap: 6, marginBottom: 6 }}>
+          <input
+            type="url"
+            aria-label={t("editor.linkPrompt")}
+            placeholder={t("editor.linkPrompt")}
+            value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLink(); } if (e.key === "Escape") setLinkOpen(false); }}
+            style={{ flex: "1 1 200px", width: "auto" }}
+            autoFocus
+          />
+          <button type="button" className="btn small" onClick={addLink} disabled={!/^https:\/\/[^\s)]+$/.test(linkUrl.trim())}>{t("editor.link")}</button>
+          <button type="button" className="btn small" onClick={() => setLinkOpen(false)}>{t("common.cancel")}</button>
+        </div>
+      )}
       {preview ? (
         <div className="card" style={{ minHeight, margin: 0 }}>
           {value.trim() ? <RichText text={value} className="muted" /> : <p className="tiny">{t("editor.nothing")}</p>}
