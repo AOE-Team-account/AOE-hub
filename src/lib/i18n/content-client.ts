@@ -66,10 +66,12 @@ async function flush() {
   }
 }
 
-export function requestTranslation(lang: string, req: ContentRequest, text: string): Promise<ContentResult> {
+export function requestTranslation(lang: string, req: ContentRequest, text: string, force = false): Promise<ContentResult> {
   const slot = slotOf(lang, req, text);
   const known = answers.get(slot);
   if (known) return Promise.resolve(known);
+  // The reader pressed "Translate": try again even if translation was paused a moment ago.
+  if (force) pausedUntil.delete(lang);
   if ((pausedUntil.get(lang) ?? 0) > Date.now()) return Promise.resolve({ text: null, source: null, status: "paused" });
   return new Promise((resolve) => {
     const list = waiting.get(slot);

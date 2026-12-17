@@ -1528,5 +1528,8 @@
   "answererDigest.page.title": "Stop the daily questions email?",
   "answererDigest.page.body": "You will no longer get the daily email of new questions for Answerers. You stay an Answerer, and you still see new questions in your notifications.",
   "answererDigest.page.button": "Yes, stop",
-  "answererDigest.page.done": "Done. The daily questions email is switched off."
+  "answererDigest.page.done": "Done. The daily questions email is switched off.",
+  "translate.translate": "Translate",
+  "translate.translating": "Translating…",
+  "translate.failed": "Translation did not work this time. You can try again."
 }

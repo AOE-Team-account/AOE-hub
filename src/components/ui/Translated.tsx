@@ -6,6 +6,7 @@ import { LANGUAGE_NAMES, isStaticLanguage } from "@/lib/i18n/strings";
 import { requestTranslation, peek, toggleOriginal, useShowOriginal, type ContentResult } from "@/lib/i18n/content-client";
 import { guessScript, looksEnglish } from "@/lib/translate/detect";
 import { RichText } from "@/components/ui/RichText";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Tag = "p" | "span" | "div";
 
@@ -28,7 +29,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, noteWhenPaused = false, marker = false, rich = false,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -38,14 +39,17 @@ export function Translated({
   className?: string;
   style?: React.CSSProperties;
   note?: boolean;
-  noteWhenPaused?: boolean;
   /** For short texts with no note line (notifications, notices): a small "(machine-translated)" mark after a translation. */
   marker?: boolean;
   /** Draw the text with its formatting (bold, lists, headings …), safely: see RichText. */
   rich?: boolean;
+  /** Kept so existing pages can still pass it; the "Translate" button now covers the paused case. */
+  noteWhenPaused?: boolean;
 }) {
   const { lang, t } = useLanguage();
+  const { user } = useAuth();
   const req = { type, id, field };
+  const [trying, setTrying] = useState(false);
   const [result, setResult] = useState<ContentResult | undefined>(() => peek(lang, req, text));
   const showOriginal = useShowOriginal(`${type}:${id}`);
 
@@ -65,6 +69,16 @@ export function Translated({
   }, [lang, type, id, field, text]);
 
   const translated = result?.status === "translated" && result.text ? result.text : null;
+  // Not translated yet although it may need to be (the AI failed, or translation is paused): offer "Translate".
+  // Before Dec 17, 2026 the original just stayed, with no hint and no way to try again.
+  const canRetry = Boolean(user) && (result?.status === "error" || result?.status === "paused");
+  async function retry(e: React.MouseEvent) {
+    stop(e);
+    setTrying(true);
+    const r = await requestTranslation(lang, { type, id, field }, text, true);
+    setTrying(false);
+    setResult(r);
+  }
   const shown = translated && !showOriginal ? translated : text;
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
@@ -88,7 +102,20 @@ export function Translated({
           {!showOriginal && <>{" · "}{t("translate.machine")}</>}
         </p>
       )}
-      {note && noteWhenPaused && result?.status === "paused" && <p className="tiny" style={{ margin: "2px 0 8px" }}>{t("translate.paused")}</p>}
+      {canRetry && (
+        <p className="tiny" style={{ margin: "2px 0 8px" }}>
+          <button
+            type="button"
+            onClick={retry}
+            disabled={trying}
+            style={{ background: "none", border: 0, padding: 0, color: "var(--accent-link)", cursor: "pointer", font: "inherit" }}
+          >
+            {trying ? t("translate.translating") : t("translate.translate")}
+          </button>
+          {result?.status === "paused" && <>{" · "}{t("translate.paused")}</>}
+          {result?.status === "error" && <>{" · "}{t("translate.failed")}</>}
+        </p>
+      )}
     </>
   );
 }
