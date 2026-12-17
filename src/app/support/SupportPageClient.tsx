@@ -829,15 +829,9 @@ export default function SupportPageClient() {
           })}
         </div>
         <p className="names-note">{nowrapPhrases(t("support.namesNote"))}</p>
-        {/* PayPal CTA is a link to PAYPAL_ME_URL ("[PLACEHOLDER: PayPal.Me URL]")
-        only. The selected tile / custom amount is NOT appended to the URL:
-        PAYPAL_ME_URL is still the placeholder token, and no amount-passing
-        URL shape should be invented.
-        When the real PayPal.Me URL lands, decide then whether the amount is
-        passed (e.g. PayPal.Me/NAME/AMOUNT) or the giver types it on PayPal. */}
-        {/* PAYPAL_ME_URL stays the greppable token in placeholders.ts.
-        Do not put the token in href — browsers would treat it as a relative
-        path. When the real PayPal.Me URL lands, this link will use it. */}
+        {/* PayPal CTA is a link to PAYPAL_ME_URL (https://www.paypal.com/paypalme/AOEivan, Dec 17, 2026).
+        The selected tile / custom amount is NOT appended to the URL: the giver types the amount on PayPal.
+        It opens in a new tab so the support page stays open. */}
         <a
           className="cta"
           href={
@@ -845,6 +839,8 @@ export default function SupportPageClient() {
               ? PAYPAL_ME_URL
               : undefined
           }
+          target="_blank"
+          rel="noopener noreferrer"
           aria-disabled={ageOk ? undefined : true}
           tabIndex={ageOk ? undefined : -1}
           onClick={
