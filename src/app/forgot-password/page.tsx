@@ -31,12 +31,24 @@ function ForgotPassword() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error: err } = await createClient().auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth/confirm?next=/reset-password`,
-    });
+    let err: { message: string; status?: number } | null = null;
+    try {
+      ({ error: err } = await createClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth/confirm?next=/reset-password`,
+      }));
+    } catch {
+      err = { message: "network" };
+    }
     setBusy(false);
-    // Only a rate limit is worth telling; every other outcome looks like success.
-    if (err && /rate limit|too many|seconds/i.test(err.message)) return setError(t("forgot.slowDown"));
+    // Supabase answers the same whether or not the email has an account, so a real error means the
+    // request itself failed (for example the service refused it or the network failed). Before
+    // Dec 17, 2026 every error except a rate limit was shown as "sent", so people waited for an
+    // email that was never sent. Now a failure says it was not sent. The message is neutral and
+    // never says whether the email has an account.
+    if (err) {
+      if (err.status === 429 || /rate limit|too many|seconds/i.test(err.message)) return setError(t("forgot.slowDown"));
+      return setError(t("forgot.notSent"));
+    }
     setSent(true);
   }
 

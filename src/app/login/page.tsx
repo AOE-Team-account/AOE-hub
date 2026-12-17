@@ -48,10 +48,20 @@ function LoginForm() {
     setResendBusy(true);
     setResendNote(null);
     // The answer is always the same, so nobody can use this to find out which emails have accounts.
-    await createClient()
-      .auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` } })
-      .catch(() => null);
+    let failed: { message: string; status?: number } | null = null;
+    try {
+      ({ error: failed } = await createClient()
+        .auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/confirm?next=/onboarding` } }));
+    } catch {
+      failed = { message: "network" };
+    }
     setResendBusy(false);
+    // Before Dec 17, 2026 a failed resend still said "sent". Now a failure says it was not sent
+    // (a rate limit says to wait). The message never says whether the email has an account.
+    if (failed) {
+      setResendNote(failed.status === 429 || /rate limit|too many|seconds/i.test(failed.message) ? t("forgot.slowDown") : t("login.resendFailed"));
+      return;
+    }
     setResendNote(t("login.resendDone"));
     setCooldown(60);
   }
@@ -63,7 +73,16 @@ function LoginForm() {
     setResendNote(null);
     setLoading(true);
     const supabase = createClient();
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    let signInData: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>["data"];
+    let signInError: { message: string; status?: number } | null;
+    try {
+      ({ data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password }));
+    } catch {
+      // Network trouble: say so instead of leaving the button stuck on "Logging in".
+      setLoading(false);
+      setError(t("error.network"));
+      return;
+    }
     setLoading(false);
     if (signInError) {
       if (/not confirmed/i.test(signInError.message)) setNeedsConfirm(true);
