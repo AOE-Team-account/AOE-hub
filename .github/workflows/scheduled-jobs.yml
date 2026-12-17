@@ -55,6 +55,8 @@ jobs:
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/video-picks" || echo "video picks job failed"
           # The daily automatic policy check: reports possible breaches in new posts and comments (never deletes or warns).
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/auto-check" || echo "auto-check job failed"
+          # The Answerers' daily email of new questions (only on days with at least one new question).
+          curl -fsS -m 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/answerer-digest" || echo "answerer daily email job failed"
           exit "$failed"
       # The weekly best-posts email. Runs only on the Monday timer (a manual run does not send real emails). No
       # "|| echo": a failure (for example BREVO_API_KEY not set in the hub, or Brevo refusing every send) fails

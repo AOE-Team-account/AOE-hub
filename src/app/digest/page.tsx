@@ -23,6 +23,19 @@ export default async function DigestPage({ searchParams }: { searchParams: Promi
     );
   }
   const parent = checked.purpose === "p";
+  if (checked.purpose === "a") {
+    return (
+      <DigestConfirm
+        token={token}
+        title={t("answererDigest.page.title")}
+        body={t("answererDigest.page.body")}
+        button={t("answererDigest.page.button")}
+        done={t("answererDigest.page.done")}
+        error={t("digest.page.error")}
+        working={t("common.saving")}
+      />
+    );
+  }
   return (
     <DigestConfirm
       token={token}

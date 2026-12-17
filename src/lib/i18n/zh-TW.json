@@ -1519,5 +1519,14 @@
   "creator.people.pendingInvite": "（已邀請，正在等對方開啟兩步登入。）",
   "creator.people.invited": "已邀請 {name} 成為 {role}。對方開啟兩步登入後就會獲得這個角色。",
   "creator.people.cancelInvite": "取消邀請",
-  "creator.people.inviteCancelled": "邀請已取消。"
+  "creator.people.inviteCancelled": "邀請已取消。",
+  "answererDigest.subject": "AOEhub：給解答者的新問題（{n}）",
+  "answererDigest.hello": "自你上次收到郵件以來，AOE 經驗分享板上有新問題（{n}）。你的回答能幫到大家。",
+  "answererDigest.answer": "打開並回答",
+  "answererDigest.why": "你收到這封郵件，是因為你是 AOEhub 的解答者（Answerer）。它每天最多發一次，而且只在有新問題的日子發送。",
+  "answererDigest.stop": "停止接收這些每日郵件",
+  "answererDigest.page.title": "停止每日問題郵件？",
+  "answererDigest.page.body": "你將不再收到給解答者的每日新問題郵件。你仍然是解答者，並且仍會在通知裡看到新問題。",
+  "answererDigest.page.button": "是的，停止",
+  "answererDigest.page.done": "已完成。每日問題郵件已關閉。"
 }

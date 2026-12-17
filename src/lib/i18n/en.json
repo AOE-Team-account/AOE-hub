@@ -1519,5 +1519,14 @@
   "creator.people.pendingInvite": "(Invited. Waiting for them to turn on two-step sign-in.)",
   "creator.people.invited": "{name} was invited to be a {role}. They get the role as soon as they turn on two-step sign-in.",
   "creator.people.cancelInvite": "Cancel invite",
-  "creator.people.inviteCancelled": "Invite cancelled."
+  "creator.people.inviteCancelled": "Invite cancelled.",
+  "answererDigest.subject": "AOEhub: new questions for Answerers ({n})",
+  "answererDigest.hello": "There are new questions on the AOE Experience Board since your last email ({n}). Your answer can help.",
+  "answererDigest.answer": "Open and answer",
+  "answererDigest.why": "You get this email because you are an Answerer on AOEhub. It is sent at most once a day, and only on days with new questions.",
+  "answererDigest.stop": "Stop these daily emails",
+  "answererDigest.page.title": "Stop the daily questions email?",
+  "answererDigest.page.body": "You will no longer get the daily email of new questions for Answerers. You stay an Answerer, and you still see new questions in your notifications.",
+  "answererDigest.page.button": "Yes, stop",
+  "answererDigest.page.done": "Done. The daily questions email is switched off."
 }
