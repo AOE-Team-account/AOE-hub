@@ -1575,5 +1575,9 @@
   "notif.storageFull": "Storage warning: the hub's main storage (Cloudflare R2) now holds {gb} GB. Cloudflare's free 10 GB is used up, so extra storage is now being charged. Nothing stops working.",
   "notif.takedownSuspendedSender": "A takedown notice arrived from a sender whose notices are suspended. Act only if it is a complete US notice or urgent.",
   "notif.takedownCreator": "A formal copyright takedown notice arrived. Open the Creator panel to see it.",
-  "notif.takedownWatcher": "A formal copyright takedown notice arrived. Open the Watcher panel to see it under Copyright notices."
+  "notif.takedownWatcher": "A formal copyright takedown notice arrived. Open the Watcher panel to see it under Copyright notices.",
+  "editor.strike": "Strikethrough",
+  "editor.size": "Text size",
+  "editor.sizeSmall": "Small",
+  "editor.sizeLarge": "Large"
 }
