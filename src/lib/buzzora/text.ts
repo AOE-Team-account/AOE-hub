@@ -13,6 +13,24 @@ export function cleanText(input: unknown, max: number): string {
     .slice(0, max);
 }
 
+/**
+ * Like cleanText, but for text a staff member typed with the formatting toolbar:
+ * the formatting marks and https links are kept as typed (RichText draws them
+ * safely, never as HTML). HTML tags, control characters and direction-changing
+ * characters are still removed, and extra blank lines are collapsed.
+ */
+export function cleanFormattedText(input: unknown, max: number): string {
+  if (typeof input !== "string") return "";
+  return input
+    .replace(/\r/g, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, max);
+}
+
 /** Pulls the first JSON object or array out of an AI reply. */
 export function parseJson(text: string): unknown {
   const m = /[\[{][\s\S]*[\]}]/.exec(text);
