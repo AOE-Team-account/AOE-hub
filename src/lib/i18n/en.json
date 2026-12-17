@@ -1581,5 +1581,7 @@
   "editor.sizeSmall": "Small",
   "editor.sizeLarge": "Large",
   "forgot.notSent": "The reset link could not be sent right now. Please try again in a few minutes.",
-  "login.resendFailed": "The confirmation email could not be sent right now. Please try again in a few minutes."
+  "login.resendFailed": "The confirmation email could not be sent right now. Please try again in a few minutes.",
+  "discussion.deleteConfirm": "Delete this comment? This cannot be undone.",
+  "discussion.deleteFailed": "Could not delete the comment. Please try again."
 }
