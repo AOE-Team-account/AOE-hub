@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 
 export const runtime = "nodejs";
 
@@ -25,7 +26,10 @@ export async function POST(request: Request) {
   if (typeof b.token === "string") {
     const noticeId = typeof b.notice_id === "string" && UUID.test(b.notice_id) ? b.notice_id : null;
     if (!noticeId || !/^[A-Za-z0-9_-]{32,100}$/.test(b.token)) return NextResponse.json({ error: "This appeal link is not valid." }, { status: 400 });
-    const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+    // Only the address our own proxy wrote (CLIENT_IP_HEADER / cf-connecting-ip, or
+    // TRUSTED_PROXY_COUNT), never the first X-Forwarded-For value a visitor can fake.
+    // When it cannot be known, all such requests share one small allowance.
+    const ip = clientIp(request) ?? "unknown";
     if (await rateLimitedShared(`sender-appeal:${ip}`, 10, 60 * 60_000)) {
       return NextResponse.json({ error: "Please try again in a little while." }, { status: 429 });
     }
