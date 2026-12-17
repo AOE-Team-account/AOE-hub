@@ -71,7 +71,7 @@ async function resolveTarget(userId: string | null): Promise<{ target: ChatTarge
       // The member's own service: the address is checked again before each use (public internet only).
       try {
         await checkPublicHttpsUrl(row.base_url);
-        return { target: { kind: "openai-compatible", baseUrl: row.base_url, apiKey: row.api_key, model: row.model }, ownKey: true };
+        return { target: { kind: "openai-compatible", baseUrl: row.base_url, apiKey: row.api_key, model: row.model, memberUrl: true }, ownKey: true };
       } catch {
         return { target: null, ownKey: false };
       }

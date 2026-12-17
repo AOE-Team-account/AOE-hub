@@ -167,3 +167,55 @@ function decode(s: string): string {
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)));
 }
+
+/**
+ * One POST to a member's own https address, safely (Dec 17, 2026, F3):
+ * the address is checked again here, the connection goes to the very IP that was checked (no second DNS
+ * answer can change it), and redirects are NOT followed (a 3xx answer is an error). The answer body is
+ * capped. Errors are short and generic: they never include the address, port or connection details.
+ */
+export async function postPublicHttpsPinned(
+  rawUrl: string,
+  headers: Record<string, string>,
+  body: string,
+  opts: { timeoutMs?: number; maxBytes?: number } = {}
+): Promise<{ status: number; text: string }> {
+  const timeoutMs = opts.timeoutMs ?? 120_000;
+  const maxBytes = opts.maxBytes ?? 5_000_000;
+  const { url, address, family } = await assertSafe(rawUrl, () => true);
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      url,
+      {
+        method: "POST",
+        headers: { ...headers, "content-length": Buffer.byteLength(body) },
+        timeout: timeoutMs,
+        lookup: (_host, o, cb) => {
+          const opt = o as { all?: boolean };
+          if (opt?.all) (cb as unknown as (e: null, a: { address: string; family: number }[]) => void)(null, [{ address, family }]);
+          else cb(null, address, family);
+        },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          reject(new Error("redirect"));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let received = 0;
+        res.on("data", (c: Buffer) => {
+          received += c.length;
+          if (received > maxBytes) { res.destroy(); reject(new Error("too big")); return; }
+          chunks.push(c);
+        });
+        res.on("end", () => resolve({ status, text: Buffer.concat(chunks).toString("utf8") }));
+        res.on("error", () => reject(new Error("read failed")));
+      }
+    );
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", () => reject(new Error("connection failed")));
+    req.end(body);
+  });
+}
