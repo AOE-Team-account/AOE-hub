@@ -10,6 +10,7 @@ interface ExperiencePostRow {
   id: string;
   author_id: string;
   category: ExperiencePost["category"] | null;
+  custom_kind?: string | null;
   title: string | null;
   body: string;
   views: number;
@@ -31,6 +32,7 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
     id: row.id,
     authorId: row.author_id,
     category: row.category ?? "just-sharing",
+    customKind: row.custom_kind ?? undefined,
     title: row.title ?? undefined,
     body: row.body,
     views: row.views,
@@ -52,7 +54,7 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
 // Columns visitors and members may read (migration 49 hides posted_by, deleted_by and
 // deleted_reason), so never select("*") here.
 const POST_COLUMNS =
-  "id, author_id, category, title, body, views, pinned, is_announcement, created_at, deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform";
+  "id, author_id, category, title, body, views, pinned, is_announcement, created_at, deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform, custom_kind";
 
 // Comment columns visitors and members may read (migration 50 hides deleted_by and deleted_reason).
 const COMMENT_COLUMNS =

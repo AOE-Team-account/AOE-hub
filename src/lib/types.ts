@@ -36,7 +36,8 @@ export type ExperienceCategory =
   | "curriculum-reviews"
   | "reflections"
   | "just-sharing"
-  | "videos";
+  | "videos"
+  | "custom";
 
 /** The three tabs of the Buzzora Board. */
 export type BuzzKind = "news" | "law" | "regulation";
@@ -137,6 +138,8 @@ export interface ExperiencePost {
   id: string;
   authorId: string;
   category: ExperienceCategory;
+  /** The member's own kind, when category is "custom" (migration 54). */
+  customKind?: string;
   title?: string;
   body: string;
   views: number;

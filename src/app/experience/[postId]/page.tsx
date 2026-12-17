@@ -73,6 +73,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
           <span className="tiny">
             {new Date(post.createdAt).toLocaleDateString(lang)} · {t("files.views", { n: post.views })}
           </span>
+          {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge>{post.customKind}</Badge>}
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
           {!post.isAnnouncement && !post.linkUrl && <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
         </div>

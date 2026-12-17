@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
+import { cleanCustomKind, validCustomKind } from "@/lib/posts/custom-kind";
+
+const POST_KINDS = ["question", "starting-out", "milestones", "struggles", "curriculum-reviews", "philosophy", "reflections", "just-sharing", "custom"];
 
 export const runtime = "nodejs";
 
@@ -17,7 +20,7 @@ export const runtime = "nodejs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
-  const b = (await request.json().catch(() => ({}))) as { kind?: unknown; id?: unknown; title?: unknown; text?: unknown; licence?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { kind?: unknown; id?: unknown; title?: unknown; text?: unknown; licence?: unknown; category?: unknown; customKind?: unknown };
   const kind = b.kind === "file" ? "file" : b.kind === "post" ? "post" : null;
   const id = typeof b.id === "string" && UUID.test(b.id) ? b.id : null;
   const text = typeof b.text === "string" ? b.text.replace(/\r/g, "").replace(/\u0000/g, "").trim() : "";
@@ -32,8 +35,17 @@ export async function POST(request: Request) {
   if (await rateLimitedShared(`edit:${user.id}`, 30, 60 * 60_000)) return NextResponse.json({ error: "Too many edits this hour.", code: "slow" }, { status: 429 });
 
   const table = kind === "file" ? "file_posts" : "experience_posts";
-  const { data: own } = await supabase.from(table).select("id").eq("id", id).eq("author_id", user.id).is("deleted_at", null).maybeSingle();
+  const { data: own } = await supabase.from(table).select(kind === "post" ? "id, category, board, is_announcement, link_url" : "id").eq("id", id).eq("author_id", user.id).is("deleted_at", null).maybeSingle();
   if (!own) return NextResponse.json({ error: "That is not yours." }, { status: 403 });
+  // The kind can change only on an ordinary Experience post (not Buzzora, announcements or video posts).
+  const ownPost = own as unknown as { category?: string | null; board?: string | null; is_announcement?: boolean | null; link_url?: string | null };
+  let kindPatch: { category?: string; custom_kind?: string | null } = {};
+  if (kind === "post" && b.category !== undefined) {
+    if (typeof b.category !== "string" || !POST_KINDS.includes(b.category)) return NextResponse.json({ error: "Unknown kind.", code: "kind" }, { status: 400 });
+    if (ownPost.board === "buzzora" || ownPost.is_announcement || ownPost.link_url || ownPost.category === "videos") return NextResponse.json({ error: "This post keeps its kind.", code: "kind" }, { status: 400 });
+    if (b.category === "custom" && !validCustomKind(b.customKind)) return NextResponse.json({ error: "Bad custom kind.", code: "kind" }, { status: 400 });
+    kindPatch = { category: b.category, custom_kind: b.category === "custom" ? cleanCustomKind(b.customKind) : null };
+  }
   // Same rule as writing a new post: active, not restricted (migration 42).
   const { data: canWrite } = await supabase.rpc("my_can_participate");
   if (canWrite !== true) return NextResponse.json({ error: "Your account cannot edit right now." }, { status: 403 });
@@ -41,7 +53,7 @@ export async function POST(request: Request) {
   const svc = createServiceRoleClient();
   const licence = kind === "file" && b.licence !== undefined ? cleanLicence(b.licence) : null;
   if (kind === "file" && b.licence !== undefined && !licence) return NextResponse.json({ error: "Unknown licence." }, { status: 400 });
-  const patch = kind === "file" ? { title, description: text, updated_at: new Date().toISOString(), ...(licence ? { licence } : {}) } : { body: text };
+  const patch = kind === "file" ? { title, description: text, updated_at: new Date().toISOString(), ...(licence ? { licence } : {}) } : { body: text, ...kindPatch };
   const { error } = await svc.from(table).update(patch).eq("id", id).eq("author_id", user.id).is("deleted_at", null);
   if (error) {
     const blocked = /blocked|not allowed/i.test(error.message);

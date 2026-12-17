@@ -27,6 +27,7 @@ const CATEGORY_OPTION_KEYS: { value: ExperienceCategory | "all"; key: UiKey }[] 
   { value: "curriculum-reviews", key: "exp.cat.curriculumReviews" },
   { value: "reflections", key: "exp.cat.reflections" },
   { value: "videos", key: "exp.cat.videos" },
+  { value: "custom", key: "exp.cat.other" },
 ];
 
 // Mirrors the Situation type in src/app/onboarding/page.tsx — kept as a
@@ -59,6 +60,7 @@ const CATEGORY_LABEL_KEYS: Record<ExperienceCategory, UiKey> = {
   reflections: "exp.cat.reflections",
   "just-sharing": "exp.cat.justSharing",
   videos: "exp.cat.videos",
+  custom: "exp.cat.custom",
 };
 
 export function ExperienceBoardClient({
@@ -132,7 +134,7 @@ export function ExperienceBoardClient({
           <ClickableCard key={post.id} href={`/experience/${post.id}`} style={author && !post.isAnnouncement ? lookStyle(author) : undefined}>
             <div className="row wrap" style={{ gap: 6, marginBottom: 6 }}>
               {post.isAnnouncement || post.linkUrl ? <span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span> : author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
-              {post.isAnnouncement ? <Badge>{t("exp.fromAoehub")}</Badge> : post.category && <Badge>{t(CATEGORY_LABEL_KEYS[post.category])}</Badge>}
+              {post.isAnnouncement ? <Badge>{t("exp.fromAoehub")}</Badge> : post.category === "custom" && post.customKind ? <Badge>{post.customKind}</Badge> : post.category && <Badge>{t(CATEGORY_LABEL_KEYS[post.category])}</Badge>}
               {isAnswerer(post.authorId) && <Badge variant="neutral">{t("exp.pinned")}</Badge>}
               {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
               <span className="tiny">{timeAgo(post.createdAt, t)}</span>
