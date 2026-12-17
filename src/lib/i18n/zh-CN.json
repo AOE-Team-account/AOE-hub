@@ -1542,5 +1542,16 @@
   "upload.licence.ccBy.help": "其他人可以下载、分享和改编你的文件，用于任何用途（包括商业用途），但须注明你的名字。",
   "upload.licence.cc0.help": "在法律允许的范围内，你放弃你的权利。其他人可以将你的文件用于任何目的，无需询问你或注明你的名字。",
   "upload.licence.allRights.help": "其他人可以查看并下载你的文件供个人使用，但未经你许可不得分享或改编。",
-  "file.licenceIs": "许可：{licence}"
+  "file.licenceIs": "许可：{licence}",
+  "notice.contentRemoved": "你的内容已依照 AOEhub 使用条款移除。如有疑问，请联系 info@aoe.name。",
+  "notice.accountClosedSpam": "你的账号因反复发布垃圾内容，已依照 AOEhub 使用条款关闭。如有疑问，请联系 info@aoe.name。",
+  "notice.appealRoute": "你可以在 6 个月内回复此消息或发送邮件至 info@aoe.name，要求我们复核（使用条款第 8.3 条）。",
+  "notice.copyrightRemoved": "你分享的内容因版权问题，在收到版权通知后被隐藏。你可以提交反通知或申诉。",
+  "notice.copyrightShowCopy": "查看版权通知副本",
+  "notice.copyrightCopyMissing": "无法提供副本。",
+  "notice.copyrightCopyTitle": "版权通知副本",
+  "notice.copyrightClaimant": "发送人：{name}",
+  "notice.copyrightWork": "所指作品：{work}",
+  "notice.copyrightUrl": "被举报的地址：{url}",
+  "notice.copyrightCounterRoute": "反通知与申诉"
 }

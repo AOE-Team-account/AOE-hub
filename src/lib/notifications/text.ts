@@ -61,6 +61,12 @@ export function notificationText(t: T, n: NotificationLike): string | null {
       return role ? t("notif.roleRevoked", { role: roleName }) : null;
     case "role-invite":
       return role ? t("notif.roleInvite", { role: roleName }) : null;
+    case "content-removed":
+      return t("notice.contentRemoved") + " " + t("notice.appealRoute");
+    case "account-closed-spam":
+      return t("notice.accountClosedSpam") + " " + t("notice.appealRoute");
+    case "copyright-removed":
+      return t("notice.copyrightRemoved");
     case "two-step-request":
       return t("notif.twoStepRequest");
     case "question-asked": {
@@ -68,6 +74,8 @@ export function notificationText(t: T, n: NotificationLike): string | null {
       return m ? t("notif.questionAsked", { title: m[1] }) : null;
     }
   }
+  // Older removal notices (before Dec 17, 2026) named the reason; show the neutral wording instead.
+  if (/^Your (file|post|comment) was removed because it broke our rules: /.test(n.body)) return t("notice.contentRemoved") + " " + t("notice.appealRoute");
   const fixed = FIXED[n.body.trim()];
   return fixed ? t(fixed) : null;
 }

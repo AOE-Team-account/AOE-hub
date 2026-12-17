@@ -6,8 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
-import { notificationText } from "@/lib/notifications/text";
-import { Translated } from "@/components/ui/Translated";
+import { NotificationRow } from "@/components/layout/NotificationItem";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem } from "@/lib/types";
 
@@ -149,7 +148,7 @@ export function TopBar() {
                   {notifications.length === 0 && <div className="notif-item">{t("nav.noNotifications")}</div>}
                   {notifications.map((n, i) => (
                     <div key={n.id}>
-                      <div className="notif-item">{notificationText(t, n) ?? <Translated type="notification" id={n.id} field="body" text={n.body} as="span" marker />}</div>
+                      <NotificationRow n={n} />
                       {i < notifications.length - 1 && <hr />}
                     </div>
                   ))}
