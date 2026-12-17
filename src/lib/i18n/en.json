@@ -1610,5 +1610,7 @@
   "editor.alignRight": "Align right",
   "editor.undo": "Undo",
   "editor.redo": "Redo",
-  "editor.linkAddress": "Web address (https://…) or email (mailto:…)"
+  "editor.linkAddress": "Web address (https://…) or email (mailto:…)",
+  "error.creatorCantPost": "The Creator account can't post or comment. Please use your ordinary account for that.",
+  "error.writeRefused": "This couldn't be saved. You may not be allowed to do this right now."
 }

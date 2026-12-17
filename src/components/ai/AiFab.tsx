@@ -167,7 +167,7 @@ export function AiFab() {
         id: Date.now(),
         from: "ai" as const,
         text: error
-          ? friendlyWriteMessage(t, error)
+          ? friendlyWriteMessage(t, error, { writer: user ?? undefined })
           : t("ai.posted"),
         isError: !!error,
         postHref: data ? `/experience/${data.id}` : undefined,

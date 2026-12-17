@@ -100,7 +100,7 @@ export function Discussion({
       .single();
     setSubmitting(false);
     if (insertError) {
-      setError(friendlyWriteMessage(t, insertError));
+      setError(friendlyWriteMessage(t, insertError, { writer: user ?? undefined }));
       return;
     }
     if (created) {
@@ -190,7 +190,7 @@ function CommentRow({
       .single();
     setReplying(false);
     if (error) {
-      setReplyError(friendlyWriteMessage(t, error));
+      setReplyError(friendlyWriteMessage(t, error, { writer: user ?? undefined }));
       return;
     }
     if (created) {
