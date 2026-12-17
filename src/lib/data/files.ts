@@ -1,6 +1,7 @@
 // Data-access layer for the File Board — queries the real `file_posts` /
 // `file_assets` / `comments` tables.
 
+import { cleanLicence, DEFAULT_LICENCE } from "@/lib/files/licences";
 import { createClient } from "@/lib/supabase/server";
 import type { FilePost, FileAsset, Comment } from "@/lib/types";
 import { mediaFor } from "./media";
@@ -19,6 +20,7 @@ interface FilePostRow {
   created_at: string;
   updated_at: string | null;
   made_with_ai: boolean | null;
+  licence?: string | null;
 }
 
 interface FileAssetRow {
@@ -49,6 +51,7 @@ function fromRow(row: FilePostRow, assets: FileAsset[]): FilePost {
     updatedAt: row.updated_at ?? undefined,
     assets,
     madeWithAi: row.made_with_ai ?? false,
+    licence: cleanLicence(row.licence) ?? DEFAULT_LICENCE,
   };
 }
 

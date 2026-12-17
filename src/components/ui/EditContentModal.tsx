@@ -1,5 +1,7 @@
 "use client";
 
+import { LicencePicker } from "@/components/files/LicencePicker";
+import { cleanLicence, DEFAULT_LICENCE, type Licence } from "@/lib/files/licences";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -18,6 +20,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  const [licence, setLicence] = useState<Licence>(DEFAULT_LICENCE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,10 +29,11 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     (async () => {
       const db = createClient();
       const { data } = kind === "file"
-        ? await db.from("file_posts").select("title, description").eq("id", id).maybeSingle()
+        ? await db.from("file_posts").select("title, description, licence").eq("id", id).maybeSingle()
         : await db.from("experience_posts").select("title, body").eq("id", id).maybeSingle();
       if (gone) return;
-      const row = (data ?? {}) as { title?: string | null; description?: string | null; body?: string | null };
+      const row = (data ?? {}) as { title?: string | null; description?: string | null; body?: string | null; licence?: string | null };
+      if (kind === "file") setLicence(cleanLicence(row.licence) ?? DEFAULT_LICENCE);
       setTitle(row.title ?? "");
       setText((kind === "file" ? row.description : row.body) ?? "");
       setLoaded(true);
@@ -43,7 +47,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     const res = await fetch("/api/my-content/edit", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind, id, title: kind === "file" ? title : undefined, text }),
+      body: JSON.stringify({ kind, id, title: kind === "file" ? title : undefined, text, licence: kind === "file" ? licence : undefined }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -71,6 +75,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
           )}
           <label className="field-label" htmlFor="edit-text">{t(kind === "file" ? "upload.description" : "xnew.story")}</label>
           <RichTextEditor id="edit-text" value={text} onChange={setText} maxLength={kind === "file" ? 10000 : 20000} minHeight={200} />
+          {kind === "file" && <LicencePicker value={licence} onChange={setLicence} idPrefix="edit-licence" />}
           {error && <p className="tiny" style={{ color: "#b5471f", marginTop: 8 }}>{error}</p>}
           <div className="row" style={{ gap: 8, marginTop: 12 }}>
             <Button variant="primary" disabled={busy || empty || tooLong} onClick={save}>{busy ? t("common.saving") : t("common.save")}</Button>

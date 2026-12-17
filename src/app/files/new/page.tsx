@@ -1,5 +1,7 @@
 "use client";
 
+import { LicencePicker } from "@/components/files/LicencePicker";
+import { DEFAULT_LICENCE, type Licence } from "@/lib/files/licences";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -82,6 +84,7 @@ export default function UploadFilePage() {
   const [askSent, setAskSent] = useState(false);
   const { user } = useAuth();
   const [acknowledged, setAcknowledged] = useState(false);
+  const [licence, setLicence] = useState<Licence>(DEFAULT_LICENCE);
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +149,7 @@ export default function UploadFilePage() {
           mediaType,
           authorship,
           madeWithAi,
+          licence,
           labels: fileRows.map((r) => r.label || r.file!.name),
           files: fileRows.map((r) => ({ name: r.file!.name, size: r.file!.size, type: r.file!.type })),
           links: linkRows.map((r) => ({ label: r.label, url: r.url.trim() })),
@@ -330,6 +334,8 @@ export default function UploadFilePage() {
       </label>
 
       <PinOnPostOption checked={pinIt} onChange={setPinIt} />
+
+      <LicencePicker value={licence} onChange={setLicence} idPrefix="upload-licence" />
 
       <div className="card" style={{ background: "var(--bg)", borderStyle: "dashed", marginTop: 18 }}>
         <p className="muted" style={{ marginBottom: 10 }}>

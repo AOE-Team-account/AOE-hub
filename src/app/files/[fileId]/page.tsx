@@ -1,3 +1,4 @@
+import { DEFAULT_LICENCE, LICENCE_KEY, LICENCE_URL } from "@/lib/files/licences";
 import { notFound } from "next/navigation";
 import { getFilePostById, listFileComments } from "@/lib/data/files";
 import { getUserById } from "@/lib/data/users";
@@ -94,7 +95,14 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
           <Translated type="file" id={file.id} field="description" text={file.description} className="muted" rich note noteWhenPaused />
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
-            <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>{t("file.licence")}</a>
+            {(() => {
+              const lic = file.licence ?? DEFAULT_LICENCE;
+              const url = LICENCE_URL[lic];
+              const label = t("file.licenceIs", { licence: t(LICENCE_KEY[lic]) });
+              return url
+                ? <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>{label}</a>
+                : <span>{label}</span>;
+            })()}
           </div>
         </div>
       </div>
