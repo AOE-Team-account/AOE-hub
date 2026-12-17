@@ -97,11 +97,13 @@ export async function loadDigestSource(): Promise<DigestSource> {
 }
 
 /** The member's content: up to DIGEST_PINNED_MAX pinned items they have not been emailed before ("post:<id>" / "file:<id>" keys in `already`),
- *  plus up to two news items for THEIR country (matching happens here, never in Brevo). */
+ *  plus up to two news items (for their saved countries if they have an old choice; matching happens here, never in Brevo). */
 export function contentFor(source: DigestSource, countries: readonly string[] | null, already: ReadonlySet<string> = new Set()): DigestContent {
   return {
     pinned: pickPinnedForMember(source.pinned, already),
-    news: countries && countries.length ? source.news.filter((n) => postMatchesAnyCountry(n.country, countries)).slice(0, DIGEST_NEWS_MAX).map((n) => n.item) : [],
+    // Members no longer choose countries (removed Dec 17, 2026): with no saved choice, the newest news from any
+    // country is used. An older saved choice still narrows it.
+    news: (countries && countries.length ? source.news.filter((n) => postMatchesAnyCountry(n.country, countries)) : source.news).slice(0, DIGEST_NEWS_MAX).map((n) => n.item),
   };
 }
 

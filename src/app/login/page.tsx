@@ -83,14 +83,14 @@ function LoginForm() {
     const target = nextParam !== null && nextParam !== ""
       ? safeReturnPath(nextParam)
       : safeReturnPath(consumePendingReturn());
-    // First-time questions: a member who has not finished them (no "region" saved yet: both Continue and Skip on
-    // /onboarding save it) is sent there once, right after sign-in, and carried on to where they were going.
+    // First-time questions: a member who has not finished them (no onboarded_at yet: both Continue and Skip on
+    // /onboarding save it; older accounts that answered the old region question count as done, migration 42) is sent there once, right after sign-in, and carried on to where they were going.
     // The check never blocks sign-in: if it fails, the member just goes to the page they asked for.
     let unfinished = false;
     try {
       const { data: rows } = await supabase.rpc("my_profile");
       const me = Array.isArray(rows) ? rows.find((r: { id?: string }) => r.id === signInData.user?.id) : null;
-      unfinished = !!me && !me.region;
+      unfinished = !!me && !me.onboarded_at;
     } catch { /* go on to the page they asked for */ }
     router.push(unfinished && !target.startsWith("/onboarding") ? `/onboarding?next=${encodeURIComponent(target)}` : target);
   }

@@ -1,54 +1,53 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
-import { BYO_PROVIDERS, providersForRegion, type ByoProviderId } from "@/lib/ai/byo-providers";
+import { BYO_PROVIDERS, BYO_PROVIDER_ORDER, CUSTOM_PROVIDER_ID, type ByoProviderId } from "@/lib/ai/byo-providers";
+import { keyHelpId, keyHelpText, type KeyHelpRow } from "@/lib/ai/key-help-text";
 import { createClient } from "@/lib/supabase/client";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { SaveButton, useSaveState } from "@/components/ui/SaveButton";
+import { Translated } from "@/components/ui/Translated";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { rich } from "@/lib/i18n/rich";
-import type { Region } from "@/lib/types";
+import type { UiKey } from "@/lib/i18n/strings";
 
 export interface AiKeyFormHandle {
   /** Saves the key if one was typed. Resolves true when there's nothing to save or it saved fine. */
   submitIfFilled: () => Promise<boolean>;
 }
 
+type Choice = ByoProviderId | typeof CUSTOM_PROVIDER_ID;
+
 interface Saved {
   hasKey: boolean;
-  provider: ByoProviderId | null;
+  provider: Choice | null;
   model: string | null;
-}
-
-interface HelpRow {
-  provider_id: string;
-  region: Region;
-  title: string;
-  steps: string[];
-  note: string | null;
-  link_url: string | null;
+  name?: string | null;
 }
 
 // `standalone` (Settings) shows its own Save/Remove buttons. Onboarding passes
 // standalone={false} and saves through the page's Continue button instead.
-// `region` picks which free-key help is shown (the text is editable data).
-export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref<AiKeyFormHandle>; standalone?: boolean; region?: Region | null }) {
+// Everyone sees the whole list of AI services, wherever they are, with the names
+// and the free-key help in their own language. "Add your own" takes any other
+// service that speaks the common (OpenAI-style) format: a name, its https web
+// address and a model name. The key itself is never shown again after saving.
+export function AiKeyForm({ ref, standalone = true }: { ref?: Ref<AiKeyFormHandle>; standalone?: boolean }) {
   const { t } = useLanguage();
   const [saved, setSaved] = useState<Saved | null>(null);
-  // What the member picked; until they pick, the first service for their region is suggested.
-  const [providerChoice, setProviderChoice] = useState<ByoProviderId | null>(null);
+  const [providerChoice, setProviderChoice] = useState<Choice | null>(null);
   const [modelChoice, setModelChoice] = useState<string | null>(null);
-  const provider: ByoProviderId = providerChoice ?? (region ? providersForRegion(region)[0] : "google");
-  // The model box starts empty (the grey hint shows an example). Only a model the member already saved for this
-  // service is shown. Left empty, the server uses the service's default model.
+  const provider: Choice = providerChoice ?? (saved?.hasKey && saved.provider ? saved.provider : "google");
+  const isCustom = provider === CUSTOM_PROVIDER_ID;
   const model = modelChoice ?? (saved?.hasKey && saved.provider === provider ? (saved.model ?? "") : "");
+  const [customName, setCustomName] = useState("");
+  const [customUrl, setCustomUrl] = useState("https://");
   const saveState = useSaveState();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [help, setHelp] = useState<HelpRow[]>([]);
+  const [help, setHelp] = useState<KeyHelpRow[]>([]);
   const [showHelp, setShowHelp] = useState(false);
 
   useEffect(() => {
@@ -56,7 +55,7 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
       .from("ai_key_help")
       .select("provider_id, region, title, steps, note, link_url")
       .order("sort_order")
-      .then(({ data }) => setHelp((data ?? []) as HelpRow[]));
+      .then(({ data }) => setHelp((data ?? []) as KeyHelpRow[]));
   }, []);
 
   useEffect(() => {
@@ -66,7 +65,10 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
       .catch(() => {});
   }, []);
 
-  function pickProvider(id: ByoProviderId) {
+  const labelOf = (id: Choice | null | undefined, name?: string | null) =>
+    id === CUSTOM_PROVIDER_ID ? (name || t("aiKey.provider.custom")) : id ? t(`aiKey.provider.${id}` as UiKey) : "";
+
+  function pickProvider(id: Choice) {
     setProviderChoice(id);
     setModelChoice(null);
     saveState.reset();
@@ -81,11 +83,16 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
       const res = await fetch("/api/ai/key", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider, model: model.trim(), key }),
+        body: JSON.stringify(isCustom ? { provider, model: model.trim(), key, name: customName.trim(), baseUrl: customUrl.trim() } : { provider, model: model.trim(), key }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(res.status === 429 || res.status === 401 ? friendlyError(t, data?.error, { status: res.status }) : t("aiKey.errorSave"));
+        setError(
+          res.status === 429 || res.status === 401 ? friendlyError(t, data?.error, { status: res.status })
+            : data?.code === "custom-url" ? t("aiKey.custom.badUrl")
+            : data?.code === "custom-fields" ? t("aiKey.custom.missing")
+            : t("aiKey.errorSave")
+        );
         saveState.fail();
         return false;
       }
@@ -122,20 +129,33 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
     submitIfFilled: async () => (key.trim() ? save() : true),
   }));
 
-  const info = BYO_PROVIDERS[provider];
+  const info = isCustom ? null : BYO_PROVIDERS[provider as ByoProviderId];
+  const ready = key.trim() && (!isCustom || (customName.trim() && /^https:\/\/.+/.test(customUrl.trim()) && model.trim()));
 
   return (
     <div>
       {saved?.hasKey && saved.provider && (
         <p className="tiny" style={{ marginBottom: 10 }}>
-          {rich(t("aiKey.usingYours", { service: `<b>${BYO_PROVIDERS[saved.provider].label}</b>`, model: saved.model ?? "" }), { b: (c) => <strong>{c}</strong> })}
+          {rich(t("aiKey.usingYours", { service: `<b>${labelOf(saved.provider, saved.name)}</b>`, model: saved.model ?? "" }), { b: (c) => <strong>{c}</strong> })}
         </p>
       )}
-      <select value={provider} onChange={(e) => pickProvider(e.target.value as ByoProviderId)} style={{ maxWidth: 320 }}>
-        {providersForRegion(region).map((id) => (
-          <option key={id} value={id}>{BYO_PROVIDERS[id].label}</option>
+      <select value={provider} onChange={(e) => pickProvider(e.target.value as Choice)} style={{ maxWidth: 360 }} aria-label={t("aiKey.serviceLabel")}>
+        {BYO_PROVIDER_ORDER.map((id) => (
+          <option key={id} value={id}>{labelOf(id)}</option>
         ))}
+        <option value={CUSTOM_PROVIDER_ID}>{t("aiKey.provider.customOption")}</option>
       </select>
+      {isCustom && (
+        <div style={{ marginTop: 8 }}>
+          <p className="tiny" style={{ margin: "0 0 6px" }}>{t("aiKey.custom.help")}</p>
+          <input name="provider-custom-name" autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" maxLength={60}
+            placeholder={t("aiKey.custom.namePh")} aria-label={t("aiKey.custom.nameLabel")} value={customName}
+            onChange={(e) => { setCustomName(e.target.value); saveState.reset(); }} />
+          <input name="provider-custom-url" autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" inputMode="url" maxLength={300}
+            placeholder="https://api.example.com/v1" aria-label={t("aiKey.custom.urlLabel")} value={customUrl}
+            onChange={(e) => { setCustomUrl(e.target.value); saveState.reset(); }} style={{ marginTop: 8 }} />
+        </div>
+      )}
       {/* Not a login box: a non-login name, "new-password" (browsers do not fill a saved password into it) and the
           password-manager opt-outs, so the member's account password is never filled in here. */}
       <PasswordInput
@@ -159,7 +179,7 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
         data-1p-ignore
         data-lpignore="true"
         data-form-type="other"
-        placeholder={t("aiKey.modelHint", { model: info.defaultModel })}
+        placeholder={info ? t("aiKey.modelHint", { model: info.defaultModel }) : t("aiKey.custom.modelPh")}
         value={model}
         onChange={(e) => { setModelChoice(e.target.value); saveState.reset(); }}
         style={{ marginTop: 8 }}
@@ -168,39 +188,31 @@ export function AiKeyForm({ ref, standalone = true, region = null }: { ref?: Ref
       <p className="tiny" style={{ marginTop: 6 }}>
         {t("aiKey.checkedOnce")}
       </p>
-      {!region ? (
-        <p className="tiny" style={{ marginTop: 6 }}>{t("aiKey.chooseRegion")}</p>
-      ) : (
-        <div className="tiny" style={{ marginTop: 8 }}>
-          {t("aiKey.recommend")}
-          <div style={{ marginTop: 8 }}>
-            <button type="button" className="btn small" onClick={() => setShowHelp((v) => !v)}>
-              {t("aiKey.howTo")}
-            </button>
-          </div>
-          {showHelp &&
-            help
-              .filter((h) => h.region === region)
-              .map((h) => (
-                <div key={h.provider_id} style={{ marginTop: 10 }}>
-                  <strong>{h.title}</strong>
-                  <ol style={{ margin: "4px 0 4px 18px", padding: 0 }}>
-                    {h.steps.map((s, i) => <li key={i} style={{ marginBottom: 3 }}>{s}</li>)}
-                  </ol>
-                  {h.note && <span>{h.note} </span>}
-                  {h.link_url && <a href={h.link_url} target="_blank" rel="noreferrer" style={{ color: "var(--accent-link)" }}>{t("aiKey.openSite")}</a>}
-                </div>
-              ))}
-          {showHelp && help.filter((h) => h.region === region).length === 0 && <p style={{ marginTop: 8 }}>{t("aiKey.noInstructions")}</p>}
+      <div className="tiny" style={{ marginTop: 8 }}>
+        {t("aiKey.recommend")}
+        <div style={{ marginTop: 8 }}>
+          <button type="button" className="btn small" onClick={() => setShowHelp((v) => !v)}>
+            {t("aiKey.howTo")}
+          </button>
         </div>
+        {showHelp &&
+          help.map((h) => (
+            <div key={keyHelpId(h)} style={{ marginTop: 10 }}>
+              <Translated type="key-help" id={keyHelpId(h)} field="text" text={keyHelpText(h)} rich marker />
+              {h.link_url && <a href={h.link_url} target="_blank" rel="noreferrer" style={{ color: "var(--accent-link)" }}>{t("aiKey.openSite")}</a>}
+            </div>
+          ))}
+        {showHelp && help.length === 0 && <p style={{ marginTop: 8 }}>{t("aiKey.noInstructions")}</p>}
+      </div>
+      {info && (
+        <p className="tiny" style={{ marginTop: 6 }}>
+          {t("aiKey.alreadyHave")}{" "}
+          <a href={info.keyHelpUrl} target="_blank" rel="noreferrer" style={{ color: "var(--accent-link)" }}>{t(`aiKey.provider.${info.id}.short` as UiKey)} ↗</a>
+        </p>
       )}
-      <p className="tiny" style={{ marginTop: 6 }}>
-        {t("aiKey.alreadyHave")}{" "}
-        <a href={info.keyHelpUrl} target="_blank" rel="noreferrer" style={{ color: "var(--accent-link)" }}>{info.label.replace(" (free key available)", "").replace(" (free plan available)", "")} ↗</a>
-      </p>
       <div className="row" style={{ gap: 8, marginTop: 8 }}>
         {standalone && (
-          <SaveButton size="small" status={saveState.status} onClick={save} disabled={busy || !key.trim()} idleKey="aiKey.saveKey" savingKey="aiKey.checking" />
+          <SaveButton size="small" status={saveState.status} onClick={save} disabled={busy || !ready} idleKey="aiKey.saveKey" savingKey="aiKey.checking" />
         )}
         {standalone && saved?.hasKey && (
           <button className="btn small" disabled={busy} onClick={remove}>

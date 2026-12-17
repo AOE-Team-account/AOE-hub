@@ -8,11 +8,8 @@ import { ChipRow, MultiChipRow } from "@/components/ui/ChipRow";
 import { toggleReason, reasonForColumn, type Reason } from "@/lib/onboarding-reasons";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { AiKeyForm, type AiKeyFormHandle } from "@/components/ai/AiKeyForm";
-import { RegionPicker } from "@/components/ai/RegionPicker";
-import type { Region } from "@/lib/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
-import { DigestCountries } from "@/components/ui/DigestCountries";
 import { DigestOptIn } from "@/components/ui/DigestOptIn";
 import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 
@@ -63,23 +60,17 @@ export default function OnboardingPage() {
   const [reasons, setReasons] = useState<Reason[]>([]);
   const [referral, setReferral] = useState<Referral>("unspecified");
   const [saving, setSaving] = useState(false);
-  const [region, setRegion] = useState<Region | null>(null);
-  const [regionError, setRegionError] = useState(false);
   const keyForm = useRef<AiKeyFormHandle>(null);
-  // Weekly email: countries for news, new laws and regulations (optional, more than one allowed).
-  const [digestCountries, setDigestCountries] = useState<string[]>([]);
-  // Unticked opt-in (owner decision, 11 Dec 2026, 3:23 PM): the box right after the country picker starts empty.
+  // Unticked opt-in (owner decision, 11 Dec 2026, 3:23 PM): the weekly email box starts empty.
   const [digestOptIn, setDigestOptIn] = useState(DIGEST_OPT_IN_DEFAULT);
 
   async function finish(save: boolean) {
-    // The region question is required: both Continue and Skip wait for it.
-    if (!region) {
-      setRegionError(true);
-      return;
-    }
+    // Both Continue and Skip mark the first-time questions as done (onboarded_at), so sign-in stops sending
+    // the member here. (The "mainland China or not" question was removed on Dec 17, 2026: every member sees
+    // every AI service.)
     if (!save && user) {
       setSaving(true);
-      await createClient().from("profiles").update({ region }).eq("id", user.id);
+      await createClient().from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", user.id);
       setSaving(false);
     }
     if (save && user) {
@@ -97,24 +88,20 @@ export default function OnboardingPage() {
           onboarding_experience: situation,
           onboarding_reason: reasonForColumn(reasons),
           referral_source: referral === "unspecified" ? null : referral,
-          region,
+          onboarded_at: new Date().toISOString(),
         })
         .eq("id", user.id);
       setSaving(false);
     }
 
-    // The weekly email is saved only when the member chose something here (ticked the box or picked countries).
-    // A ticked box opts in; an unticked box never switches anything off. Left untouched, nothing is written,
-    // so a new account stays off (the database default).
-    if (digestOptIn || digestCountries.length > 0) {
-      const cur = digestOptIn ? null : await fetch("/api/digest/preferences", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { opt_in?: boolean } | null;
-      if (digestOptIn || cur) {
-        await fetch("/api/digest/preferences", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ opt_in: digestOptIn ? true : cur?.opt_in === true, countries: digestCountries }),
-        }).catch(() => null);
-      }
+    // The weekly email is saved only when the member ticked the box here. An unticked box never switches
+    // anything off; left untouched, nothing is written, so a new account stays off (the database default).
+    if (digestOptIn) {
+      await fetch("/api/digest/preferences", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ opt_in: true }),
+      }).catch(() => null);
     }
 
     // Sent here by sign-in with ?next=… : carry on to that page (only a safe same-site path is used).
@@ -149,20 +136,11 @@ export default function OnboardingPage() {
       <p className="field-label">{t("onboarding.q3")}</p>
       <ChipRow options={Q3_OPTIONS} value={referral} onChange={setReferral} />
 
-      <p className="field-label">
-        {t("onboarding.regionQuestion")} <span className="tiny">{t("common.required")}</span>
-      </p>
-      <RegionPicker value={region} onChange={(r) => { setRegion(r); setRegionError(false); }} />
-      <p className="tiny" style={{ marginTop: 6 }}>{t("onboarding.regionHint")}</p>
-      {regionError && <p className="tiny" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.regionError")}</p>}
-
-      
-      <DigestCountries value={digestCountries} onChange={setDigestCountries} />
       <DigestOptIn checked={digestOptIn} onChecked={setDigestOptIn} labelKey="digest.optInLabel" />
 
       <p className="field-label">{t("onboarding.aiTitle")}</p>
       <p className="tiny" style={{ marginBottom: 8 }}>{t("onboarding.aiBody")}</p>
-      <AiKeyForm ref={keyForm} standalone={false} region={region} />
+      <AiKeyForm ref={keyForm} standalone={false} />
 
       <button
         className="btn primary"

@@ -50,6 +50,12 @@ async function assertSafe(rawUrl: string, allowHost: (host: string) => boolean):
   return { url: u, address: addrs[0].address, family: addrs[0].family };
 }
 
+/** Throws unless the address is plain https (port 443), has no password, and its name resolves only to public
+ *  internet addresses. Used for a member's own AI service address (checked when saved and before each use). */
+export async function checkPublicHttpsUrl(rawUrl: string): Promise<void> {
+  await assertSafe(rawUrl, () => true);
+}
+
 export interface SafeText { url: string; status: number; contentType: string; text: string }
 
 /** One GET to the checked address only (the name is still used for TLS and the Host header). */
