@@ -1575,5 +1575,9 @@
   "notif.storageFull": "存储提醒：本站主存储（Cloudflare R2）目前已使用 {gb} GB。Cloudflare 的 10 GB 免费额度已用完，超出的存储开始收费。网站功能不受影响。",
   "notif.takedownSuspendedSender": "收到一份下架通知，发送者的通知已被暂停处理。只有在它是完整的美国通知或情况紧急时才处理。",
   "notif.takedownCreator": "收到一份正式的版权下架通知。请打开创建者面板查看。",
-  "notif.takedownWatcher": "收到一份正式的版权下架通知。请打开守望者面板，在“版权通知”下查看。"
+  "notif.takedownWatcher": "收到一份正式的版权下架通知。请打开守望者面板，在“版权通知”下查看。",
+  "editor.strike": "删除线",
+  "editor.size": "文字大小",
+  "editor.sizeSmall": "小",
+  "editor.sizeLarge": "大"
 }

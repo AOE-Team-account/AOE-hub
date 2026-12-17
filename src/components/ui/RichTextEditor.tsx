@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { RichText } from "@/components/ui/RichText";
 
-// A text box with simple formatting buttons (bold, italic, underline, heading,
+// A text box with simple formatting buttons (bold, italic, underline, strike, text size, heading,
 // lists, quote, link) and a Preview. The buttons only add the small marks that
 // RichText understands, so what is saved is still plain text and is shown to
 // everyone exactly as the Preview shows it. Nothing pasted is kept as HTML.
@@ -55,6 +55,7 @@ export function RichTextEditor({
     { key: "b", label: "B", title: t("editor.bold"), style: { fontWeight: 700 } },
     { key: "i", label: "I", title: t("editor.italic"), style: { fontStyle: "italic" } },
     { key: "u", label: "U", title: t("editor.underline"), style: { textDecoration: "underline" } },
+    { key: "s", label: "S", title: t("editor.strike"), style: { textDecoration: "line-through" } },
     { key: "h", label: "H", title: t("editor.heading") },
     { key: "ul", label: "•", title: t("editor.bullets") },
     { key: "ol", label: "1.", title: t("editor.numbers") },
@@ -65,7 +66,10 @@ export function RichTextEditor({
     if (key === "b") apply({ before: "**", after: "**" });
     else if (key === "i") apply({ before: "*", after: "*" });
     else if (key === "u") apply({ before: "__", after: "__" });
+    else if (key === "s") apply({ before: "~~", after: "~~" });
     else if (key === "h") apply({ prefix: "## ", line: true });
+    else if (key === "small") apply({ before: "[small]", after: "[/small]" });
+    else if (key === "large") apply({ before: "[large]", after: "[/large]" });
     else if (key === "ul") apply({ prefix: "- ", line: true });
     else if (key === "ol") apply({ prefix: "1. ", line: true });
     else if (key === "q") apply({ prefix: "> ", line: true });
@@ -78,6 +82,19 @@ export function RichTextEditor({
         {tools.map((b) => (
           <button key={b.key} type="button" className="btn small" title={b.title} aria-label={b.title} disabled={preview} onClick={() => runTool(b.key)} style={{ minWidth: 34, ...b.style }}>{b.label}</button>
         ))}
+        <select
+          className="btn small"
+          aria-label={t("editor.size")}
+          title={t("editor.size")}
+          value=""
+          disabled={preview}
+          onChange={(e) => { if (e.target.value) runTool(e.target.value); }}
+          style={{ minWidth: 34 }}
+        >
+          <option value="">{t("editor.size")}</option>
+          <option value="small">{t("editor.sizeSmall")}</option>
+          <option value="large">{t("editor.sizeLarge")}</option>
+        </select>
         <button type="button" className={`btn small${preview ? " active" : ""}`} aria-pressed={preview} onClick={() => setPreview((p) => !p)} style={{ marginInlineStart: "auto" }}>
           {preview ? t("editor.write") : t("editor.preview")}
         </button>

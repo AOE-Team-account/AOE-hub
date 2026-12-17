@@ -7,6 +7,7 @@ import { Fragment, type ReactNode } from "react";
 //   ## Heading / ### Smaller heading      - item / * item (bullet list)
 //   1. item (numbered list)               > quote
 //   **bold**  *italic*  __underline__  ~~strike~~   [text](https://…)
+//   [small]smaller text[/small]   [large]larger text[/large]   (text size, Dec 17, 2026)
 // Bare https:// addresses become links. Single line breaks are kept, so text that
 // was typed (or pasted) with line breaks looks the way it was written.
 
@@ -34,18 +35,19 @@ function linkify(part: string, key: string): ReactNode[] {
 
 function inline(text: string, key: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|\*([^*\n]+)\*|\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g;
+  const re = /\[(small|large)\]([^\n]+?)\[\/\1\]|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|\*([^*\n]+)\*|\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g;
   let last = 0;
   let n = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(...linkify(text.slice(last, m.index), `${key}-${n++}`));
     const k = `${key}-${n++}`;
-    if (m[1] != null) out.push(<strong key={k}>{inline(m[1], k)}</strong>);
-    else if (m[2] != null) out.push(<u key={k}>{inline(m[2], k)}</u>);
-    else if (m[3] != null) out.push(<s key={k}>{inline(m[3], k)}</s>);
-    else if (m[4] != null) out.push(<em key={k}>{inline(m[4], k)}</em>);
-    else out.push(<a key={k} href={m[6]} rel="nofollow ugc noopener noreferrer" target="_blank" style={LINK_STYLE}>{m[5]}</a>);
+    if (m[1] != null) out.push(<span key={k} style={{ fontSize: m[1] === "small" ? "0.85em" : "1.3em" }}>{inline(m[2], k)}</span>);
+    else if (m[3] != null) out.push(<strong key={k}>{inline(m[3], k)}</strong>);
+    else if (m[4] != null) out.push(<u key={k}>{inline(m[4], k)}</u>);
+    else if (m[5] != null) out.push(<s key={k}>{inline(m[5], k)}</s>);
+    else if (m[6] != null) out.push(<em key={k}>{inline(m[6], k)}</em>);
+    else out.push(<a key={k} href={m[8]} rel="nofollow ugc noopener noreferrer" target="_blank" style={LINK_STYLE}>{m[7]}</a>);
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push(...linkify(text.slice(last), `${key}-${n}`));
