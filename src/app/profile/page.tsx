@@ -221,7 +221,7 @@ export default function ProfilePage() {
       {myFiles.map((f) => (
         <div className="card row between" key={f.id}>
           <div>
-            <Translated type="file" id={f.id} field="title" text={f.title} style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
+            <Translated toggle type="file" id={f.id} field="title" text={f.title} style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
             <p className="tiny">{t("files.views", { n: f.views.toLocaleString() })}</p>
           </div>
           <div className="row" style={{ gap: 6 }}>
@@ -238,7 +238,7 @@ export default function ProfilePage() {
       {myPosts.map((p) => (
         <div className="card row between" key={p.id}>
           <div>
-            <Translated type="experience-post" id={p.id} field={p.title ? "title" : "body"} text={p.title ?? p.body} as="div" style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
+            <Translated toggle type="experience-post" id={p.id} field={p.title ? "title" : "body"} text={p.title ?? p.body} as="div" style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
             <p className="tiny">{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
           </div>
           <div className="row" style={{ gap: 6 }}>

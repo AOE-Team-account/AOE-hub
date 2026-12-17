@@ -45,7 +45,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
           <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("u.files")}</p>
           {userFiles.map((f) => (
             <div className="card" key={f.id}>
-              <Translated type="file" id={f.id} field="title" text={f.title} style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
+              <Translated toggle type="file" id={f.id} field="title" text={f.title} style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
               <p className="tiny">{t("u.fileBoard", { n: f.views.toLocaleString() })}</p>
             </div>
           ))}
@@ -57,7 +57,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
           <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("u.recentPosts")}</p>
           {userPosts.map((p) => (
             <div className="card" key={p.id}>
-              <Translated type="experience-post" id={p.id} field={p.title ? "title" : "body"} text={p.title ?? p.body} as="div" style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
+              <Translated toggle type="experience-post" id={p.id} field={p.title ? "title" : "body"} text={p.title ?? p.body} as="div" style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
               <p className="tiny">{t("u.expBoard", { n: p.replyCount })}</p>
             </div>
           ))}
