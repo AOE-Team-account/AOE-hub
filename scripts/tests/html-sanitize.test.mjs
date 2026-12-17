@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const root = new URL("../../", import.meta.url);
 const { cleanHtml, htmlToText, prepareHtml, HTML_MAX } = await import(new URL("src/lib/html/sanitize.ts", root).href);
 const { markdownToHtml } = await import(new URL("src/lib/html/markdown-to-html.ts", root).href);
+const { tidyPastedHtml } = await import(new URL("src/lib/html/paste.ts", root).href);
 
 test("sanitizer: scripts, event handlers and unknown tags are removed", () => {
   const out = cleanHtml('<p>Hi<script>alert(1)<\/script><img src=x onerror=alert(1)><iframe src="https://x.com"></iframe></p><style>p{}</style>');
@@ -61,4 +62,10 @@ test("old marks become editor HTML that survives the sanitizer unchanged", () =>
   assert.match(html, /<a href="https:\/\/example\.com">a link<\/a> <a href="https:\/\/example\.org">https:\/\/example\.org<\/a>\./);
   const text = htmlToText(cleanHtml(html));
   assert.match(text, /^My week\n\nBold and it and u and s big\nline two <b>not html<\/b>\n\n- one\n- two\n\n1\. first\n2\. second\n\na quote\n\na link \(https:\/\/example\.com\) https:\/\/example\.org\.$/);
+});
+
+test("Word paste: pt sizes become allowed px sizes, colours stay, mso styles go", () => {
+  const word = '<!--[if gte mso 9]><xml></xml><![endif]--><p class="MsoNormal"><span style="font-size:14.0pt;mso-bidi-font-size:11pt;color:#C00000;mso-themecolor:accent2">Big red</span> <span style="font-size:8pt">tiny</span> <span style="font-size:72pt">huge</span></p>';
+  const out = cleanHtml(tidyPastedHtml(word));
+  assert.equal(out, '<p><span style="font-size:19px;color:#C00000">Big red</span> <span style="font-size:11px">tiny</span> <span style="font-size:48px">huge</span></p>');
 });
