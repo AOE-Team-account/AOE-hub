@@ -107,6 +107,8 @@ export interface FilePost {
   id: string;
   title: string;
   description: string;
+  /** Editor formatting (migration 55), already cleaned on the server; only on single-file reads. */
+  descriptionHtml?: string;
   section: FileSection;
   mediaType: MediaType;
   authorship: Authorship;
@@ -142,6 +144,8 @@ export interface ExperiencePost {
   customKind?: string;
   title?: string;
   body: string;
+  /** Editor formatting (migration 55), already cleaned on the server; only on single-post reads. */
+  bodyHtml?: string;
   views: number;
   replyCount: number;
   createdAt: string;

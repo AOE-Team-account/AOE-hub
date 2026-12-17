@@ -2,6 +2,7 @@
 // `experience_posts` and `comments` tables.
 
 import { createClient } from "@/lib/supabase/server";
+import { cleanHtml } from "@/lib/html/sanitize";
 import type { ExperiencePost, Comment, BuzzKind, BuzzSource, VideoPlatform } from "@/lib/types";
 import { mediaFor } from "./media";
 import { nestComments, type CommentRow } from "./comments";
@@ -25,6 +26,8 @@ interface ExperiencePostRow {
   is_ai?: boolean | null;
   link_url?: string | null;
   link_platform?: VideoPlatform | null;
+  body_html?: string | null;
+  body_format?: "markdown" | "html" | null;
 }
 
 function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
@@ -35,6 +38,8 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
     customKind: row.custom_kind ?? undefined,
     title: row.title ?? undefined,
     body: row.body,
+    // Cleaned AGAIN here (defense in depth): only allowlisted HTML ever reaches the page.
+    bodyHtml: row.body_format === "html" && row.body_html ? cleanHtml(row.body_html) || undefined : undefined,
     views: row.views,
     replyCount,
     createdAt: row.created_at,
@@ -55,6 +60,9 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
 // deleted_reason), so never select("*") here.
 const POST_COLUMNS =
   "id, author_id, category, title, body, views, pinned, is_announcement, created_at, deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform, custom_kind";
+
+// A single post also reads its editor formatting (migration 55); lists only need the plain text.
+const POST_DETAIL_COLUMNS = POST_COLUMNS + ", body_html, body_format";
 
 // Comment columns visitors and members may read (migration 50 hides deleted_by and deleted_reason).
 const COMMENT_COLUMNS =
@@ -102,10 +110,10 @@ export async function listBuzzoraPosts(): Promise<ExperiencePost[]> {
 
 export async function getExperiencePostById(id: string): Promise<ExperiencePost | undefined> {
   const supabase = await createClient();
-  const { data } = await supabase.from("experience_posts").select(POST_COLUMNS).eq("id", id).single();
+  const { data } = await supabase.from("experience_posts").select(POST_DETAIL_COLUMNS).eq("id", id).single();
   if (!data) return undefined;
   const [counts, media] = await Promise.all([replyCountsFor([id]), mediaFor("experience", [id])]);
-  return { ...fromRow(data as ExperiencePostRow, counts[id] ?? 0), imageId: media[id]?.find((m) => m.kind === "image")?.id };
+  return { ...fromRow(data as unknown as ExperiencePostRow, counts[id] ?? 0), imageId: media[id]?.find((m) => m.kind === "image")?.id };
 }
 
 export async function listExperienceComments(postId: string): Promise<Comment[]> {

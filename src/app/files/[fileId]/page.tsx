@@ -92,7 +92,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
           </div>
           <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: "0 0 8px" }} />
-          <Translated type="file" id={file.id} field="description" text={file.description} className="muted" rich note noteWhenPaused />
+          <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich note noteWhenPaused />
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
             {(() => {

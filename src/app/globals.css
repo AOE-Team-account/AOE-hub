@@ -248,6 +248,48 @@ section.settings-block > p.label { font-weight: 500; margin: 0 0 8px; font-size:
   .editor-toolbar .btn.small, .editor-toolbar select.btn.small { min-width: 44px !important; min-height: 44px; padding: 6px 10px; font-size: 15px; }
 }
 
+/* Formatted text (Dec 17, 2026): the editor box and the finished post share these rules, so what you
+   see while writing is what readers see. Tailwind's reset removes list dots and numbers, so they are
+   put back here on purpose, for old posts (.rich-text) and new ones (.rich-html). */
+.rich-text ul, .rich-html ul { list-style: disc outside; margin: 4px 0 8px; padding-inline-start: 24px; }
+.rich-text ol, .rich-html ol { list-style: decimal outside; margin: 4px 0 8px; padding-inline-start: 28px; }
+.rich-html ul ul, .rich-text ul ul { list-style-type: circle; margin: 2px 0; }
+.rich-html li, .rich-text li { display: list-item; margin: 2px 0; }
+.rich-html li > p { margin: 0; }
+.rich-html p { margin: 0 0 8px; }
+.rich-html h2 { font-weight: 600; font-size: 1.15em; margin: 10px 0 4px; }
+.rich-html h3 { font-weight: 600; font-size: 1.04em; margin: 10px 0 4px; }
+.rich-html blockquote { margin: 6px 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--border, #ccc); opacity: 0.9; }
+.rich-html blockquote p:last-child { margin-bottom: 0; }
+.rich-html a { color: var(--accent-link); text-decoration: underline; }
+.rich-html mark { padding: 0 1px; border-radius: 2px; color: inherit; }
+.rich-html > :last-child { margin-bottom: 0; }
+.rich-html { overflow-wrap: anywhere; }
+
+/* The editor itself. */
+.wysi { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); max-width: 100%; }
+.wysi-bar { border-bottom: 1px solid var(--border); padding: 6px; }
+.wysi-toolbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.wysi-btn { min-width: 34px; min-height: 34px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card, var(--bg)); color: var(--text); font-size: 14px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.wysi-btn.is-on { background: var(--accent); color: var(--accent-text, #fff); border-color: var(--accent); }
+.wysi-btn:disabled { opacity: 0.4; cursor: default; }
+.wysi-toolbar select.wysi-select { width: auto; max-width: 9.5em; min-height: 34px; padding: 4px 6px; font-size: 13px; }
+.wysi-color-icon { font-weight: 700; border-bottom: 3px solid; padding: 0 2px; line-height: 1.1; }
+.wysi-panel { display: grid; gap: 4px; margin-top: 6px; }
+.wysi-swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wysi-swatch { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); cursor: pointer; padding: 0; }
+input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
+.wysi-box .wysi-content { min-height: inherit; padding: 10px 12px; outline: none; font-size: 15px; line-height: 1.55; }
+.wysi-box { display: block; }
+.wysi-box > div { min-height: inherit; }
+.wysi:focus-within { border-color: var(--accent); }
+.wysi-placeholder { position: absolute; left: 12px; top: 10px; right: 12px; color: var(--muted, #888); pointer-events: none; font-size: 15px; }
+@media (max-width: 600px), (pointer: coarse) {
+  .wysi-btn, .wysi-toolbar select.wysi-select { min-width: 44px; min-height: 44px; font-size: 15px; }
+  .wysi-swatch { width: 36px; height: 36px; }
+  input.wysi-picker { width: 44px; height: 44px; }
+}
+
 /* Phones: keep the floating AI button away from the board tabs at the top. */
 @media (max-width: 600px) {
   .ai-fab-fixed.ai-fab-default { top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); right: 12px; }

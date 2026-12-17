@@ -3,6 +3,7 @@
 
 import { cleanLicence, DEFAULT_LICENCE } from "@/lib/files/licences";
 import { createClient } from "@/lib/supabase/server";
+import { cleanHtml } from "@/lib/html/sanitize";
 import type { FilePost, FileAsset, Comment } from "@/lib/types";
 import { mediaFor } from "./media";
 import { nestComments, type CommentRow } from "./comments";
@@ -10,6 +11,8 @@ import { nestComments, type CommentRow } from "./comments";
 // Columns visitors and members may read (migration 50 hides deleted_by and deleted_reason), so never select("*") here.
 const FILE_COLUMNS =
   "id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, changelog, created_at, updated_at, made_with_ai, deleted_at, licence";
+// A single file also reads its editor formatting (migration 55).
+const FILE_DETAIL_COLUMNS = FILE_COLUMNS + ", description_html, description_format";
 const COMMENT_COLUMNS =
   "id, parent_type, parent_id, parent_comment_id, author_id, type, body, created_at, deleted_at";
 
@@ -27,6 +30,8 @@ interface FilePostRow {
   updated_at: string | null;
   made_with_ai: boolean | null;
   licence?: string | null;
+  description_html?: string | null;
+  description_format?: "markdown" | "html" | null;
 }
 
 interface FileAssetRow {
@@ -47,6 +52,8 @@ function fromRow(row: FilePostRow, assets: FileAsset[]): FilePost {
     id: row.id,
     title: row.title,
     description: row.description,
+    // Cleaned AGAIN here (defense in depth): only allowlisted HTML ever reaches the page.
+    descriptionHtml: row.description_format === "html" && row.description_html ? cleanHtml(row.description_html) || undefined : undefined,
     section: row.section,
     mediaType: row.media_type,
     authorship: row.authorship,
@@ -100,10 +107,10 @@ export async function listFilePosts(): Promise<FilePost[]> {
 
 export async function getFilePostById(id: string): Promise<FilePost | undefined> {
   const supabase = await createClient();
-  const { data } = await supabase.from("file_posts").select(FILE_COLUMNS).eq("id", id).single();
+  const { data } = await supabase.from("file_posts").select(FILE_DETAIL_COLUMNS).eq("id", id).single();
   if (!data) return undefined;
   const [assets, media] = await Promise.all([assetsFor([id]), mediaFor("file", [id])]);
-  return { ...fromRow(data as FilePostRow, assets[id] ?? []), media: media[id] ?? [] };
+  return { ...fromRow(data as unknown as FilePostRow, assets[id] ?? []), media: media[id] ?? [] };
 }
 
 export async function listFileComments(fileId: string): Promise<Comment[]> {
