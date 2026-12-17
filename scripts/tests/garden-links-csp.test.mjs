@@ -62,7 +62,12 @@ test("the in-page # links are untouched", () => {
 // src/lib/security-headers.ts uses the "@/..." import alias, which plain node
 // cannot resolve, so these checks read the source text and compare it with git.
 const headersNow = read("src/lib/security-headers.ts");
-const headersBefore = execFileSync("git", ["show", "7a15952:src/lib/security-headers.ts"], { cwd: root, encoding: "utf8" });
+// The Cloudflare Turnstile allowance was taken out on Dec 17, 2026 (the check was removed everywhere);
+// apart from that the builder must be unchanged.
+const headersBefore = execFileSync("git", ["show", "7a15952:src/lib/security-headers.ts"], { cwd: root, encoding: "utf8" })
+  .replace(/ {2}\/\/ The "are you a person\?" check \(Cloudflare Turnstile\)[^\n]*\n {2}const turnstile = [^\n]*\n/, "")
+  .replace("...store, turnstile, dev", "...store, dev")
+  .replace('${turnstile ? ` ${turnstile}` : ""}', "");
 
 test("the garden CSP allows only our own scripts, with no inline scripts and no eval", () => {
   const block = headersNow.match(/export const GARDEN_CSP = \[([\s\S]*?)\]\.join/)[1];
