@@ -6,6 +6,8 @@ import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
 import { VerifiedPinsCard } from "@/components/profile/VerifiedPinsCard";
+import { EditContentModal, type EditKind } from "@/components/ui/EditContentModal";
+import { Translated } from "@/components/ui/Translated";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/profile/Avatar";
 import { BACKGROUND_CODES, FONT_CODES, FRAME_CODES, lookStyle } from "@/lib/profile-look";
@@ -28,6 +30,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [myFiles, setMyFiles] = useState<FilePost[]>([]);
   const [myPosts, setMyPosts] = useState<ExperiencePost[]>([]);
+  // The item whose "Update" form is open (it had no form before, so the button did nothing).
+  const [editingItem, setEditingItem] = useState<{ kind: EditKind; id: string } | null>(null);
 
   useEffect(() => {
     // Seeds the edit form from the auth-provided user once it's loaded —
@@ -217,11 +221,11 @@ export default function ProfilePage() {
       {myFiles.map((f) => (
         <div className="card row between" key={f.id}>
           <div>
-            <p style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }}>{f.title}</p>
+            <Translated type="file" id={f.id} field="title" text={f.title} style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }} />
             <p className="tiny">{t("files.views", { n: f.views.toLocaleString() })}</p>
           </div>
           <div className="row" style={{ gap: 6 }}>
-            <Button size="small">{t("profile.update")}</Button>
+            <Button size="small" onClick={() => setEditingItem({ kind: "file", id: f.id })}>{t("profile.update")}</Button>
             <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>
               {t("common.delete")}
             </Button>
@@ -234,17 +238,30 @@ export default function ProfilePage() {
       {myPosts.map((p) => (
         <div className="card row between" key={p.id}>
           <div>
-            <p style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px" }}>{p.title ?? p.body.slice(0, 60)}</p>
+            <Translated type="experience-post" id={p.id} field={p.title ? "title" : "body"} text={p.title ?? p.body} as="div" style={{ fontWeight: 500, fontSize: 14, margin: "0 0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} />
             <p className="tiny">{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
           </div>
           <div className="row" style={{ gap: 6 }}>
-            <Button size="small">{t("profile.update")}</Button>
+            <Button size="small" onClick={() => setEditingItem({ kind: "post", id: p.id })}>{t("profile.update")}</Button>
             <Button size="small" variant="danger" onClick={() => deletePost(p.id)}>
               {t("common.delete")}
             </Button>
           </div>
         </div>
       ))}
+      {editingItem && (
+        <EditContentModal
+          kind={editingItem.kind}
+          id={editingItem.id}
+          onClose={() => setEditingItem(null)}
+          onSaved={(v) => {
+            const { kind, id } = editingItem;
+            if (kind === "file") setMyFiles((list) => list.map((f) => (f.id === id ? { ...f, title: v.title ?? f.title, description: v.text } : f)));
+            else setMyPosts((list) => list.map((p) => (p.id === id ? { ...p, body: v.text } : p)));
+            setEditingItem(null);
+          }}
+        />
+      )}
     </>
   );
 }
