@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { LANGUAGE_NAMES, isStaticLanguage } from "@/lib/i18n/strings";
 import { requestTranslation, peek, toggleOriginal, useShowOriginal, type ContentResult } from "@/lib/i18n/content-client";
 import { guessScript, looksEnglish } from "@/lib/translate/detect";
+import { RichText } from "@/components/ui/RichText";
 
 type Tag = "p" | "span" | "div";
 
@@ -27,7 +28,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, noteWhenPaused = false, marker = false,
+  type, id, field, text, as: Tag = "p", className, style, note = false, noteWhenPaused = false, marker = false, rich = false,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal";
   id: string;
@@ -40,6 +41,8 @@ export function Translated({
   noteWhenPaused?: boolean;
   /** For short texts with no note line (notifications, notices): a small "(machine-translated)" mark after a translation. */
   marker?: boolean;
+  /** Draw the text with its formatting (bold, lists, headings …), safely: see RichText. */
+  rich?: boolean;
 }) {
   const { lang, t } = useLanguage();
   const req = { type, id, field };
@@ -67,7 +70,7 @@ export function Translated({
 
   return (
     <>
-      <Tag className={className} style={style}>{shown}</Tag>
+      {rich ? <RichText text={shown} className={className} style={style} /> : <Tag className={className} style={style}>{shown}</Tag>}
       {marker && !note && translated && !showOriginal && (
         <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4 }}>{t("translate.machineShort")}</span>
       )}
