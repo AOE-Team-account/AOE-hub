@@ -1542,5 +1542,16 @@
   "upload.licence.ccBy.help": "Others may download, share and adapt your file for any use, even commercial, if they credit you.",
   "upload.licence.cc0.help": "You give up your rights as far as the law allows. Others may use your file for any purpose without asking or crediting you.",
   "upload.licence.allRights.help": "Others may view and download your file for personal use, but may not share or adapt it without your permission.",
-  "file.licenceIs": "Licence: {licence}"
+  "file.licenceIs": "Licence: {licence}",
+  "notice.contentRemoved": "Your content was removed under the AOEhub Terms of Use. If you have questions, contact info@aoe.name.",
+  "notice.accountClosedSpam": "Your account was closed under the AOEhub Terms of Use because of repeated spam. If you have questions, contact info@aoe.name.",
+  "notice.appealRoute": "You may ask us to review this by replying to this message or emailing info@aoe.name within 6 months (Terms of Use, section 8.3).",
+  "notice.copyrightRemoved": "Something you shared was hidden for copyright after a copyright notice. You can send a counter-notice or an appeal.",
+  "notice.copyrightShowCopy": "Show a copy of the copyright notice",
+  "notice.copyrightCopyMissing": "The copy is not available.",
+  "notice.copyrightCopyTitle": "Copy of the copyright notice",
+  "notice.copyrightClaimant": "Sent by: {name}",
+  "notice.copyrightWork": "Work named: {work}",
+  "notice.copyrightUrl": "Address reported: {url}",
+  "notice.copyrightCounterRoute": "Counter-notice and appeal"
 }
