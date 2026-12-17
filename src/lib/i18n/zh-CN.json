@@ -1610,5 +1610,7 @@
   "editor.alignRight": "右对齐",
   "editor.undo": "撤销",
   "editor.redo": "重做",
-  "editor.linkAddress": "网址（https://…）或邮箱（mailto:…）"
+  "editor.linkAddress": "网址（https://…）或邮箱（mailto:…）",
+  "error.creatorCantPost": "Creator（创建者）账号不能发帖或评论。请改用你的普通账号。",
+  "error.writeRefused": "无法保存。你目前可能没有权限这样做。"
 }

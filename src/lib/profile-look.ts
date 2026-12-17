@@ -39,6 +39,14 @@ export function lookStyle(look: { background?: string; postFont?: string }, with
   return style;
 }
 
+/**
+ * Only the author's background colour, never their post font (Dec 17, 2026): post and file
+ * detail pages use the normal site fonts, the same as the board cards.
+ */
+export function lookBackgroundStyle(look: { background?: string }): CSSProperties {
+  return lookStyle({ background: look.background });
+}
+
 /** Only the font (for the text of a post). */
 export function fontStyle(look: { postFont?: string }): CSSProperties {
   const font = FONTS[look.postFont ?? "default"];

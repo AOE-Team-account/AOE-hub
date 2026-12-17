@@ -1610,5 +1610,7 @@
   "editor.alignRight": "右對齊",
   "editor.undo": "撤銷",
   "editor.redo": "重做",
-  "editor.linkAddress": "網址（https://…）或郵箱（mailto:…）"
+  "editor.linkAddress": "網址（https://…）或郵箱（mailto:…）",
+  "error.creatorCantPost": "Creator（建立者）帳號不能發文或留言。請改用你的普通帳號。",
+  "error.writeRefused": "無法儲存。你目前可能沒有權限這樣做。"
 }

@@ -62,7 +62,7 @@ export default function NewExperiencePostPage() {
     const created = res?.ok && answer.id ? { id: answer.id } : null;
     if (!created) {
       setSubmitting(false);
-      setError(friendlyWriteMessage(t, { code: answer.code, message: answer.error }, { status: res?.status }));
+      setError(friendlyWriteMessage(t, { code: answer.code, message: answer.error }, { status: res?.status, writer: user ?? undefined }));
       return;
     }
     if (previewImages.length > 0) {

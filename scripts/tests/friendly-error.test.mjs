@@ -83,10 +83,12 @@ test("the add-language route sends a reason the page can translate", () => {
   for (const reason of ["name", "unrecognised", "busy", "already", "limit", "daily", "failed"]) assert.match(src, new RegExp(`reason: "${reason}"`));
 });
 
-test("a refused database write says the account can't post, in the reader's language, never the raw text", () => {
+test("a refused database write is explained in the reader's language, never the raw text", () => {
   const t = (key) => `[${key}]`;
-  assert.equal(friendlyWriteMessage(t, { code: "42501", message: "new row violates row-level security policy for table \"comments\"" }), "[error.accountCantPost]");
-  assert.equal(friendlyWriteMessage(t, { message: "permission denied for table x" }), "[error.accountCantPost]");
+  // Since Dec 17, 2026 a refusal is "account can't post" only for a real restriction (see comment-fix.test.mjs).
+  assert.equal(friendlyWriteMessage(t, { code: "42501", message: "new row violates row-level security policy for table \"comments\"" }), "[error.writeRefused]");
+  assert.equal(friendlyWriteMessage(t, { message: "permission denied for table x" }), "[error.writeRefused]");
+  assert.equal(friendlyWriteMessage(t, { code: "42501", message: "new row violates row-level security policy" }, { writer: { restrictedUntil: new Date(Date.now() + 3600000).toISOString() } }), "[error.accountCantPost]");
   assert.equal(friendlyWriteMessage(t, { message: "duplicate key value violates unique constraint" }), "[error.already]");
   assert.equal(friendlyWriteMessage(t, null), "[error.generic]");
   for (const k of ["error.accountCantPost", "login.badCredentials", "login.notConfirmed", "signup.passwordWeak"]) {
