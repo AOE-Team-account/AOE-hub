@@ -40,7 +40,8 @@ test("B: only the person who pinned an item can unpin it", () => {
 
 test("C: PayPal link carries the chosen amount", () => {
   const s = read("src/app/support/SupportPageClient.tsx");
-  assert.match(s, /paypalHref\(selected, customAmount\)/);
-  assert.match(s, /\/5USD/);
+  // Since the US$/CA$ switch (Dec 17, 2026): every tile and the own amount use the chosen currency.
+  assert.match(s, /paypalHref\(selected, customAmount, currency\)/);
+  assert.match(s, /TILE_AMOUNTS: Record<number, number> = \{ 1: 5, 2: 10, 3: 20 \}/);
   assert.equal(read("src/app/support/placeholders.ts").includes('PAYPAL_ME_URL = "https://www.paypal.com/paypalme/AOEivan"'), true);
 });
