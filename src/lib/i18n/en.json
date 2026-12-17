@@ -1004,7 +1004,7 @@
   "policy.versionEffective": "Version {version} · Effective date: {date}",
   "policy.draft": "Draft: this text is still being finished and is not yet final.",
   "policy.converted": "This Traditional Chinese text is converted automatically from the official Simplified Chinese text. If anything differs, the English text controls.",
-  "policy.englishOfficial": "The official texts are in English, Simplified Chinese and Traditional Chinese. You are reading the English one. If they differ, the English text controls.",
+  "policy.englishOfficial": "The English version is the official text. The Simplified Chinese and Traditional Chinese versions are provided for reference only. If they differ, the English version controls.",
   "policy.translate": "Translate into my language",
   "policy.translating": "Translating…",
   "policy.unofficial": "Unofficial machine translation. It may contain mistakes. If anything differs, the English text controls.",
