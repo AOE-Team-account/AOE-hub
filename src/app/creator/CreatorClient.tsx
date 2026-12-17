@@ -119,6 +119,8 @@ export function CreatorClient({ data }: { data: CreatorData }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Person[] | null>(null);
   const [selected, setSelected] = useState<Person | null>(null);
+  // Watcher/Deacon invitations still waiting for the person to turn on two-step sign-in (migration 44).
+  const [invites, setInvites] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<null | { title: string; body: string; danger?: boolean; reasonFor?: string; go: (reason: string) => PromiseLike<{ error: { message: string } | null }>; done: string }>(null);
   const [reason, setReason] = useState("");
   const [newKeys, setNewKeys] = useState<string[] | null>(null);
@@ -166,6 +168,12 @@ export function CreatorClient({ data }: { data: CreatorData }) {
     if (err) return fail(err.message);
     setResults((rows ?? []) as Person[]);
     setSelected(null);
+    await loadInvites();
+  }
+
+  async function loadInvites() {
+    const { data: rows } = await supabase.rpc("list_role_invites");
+    setInvites(new Set(((rows ?? []) as { user_id: string; role: string }[]).map((r) => r.user_id + ":" + r.role)));
   }
 
   function toggleRole(person: Person, role: (typeof ROLES)[number], on: boolean) {
@@ -274,18 +282,25 @@ export function CreatorClient({ data }: { data: CreatorData }) {
                   {ROLES.map((r) => {
                     const has = p.roles.includes(r.code);
                     const needsTwoStep = !has && (r.code === "watcher" || r.code === "deacon") && data.security.requireTwoStepForStaff && !p.has_two_step;
+                    const invited = needsTwoStep && invites.has(p.id + ":" + r.code);
                     return (
                       <label key={r.code} className="check-item" style={{ alignItems: "flex-start" }}>
                         <input type="checkbox" checked={has} disabled={needsTwoStep} style={{ width: "auto", marginTop: 3 }} onChange={() => toggleRole(p, r, !has)} />
                         <span>
                           <strong>{r.label}</strong> — {t(r.help)}
-                          {needsTwoStep && <span className="tiny"> {t("creator.people.needsTwoStep")}</span>}
+                          {needsTwoStep && <span className="tiny"> {invited ? t("creator.people.pendingInvite") : t("creator.people.needsTwoStepInvite")}</span>}
                         </span>
-                        {needsTwoStep && (
-                          <Button size="small" disabled={busy} onClick={(e) => {
+                        {needsTwoStep && !invited && (
+                          <Button size="small" disabled={busy} onClick={async (e) => {
                             e.preventDefault();
-                            perform(() => supabase.rpc("ask_for_two_step", { p_user_id: p.id }), t("creator.people.asked", { name: p.name }));
-                          }}>{t("creator.people.askThem")}</Button>
+                            if (await perform(() => supabase.rpc("grant_role", { p_user_id: p.id, p_role: r.code }), t("creator.people.invited", { name: p.name, role: r.label }))) await loadInvites();
+                          }}>{t("creator.people.invite")}</Button>
+                        )}
+                        {invited && (
+                          <Button size="small" disabled={busy} onClick={async (e) => {
+                            e.preventDefault();
+                            if (await perform(() => supabase.rpc("cancel_role_invite", { p_user_id: p.id, p_role: r.code }), t("creator.people.inviteCancelled"))) await loadInvites();
+                          }}>{t("creator.people.cancelInvite")}</Button>
                         )}
                       </label>
                     );
