@@ -112,6 +112,31 @@ export function Discussion({
   );
 }
 
+/** The author of a comment or reply can delete it (migration 51, delete_my_comment). */
+function DeleteOwnComment({ commentId, authorId }: { commentId: string; authorId: string }) {
+  const { user } = useAuth();
+  const { t } = useLanguage();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!user || user.id !== authorId) return null;
+  async function remove() {
+    if (!window.confirm(t("discussion.deleteConfirm"))) return;
+    setBusy(true);
+    setFailed(false);
+    const { error } = await createClient().rpc("delete_my_comment", { p_id: commentId });
+    setBusy(false);
+    if (error) { setFailed(true); return; }
+    router.refresh();
+  }
+  return (
+    <>
+      <button type="button" className="link-btn" onClick={remove} disabled={busy}>{t("common.delete")}</button>
+      {failed && <span className="tiny" role="alert" style={{ color: "#b5471f" }}>{t("discussion.deleteFailed")}</span>}
+    </>
+  );
+}
+
 function CommentRow({
   comment,
   authors,
@@ -178,6 +203,7 @@ function CommentRow({
         {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
         <span className="tiny">{new Date(comment.createdAt).toLocaleDateString()}</span>
         <ReportButton targetType="comment" targetId={comment.id} />
+        <DeleteOwnComment commentId={comment.id} authorId={comment.authorId} />
       </div>
       <NoticeBox notice={notices[comment.id]} itemKey={`comment:${comment.id}`} />
       <Translated type="comment" id={comment.id} field="body" text={comment.body} className="muted" note />
@@ -192,6 +218,7 @@ function CommentRow({
               <span style={{ fontSize: 12, fontWeight: 500 }}>{replyAuthor?.name}</span>
               {reply.authorId === postAuthorId && <Badge style={{ fontSize: 10 }}>{t("discussion.author")}</Badge>}
               <ReportButton targetType="comment" targetId={reply.id} />
+              <DeleteOwnComment commentId={reply.id} authorId={reply.authorId} />
             </div>
             <NoticeBox notice={notices[reply.id]} itemKey={`comment:${reply.id}`} />
             <Translated type="comment" id={reply.id} field="body" text={reply.body} className="muted" style={{ margin: 0, fontSize: 13 }} note />
