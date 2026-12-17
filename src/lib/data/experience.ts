@@ -49,6 +49,11 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
   };
 }
 
+// Columns visitors and members may read (migration 49 hides posted_by, deleted_by and
+// deleted_reason), so never select("*") here.
+const POST_COLUMNS =
+  "id, author_id, category, title, body, views, pinned, is_announcement, created_at, deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform";
+
 async function replyCountsFor(postIds: string[]): Promise<Record<string, number>> {
   if (postIds.length === 0) return {};
   const supabase = await createClient();
@@ -69,7 +74,7 @@ export async function listExperiencePosts(): Promise<ExperiencePost[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("experience_posts")
-    .select("*")
+    .select(POST_COLUMNS)
     .eq("board", "experience")
     .order("pinned", { ascending: false })
     .order("created_at", { ascending: false });
@@ -83,7 +88,7 @@ export async function listExperiencePosts(): Promise<ExperiencePost[]> {
 /** The Buzzora Board: newest first. Tabs and the country filter are applied in the page. */
 export async function listBuzzoraPosts(): Promise<ExperiencePost[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("experience_posts").select("*").eq("board", "buzzora").order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(300);
+  const { data } = await supabase.from("experience_posts").select(POST_COLUMNS).eq("board", "buzzora").order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(300);
   const rows = (data ?? []) as ExperiencePostRow[];
   const counts = await replyCountsFor(rows.map((r) => r.id));
   return rows.map((row) => fromRow(row, counts[row.id] ?? 0));
@@ -91,7 +96,7 @@ export async function listBuzzoraPosts(): Promise<ExperiencePost[]> {
 
 export async function getExperiencePostById(id: string): Promise<ExperiencePost | undefined> {
   const supabase = await createClient();
-  const { data } = await supabase.from("experience_posts").select("*").eq("id", id).single();
+  const { data } = await supabase.from("experience_posts").select(POST_COLUMNS).eq("id", id).single();
   if (!data) return undefined;
   const [counts, media] = await Promise.all([replyCountsFor([id]), mediaFor("experience", [id])]);
   return { ...fromRow(data as ExperiencePostRow, counts[id] ?? 0), imageId: media[id]?.find((m) => m.kind === "image")?.id };

@@ -56,7 +56,7 @@ export default function ProfilePage() {
         supabase.from("file_posts").select("*").eq("author_id", user.id).order("created_at", { ascending: false }),
         supabase
           .from("experience_posts")
-          .select("*")
+          .select("id, author_id, category, title, body, views, created_at, pinned, is_announcement")
           .eq("author_id", user.id)
           .eq("is_announcement", false)
           .order("created_at", { ascending: false }),
