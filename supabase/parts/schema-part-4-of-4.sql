@@ -1,20 +1,6 @@
 -- AOEhub database setup, part 4 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Migration 20261206_28: moderation reasons say Terms of Use (not applied; mirrors supabase/migrations/20261206_28_moderation_reasons_terms_of_use.sql)
--- ============================================================================
--- The Terms are now called "Terms of Use". Renames the reason labels (and the note) in
--- public.moderation_reasons that still say "Terms and Conditions".
--- NOT APPLIED to any database. Needs Carita's yes. Goes live AFTER migration 27, together
--- with the code of this branch (the app's own reason names are in src/lib/i18n/*.json).
--- Safe to run more than once: only rows that still contain the old text are changed.
--- (moderation_reasons has only label and note, both English; the Chinese names live in the app's i18n files.)
-update public.moderation_reasons
-   set label = replace(label, 'Terms and Conditions', 'Terms of Use'),
-       note = replace(note, 'Terms and Conditions', 'Terms of Use')
- where label like '%Terms and Conditions%' or note like '%Terms and Conditions%';
-
--- ============================================================================
 -- Migration 20261210_29: sign-up email block list (not applied; mirrors supabase/migrations/20261210_29_signup_blocked_emails.sql)
 -- ============================================================================
 -- NOT APPLIED to any database. Needs Carita's yes. Goes live together with the code of this branch.
@@ -2871,4 +2857,45 @@ begin
   perform private.notify_creators('A copyright appeal arrived.', 'copyright-appeal', jsonb_build_object('appeal_id', v_id));
   return jsonb_build_object('id', v_id, 'window_ends_at', v_end);
 end;
-$function$
+$function$;
+
+
+-- ============================================================================
+-- Migration 20261217_53: only the person who pinned an item can unpin it (Dec 17, 2026).
+-- ============================================================================
+
+-- Migration 20261217_53: only the person who pinned an item can unpin it (Dec 17, 2026).
+-- Before: migration 43 let the Creator unpin anyone's pin (when the Creator panel was unlocked).
+-- Now: only the pinner can unpin their own pin. The Creator, reviewers and moderators have no override.
+-- Unpinning everything on a board (no item id) still removes only the caller's own pins.
+-- Safe to run more than once.
+-- Mirrors the end of supabase/schema.sql.
+create or replace function public.unpin_my_item(p_board text, p_item_id uuid default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'Not signed in.'; end if;
+  if p_item_id is null then
+    delete from public.verified_pins where user_id = v_uid and board = p_board;
+    return;
+  end if;
+  if not exists (select 1 from public.verified_pins where board = p_board and item_id = p_item_id) then
+    return;  -- already unpinned: nothing to do
+  end if;
+  if exists (select 1 from public.verified_pins where user_id = v_uid and board = p_board and item_id = p_item_id) then
+    delete from public.verified_pins where user_id = v_uid and board = p_board and item_id = p_item_id;
+  else
+    raise exception 'Only the person who pinned it can unpin it.';
+  end if;
+end;
+$$;
+revoke execute on function public.unpin_my_item(text, uuid) from public, anon;
+grant execute on function public.unpin_my_item(text, uuid) to authenticated;
+
+-- The table itself has no insert, update or delete policy (only public select), so a member
+-- cannot remove a pin directly through the API; pins change only through the two functions above.
