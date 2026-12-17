@@ -1,82 +1,6 @@
 -- AOEhub database setup, part 4 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Every time-limited penalty or hold ends by itself (Carita, 27 Nov 2026 5:04 PM).
--- Each one has a stored end time (or a stored start time + a hub setting) and every
--- check compares it with now(). The daily job only tidies up (deletes old rows) and
--- sends reminders; it is never needed for a penalty to end.
---  * Ban hash: a ban with no end date given now ends ban_hash_retention_days (365)
---    after the account was closed. Before, it lasted until the daily purge deleted
---    the row.
---  * Decisions that stay with Carita (closing an account at the strike limit;
---    putting an item back after a counter-notice) are never automatic. The daily
---    job reminds the Creator every 7 days while they wait (policy_decision_reminders).
--- ============================================================================
-create or replace function public.is_email_banned(p_email_hash text, p_hash_method text)
-returns boolean
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-begin
-  perform private.require_server();
-  return exists (select 1 from public.account_ban_hashes
-                  where email_hash = p_email_hash and hash_method = p_hash_method
-                    and coalesce(ban_ends_at,
-                                 closed_at + make_interval(days => private.int_setting('ban_hash_retention_days', 1095, 365, 36500)))
-                        > now());
-end;
-$$;
-
--- Server only (daily job): reminders for decisions that wait for the Creator. Sent
--- again every 7 days while still waiting. No personal details in the text.
-create or replace function public.policy_decision_reminders()
-returns jsonb
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-declare
-  r record;
-  v_strikes integer := 0;
-  v_restore integer := 0;
-  v_limit integer := private.int_setting('copyright_strike_limit', 3, 1, 100);
-begin
-  perform private.require_server();
-  for r in select p.id, private.active_strike_count(p.id) as n
-             from public.profiles p
-            where p.account_status <> 'deleted'
-              and private.active_strike_count(p.id) >= v_limit
-              and not exists (select 1 from public.notifications x
-                               where x.kind = 'copyright-strike-limit' and x.data ->> 'user_id' = p.id::text
-                                 and x.created_at > now() - interval '7 days') loop
-    perform private.notify_creators('A member is at the copyright strike limit and waits for your decision. Open the Creator panel.',
-      'copyright-strike-limit', jsonb_build_object('user_id', r.id, 'active_strikes', r.n));
-    v_strikes := v_strikes + 1;
-  end loop;
-  for r in select c.id, c.notice_id, c.restore_latest_at from public.counter_notices c
-            where c.status = 'forwarded' and now() > c.restore_latest_at
-              and not exists (select 1 from public.notifications x
-                               where x.kind = 'counter-notice-restore-overdue' and x.data ->> 'counter_notice_id' = c.id::text
-                                 and x.created_at > now() - interval '7 days') loop
-    perform private.notify_creators('A counter-notice restore date has passed. Check for a court action, then put the item back or close the case.',
-      'counter-notice-restore-overdue', jsonb_build_object('counter_notice_id', r.id, 'notice_id', r.notice_id, 'restore_latest_at', r.restore_latest_at));
-    v_restore := v_restore + 1;
-  end loop;
-  return jsonb_build_object('strike_limit_reminders', v_strikes, 'restore_overdue_reminders', v_restore);
-end;
-$$;
-
-revoke execute on function public.is_email_banned(text, text) from public, anon, authenticated;
-grant execute on function public.is_email_banned(text, text) to service_role;
-revoke execute on function public.policy_decision_reminders() from public, anon, authenticated;
-grant execute on function public.policy_decision_reminders() to service_role;
-
-
-
--- ============================================================================
 -- Sign-up country list (migration 21). Default: 43 codes (31 EU, EEA and UK codes, plus CH, GG, JE, IM, GI, AX, GF, GP, MQ, RE, YT, MF from migration 24).
 -- The live sign-up hook stays off until Carita says yes.
 -- ============================================================================
@@ -2816,3 +2740,44 @@ end;
 $$;
 revoke execute on function public.my_copyright_notice_copy(uuid) from public, anon;
 grant execute on function public.my_copyright_notice_copy(uuid) to authenticated;
+
+
+-- ============================================================================
+-- Migration 20261217_49: hide private columns and fix role_granted_body search_path (Dec 17, 2026).
+-- ============================================================================
+
+-- Migration 49 (Dec 17, 2026): hide a few private columns from visitors and members,
+-- and give private.role_granted_body a fixed search_path.
+--   * experience_posts.posted_by (which staff member posted as AOEhub),
+--     deleted_by and deleted_reason
+--   * moderation_reasons.note (internal notes)
+--   * user_roles.granted_by (who granted a role)
+-- A column revoke does nothing while the role has SELECT on the whole table, so
+-- table SELECT is taken away and SELECT is given back on the other columns only.
+-- The app reads posts with a named column list (never select("*")), and the
+-- trash list comes from the security-definer function list_trash, so the app
+-- keeps working. The server (service_role) is not changed.
+-- Safe to run more than once. Mirrors the end of supabase/schema.sql.
+
+revoke select on public.experience_posts from anon, authenticated;
+grant select (id, author_id, category, title, body, views, pinned, is_announcement, created_at,
+              deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform)
+  on public.experience_posts to anon, authenticated;
+
+revoke select on public.moderation_reasons from anon, authenticated;
+grant select (code, label, level, applies_to, section, sort_order, active)
+  on public.moderation_reasons to anon, authenticated;
+
+revoke select on public.user_roles from anon, authenticated;
+grant select (user_id, role, granted_at)
+  on public.user_roles to anon, authenticated;
+
+alter function private.role_granted_body(text, text) set search_path = public;
+
+-- Check (expect f, f, f, f, f for the hidden columns and t for a public one):
+-- select has_column_privilege('anon', 'public.experience_posts', 'posted_by', 'select'),
+--        has_column_privilege('anon', 'public.experience_posts', 'deleted_by', 'select'),
+--        has_column_privilege('authenticated', 'public.experience_posts', 'deleted_reason', 'select'),
+--        has_column_privilege('anon', 'public.moderation_reasons', 'note', 'select'),
+--        has_column_privilege('anon', 'public.user_roles', 'granted_by', 'select'),
+--        has_column_privilege('anon', 'public.experience_posts', 'body', 'select');
