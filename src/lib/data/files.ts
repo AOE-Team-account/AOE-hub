@@ -7,6 +7,12 @@ import type { FilePost, FileAsset, Comment } from "@/lib/types";
 import { mediaFor } from "./media";
 import { nestComments, type CommentRow } from "./comments";
 
+// Columns visitors and members may read (migration 50 hides deleted_by and deleted_reason), so never select("*") here.
+const FILE_COLUMNS =
+  "id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, changelog, created_at, updated_at, made_with_ai, deleted_at, licence";
+const COMMENT_COLUMNS =
+  "id, parent_type, parent_id, parent_comment_id, author_id, type, body, created_at, deleted_at";
+
 interface FilePostRow {
   id: string;
   author_id: string;
@@ -84,7 +90,7 @@ async function assetsFor(postIds: string[]): Promise<Record<string, FileAsset[]>
 
 export async function listFilePosts(): Promise<FilePost[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("file_posts").select("*").order("created_at", { ascending: false });
+  const { data } = await supabase.from("file_posts").select(FILE_COLUMNS).order("created_at", { ascending: false });
 
   const rows = (data ?? []) as FilePostRow[];
   const ids = rows.map((r) => r.id);
@@ -94,7 +100,7 @@ export async function listFilePosts(): Promise<FilePost[]> {
 
 export async function getFilePostById(id: string): Promise<FilePost | undefined> {
   const supabase = await createClient();
-  const { data } = await supabase.from("file_posts").select("*").eq("id", id).single();
+  const { data } = await supabase.from("file_posts").select(FILE_COLUMNS).eq("id", id).single();
   if (!data) return undefined;
   const [assets, media] = await Promise.all([assetsFor([id]), mediaFor("file", [id])]);
   return { ...fromRow(data as FilePostRow, assets[id] ?? []), media: media[id] ?? [] };
@@ -104,7 +110,7 @@ export async function listFileComments(fileId: string): Promise<Comment[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("comments")
-    .select("*")
+    .select(COMMENT_COLUMNS)
     .eq("parent_type", "file")
     .eq("parent_id", fileId)
     .order("created_at", { ascending: true });

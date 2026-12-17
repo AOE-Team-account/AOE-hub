@@ -53,7 +53,7 @@ export default function ProfilePage() {
     (async () => {
       const supabase = createClient();
       const [{ data: files }, { data: posts }] = await Promise.all([
-        supabase.from("file_posts").select("*").eq("author_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, created_at, updated_at").eq("author_id", user.id).order("created_at", { ascending: false }),
         supabase
           .from("experience_posts")
           .select("id, author_id, category, title, body, views, created_at, pinned, is_announcement")
