@@ -7,6 +7,7 @@ import { requestTranslation, peek, toggleOriginal, useShowOriginal, type Content
 import { guessScript, looksEnglish } from "@/lib/translate/detect";
 import { RichText } from "@/components/ui/RichText";
 import { useAuth } from "@/contexts/AuthContext";
+import { previewText } from "@/lib/text/preview";
 
 type Tag = "p" | "span" | "div";
 
@@ -29,7 +30,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -45,6 +46,8 @@ export function Translated({
   toggle?: boolean;
   /** Draw the text with its formatting (bold, lists, headings …), safely: see RichText. */
   rich?: boolean;
+  /** Board cards and pinned lists: show plain words only (marks removed), at most this many words, cut to a few lines. */
+  previewWords?: number;
   /** Kept so existing pages can still pass it; the "Translate" button now covers the paused case. */
   noteWhenPaused?: boolean;
 }) {
@@ -81,12 +84,15 @@ export function Translated({
     setTrying(false);
     setResult(r);
   }
-  const shown = translated && !showOriginal ? translated : text;
+  const full = translated && !showOriginal ? translated : text;
+  const shown = previewWords ? previewText(full, previewWords) : full;
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
   return (
     <>
-      {rich ? <RichText text={shown} className={className} style={style} /> : <Tag className={className} style={style}>{shown}</Tag>}
+      {rich && !previewWords ? <RichText text={shown} className={className} style={style} /> : previewWords ? (
+        <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>
+      ) : <Tag className={className} style={style}>{shown}</Tag>}
       {marker && !note && translated && !showOriginal && (
         <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4 }}>{t("translate.machineShort")}</span>
       )}
