@@ -10,7 +10,13 @@ import { readFileSync } from "node:fs";
 
 const NOW = new Date(Date.UTC(2026, 11, 6, 12)); // 6 Dec 2026
 
-test("the age limit is one constant, the same for every region today", () => {
+test("the age limit is 13, or the country's own higher digital-consent age", () => {
+  assert.equal(minSignupAge("DE"), 16);
+  assert.equal(minSignupAge("fr"), 15);
+  assert.equal(minSignupAge("CN"), 14);
+  assert.equal(minSignupAge("US"), 13);
+  assert.equal(minSignupAge(null), 13);
+  assert.equal(effectiveMinSignupAge(13, "IE"), 16);
   assert.equal(MIN_SIGNUP_AGE, 13);
   assert.equal(minSignupAge(), 13);
   assert.equal(minSignupAge("CA-QC"), 13);
@@ -147,7 +153,7 @@ test("the route and the hook use max(13, setting) and fail closed on a bad read"
   assert.deepEqual(ageCheckOutcome({ month: 12, year: 2010 }, { data: "16" }, NOW), { status: 500 });
   assert.deepEqual(ageCheckOutcome({ month: 12, year: 2010 }, { data: null }, NOW), { status: 500 });
   const hook = readFileSync(new URL("../../src/app/api/auth-hooks/before-user-created/route.ts", import.meta.url), "utf8");
-  assert.match(hook, /effectiveMinSignupAge\(minAge\)/);
+  assert.match(hook, /effectiveMinSignupAge\(minAge, country\)/);
   assert.match(hook, /http_code: 500/);
   const route = readFileSync(new URL("../../src/app/api/signup/age-check/route.ts", import.meta.url), "utf8");
   assert.match(route, /ageCheckOutcome\(/);

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, verifyStandardWebhook } from "@/lib/moderation/ban-hash";
-import { signupRegionStatus } from "@/lib/geo/country";
+import { countryForIp, signupRegionStatus } from "@/lib/geo/country";
 import { effectiveMinSignupAge, passesAgeFromMetadata } from "@/lib/age";
 import { EMAIL_BLOCKED_CODE } from "@/lib/blocked-emails";
 
@@ -53,7 +53,9 @@ export async function POST(request: Request) {
   const svc = createServiceRoleClient();
   if (!serverCreated) {
     const { data: minAge, error: minAgeError } = await svc.rpc("minimum_signup_age");
-    const min = minAgeError ? null : effectiveMinSignupAge(minAge);
+    // 13, or the country's own higher age (src/lib/age.ts); unknown country: 13.
+    const country = await countryForIp(ipAddress).catch(() => null);
+    const min = minAgeError ? null : effectiveMinSignupAge(minAge, country);
     if (min === null) {
       console.error("before-user-created: minimum-signup-age lookup failed:", minAgeError?.message ?? "unexpected answer");
       return NextResponse.json({ error: { http_code: 500, message: "Sign-up is not available right now. Please try again later." } }, { status: 500 });
