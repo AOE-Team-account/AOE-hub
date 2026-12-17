@@ -1,5 +1,6 @@
 "use client";
 
+import { HtmlEditor } from "@/components/ui/HtmlEditor";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -135,6 +136,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
   const [newHostName, setNewHostName] = useState("");
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
+  const [annHtml, setAnnHtml] = useState("");
 
   const supabase = createClient();
   const nameOf = (id: string | null) => (id ? data.names[id] ?? t("staff.member") : t("creator.theSystem"));
@@ -531,11 +533,17 @@ export function CreatorClient({ data }: { data: CreatorData }) {
             <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t("creator.hub.annTitle")}</p>
             <p className="muted" style={{ marginBottom: 10 }}>{t("creator.hub.annHelp")}</p>
             <input value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} placeholder={t("creator.hub.annTitlePh")} maxLength={200} />
-            <textarea value={annBody} onChange={(e) => setAnnBody(e.target.value)} placeholder={t("creator.hub.annBodyPh")} style={{ marginTop: 8 }} />
-            <Button variant="primary" style={{ marginTop: 8 }} disabled={busy || !annTitle.trim() || !annBody.trim()}
+            <div style={{ marginTop: 8 }}><HtmlEditor value={annHtml} onChange={(h, plain) => { setAnnHtml(h); setAnnBody(plain); }} placeholder={t("creator.hub.annBodyPh")} maxChars={5000} minHeight={120} /></div>
+            <Button variant="primary" style={{ marginTop: 8 }} disabled={busy || !annTitle.trim() || !annBody.trim() || annBody.length > 5000}
               onClick={async () => {
-                const ok = await perform(() => supabase.rpc("post_announcement", { p_title: annTitle, p_body: annBody }), t("creator.hub.annPosted"));
-                if (ok) { setAnnTitle(""); setAnnBody(""); }
+                // Through the hub's server (Dec 17, 2026): it cleans the formatting, then calls post_announcement as you.
+                const ok = await perform(async () => {
+                  const res = await fetch("/api/creator/announcement", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: annTitle, html: annHtml }) }).catch(() => null);
+                  if (res?.ok) return { error: null };
+                  const j = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
+                  return { error: { message: j.error ?? "Network error." } };
+                }, t("creator.hub.annPosted"));
+                if (ok) { setAnnTitle(""); setAnnBody(""); setAnnHtml(""); }
               }}>
               {t("creator.hub.annPost")}
             </Button>

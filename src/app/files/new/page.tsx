@@ -2,7 +2,7 @@
 
 import { LicencePicker } from "@/components/files/LicencePicker";
 import { DEFAULT_LICENCE, type Licence } from "@/lib/files/licences";
-import { RichTextEditor } from "@/components/ui/RichTextEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditor";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRequireAuthPage } from "@/contexts/AuthContext";
@@ -69,6 +69,7 @@ export default function UploadFilePage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [descriptionHtml, setDescriptionHtml] = useState("");
   const [mediaType, setMediaType] = useState<MediaType>("document");
   const [section, setSection] = useState<FileSection>("curriculum");
   const [authorship, setAuthorship] = useState<Authorship>("original");
@@ -100,7 +101,7 @@ export default function UploadFilePage() {
 
   if (!ready) return null;
 
-  const canSubmit = acknowledged && title.trim() && description.trim() && rows.some(usable);
+  const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable);
 
   async function sendAsk() {
     if (!user || !askText.trim()) return;
@@ -145,6 +146,7 @@ export default function UploadFilePage() {
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim(),
+          descriptionHtml,
           section,
           mediaType,
           authorship,
@@ -227,7 +229,7 @@ export default function UploadFilePage() {
       <input placeholder={t("upload.titlePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
 
       <label className="field-label">{t("upload.description")}</label>
-      <RichTextEditor placeholder={t("upload.descriptionPlaceholder")} value={description} onChange={setDescription} maxLength={10000} minHeight={110} />
+      <HtmlEditor placeholder={t("upload.descriptionPlaceholder")} value={descriptionHtml} onChange={(html, text) => { setDescriptionHtml(html); setDescription(text); }} maxChars={10000} minHeight={110} />
 
       <label className="field-label">{t("upload.mediaType")}</label>
       <ChipRow options={MEDIA_TYPES.map((o) => ({ value: o.value, label: t(o.key) }))} value={mediaType} onChange={setMediaType} />

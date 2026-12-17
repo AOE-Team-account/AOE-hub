@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { cleanCustomKind, validCustomKind } from "@/lib/posts/custom-kind";
+import { prepareHtml } from "@/lib/html/sanitize";
 
 const POST_KINDS = ["question", "starting-out", "milestones", "struggles", "curriculum-reviews", "philosophy", "reflections", "just-sharing", "custom"];
 
@@ -17,13 +18,19 @@ export const runtime = "nodejs";
 // cleared), and old machine translations stop being used because their source
 // text changed. Formatting marks are kept as typed: they are drawn safely
 // (never as HTML) by RichText.
+// Since Dec 17, 2026 the editor sends HTML (field html): it is cleaned with the hub's allowlist,
+// saved in body_html / description_html (format 'html'), and its plain text fills body /
+// description, which translation, search, previews and the checks keep using.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
-  const b = (await request.json().catch(() => ({}))) as { kind?: unknown; id?: unknown; title?: unknown; text?: unknown; licence?: unknown; category?: unknown; customKind?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { kind?: unknown; id?: unknown; title?: unknown; text?: unknown; licence?: unknown; category?: unknown; customKind?: unknown; html?: unknown };
   const kind = b.kind === "file" ? "file" : b.kind === "post" ? "post" : null;
   const id = typeof b.id === "string" && UUID.test(b.id) ? b.id : null;
-  const text = typeof b.text === "string" ? b.text.replace(/\r/g, "").replace(/\u0000/g, "").trim() : "";
+  const max = b.kind === "file" ? 10000 : 20000;
+  const prepared = b.html !== undefined && b.html !== "" ? prepareHtml(b.html, max) : null;
+  if (b.html !== undefined && b.html !== "" && !prepared) return NextResponse.json({ error: "Bad length.", code: "length" }, { status: 400 });
+  const text = prepared ? prepared.text : typeof b.text === "string" ? b.text.replace(/\r/g, "").replace(/\u0000/g, "").trim() : "";
   const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim() : "";
   if (!kind || !id) return NextResponse.json({ error: "Bad request." }, { status: 400 });
   if (kind === "post" && (text.length < 1 || text.length > 20000)) return NextResponse.json({ error: "Bad length.", code: "length" }, { status: 400 });
@@ -53,7 +60,9 @@ export async function POST(request: Request) {
   const svc = createServiceRoleClient();
   const licence = kind === "file" && b.licence !== undefined ? cleanLicence(b.licence) : null;
   if (kind === "file" && b.licence !== undefined && !licence) return NextResponse.json({ error: "Unknown licence." }, { status: 400 });
-  const patch = kind === "file" ? { title, description: text, updated_at: new Date().toISOString(), ...(licence ? { licence } : {}) } : { body: text, ...kindPatch };
+  const fileHtml = prepared ? { description_html: prepared.html, description_format: "html" } : { description_html: null, description_format: "markdown" };
+  const postHtml = prepared ? { body_html: prepared.html, body_format: "html" } : { body_html: null, body_format: "markdown" };
+  const patch = kind === "file" ? { title, description: text, updated_at: new Date().toISOString(), ...fileHtml, ...(licence ? { licence } : {}) } : { body: text, ...postHtml, ...kindPatch };
   const { error } = await svc.from(table).update(patch).eq("id", id).eq("author_id", user.id).is("deleted_at", null);
   if (error) {
     const blocked = /blocked|not allowed/i.test(error.message);

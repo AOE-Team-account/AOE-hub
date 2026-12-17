@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
-import { RichTextEditor } from "@/components/ui/RichTextEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditor";
 import { platformName } from "@/lib/buzzora/platforms";
 import type { BuzzKind, VideoPlatform } from "@/lib/types";
 import { friendlyError } from "@/lib/i18n/friendly-error";
@@ -29,7 +29,7 @@ export function BuzzComposer() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
   }, []);
-  const [f, setF] = useState({ kind: "news" as BuzzKind, country: "", title: "", summary: "", limits: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
+  const [f, setF] = useState({ kind: "news" as BuzzKind, country: "", title: "", summary: "", summaryHtml: "", limits: "", limitsHtml: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   if (!staff) return null;
@@ -44,7 +44,7 @@ export function BuzzComposer() {
     setBusy(false);
     if (!res.ok) return setError(true);
     setOpen(false);
-    setF({ kind: "news", country: "", title: "", summary: "", limits: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
+    setF({ kind: "news", country: "", title: "", summary: "", summaryHtml: "", limits: "", limitsHtml: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
     router.refresh();
   }
 
@@ -59,10 +59,10 @@ export function BuzzComposer() {
       <label className="field-label">{t("buzz.new.headline")}</label>
       <input required value={f.title} onChange={set("title")} maxLength={140} />
       <label className="field-label">{t("buzz.new.summary")}</label>
-      {/* Same formatting toolbar as Post an Experience. Saved as typed; shown with RichText. */}
-      <RichTextEditor value={f.summary} onChange={(v) => setF((p) => ({ ...p, summary: v }))} minHeight={120} maxLength={1600} />
+      {/* Same formatting editor as Post an Experience. The server cleans the HTML before saving. */}
+      <HtmlEditor value={f.summaryHtml} onChange={(html, text) => setF((p) => ({ ...p, summary: text, summaryHtml: html }))} minHeight={120} maxChars={1600} />
       <label className="field-label">{t("buzz.new.limits")}</label>
-      <RichTextEditor value={f.limits} onChange={(v) => setF((p) => ({ ...p, limits: v }))} minHeight={70} maxLength={600} />
+      <HtmlEditor value={f.limitsHtml} onChange={(html, text) => setF((p) => ({ ...p, limits: text, limitsHtml: html }))} minHeight={70} maxChars={600} compact />
       <label className="field-label">{t("buzz.new.publisher")}</label>
       <input required value={f.sourcePublisher} onChange={set("sourcePublisher")} maxLength={80} />
       <label className="field-label">{t("buzz.new.sourceTitle")}</label>

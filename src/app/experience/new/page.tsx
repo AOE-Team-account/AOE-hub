@@ -6,15 +6,14 @@ import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import { friendlyWriteMessage } from "@/lib/i18n/friendly-error";
-import { createClient } from "@/lib/supabase/client";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { uploadPreviews } from "@/lib/media-client";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
-import { RichTextEditor } from "@/components/ui/RichTextEditor";
+import { HtmlEditor } from "@/components/ui/HtmlEditor";
 import { PinOnPostOption, pinAfterPost, useCanPin } from "@/components/profile/PinOnPost";
 import type { ExperienceCategory } from "@/lib/types";
-import { cleanCustomKind, validCustomKind, CUSTOM_KIND_MAX } from "@/lib/posts/custom-kind";
+import { validCustomKind, CUSTOM_KIND_MAX } from "@/lib/posts/custom-kind";
 
 const CATEGORIES: { value: ExperienceCategory; key: UiKey }[] = [
   { value: "question", key: "xnew.cat.question" },
@@ -37,6 +36,8 @@ export default function NewExperiencePostPage() {
   const [category, setCategory] = useState<ExperienceCategory>("starting-out");
   const [customKind, setCustomKind] = useState("");
   const customBad = category === "custom" && !validCustomKind(customKind);
+  // What the editor holds: HTML for saving, plain text for the checks on this page.
+  const [bodyHtml, setBodyHtml] = useState("");
   const [body, setBody] = useState("");
   const [madeWithAi, setMadeWithAi] = useState(false);
   const [pinIt, setPinIt] = useState(false);
@@ -51,15 +52,17 @@ export default function NewExperiencePostPage() {
     if (!user || !body.trim() || customBad) return;
     setSubmitting(true);
     setError(null);
-    const supabase = createClient();
-    const { data: created, error: insertError } = await supabase
-      .from("experience_posts")
-      .insert({ author_id: user.id, category, body: body.trim(), made_with_ai: madeWithAi, ...(category === "custom" ? { custom_kind: cleanCustomKind(customKind) } : {}) })
-      .select("id")
-      .single();
-    if (insertError || !created) {
+    // Saved through the hub's server (Dec 17, 2026), which cleans the formatting first.
+    const res = await fetch("/api/experience/post", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category, customKind: category === "custom" ? customKind : undefined, html: bodyHtml, madeWithAi }),
+    }).catch(() => null);
+    const answer = res ? ((await res.json().catch(() => ({}))) as { id?: string; error?: string; code?: string }) : { error: "network" };
+    const created = res?.ok && answer.id ? { id: answer.id } : null;
+    if (!created) {
       setSubmitting(false);
-      setError(friendlyWriteMessage(t, insertError));
+      setError(friendlyWriteMessage(t, { code: answer.code, message: answer.error }, { status: res?.status }));
       return;
     }
     if (previewImages.length > 0) {
@@ -93,7 +96,7 @@ export default function NewExperiencePostPage() {
       )}
 
       <label className="field-label">{t("xnew.story")}</label>
-      <RichTextEditor placeholder={t("xnew.storyPlaceholder")} value={body} onChange={setBody} maxLength={20000} />
+      <HtmlEditor placeholder={t("xnew.storyPlaceholder")} value={bodyHtml} onChange={(html, text) => { setBodyHtml(html); setBody(text); }} maxChars={20000} />
 
       <PreviewPicker single images={previewImages} videos={[]} onChange={(i) => setPreviewImages(i)} />
 
@@ -126,7 +129,7 @@ export default function NewExperiencePostPage() {
       <Button
         variant="primary"
         style={{ width: "100%", marginTop: 14 }}
-        disabled={!acknowledged || !body.trim() || customBad || submitting}
+        disabled={!acknowledged || !body.trim() || body.length > 20000 || customBad || submitting}
         onClick={submit}
       >
         {submitting ? t("discussion.posting") : t("xnew.post")}
