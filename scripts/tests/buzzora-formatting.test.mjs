@@ -34,7 +34,8 @@ test("the Watchers' news form uses the same formatting toolbar as Post an Experi
 
 test("Buzzora list and post page draw the body with its formatting, with translation and Show original", () => {
   for (const p of ["src/app/buzzora/[postId]/page.tsx"]) {
-    assert.match(read(p), /field="body" text=\{post\.body\}[^>]*\brich\b[^>]*\bnote\b/, p);
+    assert.match(read(p), /field="body" text=\{post\.body\}[^>]*\brich\b/, p);
+    assert.match(read(p), /<TranslationNotice[^>]*field="body" text=\{post\.body\}/, p);
   }
   assert.match(read("src/app/buzzora/BuzzoraBoardClient.tsx"), /<CardPreview [^>]*body=\{post\.body\}[^>]*words=\{40\}/); // the list preview moved into CardPreview (plain words)
   assert.match(read("src/components/ui/Translated.tsx"), /rich && !previewWords \? <RichText text=\{shown\}/);
