@@ -1,244 +1,6 @@
 -- AOEhub database setup, part 4 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Migration 20261211_30: weekly best-posts email (not applied; mirrors supabase/migrations/20261211_30_weekly_digest.sql)
--- ============================================================================
--- NOT APPLIED to any database. Needs Carita's yes. Goes live together with the code of this branch.
-alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
-alter default privileges for role postgres in schema public grant execute on functions to service_role;
-
--- OFF by default (owner decision, 11 Dec 2026, 3:23 PM: unticked opt-in): existing members get false when the column
--- is added, and only members who tick the box (or switch it on in Settings) are emailed.
-alter table public.profiles add column if not exists digest_opt_in boolean not null default false;
--- If an earlier copy of this file already added the column with default true, set it back to false.
-alter table public.profiles alter column digest_opt_in set default false;
-alter table public.profiles add column if not exists digest_opt_in_at timestamptz;
-alter table public.profiles add column if not exists digest_countries text[] not null default '{}';
-alter table public.profiles add column if not exists digest_notice_seen_at timestamptz;
-alter table public.profiles add column if not exists digest_parent_off boolean not null default false;
-alter table public.profiles add column if not exists digest_parent_off_at timestamptz;
-alter table public.profiles add column if not exists digest_last_sent_at timestamptz;
-alter table public.profiles add column if not exists digest_claimed_at timestamptz;
--- DG-2: a parent or guardian "off" from the email link is NOT permanent. The member can switch the weekly
--- email back on in Settings, which clears digest_parent_off. Remove the old constraint in case it was added.
-alter table public.profiles drop constraint if exists profiles_digest_parent_off_check;
-
--- The countries chosen for this email (multi-select): two-letter codes from the hub's list, at most 30, no repeats.
-alter table public.profiles drop constraint if exists profiles_digest_countries_check;
-alter table public.profiles add constraint profiles_digest_countries_check
-  check (cardinality(digest_countries) <= 30 and array_to_string(digest_countries, ',') ~ '^([A-Z]{2}(,[A-Z]{2})*)?$');
-
--- Sign-up never opts anyone in: the box is asked later, after the country picker. Replaces migration 26's
--- version of the function: the ONLY change is the digest lines marked "migration 30".
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_age integer;
-  v_min integer := private.int_setting('minimum_signup_age', 13, 13, 120);
-  v_lang text;
-  v_digest boolean;
-  v_server boolean := coalesce(new.raw_app_meta_data ->> 'aoe_created_by_server', '') = 'true';
-  v_m integer;
-  v_y integer;
-  v_now integer := extract(year from now() at time zone 'utc')::integer * 12 + extract(month from now() at time zone 'utc')::integer;
-begin
-  if not v_server then
-    -- The sign-up form records a birth month and year, and terms acceptance, as metadata.
-    v_m := case when (new.raw_user_meta_data ->> 'birth_month') ~ '^[0-9]{1,2}$' then (new.raw_user_meta_data ->> 'birth_month')::integer end;
-    v_y := case when (new.raw_user_meta_data ->> 'birth_year') ~ '^[0-9]{4}$' then (new.raw_user_meta_data ->> 'birth_year')::integer end;
-    if v_m is null or v_y is null or v_m < 1 or v_m > 12
-       or v_y * 12 + v_m > v_now                       -- a future date
-       or v_y < extract(year from now() at time zone 'utc')::integer - 120
-       or v_now < (v_y + v_min) * 12 + v_m then         -- not yet at the minimum age
-      raise exception 'Sorry, we can''t create an account for you right now.' using errcode = '22023';
-    end if;
-    if (new.raw_user_meta_data ->> 'accepted_terms') is distinct from 'true' then
-      raise exception 'You must accept the Terms of Use to create an account.' using errcode = '22023';
-    end if;
-    v_age := v_min;
-  end if;
-
-  -- Weekly best-posts email (migration 30). Owner decision (11 Dec 2026, 3:23 PM): UNTICKED opt-in, so every new
-  -- account starts OFF, whatever the sign-up metadata says. The member opts in after the country picker on first
-  -- sign-in (onboarding) or in Settings. Countries are chosen there too (never the IP address).
-  v_digest := false;
-
-  -- Birth month and year were only needed for the check above. Drop them so they
-  -- are not kept in sign-up metadata, the access token, or later account updates.
-  -- Safe here: this trigger is AFTER INSERT, so the update does not run it again.
-  -- DG-7: the weekly email answers are removed from sign-up metadata too, once they are saved below.
-  if new.raw_user_meta_data ? 'birth_month' or new.raw_user_meta_data ? 'birth_year'
-     or new.raw_user_meta_data ? 'digest_opt_in' then
-    update auth.users
-       set raw_user_meta_data = raw_user_meta_data - 'birth_month' - 'birth_year' - 'digest_opt_in'
-     where id = new.id;
-    new.raw_user_meta_data := new.raw_user_meta_data - 'birth_month' - 'birth_year' - 'digest_opt_in';
-  end if;
-
-  insert into public.profiles (id, name, age_attested_min, age_attested_at, digest_opt_in, digest_opt_in_at, digest_notice_seen_at)
-  values (new.id, coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
-          v_age, case when v_age is not null then now() end,
-          v_digest, case when v_digest then now() end, case when not v_server then now() end);
-
-  -- One "I agree" box at sign-up covers the Terms and the Copyright and Takedown
-  -- Policy (policy item 1). The CURRENT versions are recorded (never versions the
-  -- browser sends), with the screen language when the form sends a valid one.
-  if (new.raw_user_meta_data ->> 'accepted_terms') = 'true' then
-    v_lang := new.raw_user_meta_data ->> 'ui_language';
-    if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
-    insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
-    select new.id, t.v, c.v, 'signup', v_lang
-      from (select private.current_policy_version('terms') as v) t,
-           (select private.current_policy_version('copyright') as v) c
-     where t.v is not null and c.v is not null;
-  end if;
-  return new;
-end;
-$$;
-revoke execute on function public.handle_new_user() from public, anon, authenticated;
-
--- The member's own choice (Settings and the policy-update page), written by the hub's server only.
--- Switching ON clears a parent or guardian "off" (DG-2: it is not permanent). Switching OFF here is the
--- member's own choice, so it also clears the "switched off by the email link" mark.
-create or replace function public.set_digest_prefs(p_user uuid, p_opt_in boolean, p_countries text[], p_notice_seen boolean default false)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_countries text[];
-begin
-  select coalesce(array_agg(distinct c order by c), '{}') into v_countries
-    from unnest(coalesce(p_countries, '{}')) c where c ~ '^[A-Z]{2}$';
-  update public.profiles
-     set digest_opt_in = p_opt_in,
-         digest_opt_in_at = case when p_opt_in and not digest_opt_in then now() when p_opt_in then digest_opt_in_at else null end,
-         digest_countries = v_countries,
-         digest_parent_off = case when p_opt_in then false else digest_parent_off end,
-         digest_parent_off_at = case when p_opt_in then null else digest_parent_off_at end,
-         digest_notice_seen_at = case when p_notice_seen then coalesce(digest_notice_seen_at, now()) else digest_notice_seen_at end
-   where id = p_user and account_status = 'active';
-end;
-$$;
-
--- Switch the weekly email off from a signed link: the member's own unsubscribe (p_parent = false) or a
--- parent or guardian's (p_parent = true: digest_parent_off and its time are kept so Settings can show
--- "Switched off by the email link on <date>"). Not permanent: the member can switch it back on. Returns whether the account exists.
-create or replace function public.digest_turn_off(p_user uuid, p_parent boolean)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_rows integer;
-begin
-  update public.profiles
-     set digest_opt_in = false, digest_opt_in_at = null,
-         digest_parent_off = case when p_parent then true else digest_parent_off and not digest_opt_in end,
-         digest_parent_off_at = case when p_parent and digest_opt_in then now() when p_parent then coalesce(digest_parent_off_at, now()) else digest_parent_off_at end
-   where id = p_user;
-  get diagnostics v_rows = row_count;
-  return v_rows > 0;
-end;
-$$;
-
--- Members due an email now: opted in, not switched off by a parent, active, confirmed email, and not emailed in
--- the last p_min_days days. The country is returned to the hub's server for matching; it is never sent anywhere else.
-drop function if exists public.digest_due_members(integer, uuid[], integer);
-create or replace function public.digest_due_members(p_limit integer, p_exclude uuid[] default '{}', p_min_days integer default 6)
-returns table (user_id uuid, email text, language text, countries text[], opt_in boolean, parent_off boolean)
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select p.id, u.email::text, p.language, p.digest_countries, p.digest_opt_in, p.digest_parent_off
-    from public.profiles p
-    join auth.users u on u.id = p.id
-   where p.digest_opt_in and not p.digest_parent_off and p.account_status = 'active'
-     and p.digest_notice_seen_at is not null   -- existing members: only after they saw the notice on /policies-update
-     and u.email is not null and u.email_confirmed_at is not null
-     and (p.digest_last_sent_at is null or p.digest_last_sent_at < now() - make_interval(days => greatest(p_min_days, 1)))
-     and not (p.id = any (coalesce(p_exclude, '{}')))
-   order by p.id
-   limit greatest(least(p_limit, 1000), 0);
-$$;
-
--- DG-4: claim a member for this week's email BEFORE sending, so two runs at the same time cannot both email
--- them. One UPDATE ... WHERE is atomic (the second run waits for the row and then sees the fresh claim).
--- A claim lasts 1 hour: if a run dies in the middle, the member can be tried again after that.
-create or replace function public.digest_claim(p_user uuid, p_min_days integer default 6)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_rows integer;
-begin
-  update public.profiles p
-     set digest_claimed_at = now()
-   where p.id = p_user and p.digest_opt_in and not p.digest_parent_off and p.account_status = 'active'
-     and p.digest_notice_seen_at is not null
-     and (p.digest_last_sent_at is null or p.digest_last_sent_at < now() - make_interval(days => greatest(p_min_days, 1)))
-     and (p.digest_claimed_at is null or p.digest_claimed_at < now() - interval '1 hour');
-  get diagnostics v_rows = row_count;
-  return v_rows > 0;
-end;
-$$;
-
--- Record that a member was handled this week (emailed, or nothing to send, or a rejected address) and release the claim.
-create or replace function public.digest_mark_sent(p_user uuid)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_rows integer;
-begin
-  update public.profiles set digest_last_sent_at = now(), digest_claimed_at = null where id = p_user;
-  get diagnostics v_rows = row_count;
-  return v_rows > 0;
-end;
-$$;
-
--- Give a claimed member back without marking them (a send that failed for a temporary reason: try again next run).
-create or replace function public.digest_release(p_user uuid)
-returns void
-language sql
-security definer
-set search_path = public
-as $$
-  update public.profiles set digest_claimed_at = null where id = p_user;
-$$;
-
-drop function if exists public.set_digest_prefs(uuid, boolean, text);
-revoke execute on function public.set_digest_prefs(uuid, boolean, text[], boolean) from public, anon, authenticated;
-revoke execute on function public.digest_turn_off(uuid, boolean) from public, anon, authenticated;
-revoke execute on function public.digest_due_members(integer, uuid[], integer) from public, anon, authenticated;
-revoke execute on function public.digest_mark_sent(uuid) from public, anon, authenticated;
-revoke execute on function public.digest_claim(uuid, integer) from public, anon, authenticated;
-revoke execute on function public.digest_release(uuid) from public, anon, authenticated;
-grant execute on function public.set_digest_prefs(uuid, boolean, text[], boolean) to service_role;
-grant execute on function public.digest_turn_off(uuid, boolean) to service_role;
-grant execute on function public.digest_due_members(integer, uuid[], integer) to service_role;
-grant execute on function public.digest_mark_sent(uuid) to service_role;
-grant execute on function public.digest_claim(uuid, integer) to service_role;
-grant execute on function public.digest_release(uuid) to service_role;
-
--- Column privacy: nothing to add. Since migration 02 members and visitors can read only the listed
--- public profile columns and update only the listed ones, so the new columns are private and can be
--- changed only through the functions above (service role). The owner still sees their own through my_profile().
-
-
--- ============================================================================
 -- Migration 33: Watchers see reports about accounts
 -- ============================================================================
 
@@ -3067,3 +2829,177 @@ as $$
 $$;
 revoke execute on function public.staff_report_email_targets() from public, anon, authenticated;
 grant execute on function public.staff_report_email_targets() to service_role;
+
+-- ============================================================================
+-- Migration 59: link safety (https-only, shorteners, feed-source blocklist sync)
+-- ============================================================================
+
+-- Migration 20261218_59: Free link-safety upgrade (https:// only, URL shorteners blocked,
+-- and source-tagged public phishing/malware feed sync into public.blocked_links).
+--
+-- Rules:
+--   1. public.blocked_links gets a source column ('manual' | 'urlhaus' | 'openphish'), default 'manual'.
+--   2. private.refuse_blocked_links() rejects:
+--        - plain http:// links (while keeping mailto: and https:// allowed)
+--        - common opaque URL shorteners (bit.ly, tinyurl.com, t.co, etc.)
+--        - any domain/URL in public.blocked_links (manual or synced feed)
+--   3. public.sync_blocked_links_feed(p_source, p_domains, p_reason) is service_role-only,
+--      replaces ONLY stale rows for that feed source, and NEVER touches or overwrites 'manual' rows.
+
+alter table public.blocked_links
+  add column if not exists source text not null default 'manual';
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid = 'public.blocked_links'::regclass
+       and conname = 'blocked_links_source_check'
+  ) then
+    alter table public.blocked_links
+      add constraint blocked_links_source_check
+      check (source in ('manual', 'urlhaus', 'openphish'));
+  end if;
+end $$;
+
+create index if not exists blocked_links_source_idx on public.blocked_links (source);
+
+create or replace function private.shortener_in(p_text text)
+returns text
+language plpgsql
+immutable
+as $$
+declare
+  v_shorteners constant text[] := array[
+    'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'buff.ly',
+    'cutt.ly', 'rb.gy', 'shorturl.at', 'rebrand.ly', 'tiny.cc', 'v.gd',
+    'bit.do', 's.id', 'lnkd.in', 't.ly', 'clck.ru', 'adf.ly', 'short.io',
+    'bl.ink', 'snip.ly'
+  ];
+  v_link text;
+  v_host text;
+  v_s text;
+begin
+  if p_text is null or p_text = '' then return null; end if;
+  for v_link in
+    select private.normalize_link(m[1])
+      from regexp_matches(p_text, '((?:[a-z][a-z0-9+.-]*://)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:/[^\s<>"'')\]]*)?)', 'gi') as m
+  loop
+    continue when v_link is null;
+    v_host := split_part(split_part(v_link, '/', 1), ':', 1);
+    foreach v_s in array v_shorteners loop
+      if v_host = v_s or right(v_host, char_length(v_s) + 1) = '.' || v_s then
+        return v_s;
+      end if;
+    end loop;
+  end loop;
+  return null;
+end;
+$$;
+revoke execute on function private.shortener_in(text) from public, anon, authenticated;
+
+create or replace function private.refuse_blocked_links()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_new jsonb := to_jsonb(new);
+  v_old jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else null end;
+  v_cols text[];
+  v_text text := '';
+  v_old_text text := '';
+begin
+  v_cols := case tg_table_name
+    when 'experience_posts' then array['title', 'body', 'body_html', 'link_url']
+    when 'comments' then array['body', 'body_html']
+    when 'file_posts' then array['title', 'description', 'description_html']
+    when 'file_assets' then array['link_url']
+    else array[]::text[] end;
+  select string_agg(coalesce(v_new ->> c, ''), ' ') into v_text from unnest(v_cols) c;
+  if v_old is not null then
+    select string_agg(coalesce(v_old ->> c, ''), ' ') into v_old_text from unnest(v_cols) c;
+    if v_text is not distinct from v_old_text then return new; end if;
+  end if;
+
+  -- 1. Reject plain http:// links (https:// and mailto: remain allowed).
+  if v_text ~* 'http://[^\s<>"'')\]]+' then
+    raise exception 'Only https:// links are allowed here. Please change http:// to https://.' using errcode = 'P0001';
+  end if;
+
+  -- 2. Reject common opaque URL shorteners.
+  if private.shortener_in(v_text) is not null then
+    raise exception 'Shortened links are not allowed here. Please paste the full https:// link.' using errcode = 'P0001';
+  end if;
+
+  -- 3. Reject any domain or URL on the hub's block list (manual or synced feeds).
+  if private.blocked_link_in(v_text) is not null then
+    raise exception 'This contains a link that is on the hub''s block list, so it cannot be posted.' using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+revoke execute on function private.refuse_blocked_links() from public, anon, authenticated;
+
+-- Sync one public threat feed ('urlhaus' or 'openphish') into public.blocked_links.
+-- Replaces ONLY stale rows for p_source, never touches or overwrites 'manual' entries or other feeds.
+create or replace function public.sync_blocked_links_feed(
+  p_source text,
+  p_domains text[],
+  p_reason text default 'Public phishing/malware blocklist feed'
+)
+returns table (inserted_count integer, removed_count integer, total_source_count integer)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_clean text[];
+  v_reason text := left(btrim(coalesce(nullif(p_reason, ''), 'Public phishing/malware blocklist feed')), 300);
+  v_inserted integer := 0;
+  v_removed integer := 0;
+  v_total integer := 0;
+begin
+  if p_source not in ('urlhaus', 'openphish') then
+    raise exception 'Feed source must be urlhaus or openphish.' using errcode = '22023';
+  end if;
+  if char_length(v_reason) < 3 then
+    v_reason := 'Public phishing/malware blocklist feed';
+  end if;
+
+  select coalesce(array_agg(distinct d), array[]::text[])
+    into v_clean
+    from unnest(coalesce(p_domains, array[]::text[])) as raw(val)
+    cross join lateral (select private.normalize_link(val) as d) n
+   where d is not null
+     and char_length(d) between 3 and 253
+     and d !~ '\s'
+     and d !~ '/'
+     and d ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$';
+
+  -- Guard: never wipe a feed if caller accidentally passed an empty list.
+  if coalesce(array_length(v_clean, 1), 0) = 0 then
+    select count(*) into v_total from public.blocked_links where source = p_source;
+    return query select 0, 0, v_total;
+    return;
+  end if;
+
+  delete from public.blocked_links
+   where source = p_source
+     and not (pattern = any(v_clean));
+  get diagnostics v_removed = row_count;
+
+  insert into public.blocked_links (pattern, kind, reason, added_by, source)
+  select d, 'domain', v_reason, null, p_source
+    from unnest(v_clean) as d
+  on conflict (pattern) do nothing;
+  get diagnostics v_inserted = row_count;
+
+  select count(*) into v_total from public.blocked_links where source = p_source;
+  return query select v_inserted, v_removed, v_total;
+end;
+$$;
+revoke execute on function public.sync_blocked_links_feed(text, text[], text) from public, anon, authenticated;
+grant execute on function public.sync_blocked_links_feed(text, text[], text) to service_role;
