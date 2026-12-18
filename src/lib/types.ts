@@ -132,7 +132,10 @@ export interface Comment {
   authorId: string;
   type: CommentType;
   body: string;
+  /** Cleaned HTML from the rich-text editor (migration 57), when saved in HTML format. */
+  bodyHtml?: string;
   createdAt: string;
+  updatedAt?: string;
   replies?: Comment[];
 }
 

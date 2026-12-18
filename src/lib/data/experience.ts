@@ -66,7 +66,7 @@ const POST_DETAIL_COLUMNS = POST_COLUMNS + ", body_html, body_format";
 
 // Comment columns visitors and members may read (migration 50 hides deleted_by and deleted_reason).
 const COMMENT_COLUMNS =
-  "id, parent_type, parent_id, parent_comment_id, author_id, type, body, created_at, deleted_at";
+  "id, parent_type, parent_id, parent_comment_id, author_id, type, body, body_html, body_format, created_at, updated_at, deleted_at";
 
 async function replyCountsFor(postIds: string[]): Promise<Record<string, number>> {
   if (postIds.length === 0) return {};

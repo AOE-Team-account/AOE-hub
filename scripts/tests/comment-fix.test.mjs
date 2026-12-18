@@ -26,7 +26,7 @@ test("Comment fix: blocked links, rate limits and bad input keep their own messa
 });
 
 test("Comment fix: comment, reply, post and AI question forms pass who is writing", () => {
-  assert.equal((read("src/components/discussion/Discussion.tsx").match(/writer: user \?\? undefined/g) ?? []).length, 2);
+  assert.equal((read("src/components/discussion/Discussion.tsx").match(/writer: user \?\? undefined/g) ?? []).length, 3);
   assert.match(read("src/components/ai/AiFab.tsx"), /writer: user \?\? undefined/);
   assert.match(read("src/app/experience/new/page.tsx"), /writer: user \?\? undefined/);
 });

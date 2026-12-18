@@ -112,6 +112,7 @@ export default function ProfilePage() {
     setSaving(true);
     const supabase = createClient();
     await supabase.from("profiles").update({ name: name.trim(), display_name: displayName.trim() || null, profile_frame: frame, profile_background: background, post_font: postFont }).eq("id", user.id);
+    setFontChoice(postFont as FontCode);
     setSaving(false);
     setEditing(false);
     await refreshProfile();

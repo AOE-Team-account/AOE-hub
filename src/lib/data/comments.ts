@@ -2,6 +2,7 @@
 // (self-referencing parent_comment_id) but the UI (Discussion.tsx) expects
 // one level of nested `replies`, matching the prototype's shape.
 
+import { cleanHtml } from "@/lib/html/sanitize";
 import type { Comment } from "@/lib/types";
 
 export interface CommentRow {
@@ -12,7 +13,10 @@ export interface CommentRow {
   author_id: string;
   type: Comment["type"];
   body: string;
+  body_html?: string | null;
+  body_format?: "markdown" | "html" | null;
   created_at: string;
+  updated_at?: string | null;
 }
 
 export function nestComments(rows: CommentRow[]): Comment[] {
@@ -27,7 +31,10 @@ export function nestComments(rows: CommentRow[]): Comment[] {
       authorId: row.author_id,
       type: row.type,
       body: row.body,
+      // Re-cleaned on read (defense in depth), just like posts and files.
+      bodyHtml: row.body_format === "html" && row.body_html ? cleanHtml(row.body_html) || undefined : undefined,
       createdAt: row.created_at,
+      updatedAt: row.updated_at ?? undefined,
     });
   }
 

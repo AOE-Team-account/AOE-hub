@@ -95,8 +95,7 @@ export function Translated({
 
   const bodyNode = html && !previewWords && !(translated && !showOriginal)
     ? <RichHtml html={html} className={className} style={style} />
-    : rich && !previewWords
-      ? <RichText text={shown} className={className} style={style} />
+    : rich && !previewWords ? <RichText text={shown} className={className} style={style} />
       : previewWords
         ? <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>
         : <Tag className={className} style={style}>{shown}</Tag>;

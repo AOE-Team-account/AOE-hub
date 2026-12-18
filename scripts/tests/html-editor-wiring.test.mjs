@@ -4,8 +4,9 @@ import fs from "node:fs";
 
 const read = (p) => fs.readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
-test("the editor replaces the marks toolbar in all five places; comments and legal forms stay plain", () => {
-  for (const p of ["src/app/experience/new/page.tsx", "src/app/files/new/page.tsx", "src/components/buzzora/StaffTools.tsx", "src/components/ui/EditContentModal.tsx", "src/app/creator/CreatorClient.tsx"]) {
+test("the editor replaces the marks toolbar in all six places (including comments); legal forms stay plain", () => {
+  for (const p of ["src/app/experience/new/page.tsx", "src/app/files/new/page.tsx", "src/components/buzzora/StaffTools.tsx", "src/components/discussion/Discussion.tsx",
+    "src/components/ui/EditContentModal.tsx", "src/app/creator/CreatorClient.tsx"]) {
     const s = read(p);
     assert.match(s, /<HtmlEditor/, p);
     assert.doesNotMatch(s, /<RichTextEditor/, p);
@@ -13,7 +14,7 @@ test("the editor replaces the marks toolbar in all five places; comments and leg
   // Legal and appeal forms and comments keep plain text boxes.
   const plain = ["src/app/appeal", "src/app/takedown"].flatMap((d) => fs.readdirSync(new URL("../../" + d, import.meta.url), { recursive: true }).filter((f) => /\.tsx$/.test(String(f))).map((f) => d + "/" + f));
   assert.ok(plain.length > 0);
-  for (const p of [...plain, "src/components/discussion/Discussion.tsx", "src/components/layout/ReportModal.tsx"].filter((x) => fs.existsSync(new URL("../../" + x, import.meta.url)))) {
+  for (const p of [...plain, "src/components/layout/ReportModal.tsx"].filter((x) => fs.existsSync(new URL("../../" + x, import.meta.url)))) {
     assert.doesNotMatch(read(p), /HtmlEditor/, p);
   }
 });

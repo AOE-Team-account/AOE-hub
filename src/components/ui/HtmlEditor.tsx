@@ -41,6 +41,7 @@ type Props = {
 export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, maxChars, compact = false }: Props) {
   const [chars, setChars] = useState(0);
   const changeRef = useRef(onChange);
+  const lastEmittedRef = useRef(value || "");
   useEffect(() => { changeRef.current = onChange; }, [onChange]);
 
   const editor = useEditor({
@@ -80,14 +81,25 @@ export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, 
     onCreate: ({ editor: e }) => setChars(e.getText().length),
     onUpdate: ({ editor: e }) => {
       const text = e.getText({ blockSeparator: "\n" });
+      const html = e.isEmpty ? "" : e.getHTML();
+      lastEmittedRef.current = html;
       setChars(text.length);
-      changeRef.current(e.isEmpty ? "" : e.getHTML(), text);
+      changeRef.current(html, text);
     },
   });
 
-  // A parent that clears its form (value "") clears the editor too.
+  // Sync external value changes (e.g. clearing a form or loading a different item to edit)
+  // without touching the selection while the user is typing (no cursor jumps).
   useEffect(() => {
-    if (editor && value === "" && !editor.isEmpty) editor.commands.clearContent();
+    if (!editor) return;
+    const incoming = value || "";
+    if (incoming === lastEmittedRef.current) return;
+    lastEmittedRef.current = incoming;
+    if (incoming === "") {
+      if (!editor.isEmpty) editor.commands.clearContent(false);
+    } else if (editor.getHTML() !== incoming) {
+      editor.commands.setContent(incoming, { emitUpdate: false });
+    }
   }, [editor, value]);
 
   const empty = useEditorState({ editor, selector: (s) => (s.editor ? s.editor.isEmpty : true) });
@@ -155,6 +167,8 @@ function Toolbar({ editor, compact }: { editor: Editor; compact: boolean }) {
   return (
     <div className="wysi-bar">
       <div className="wysi-toolbar" role="toolbar" aria-label={t("editor.toolbar")}>
+        {btn("clear", <span style={{ fontSize: 12, fontWeight: 600 }}>T<sub>x</sub></span>, t("editor.clearFormat"), false, () => chain().unsetAllMarks().clearNodes().run())}
+        <span className="wysi-sep" aria-hidden="true" />
         {!compact && (
           <select className="wysi-select" aria-label={t("editor.heading")} value={block} onChange={(e) => {
             const v = e.target.value;
@@ -172,14 +186,17 @@ function Toolbar({ editor, compact }: { editor: Editor; compact: boolean }) {
         }}>
           {FONT_SIZES.map((f) => <option key={f.value} value={f.value}>{t(f.key)}</option>)}
         </select>
+        <span className="wysi-sep" aria-hidden="true" />
         {btn("b", <b>B</b>, t("editor.bold"), s.bold, () => chain().toggleBold().run())}
         {btn("i", <i>I</i>, t("editor.italic"), s.italic, () => chain().toggleItalic().run())}
         {btn("u", <u>U</u>, t("editor.underline"), s.underline, () => chain().toggleUnderline().run())}
         {btn("s", <s>S</s>, t("editor.strike"), s.strike, () => chain().toggleStrike().run())}
         {btn("color", <span className="wysi-color-icon" style={{ borderBottomColor: s.color || "currentColor" }}>A</span>, t("editor.color"), panel === "color", () => setPanel(panel === "color" ? null : "color"))}
+        {!compact && <span className="wysi-sep" aria-hidden="true" />}
         {!compact && btn("left", <AlignIcon side="left" />, t("editor.alignLeft"), s.left, () => chain().setTextAlign("left").run())}
         {!compact && btn("center", <AlignIcon side="center" />, t("editor.alignCenter"), s.center, () => chain().setTextAlign("center").run())}
         {!compact && btn("right", <AlignIcon side="right" />, t("editor.alignRight"), s.right, () => chain().setTextAlign("right").run())}
+        {!compact && <span className="wysi-sep" aria-hidden="true" />}
         {!compact && btn("ul", "•", t("editor.bullets"), s.bullet, () => chain().toggleBulletList().run(), { fontSize: 20 })}
         {!compact && btn("ol", "1.", t("editor.numbers"), s.ordered, () => chain().toggleOrderedList().run())}
         {!compact && btn("q", "❝", t("editor.quote"), s.quote, () => chain().toggleBlockquote().run())}
