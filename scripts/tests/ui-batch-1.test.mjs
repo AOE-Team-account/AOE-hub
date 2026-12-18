@@ -33,13 +33,14 @@ test("Batch 1: the pinned preview never repeats the bold title line", () => {
   assert.equal(T.previewAfterTitle("Garden week", "We read outside."), "We read outside.");
   // A very short post with nothing after its text shows no preview line.
   assert.equal(T.pinnedParts(null, "Short note").preview.includes("Short note") && T.pinnedParts(null, "Short note").title === "", true);
-  assert.match(read("src/components/boards/VerifiedVoices.tsx"), /pinnedParts\(title, body\)/);
+  assert.match(read("src/components/boards/PinnedLines.tsx"), /pinnedParts\(title, body\)/); // Step 2A: moved to PinnedLines
 });
 
 test("Batch 1: the pinned area shows up to 5 pinned items, not 1", () => {
   const v = read("src/components/boards/VerifiedVoices.tsx");
-  assert.match(v, /const CAP = 5;/);
-  assert.match(v, /\.slice\(0, CAP\)/);
+  // Step 2A (Dec 18): the pinned box now shows at most 3, rotating every 4 hours.
+  assert.match(v, /rotatePinned\(shown\)/);
+  assert.match(read("src/lib/pins/rotate.ts"), /PINNED_SHOWN = 3;/);
 });
 
 test("Batch 1: long comments fold with Show more / Show less in all comment sections", () => {

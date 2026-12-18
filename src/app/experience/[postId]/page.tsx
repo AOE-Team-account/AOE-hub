@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { stripLeadingLinkLabel } from "@/lib/text/preview";
 import { getExperiencePostById, listExperienceComments } from "@/lib/data/experience";
 import { getUserById } from "@/lib/data/users";
 import { createClient } from "@/lib/supabase/server";
@@ -82,7 +83,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
           <img src={`/api/media/${post.imageId}`} alt="" style={{ maxWidth: "100%", maxHeight: 420, borderRadius: 10, margin: "4px 0 10px", display: "block" }} />
         )}
         {post.linkUrl && post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 6px" }} />}
-        <Translated type="experience-post" id={post.id} field="body" text={post.body} html={post.bodyHtml} className="muted" rich note noteWhenPaused />
+        <Translated type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} html={post.bodyHtml ? stripLeadingLinkLabel(post.bodyHtml) : post.bodyHtml} className="muted" rich note noteWhenPaused />
         {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
       </div>
 

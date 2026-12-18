@@ -50,6 +50,38 @@ export function dropLinkLabels(text: string): string {
     .replace(/<a\b[^>]*>\s*LINK\s*<\/a>/gi, " ");
 }
 
+/**
+ * The post detail page (Dec 18, 2026): a "[LINK](https://…)" label at the very START of the body
+ * (Wen Huang's posts) is removed, so the page does not begin with the word "LINK". Links later in
+ * the body stay as they are.
+ */
+export function stripLeadingLinkLabel(text: string | null | undefined): string {
+  return (text ?? "").replace(
+    /^(\s*(?:<(?:p|div)\b[^>]*>\s*)?)(?:\[LINK\]\((?:https?:\/\/[^)\s]*)\)|<a\b[^>]*>\s*LINK\s*<\/a>)\s*/i,
+    "$1",
+  );
+}
+
+/**
+ * The pinned area after machine translation (Dec 18, 2026). A translation is always the WHOLE saved
+ * field, so the bold line and the preview (both cut from the body when the title comes from the
+ * body) would each show the whole translated text. Split the translated text the same way as the
+ * original, so the two lines never repeat each other. `title`/`body` are the translated whole
+ * fields (null when that field is not translated).
+ */
+export function pinnedTranslatedParts(
+  origTitle: string | null | undefined,
+  origBody: string | null | undefined,
+  tr: { title: string | null; body: string | null },
+): { title: string; preview: string } {
+  const orig = pinnedParts(origTitle, origBody);
+  if (!tr.body && !tr.title) return { title: orig.title, preview: orig.preview };
+  const title = orig.titleFromBody ? "" : tr.title ?? origTitle ?? "";
+  const body = tr.body ?? origBody ?? "";
+  const p = pinnedParts(title, body);
+  return { title: p.title, preview: p.preview };
+}
+
 /** Remove the simple formatting marks, leaving plain words. */
 export function stripMarks(text: string): string {
   return stripCode(dropLinkLabels(text ?? ""))
