@@ -57,6 +57,10 @@ jobs:
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/auto-check" || echo "auto-check job failed"
           # The Answerers' daily email of new questions (only on days with at least one new question).
           curl -fsS -m 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/answerer-digest" || echo "answerer daily email job failed"
+          # Daily reminder email to Creator, Watchers, and Deacons when there are unresolved reports in their scope (sends nothing if 0 open).
+          curl -fsS -m 300 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/unresolved-reports" || echo "unresolved reports email job failed"
+          # Daily free public phishing/malware link blocklist sync (URLHaus + OpenPhish, never overwrites manual entries).
+          curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/sync-link-blocklist" || echo "sync link blocklist job failed"
           exit "$failed"
       # The weekly best-posts email. Runs only on the Monday timer (a manual run does not send real emails). No
       # "|| echo": a failure (for example BREVO_API_KEY not set in the hub, or Brevo refusing every send) fails

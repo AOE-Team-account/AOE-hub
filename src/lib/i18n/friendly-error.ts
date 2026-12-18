@@ -26,6 +26,8 @@ export function friendlyErrorKey(raw: unknown, opts: FriendlyOptions = {}): UiKe
   const text = textOf(raw);
   const status = opts.status ?? 0;
   for (const [pattern, key] of opts.extra ?? []) if (pattern.test(text)) return key;
+  if (/only https:\/\/ links are allowed/i.test(text)) return "error.httpsRequired";
+  if (/shortened links are not allowed/i.test(text)) return "error.shortenerBlocked";
   if (/on the hub.s block list/i.test(text)) return "error.blockedContent";
   if (status === 401 || /sign.?in required|not signed in|not authenticated|jwt/i.test(text)) return "error.signIn";
   if (status === 429 || /too many|rate limit|try again in a little while|slow down|please wait/i.test(text)) return "error.rateLimit";
