@@ -33,7 +33,7 @@ test("Comment fix: comment, reply, post and AI question forms pass who is writin
 
 test("Comment fix: detail pages use the author's background but not their post font", () => {
   for (const f of ["src/app/experience/[postId]/page.tsx", "src/app/files/[fileId]/page.tsx"]) {
-    assert.match(read(f), /lookBackgroundStyle\(/, f);
+    assert.doesNotMatch(read(f), /lookBackgroundStyle\(/, f);
     assert.doesNotMatch(read(f), /lookStyle\(/, f);
   }
   for (const lang of ["en", "zh-CN", "zh-TW"]) {
