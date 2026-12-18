@@ -6,7 +6,6 @@ import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { ItemMenu } from "@/components/ui/ItemMenu";
-import { ReportButton } from "@/components/ui/ReportButton";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -142,7 +141,7 @@ export function ExperienceBoardClient({
               {isAnswerer(post.authorId) && <Badge variant="neutral">{t("exp.pinned")}</Badge>}
               {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
               <span className="tiny">{timeAgo(post.createdAt, t)}</span>
-              {post.isAnnouncement || post.linkUrl ? <ReportButton targetType="experience-post" targetId={post.id} /> : <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
+              {!post.isAnnouncement && !post.linkUrl && <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
             </div>
             <CardPreview type="experience-post" id={post.id} title={post.title} body={post.body} words={40} />
             {post.imageId && (

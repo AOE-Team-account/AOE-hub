@@ -7,7 +7,9 @@ import { getBadgeMap } from "@/lib/data/badges";
 import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
 import { Badge } from "@/components/ui/Badge";
-import { Translated } from "@/components/ui/Translated";
+import { Translated, TranslationNotice } from "@/components/ui/Translated";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import { ReportButton } from "@/components/ui/ReportButton";
 import { Discussion } from "@/components/discussion/Discussion";
 import { NoticeBox } from "@/components/review/NoticeBox";
 import { BuzzSources } from "@/components/buzzora/BuzzSources";
@@ -46,17 +48,26 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
       <NoticeBox notice={postNotices[post.id]} itemKey={`post:${post.id}`} />
       <div className="card">
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
+          {!post.isAi && post.posterAvatar ? (
+            <AuthorAvatar userId={post.posterAvatar.userId} name={post.posterAvatar.name} initials={post.posterAvatar.initials} avatarV={post.posterAvatar.avatarV} frame={post.posterAvatar.frame} size={28} />
+          ) : (
+            <AuthorAvatar logo name="AOEhub" size={28} />
+          )}
           <span style={{ fontWeight: 500 }}>AOEhub</span>
           {kindKey && <Badge>{t(kindKey)}</Badge>}
           {post.country && <Badge variant="neutral">{post.country}</Badge>}
           <span className="tiny">{new Date(post.createdAt).toLocaleDateString(lang)} · {t("files.views", { n: post.views })}</span>
+          <div className="detail-header-right">
+            <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} />
+          </div>
         </div>
         {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 6px" }} />}
-        <Translated type="experience-post" id={post.id} field="body" text={post.body} html={post.bodyHtml} className="muted" rich note noteWhenPaused />
+        <Translated type="experience-post" id={post.id} field="body" text={post.body} html={post.bodyHtml} className="muted" rich />
         {post.sources && <BuzzSources sources={post.sources} />}
         <p className="tiny" style={{ margin: "6px 0 0" }}>{post.isAi ? t("buzz.aiLabel") : t("buzz.staffLabel")}</p>
       </div>
       <BuzzMove postId={post.id} kind={post.buzzKind} country={post.country} />
+      <ReportButton targetType="experience-post" targetId={post.id} />
       <Discussion
         parentType="experience-post"
         parentId={post.id}

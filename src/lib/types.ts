@@ -167,11 +167,23 @@ export interface ExperiencePost {
   /** For "Videos" picks: the address of the video on its own platform. */
   linkUrl?: string;
   linkPlatform?: VideoPlatform;
+  /** For human-written Buzzora posts (isAi = false): public avatar info resolved server-side from posted_by. */
+  posterAvatar?: PosterAvatar;
+}
+
+export interface PosterAvatar {
+  userId: string;
+  name: string;
+  initials: string;
+  avatarV?: string;
+  frame?: string;
 }
 
 export interface NotificationItem {
   id: string;
   body: string;
+  kind?: string | null;
+  data?: Record<string, unknown> | null;
   createdAt: string;
   read: boolean;
 }

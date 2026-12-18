@@ -149,3 +149,85 @@ export function Translated({
     </>
   );
 }
+
+/**
+ * Top-right translation notice for post/file detail headers:
+ * "Translated from […] · Show original · Machine translation. It may contain mistakes."
+ * Shares the same translation request and Show original state as <Translated>.
+ */
+export function TranslationNotice({
+  type, id, field, text,
+}: {
+  type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
+  id: string;
+  field: string;
+  text: string;
+}) {
+  const { lang, t } = useLanguage();
+  const { user } = useAuth();
+  const [trying, setTrying] = useState(false);
+  const [result, setResult] = useState<ContentResult | undefined>(() => peek(lang, { type, id, field }, text));
+  const showOriginal = useShowOriginal(`${type}:${id}`);
+
+  useEffect(() => {
+    if (lang === "en" && guessScript(text) === "latin" && looksEnglish(text)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setResult({ text: null, source: "en", status: "same" });
+      return;
+    }
+    const known = peek(lang, { type, id, field }, text);
+    if (known) { setResult(known); return; }
+    setResult(undefined);
+    let cancelled = false;
+    requestTranslation(lang, { type, id, field }, text).then((r) => { if (!cancelled) setResult(r); });
+    return () => { cancelled = true; };
+  }, [lang, type, id, field, text]);
+
+  const translated = result?.status === "translated" && result.text ? result.text : null;
+  const canRetry = Boolean(user) && (result?.status === "error" || result?.status === "paused");
+  const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
+
+  async function retry(e: React.MouseEvent) {
+    stop(e);
+    setTrying(true);
+    const r = await requestTranslation(lang, { type, id, field }, text, true);
+    setTrying(false);
+    setResult(r);
+  }
+
+  if (translated) {
+    return (
+      <span className="tiny translation-notice-top">
+        {t("translate.from", { language: result?.source ? languageLabel(result.source, lang) : "…" })}
+        {" · "}
+        <button
+          type="button"
+          onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
+          style={{ background: "none", border: 0, padding: 0, color: "var(--accent-link)", cursor: "pointer", font: "inherit" }}
+        >
+          {showOriginal ? t("translate.showTranslation") : t("translate.showOriginal")}
+        </button>
+        {!showOriginal && <>{" · "}{t("translate.machine")}</>}
+      </span>
+    );
+  }
+
+  if (canRetry) {
+    return (
+      <span className="tiny translation-notice-top">
+        <button
+          type="button"
+          onClick={retry}
+          disabled={trying}
+          style={{ background: "none", border: 0, padding: 0, color: "var(--accent-link)", cursor: "pointer", font: "inherit" }}
+        >
+          {trying ? t("translate.translating") : t("translate.translate")}
+        </button>
+        {result?.status === "paused" && <>{" · "}{t("translate.paused")}</>}
+        {result?.status === "error" && <>{" · "}{t("translate.failed")}</>}
+      </span>
+    );
+  }
+
+  return null;
+}

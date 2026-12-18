@@ -9,7 +9,9 @@ import { getBadgeMap } from "@/lib/data/badges";
 import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
 import { AuthorLink } from "@/components/ui/AuthorLink";
-import { Translated } from "@/components/ui/Translated";
+import { Translated, TranslationNotice } from "@/components/ui/Translated";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import { ReportButton } from "@/components/ui/ReportButton";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { Badge } from "@/components/ui/Badge";
 import { MediaGallery } from "@/components/ui/MediaGallery";
@@ -87,11 +89,15 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             <Badge>{t(file.authorship === "original" ? "files.badge.original" : file.authorship === "remix" ? "files.badge.remix" : "files.badge.found")}</Badge>
             {file.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
             <span className="tiny">{t("file.postedBy")}</span>
+            {author && <AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} size={26} />}
             {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
-            <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
+            <div className="detail-header-right">
+              <TranslationNotice type="file" id={file.id} field="description" text={file.description} />
+              <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
+            </div>
           </div>
           <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: "0 0 8px" }} />
-          <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich note noteWhenPaused />
+          <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich />
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
             {(() => {
@@ -160,6 +166,8 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
         )}
         <RemixButton />
       </div>
+
+      <ReportButton targetType="file" targetId={file.id} authorId={file.authorId} />
 
       <Discussion
         parentType="file"
