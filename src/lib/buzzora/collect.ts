@@ -78,7 +78,7 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
 
   report.enabled = (await getSetting("buzzora_enabled", true)) !== false;
   if (!report.enabled) { report.log.push("Switched off in hub_settings (buzzora_enabled)."); return report; }
-  const cap = Number(await getSetting("buzzora_daily_cap", 3)) || 0;
+  const cap = Number(await getSetting("buzzora_daily_cap", 5)) || 0;
   const { count: today } = await db.from("experience_posts").select("id", { count: "exact", head: true }).eq("board", "buzzora").eq("is_ai", true).gte("created_at", startOfTodayUtc());
   report.remainingToday = Math.max(0, Math.min(cap - (today ?? 0), opts.maxPosts ?? cap));
   if (report.remainingToday <= 0) { report.log.push(`Daily limit reached (${cap}).`); return report; }

@@ -23,7 +23,7 @@ test("A: board cards and pinned lists use previews", () => {
     assert.match(read(f), /previewWords=\{40\}|<CardPreview /, f); // CardPreview draws the preview with previewWords
   }
   assert.match(read("src/app/experience/ExperienceBoardClient.tsx"), /href=\{`\/experience\/\$\{pinned\.id\}`\}/);
-  assert.match(read("src/components/boards/VerifiedVoices.tsx"), /previewWords=\{25\}/);
+  assert.match(read("src/components/boards/PinnedLines.tsx"), /previewText\([^)]*, 25\)/); // Step 2A: pinned lines moved to PinnedLines (25 words)
   assert.match(read("src/components/profile/VerifiedPinsCard.tsx"), /previewText\(/);
 });
 
