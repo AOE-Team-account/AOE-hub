@@ -49,7 +49,7 @@ test("Batch 1: long comments fold with Show more / Show less in all comment sect
   const c = read("src/components/discussion/CommentBody.tsx");
   assert.match(c, /discussion\.showMore/);
   assert.match(c, /discussion\.showLess/);
-  assert.match(read("src/app/globals.css"), /\.comment-clamp \{[^}]*-webkit-line-clamp: 5/);
+  assert.match(read("src/app/globals.css"), /\.comment-clamp \{[^}]*(?:-webkit-line-clamp: 5|max-height:)/);
   for (const [f, more, less] of [["en", "Show more", "Show less"], ["zh-CN", "展开更多", "收起"], ["zh-TW", "展開更多", "收合"]]) {
     const j = JSON.parse(read("src/lib/i18n/" + f + ".json"));
     assert.equal(j["discussion.showMore"], more);

@@ -9,9 +9,19 @@ import { createClient } from "@/lib/supabase/client";
 import { useSessionUserId } from "@/lib/auth/use-session-user-id";
 import { sameId } from "@/components/ui/ItemMenu";
 
-// The "⋯" menu on a comment or reply. The person who wrote it sees Delete
-// (migration 51, delete_my_comment); everyone else sees Report.
-export function CommentMenu({ commentId, authorId, onDeleted }: { commentId: string; authorId: string; onDeleted: (id: string) => void }) {
+// The "⋯" menu on a comment or reply. The person who wrote it sees Edit (migration 57)
+// and Delete (migration 51, delete_my_comment); everyone else sees Report.
+export function CommentMenu({
+  commentId,
+  authorId,
+  onDeleted,
+  onEdit,
+}: {
+  commentId: string;
+  authorId: string;
+  onDeleted: (id: string) => void;
+  onEdit?: () => void;
+}) {
   const { user } = useAuth();
   const sessionId = useSessionUserId();
   const { openReport } = useReport();
@@ -21,6 +31,7 @@ export function CommentMenu({ commentId, authorId, onDeleted }: { commentId: str
   const [busy, setBusy] = useState(false);
   const wrap = useRef<HTMLSpanElement | null>(null);
   const mine = sameId(user?.id, authorId) || sameId(sessionId, authorId);
+  const canEdit = Boolean(onEdit && mine && !user?.restrictedUntil);
 
   useEffect(() => {
     if (!open) return;
@@ -56,8 +67,15 @@ export function CommentMenu({ commentId, authorId, onDeleted }: { commentId: str
         ⋯
       </button>
       {open && (
-        <span role="menu" className="card" style={{ position: "absolute", insetInlineEnd: 0, top: "100%", zIndex: 30, padding: 4, margin: 0, display: "flex", flexDirection: "column", minWidth: 130 }}>
-          <button role="menuitem" type="button" className="btn small" style={{ justifyContent: "flex-start", color: "#b5471f" }} onClick={(e) => { stop(e); remove(); }}>{t("common.delete")}</button>
+        <span role="menu" className="card" style={{ position: "absolute", insetInlineEnd: 0, top: "100%", zIndex: 30, padding: 4, margin: 0, display: "flex", flexDirection: "column", minWidth: 130, gap: 2 }}>
+          {canEdit && (
+            <button role="menuitem" type="button" className="btn small" style={{ justifyContent: "flex-start" }} onClick={(e) => { stop(e); setOpen(false); onEdit?.(); }}>
+              {t("discussion.edit")}
+            </button>
+          )}
+          <button role="menuitem" type="button" className="btn small" style={{ justifyContent: "flex-start", color: "#b5471f" }} onClick={(e) => { stop(e); remove(); }}>
+            {t("common.delete")}
+          </button>
         </span>
       )}
     </span>

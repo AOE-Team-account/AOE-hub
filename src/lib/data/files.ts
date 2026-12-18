@@ -14,7 +14,7 @@ const FILE_COLUMNS =
 // A single file also reads its editor formatting (migration 55).
 const FILE_DETAIL_COLUMNS = FILE_COLUMNS + ", description_html, description_format";
 const COMMENT_COLUMNS =
-  "id, parent_type, parent_id, parent_comment_id, author_id, type, body, created_at, deleted_at";
+  "id, parent_type, parent_id, parent_comment_id, author_id, type, body, body_html, body_format, created_at, updated_at, deleted_at";
 
 interface FilePostRow {
   id: string;

@@ -31,7 +31,8 @@ test("(1) the post menu counts the item as mine from the profile or the saved se
 
 test("(1) a new comment or reply is added to the list straight away", () => {
   const d = read("src/components/discussion/Discussion.tsx");
-  assert.equal((d.match(/\.select\("id, created_at"\)/g) ?? []).length, 2);
+  assert.equal((d.match(/fetch\("\/api\/comments"/g) ?? []).length, 2);
+  assert.match(read("src/app/api/comments/route.ts"), /\.select\("id, created_at"\)/);
   assert.match(d, /visible\.length === 0/);
 });
 
