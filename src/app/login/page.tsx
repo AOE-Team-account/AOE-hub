@@ -125,6 +125,9 @@ function LoginForm() {
   return (
     <>
       <p role="heading" aria-level={1} className="title" style={{ marginBottom: 14 }}>{t("login.title")}</p>
+      {searchParams.get("expired") === "1" && (
+        <p className="muted" role="status" style={{ color: "#b5471f", marginBottom: 10 }}>{t("login.confirmExpired")}</p>
+      )}
       <form onSubmit={handleSubmit}>
         <label className="field-label" style={{ marginTop: 0 }}>{t("login.email")}</label>
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />

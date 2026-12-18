@@ -31,5 +31,9 @@ export async function GET(request: NextRequest) {
   // Behind the host's proxy, request.url says http://localhost:3000, so use the
   // public SITE_URL when it is set.
   const base = siteUrl() || origin;
-  return NextResponse.redirect(ok ? `${base}${next}` : `${base}/forgot-password?expired=1`);
+  if (ok) return NextResponse.redirect(`${base}${next}`);
+  // An expired or already-used link: a password-reset link goes back to forgot password,
+  // a sign-up confirmation link goes to sign-in with a clear message (Dec 18, 2026).
+  const isRecovery = type === "recovery" || next.startsWith("/reset-password");
+  return NextResponse.redirect(`${base}${isRecovery ? "/forgot-password" : "/login"}?expired=1`);
 }

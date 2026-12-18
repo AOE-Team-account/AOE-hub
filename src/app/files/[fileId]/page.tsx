@@ -24,6 +24,16 @@ import { ScanWatcher } from "@/components/files/ScanWatcher";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { DownloadButton, RemixButton } from "@/components/files/FileDetailActions";
 import { FilePreview, canPreview } from "@/components/files/FilePreview";
+import { FileThumb } from "@/components/files/FileThumb";
+
+/** Host name of a stored link; never throws on an odd address (a crash here showed the error page). */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split("/")[0];
+  }
+}
 
 function collectAuthorIds(comments: Awaited<ReturnType<typeof listFileComments>>): string[] {
   const ids: string[] = [];
@@ -37,8 +47,9 @@ function collectAuthorIds(comments: Awaited<ReturnType<typeof listFileComments>>
 export default async function FileDetailPage({ params }: PageProps<"/files/[fileId]">) {
   const { t } = await getServerT();
   const { fileId } = await params;
-  const file = await getFilePostById(fileId);
-  if (!file) notFound();
+  const found = await getFilePostById(fileId);
+  if (!found) notFound();
+  const file = { ...found, assets: found.assets ?? [], title: found.title ?? "", description: found.description ?? "", views: found.views ?? 0 };
 
   const [author, comments] = await Promise.all([
     getUserById(file.authorId),
@@ -75,12 +86,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>
         {(file.media?.length ?? 0) === 0 && (
           <div className="preview-img large">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path d="M21 15l-5-5L5 21" />
-            </svg>
-            {t("files.previewLabel")}
+            <FileThumb file={file} large />
           </div>
         )}
         <div style={{ padding: "1rem 1.1rem" }}>
@@ -138,7 +144,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                 <div>
                   <p style={{ fontWeight: 500, fontSize: 14, margin: 0 }}>{asset.label}</p>
                   <p className="tiny" style={{ margin: 0 }}>
-                    <Badge variant="neutral">{t("file.hostedOutside")}</Badge> {new URL(asset.linkUrl).hostname}
+                    <Badge variant="neutral">{t("file.hostedOutside")}</Badge> {hostOf(asset.linkUrl)}
                   </p>
                 </div>
                 <a className="btn primary small" href={asset.linkUrl} target="_blank" rel="noopener noreferrer nofollow">

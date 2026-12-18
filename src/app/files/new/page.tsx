@@ -228,8 +228,8 @@ export default function UploadFilePage() {
       <label className="field-label">{t("upload.titleLabel")}</label>
       <input placeholder={t("upload.titlePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
 
-      <label className="field-label">{t("upload.description")}</label>
-      <HtmlEditor placeholder={t("upload.descriptionPlaceholder")} value={descriptionHtml} onChange={(html, text) => { setDescriptionHtml(html); setDescription(text); }} maxChars={10000} minHeight={110} />
+      <label className="field-label" id="file-description-label">{t("upload.description")}</label>
+      <HtmlEditor labelledBy="file-description-label" placeholder={t("upload.descriptionPlaceholder")} value={descriptionHtml} onChange={(html, text) => { setDescriptionHtml(html); setDescription(text); }} maxChars={10000} minHeight={110} />
 
       <label className="field-label">{t("upload.mediaType")}</label>
       <ChipRow options={MEDIA_TYPES.map((o) => ({ value: o.value, label: t(o.key) }))} value={mediaType} onChange={setMediaType} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
@@ -12,6 +12,7 @@ import { Translated } from "@/components/ui/Translated";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
+import type { HtmlEditorHandle } from "@/components/ui/HtmlEditor";
 import { markdownToHtml } from "@/lib/html/markdown-to-html";
 import { NoticeBox } from "@/components/review/NoticeBox";
 import { CommentMenu } from "@/components/discussion/CommentMenu";
@@ -196,17 +197,22 @@ function InlineCommentEdit({
   const router = useRouter();
   const [html, setHtml] = useState(() => comment.bodyHtml || markdownToHtml(comment.body));
   const [plain, setPlain] = useState(comment.body);
+  // Read the editor itself when saving, so the saved text is always what the box shows
+  // (Dec 18, 2026: a first edit could be saved with the old text).
+  const editorApi = useRef<HtmlEditorHandle | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
-    if (!plain.trim() || plain.length > 5000) return;
+    const liveHtml = editorApi.current ? editorApi.current.getHtml() : html;
+    const livePlain = editorApi.current ? editorApi.current.getText() : plain;
+    if (!livePlain.trim() || livePlain.length > 5000) return;
     setSaving(true);
     setError(null);
     const res = await fetch(`/api/comments/${comment.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ html }),
+      body: JSON.stringify({ html: liveHtml }),
     }).catch(() => null);
     const answer = res ? ((await res.json().catch(() => ({}))) as { body?: string; bodyHtml?: string; updatedAt?: string; error?: string; code?: string }) : { error: "network" };
     setSaving(false);
@@ -225,6 +231,7 @@ function InlineCommentEdit({
         onChange={(h, text) => { setHtml(h); setPlain(text); }}
         minHeight={95}
         maxChars={5000}
+        apiRef={editorApi}
       />
       {error && <p className="muted" style={{ color: "#b5471f", marginTop: 6 }}>{error}</p>}
       <div className="row" style={{ gap: 8, marginTop: 8 }}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TextStyle, Color, FontSize } from "@tiptap/extension-text-style";
@@ -36,9 +36,19 @@ type Props = {
   maxChars?: number;
   /** Show only text formatting (no headings, lists or alignment), for short boxes. */
   compact?: boolean;
+  /** id of the visible <label> that names this editor (a <label for> cannot name a contenteditable box). */
+  labelledBy?: string;
+  /** Lets the form read what is in the editor right now when it saves. */
+  apiRef?: RefObject<HtmlEditorHandle | null>;
 };
 
-export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, maxChars, compact = false }: Props) {
+export type HtmlEditorHandle = {
+  /** The editor's current HTML ("" when empty), even if the last change was not reported yet. */
+  getHtml: () => string;
+  getText: () => string;
+};
+
+export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, maxChars, compact = false, labelledBy, apiRef }: Props) {
   const [chars, setChars] = useState(0);
   const changeRef = useRef(onChange);
   const lastEmittedRef = useRef(value || "");
@@ -72,13 +82,22 @@ export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, 
       attributes: {
         class: "rich-html wysi-content",
         ...(id ? { id } : {}),
+        ...(labelledBy ? { "aria-labelledby": labelledBy } : {}),
         role: "textbox",
         "aria-multiline": "true",
         ...(placeholder ? { "aria-label": placeholder } : {}),
       },
       transformPastedHTML: tidyPastedHtml,
     },
-    onCreate: ({ editor: e }) => setChars(e.getText().length),
+    onCreate: ({ editor: e }) => {
+      setChars(e.getText().length);
+      // Tell the form what the editor really holds at the start (it may tidy the saved HTML).
+      const html = e.isEmpty ? "" : e.getHTML();
+      if (html !== (value || "")) {
+        lastEmittedRef.current = html;
+        changeRef.current(html, e.getText({ blockSeparator: "\n" }));
+      }
+    },
     onUpdate: ({ editor: e }) => {
       const text = e.getText({ blockSeparator: "\n" });
       const html = e.isEmpty ? "" : e.getHTML();
@@ -101,6 +120,15 @@ export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, 
       editor.commands.setContent(incoming, { emitUpdate: false });
     }
   }, [editor, value]);
+
+  useEffect(() => {
+    if (!apiRef) return;
+    apiRef.current = {
+    getHtml: () => (!editor || editor.isDestroyed ? value || "" : editor.isEmpty ? "" : editor.getHTML()),
+    getText: () => (!editor || editor.isDestroyed ? "" : editor.getText({ blockSeparator: "\n" })),
+    };
+    return () => { apiRef.current = null; };
+  }, [apiRef, editor, value]);
 
   const empty = useEditorState({ editor, selector: (s) => (s.editor ? s.editor.isEmpty : true) });
 
@@ -155,6 +183,21 @@ function Toolbar({ editor, compact }: { editor: Editor; compact: boolean }) {
   );
   const block = s.h2 ? "h2" : s.h3 ? "h3" : "p";
 
+  // Turning a list OFF turns the WHOLE list back into plain paragraphs, like Word and Pages.
+  // (Tiptap's own toggle only lifts the item the cursor is in, so with the cursor in the last
+  // bullet that bullet jumped out and the other bullets stayed a list.) Turning a list ON is unchanged.
+  function toggleList(kind: "bulletList" | "orderedList") {
+    const toggle = (c: ReturnType<typeof chain>) => (kind === "bulletList" ? c.toggleBulletList() : c.toggleOrderedList());
+    if (!editor.isActive(kind)) { toggle(chain()).run(); return; }
+    const { $from } = editor.state.selection;
+    let depth = $from.depth;
+    while (depth > 0 && $from.node(depth).type.name !== kind) depth--;
+    if (depth === 0) { toggle(chain()).run(); return; }
+    const start = $from.before(depth);
+    const end = $from.after(depth);
+    toggle(chain().setTextSelection({ from: start + 1, to: end - 1 })).run();
+  }
+
   function addLink() {
     const url = linkUrl.trim();
     if (!LINK_OK.test(url)) return;
@@ -197,8 +240,8 @@ function Toolbar({ editor, compact }: { editor: Editor; compact: boolean }) {
         {!compact && btn("center", <AlignIcon side="center" />, t("editor.alignCenter"), s.center, () => chain().setTextAlign("center").run())}
         {!compact && btn("right", <AlignIcon side="right" />, t("editor.alignRight"), s.right, () => chain().setTextAlign("right").run())}
         {!compact && <span className="wysi-sep" aria-hidden="true" />}
-        {!compact && btn("ul", "•", t("editor.bullets"), s.bullet, () => chain().toggleBulletList().run(), { fontSize: 20 })}
-        {!compact && btn("ol", "1.", t("editor.numbers"), s.ordered, () => chain().toggleOrderedList().run())}
+        {!compact && btn("ul", "•", t("editor.bullets"), s.bullet, () => toggleList("bulletList"), { fontSize: 20 })}
+        {!compact && btn("ol", "1.", t("editor.numbers"), s.ordered, () => toggleList("orderedList"))}
         {!compact && btn("q", "❝", t("editor.quote"), s.quote, () => chain().toggleBlockquote().run())}
         {btn("link", "🔗", t("editor.link"), s.link || panel === "link", () => {
           if (s.link) { chain().extendMarkRange("link").unsetLink().run(); return; }
