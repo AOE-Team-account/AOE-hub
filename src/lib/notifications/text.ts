@@ -1,4 +1,5 @@
 import type { UiKey } from "@/lib/i18n/strings";
+import { reasonText } from "@/lib/i18n/reasons";
 
 type T = (key: UiKey, params?: Record<string, string | number>) => string;
 
@@ -55,6 +56,22 @@ export function notificationText(t: T, n: NotificationLike): string | null {
   const role = roleOf(n.data);
   const roleName = role && ROLE_NAME[role] ? t(ROLE_NAME[role]) : role ?? "";
   switch (n.kind) {
+    case "report-filed": {
+      const d = n.data && typeof n.data === "object" ? (n.data as Record<string, unknown>) : {};
+      const kindCode = typeof d.item_kind === "string" ? d.item_kind : "";
+      const kindMap: Record<string, UiKey> = {
+        file: "staff.kind.file",
+        post: "staff.kind.post",
+        comment: "staff.kind.comment",
+        user: "staff.kind.user",
+        picture: "staff.kind.picture",
+      };
+      const kindLabel = kindMap[kindCode] ? t(kindMap[kindCode]) : kindCode || t("staff.kind.post");
+      const reasonCode = typeof d.reason === "string" ? d.reason : "";
+      const reasonLabel = reasonCode ? reasonText(t, reasonCode) : "";
+      const urgent = d.urgent === true;
+      return t(urgent ? "notif.reportFiledUrgent" : "notif.reportFiled", { kind: kindLabel, reason: reasonLabel });
+    }
     case "role-granted":
       return role && GRANTED[role] ? t(GRANTED[role]) : role ? t("notif.roleGranted.other", { role: roleName }) : null;
     case "role-revoked":
