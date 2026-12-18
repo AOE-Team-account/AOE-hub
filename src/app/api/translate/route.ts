@@ -4,6 +4,7 @@ import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 import { languageIsAvailable } from "@/lib/translate/languages";
 import { parseRequests, translateItems } from "@/lib/translate/content";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -11,6 +12,8 @@ export const runtime = "nodejs";
 // POST { lang, items: [{ type, id, field }] }. The text is read from the
 // database through the caller's own session (so only what they may see).
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   // Signed-out visitors used to be refused (401), so they always saw the original text. They now get the

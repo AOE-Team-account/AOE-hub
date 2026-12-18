@@ -3,6 +3,7 @@ import { requireCreator } from "@/lib/ai/server/creator-guard";
 import { AINotConfiguredError } from "@/lib/ai/server/config";
 import { DocumentExtractError, extractEpubText, extractPdfText } from "@/lib/ai/server/document-extract";
 import { addPhilosophyText, deletePhilosophyBook, getIndexStatus, listPhilosophyBooks } from "@/lib/ai/server/indexer";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,8 @@ export async function GET() {
 // file/experience posts are removed by deleting the post itself, and
 // community answers by deleting the comment, both elsewhere).
 export async function DELETE(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireCreator();
   if (!guard.ok) return guard.response;
   const id = new URL(request.url).searchParams.get("id");
@@ -49,6 +52,8 @@ export async function DELETE(request: Request) {
 // pasted text. It is only stored here; embedding happens in the index step
 // so a large book never has to finish inside a single request.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireCreator();
   if (!guard.ok) return guard.response;
 

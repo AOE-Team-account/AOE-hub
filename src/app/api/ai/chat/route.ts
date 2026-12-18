@@ -7,6 +7,7 @@ import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import type { AIHistoryTurn, LanguageCode } from "@/lib/ai/types";
 import { answerSignatureOk, signAnswer, validChatId } from "@/lib/ai/server/history-sig";
 import { hubAiDailyCap, hubAiMemberDailyCap, takeBudget } from "@/lib/translate/budget";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,8 @@ const LANG_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const MAX_MESSAGE = 1000;
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { uploadToR2, deleteFromR2 } from "@/lib/storage/r2";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,8 @@ const MAX_INPUT = 5 * 1024 * 1024;
 // as a small square WebP, so nothing but picture data (no hidden code, no
 // camera location) survives. Anyone who can open the profile can see it.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
@@ -52,7 +55,9 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });

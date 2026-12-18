@@ -5,6 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { sendEmail, isEmailConfigured } from "@/lib/email/send";
 import { counterNoticeEmail, noticeDecisionEmail } from "@/lib/moderation/takedown-email";
 import { siteUrl } from "@/lib/site-private";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,8 @@ const note = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice
 const bad = () => NextResponse.json({ error: "Bad request." }, { status: 400 });
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = typeof b.action === "string" ? b.action : "";
 

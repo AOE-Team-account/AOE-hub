@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { prepareHtml } from "@/lib/html/sanitize";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,8 @@ const COMMENT_TYPES = ["question", "suggestion", "sharing"] as const;
 //      blocked-links check, and rate limits all apply);
 //   3. save body_html + body_format='html' with the server key (members have no write grant on them).
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const b = (await request.json().catch(() => ({}))) as {
     parentType?: unknown;
     parentId?: unknown;

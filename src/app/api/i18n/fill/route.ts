@@ -5,6 +5,7 @@ import { fillMissing } from "@/lib/translate/ui-languages";
 import { LANG_PATTERN } from "@/lib/translate/languages";
 import { normalizeLangCode } from "@/lib/translate/ui-fill";
 import { isStaticLanguage } from "@/lib/i18n/strings";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,8 @@ export const runtime = "nodejs";
 // limits and daily allowance, and a failure never affects the page: the reader
 // simply keeps seeing English for those strings. Called quietly by the page.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {

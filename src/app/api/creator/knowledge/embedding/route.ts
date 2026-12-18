@@ -11,6 +11,7 @@ import {
 import { googleKeys } from "@/lib/ai/server/google-keys";
 import { getProviderStatuses } from "@/lib/ai/server/hub-ai";
 import { getIndexStatus } from "@/lib/ai/server/indexer";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireCreator();
   if (!guard.ok) return guard.response;
   const body = (await request.json().catch(() => ({}))) as { action?: string; model?: string };

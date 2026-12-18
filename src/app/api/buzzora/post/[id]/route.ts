@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { requireBuzzStaff } from "@/lib/buzzora/guard";
 import { cleanText } from "@/lib/buzzora/text";
 import { createServiceRoleClient } from "@/lib/supabase/service";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
 // The Creator or a Watcher moves a Buzzora post to another tab or fixes its country.
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireBuzzStaff();
   if (!guard.ok) return guard.response;
   const { id } = await params;

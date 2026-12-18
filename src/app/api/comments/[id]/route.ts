@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { prepareHtml } from "@/lib/html/sanitize";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Step 2 writes the sanitized body_html + body_format='html' with the server key and clears
 // stale auto_checks so the edited comment is re-checked.
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Unknown comment." }, { status: 400 });
 
