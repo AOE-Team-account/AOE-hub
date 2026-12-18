@@ -198,6 +198,15 @@ section.settings-block > p.label { font-weight: 500; margin: 0 0 8px; font-size:
 .modal-overlay.open { display: flex; }
 .modal-box { background: var(--card); border-radius: 14px; padding: 1.5rem; max-width: 340px; width: 100%; }
 .modal-box .row { margin-top: 14px; }
+/* Update (edit) form: wide on desktop, fits the screen on phones, and only the middle scrolls,
+   so the title with Close and the Save / Cancel buttons always stay in view, even for long essays. */
+.modal-box.edit-modal { max-width: 860px; width: 100%; max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; overflow: hidden; padding: 1rem 1.25rem; }
+.edit-modal .edit-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.edit-modal .edit-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 8px; -webkit-overflow-scrolling: touch; }
+.edit-modal .edit-modal-foot { flex: 0 0 auto; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+@media (max-width: 600px) { .modal-overlay:has(.edit-modal) { padding: 0.5rem; } .modal-box.edit-modal { padding: 0.75rem; max-height: calc(100dvh - 1rem); } }
+/* Long comments: at most 5 lines until "Show more" is pressed. */
+.comment-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .compose-inline { background: var(--bg); border-radius: 8px; padding: 10px; margin-top: 10px; display: none; }
 .compose-inline.open { display: block; }
 .check-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }

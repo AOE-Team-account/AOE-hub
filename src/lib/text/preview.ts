@@ -40,9 +40,19 @@ export function splitLeadTitle(body: string): { title: string; body: string } {
   return { title: "", body: body ?? "" };
 }
 
+/**
+ * Links written as "[LINK](https://…)" (Wen Huang's posts put one before the text) are only a
+ * link label, so a preview drops them instead of showing the word "LINK" (Dec 18, 2026).
+ */
+export function dropLinkLabels(text: string): string {
+  return (text ?? "")
+    .replace(/\[LINK\]\((?:https?:\/\/[^)\s]*)\)/gi, " ")
+    .replace(/<a\b[^>]*>\s*LINK\s*<\/a>/gi, " ");
+}
+
 /** Remove the simple formatting marks, leaving plain words. */
 export function stripMarks(text: string): string {
-  return stripCode(text ?? "")
+  return stripCode(dropLinkLabels(text ?? ""))
     .replace(/\r\n?/g, "\n")
     .replace(/<[^>\n]{1,200}>/g, "") // leftover HTML tags
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1") // [text](link) -> text
@@ -92,7 +102,8 @@ export function previewText(text: string, maxWords: number): string {
  * is the whole body.
  */
 export function cardParts(title: string | null | undefined, body: string | null | undefined): { title: string; preview: string; titleFromBody: boolean } {
-  const src = (body ?? "").replace(/\r\n?/g, "\n");
+  // A leading "[LINK](url)" label goes first, so a heading right after it can still be the title.
+  const src = dropLinkLabels(body ?? "").replace(/\r\n?/g, "\n");
   const own = (title ?? "").trim();
   const lead = leadingHeading(src);
   if (own) {
@@ -133,4 +144,51 @@ function leadingHeading(src: string): { heading: string; rest: string } | null {
   }
   if (!heading.trim()) return null;
   return { heading: heading.trim(), rest: restLines.join("\n").trim() };
+}
+
+const norm = (t: string) => stripMarks(t).toLowerCase().replace(/[\s…]+/g, " ").trim();
+
+/**
+ * The preview under a pinned title line (Dec 18, 2026). A post with no title of its own and no
+ * heading uses the start of its text as the bold line; the preview must then start AFTER those
+ * words, not repeat them. Returns "" when nothing is left (the preview line is then hidden).
+ */
+export function previewAfterTitle(title: string, preview: string): string {
+  const t = norm(title);
+  if (!t) return preview;
+  const plain = stripMarks(preview);
+  const p = norm(preview);
+  if (p === t || t.startsWith(p)) return "";
+  if (!p.startsWith(t)) return preview;
+  // Walk the plain preview until the title's characters (ignoring spaces) are used up.
+  const want = t.replace(/ /g, "");
+  let seen = "";
+  let i = 0;
+  const chars = [...plain];
+  while (i < chars.length && seen.length < want.length) {
+    const ch = chars[i].toLowerCase();
+    if (!/\s/.test(ch)) seen += ch;
+    i++;
+  }
+  return chars.slice(i).join("").replace(/^[\s,.;:!?，。；：、！？—–-]+/, "").trim();
+}
+
+/**
+ * Title line and preview for the pinned area. Like cardParts, but when a post has no title and
+ * no heading, the first sentence (or about the first 12 words) becomes the bold line and the
+ * preview is only what comes after it.
+ */
+export function pinnedParts(title: string | null | undefined, body: string | null | undefined): { title: string; preview: string; titleFromBody: boolean } {
+  const parts = cardParts(title, body);
+  if (parts.title) return { ...parts, preview: previewAfterTitle(parts.title, parts.preview) };
+  const plain = stripMarks(parts.preview);
+  if (!plain) return parts;
+  const m = /^(.{8,90}?[.!?。！？])(?:\s|$)/.exec(plain);
+  let lead = m ? m[1] : "";
+  if (!lead) {
+    const words = plain.split(/\s+/);
+    lead = plain.length > 80 || words.length > 12 ? (CJK.test(plain) && words.length <= 1 ? [...plain].slice(0, 30).join("") : words.slice(0, 12).join(" ")) : "";
+  }
+  if (!lead) return parts;
+  return { title: lead, preview: previewAfterTitle(lead, plain), titleFromBody: true };
 }

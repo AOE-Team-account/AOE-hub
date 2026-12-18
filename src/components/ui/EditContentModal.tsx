@@ -90,12 +90,16 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
   const customBad = kind === "post" && category === "custom" && !validCustomKind(customKind);
 
   return (
-    <Modal open onClose={onClose}>
-      <p role="heading" aria-level={2} className="title">{t(kind === "file" ? "edit.fileTitle" : "edit.postTitle")}</p>
+    <Modal open onClose={onClose} boxClass="edit-modal">
+      <div className="edit-modal-head">
+        <p role="heading" aria-level={2} className="title" style={{ margin: 0 }}>{t(kind === "file" ? "edit.fileTitle" : "edit.postTitle")}</p>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
+      </div>
       {!loaded ? (
         <p className="tiny">{t("common.loading")}</p>
       ) : (
         <>
+          <div className="edit-modal-body">
           {kind === "file" && (
             <>
               <label className="field-label" htmlFor="edit-title" style={{ marginTop: 0 }}>{t("upload.titleLabel")}</label>
@@ -120,8 +124,9 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
           <label className="field-label" htmlFor="edit-text">{t(kind === "file" ? "upload.description" : "xnew.story")}</label>
           <HtmlEditor id="edit-text" value={html} onChange={(h, plain) => { setHtml(h); setText(plain); }} maxChars={kind === "file" ? 10000 : 20000} minHeight={200} />
           {kind === "file" && <LicencePicker value={licence} onChange={setLicence} idPrefix="edit-licence" />}
-          {error && <p className="tiny" style={{ color: "#b5471f", marginTop: 8 }}>{error}</p>}
-          <div className="row" style={{ gap: 8, marginTop: 12 }}>
+          </div>
+          {error && <p className="tiny" style={{ color: "#b5471f", margin: "8px 0 0" }}>{error}</p>}
+          <div className="row edit-modal-foot" style={{ gap: 8 }}>
             <Button variant="primary" disabled={busy || empty || tooLong || customBad} onClick={save}>{busy ? t("common.saving") : t("common.save")}</Button>
             <Button onClick={onClose}>{t("common.cancel")}</Button>
           </div>

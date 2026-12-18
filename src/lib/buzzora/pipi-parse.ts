@@ -37,9 +37,22 @@ export function unwrapSlack(text: string): string {
     .replace(/&gt;/g, ">");
 }
 
-/** Drops the "Sent using Muse" note, bullets and bold/italic marks. */
+/** Turns Slack quote lines ("&gt; text" or "> text") back into plain lines, keeping the text. */
+export function unquoteSlack(text: string): string {
+  return text
+    .replace(/&gt;/gi, ">")
+    .replace(/^[ \t]*(?:>[ \t]?)+/gm, "");
+}
+
+const SENT_USING = /^[ \t]*\(?\s*sent\s+(?:using|with|via)\s+muse\s*\)?\s*$/i;
+
+/** Drops the "Sent using Muse" note (also on its own line), bullets and bold/italic marks. */
 export function tidyMessage(text: string): string {
-  return unwrapSlack(text)
+  return unwrapSlack(unquoteSlack(text))
+    .replace(MARKS, "")
+    .split("\n")
+    .filter((line) => !SENT_USING.test(line))
+    .join("\n")
     .replace(new RegExp("\\(?\\s*[*_" + BT + "~]*\\s*sent\\s+(?:using|with|via)\\s+muse\\s*[*_" + BT + "~]*\\s*\\)?\\s*$", "i"), "")
     .replace(MARKS, "")
     .replace(/^[ \t]*[•·▪◦‣*-]\s+/gm, "")

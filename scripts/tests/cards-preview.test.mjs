@@ -42,7 +42,7 @@ test("Cards: boards, profiles and pinned lists use the shared title + preview", 
   for (const f of ["src/app/experience/ExperienceBoardClient.tsx", "src/app/buzzora/BuzzoraBoardClient.tsx", "src/app/profile/page.tsx", "src/app/u/[userId]/page.tsx"]) {
     assert.match(read(f), /<CardPreview /, f);
   }
-  assert.match(read("src/components/boards/VerifiedVoices.tsx"), /cardParts\(/);
+  assert.match(read("src/components/boards/VerifiedVoices.tsx"), /(?:card|pinned)Parts\(/);
   const v = read("src/components/boards/VerifiedVoices.tsx");
   assert.match(v, /className="pinned-title"/);
   const css = read("src/app/globals.css");
