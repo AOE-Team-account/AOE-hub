@@ -10,7 +10,9 @@ import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { Badge } from "@/components/ui/Badge";
-import { Translated } from "@/components/ui/Translated";
+import { Translated, TranslationNotice } from "@/components/ui/Translated";
+import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import { ReportButton } from "@/components/ui/ReportButton";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { VideoLink } from "@/components/video/VideoLink";
 import { Discussion } from "@/components/discussion/Discussion";
@@ -69,22 +71,31 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
       <div className="card">
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
           {/* Hub announcements read as coming from AOEhub, never from a person. */}
-          {post.isAnnouncement || post.linkUrl ? <span style={{ fontWeight: 500 }}>AOEhub</span> : author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
+          {post.isAnnouncement || post.linkUrl ? (
+            <><AuthorAvatar logo name="AOEhub" size={28} /><span style={{ fontWeight: 500 }}>AOEhub</span></>
+          ) : author && (
+            <><AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} size={28} /><AuthorLink userId={author.id} name={author.name} badges={author.badges} /></>
+          )}
           <span className="tiny">
             {new Date(post.createdAt).toLocaleDateString(lang)} · {t("files.views", { n: post.views })}
           </span>
           {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge>{post.customKind}</Badge>}
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
-          {!post.isAnnouncement && !post.linkUrl && <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
+          <div className="detail-header-right">
+            <TranslationNotice type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} />
+            {!post.isAnnouncement && !post.linkUrl && <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
+          </div>
         </div>
         {post.imageId && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/api/media/${post.imageId}`} alt="" style={{ maxWidth: "100%", maxHeight: 420, borderRadius: 10, margin: "4px 0 10px", display: "block" }} />
         )}
         {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 700 }} />}
-        <Translated type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} html={post.bodyHtml ? stripLeadingLinkLabel(post.bodyHtml) : post.bodyHtml} className="muted" rich note noteWhenPaused />
+        <Translated type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} html={post.bodyHtml ? stripLeadingLinkLabel(post.bodyHtml) : post.bodyHtml} className="muted" rich />
         {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
       </div>
+
+      <ReportButton targetType="experience-post" targetId={post.id} authorId={post.isAnnouncement || post.linkUrl ? undefined : post.authorId} />
 
       <Discussion
         parentType="experience-post"

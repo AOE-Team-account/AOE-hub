@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { ChipRow } from "@/components/ui/ChipRow";
-import { ReportButton } from "@/components/ui/ReportButton";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { Badge } from "@/components/ui/Badge";
 import { ClickableCard } from "@/components/ui/ClickableCard";
@@ -48,12 +47,15 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
       {shown.map((post) => (
         <ClickableCard key={post.id} href={`/buzzora/${post.id}`} className="board-card">
           <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
-            <AuthorAvatar logo name="AOEhub" />
+            {!post.isAi && post.posterAvatar ? (
+              <AuthorAvatar userId={post.posterAvatar.userId} name={post.posterAvatar.name} initials={post.posterAvatar.initials} avatarV={post.posterAvatar.avatarV} frame={post.posterAvatar.frame} />
+            ) : (
+              <AuthorAvatar logo name="AOEhub" />
+            )}
             <span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span>
             {post.buzzKind && <Badge>{t(TAB_KEYS[post.buzzKind])}</Badge>}
             {post.country && <Badge variant="neutral">{post.country}</Badge>}
             <span className="tiny">{new Date(post.createdAt).toLocaleDateString(lang)}</span>
-            <ReportButton targetType="experience-post" targetId={post.id} />
           </div>
           <CardPreview type="experience-post" id={post.id} title={post.title} body={post.body} words={40} />
           <div className="card-foot">

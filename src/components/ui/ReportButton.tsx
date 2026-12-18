@@ -1,22 +1,43 @@
 "use client";
 
+import { useAuth } from "@/contexts/AuthContext";
 import { useReport } from "@/contexts/ReportContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { sameId } from "@/components/ui/ItemMenu";
+import { useSessionUserId } from "@/lib/auth/use-session-user-id";
 import type { ReportTargetType } from "@/lib/types";
 
-export function ReportButton({ targetType, targetId }: { targetType: ReportTargetType; targetId: string }) {
+// Red Report button shown at the bottom of a post or file detail page, right above
+// the comments area. Hidden when the signed-in viewer is the author of the item.
+export function ReportButton({
+  targetType,
+  targetId,
+  authorId,
+}: {
+  targetType: ReportTargetType;
+  targetId: string;
+  authorId?: string;
+}) {
+  const { user } = useAuth();
   const { openReport } = useReport();
   const { t } = useLanguage();
+  const sessionId = useSessionUserId();
+  const mine = Boolean(authorId) && (sameId(user?.id, authorId) || sameId(sessionId, authorId));
+
+  if (mine) return null;
+
   return (
-    <button
-      className="more-btn"
-      onClick={(e) => {
-        e.stopPropagation();
-        openReport({ targetType, targetId });
-      }}
-      aria-label={t("report.button")}
-    >
-      ⋯
-    </button>
+    <div className="detail-report-bar">
+      <button
+        type="button"
+        className="btn danger small report-btn"
+        onClick={(e) => {
+          e.stopPropagation();
+          openReport({ targetType, targetId });
+        }}
+      >
+        {t("report.button")}
+      </button>
+    </div>
   );
 }

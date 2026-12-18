@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { useReport } from "@/contexts/ReportContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { EditContentModal, type EditKind } from "@/components/ui/EditContentModal";
 import { useSessionUserId } from "@/lib/auth/use-session-user-id";
@@ -13,12 +12,10 @@ export function sameId(a: string | null | undefined, b: string | null | undefine
   return !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-// The "⋯" menu on a post or a file. The person who wrote it sees Edit and Delete;
-// everyone else who is signed in sees Report. A signed-out visitor who taps Report
-// is asked to sign in first (the only time sign-in is offered here).
+// The "⋯" menu on a post or a file. Shown ONLY to the person who wrote it
+// (with Edit and Delete). Hidden completely from everyone else.
 export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id: string; authorId: string; onDeleted?: () => void }) {
   const { user } = useAuth();
-  const { openReport } = useReport();
   const { t } = useLanguage();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -45,13 +42,7 @@ export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id
     else { router.push(kind === "file" ? "/files" : "/experience"); router.refresh(); }
   }
 
-  if (!mine) {
-    return (
-      <button className="more-btn" onClick={(e) => { stop(e); openReport({ targetType: kind === "file" ? "file" : "experience-post", targetId: id }); }} aria-label={t("report.button")}>
-        ⋯
-      </button>
-    );
-  }
+  if (!mine) return null;
 
   return (
     <span ref={wrap} style={{ position: "relative", marginInlineStart: "auto" }} onClick={stop}>
