@@ -1449,7 +1449,7 @@
   "editor.help": "Select words, then tap a button to format them. Everyone sees your post the way Preview shows it.",
   "menu.more": "More actions",
   "menu.edit": "Edit",
-  "edit.postTitle": "Update your post",
+  "edit.postTitle": "Title (optional)",
   "edit.fileTitle": "Update your file",
   "edit.failed": "Could not save your changes. Please try again.",
   "edit.blockedLink": "This text contains a link that is not allowed on AOEhub. Please remove it and save again.",
@@ -1614,5 +1614,12 @@
   "editor.redo": "Redo",
   "editor.linkAddress": "Web address (https://…) or email (mailto:…)",
   "error.creatorCantPost": "The Creator account can't post or comment. Please use your ordinary account for that.",
-  "error.writeRefused": "This couldn't be saved. You may not be allowed to do this right now."
+  "error.writeRefused": "This couldn't be saved. You may not be allowed to do this right now.",
+  "settings.font": "Text font",
+  "settings.fontHint": "Applies to everything you read across the site while you are signed in.",
+  "xnew.postTitle": "Title (optional)",
+  "xnew.postTitlePh": "Give your post a short title",
+  "discussion.edit": "Edit",
+  "discussion.edited": "edited",
+  "editor.clearFormat": "Clear formatting"
 }

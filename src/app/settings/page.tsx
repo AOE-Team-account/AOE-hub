@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useTheme } from "@/contexts/ThemeContext";
+import { useTheme, type FontCode } from "@/contexts/ThemeContext";
+import { FONT_CODES } from "@/lib/profile-look";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { THEME_SWATCH_ORDER, TEXT_ZOOM_OPTIONS, type TextZoom } from "@/lib/theme-presets";
@@ -21,10 +22,10 @@ import { friendlyError } from "@/lib/i18n/friendly-error";
 const ZOOM_FONT_SIZE: Record<TextZoom, number> = { 0.9: 12, 1: 15, 1.15: 18, 1.3: 21 };
 
 export default function SettingsPage() {
-  const { themeKey, setThemeKey, dark, setDark, textZoom, setTextZoom } = useTheme();
+  const { themeKey, setThemeKey, dark, setDark, textZoom, setTextZoom, fontChoice, setFontChoice } = useTheme();
   const { t, machineTranslated } = useLanguage();
   const [notifyOn, setNotifyOn] = useState(true);
-  const { status, signOut } = useAuth();
+  const { status, user, signOut } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -67,6 +68,17 @@ export default function SettingsPage() {
           ))}
         </div>
         <p className="tiny">{t("settings.themeHint")}</p>
+        <p className="tiny" style={{ margin: "14px 0 8px", fontWeight: 500 }}>{t("settings.font")}</p>
+        <Segmented
+          options={FONT_CODES.map((code) => ({ value: code, label: t(`profile.font.${code}` as UiKey) }))}
+          value={fontChoice}
+          onChange={(v) => {
+            const next = v as FontCode;
+            setFontChoice(next);
+            if (user) void createClient().from("profiles").update({ post_font: next }).eq("id", user.id);
+          }}
+        />
+        <p className="tiny" style={{ marginTop: 6 }}>{t("settings.fontHint")}</p>
       </section>
 
       <section className="settings-block">

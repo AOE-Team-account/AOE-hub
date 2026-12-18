@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 import { userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import type { User } from "@/lib/types";
 import { DEFAULT_RETURN_PATH } from "@/lib/safe-return-path";
+import { useTheme, type FontCode } from "@/contexts/ThemeContext";
+import { FONT_CODES } from "@/lib/profile-look";
 
 // Real Supabase auth (Phase 2). Session lives in cookies (via @supabase/ssr)
 // so it's readable both client- and server-side; this context just mirrors
@@ -46,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingReturn, setPendingReturn] = useState<string>(DEFAULT_RETURN);
   const pathname = usePathname();
   const supabase = useRef(createClient()).current;
+  const { setFontChoice, resetTheme } = useTheme();
 
   async function loadProfile(userId: string) {
     // Your own full profile (with the private fields) comes from my_profile(): the
@@ -67,13 +70,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .order("ends_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    setUser(
-      userFromProfileRow(
-        data as ProfileRow,
-        (roleRows ?? []).map((r) => r.role as string),
-        (restriction?.ends_at as string | undefined) ?? undefined
-      )
+    const loaded = userFromProfileRow(
+      data as ProfileRow,
+      (roleRows ?? []).map((r) => r.role as string),
+      (restriction?.ends_at as string | undefined) ?? undefined
     );
+    setUser(loaded);
+    // Apply the viewer's saved profile font if they haven't already picked a font in this browser.
+    try {
+      const stored = JSON.parse(window.localStorage.getItem("aoehub.theme") || "{}") as { fontChoice?: string };
+      if (!stored.fontChoice && loaded.postFont && (FONT_CODES as readonly string[]).includes(loaded.postFont)) {
+        setFontChoice(loaded.postFont as FontCode);
+      }
+    } catch { /* ignore */ }
   }
 
   useEffect(() => {
@@ -88,13 +97,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setHydrated(true);
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
         setStatus("authed");
         await loadProfile(session.user.id);
       } else {
         setStatus("guest");
         setUser(null);
+        if (event === "SIGNED_OUT") resetTheme();
       }
     });
 
@@ -113,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    resetTheme();
     await supabase.auth.signOut();
     // "/" is the 3D garden, a plain page outside the app router: load it fresh.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

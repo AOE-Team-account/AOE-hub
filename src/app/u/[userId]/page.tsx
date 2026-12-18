@@ -8,7 +8,6 @@ import { CardPreview } from "@/components/ui/CardPreview";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { Avatar } from "@/components/profile/Avatar";
 import { ReportProfilePicture } from "@/components/profile/ReportProfilePicture";
-import { lookStyle } from "@/lib/profile-look";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import Link from "next/link";
 
@@ -44,7 +43,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
   return (
     <>
       <BackLink href="/experience" label={t("common.back")} />
-      <div className="card row between" style={lookStyle({ background: user.background, postFont: user.postFont })}>
+      <div className="card row between">
         <div className="row" style={{ gap: 14 }}>
           <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} frame={user.frame} />
           <div>

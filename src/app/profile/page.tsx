@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
+import { useTheme, type FontCode } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
 import { VerifiedPinsCard } from "@/components/profile/VerifiedPinsCard";
@@ -13,7 +14,7 @@ import { CardPreview } from "@/components/ui/CardPreview";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/profile/Avatar";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
-import { BACKGROUND_CODES, FONT_CODES, FRAME_CODES, lookStyle } from "@/lib/profile-look";
+import { BACKGROUND_CODES, FONT_CODES, FRAME_CODES } from "@/lib/profile-look";
 import { formatBytes } from "@/lib/format";
 import type { UiKey } from "@/lib/i18n/strings";
 import type { ExperiencePost, FilePost } from "@/lib/types";
@@ -21,6 +22,7 @@ import type { ExperiencePost, FilePost } from "@/lib/types";
 export default function ProfilePage() {
   const { t, lang } = useLanguage();
   const { user, refreshProfile } = useAuth();
+  const { setFontChoice } = useTheme();
   useRequireAuthPage("/");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -150,7 +152,7 @@ export default function ProfilePage() {
 
   return (
     <>
-      <div className="card row between" style={lookStyle({ background: user.background, postFont: user.postFont })}>
+      <div className="card row between">
         <div className="row" style={{ gap: 14 }}>
           <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} frame={user.frame} />
           <div>

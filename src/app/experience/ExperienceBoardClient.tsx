@@ -15,7 +15,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { VideoLink } from "@/components/video/VideoLink";
 import { VideoLinkTool } from "@/components/buzzora/StaffTools";
 import type { UiKey } from "@/lib/i18n/strings";
-import { lookStyle } from "@/lib/profile-look";
 import type { ExperienceCategory, ExperiencePost, User } from "@/lib/types";
 
 const CATEGORY_OPTION_KEYS: { value: ExperienceCategory | "all"; key: UiKey }[] = [
@@ -132,7 +131,7 @@ export function ExperienceBoardClient({
       {feed.map((post) => {
         const author = authors[post.authorId];
         return (
-          <ClickableCard key={post.id} href={`/experience/${post.id}`} className="board-card" style={author && !post.isAnnouncement ? lookStyle(author) : undefined}>
+          <ClickableCard key={post.id} href={`/experience/${post.id}`} className="board-card">
             <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
               {post.isAnnouncement || post.linkUrl ? (
                 <><AuthorAvatar logo name="AOEhub" /><span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span></>

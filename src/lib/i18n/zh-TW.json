@@ -1449,7 +1449,7 @@
   "editor.help": "選取文字，再點按鈕即可設定格式。大家看到的貼文和「預覽」裡的一樣。",
   "menu.more": "更多操作",
   "menu.edit": "編輯",
-  "edit.postTitle": "更新你的貼文",
+  "edit.postTitle": "標題（選填）",
   "edit.fileTitle": "更新你的檔案",
   "edit.failed": "無法儲存修改，請再試一次。",
   "edit.blockedLink": "這段文字裡有 AOEhub 不允許的連結，請刪除後再儲存。",
@@ -1614,5 +1614,12 @@
   "editor.redo": "重做",
   "editor.linkAddress": "網址（https://…）或郵箱（mailto:…）",
   "error.creatorCantPost": "Creator（建立者）帳號不能發文或留言。請改用你的普通帳號。",
-  "error.writeRefused": "無法儲存。你目前可能沒有權限這樣做。"
+  "error.writeRefused": "無法儲存。你目前可能沒有權限這樣做。",
+  "settings.font": "內文字體",
+  "settings.fontHint": "登入期間會套用到你在本站看到的所有內容。",
+  "xnew.postTitle": "標題（選填）",
+  "xnew.postTitlePh": "幫你的貼文取個簡短的標題",
+  "discussion.edit": "編輯",
+  "discussion.edited": "已編輯",
+  "editor.clearFormat": "清除格式"
 }

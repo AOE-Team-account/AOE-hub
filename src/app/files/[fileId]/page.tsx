@@ -17,7 +17,6 @@ import { GamePlayer } from "@/components/files/GamePlayer";
 import { Discussion } from "@/components/discussion/Discussion";
 import { NoticeBox } from "@/components/review/NoticeBox";
 import { getServerT } from "@/lib/i18n/server";
-import { lookBackgroundStyle } from "@/lib/profile-look";
 import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 import { ScanWatcher } from "@/components/files/ScanWatcher";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -71,7 +70,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
     <>
       <BackLink href="/files" label={t("file.back")} />
       <NoticeBox notice={fileNotices[file.id]} itemKey={`file:${file.id}`} />
-      <div className="card" style={{ padding: 0, overflow: "hidden", ...(author ? lookBackgroundStyle(author) : {}) }}>
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
         {(file.media?.length ?? 0) === 0 && (
           <div className="preview-img large">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
