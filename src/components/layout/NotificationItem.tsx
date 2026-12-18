@@ -17,7 +17,11 @@ export function NotificationRow({ n }: { n: N }) {
   const [copy, setCopy] = useState<null | { claimant_name: string; rights_holder: string | null; original_work: string; infringing_url: string }>(null);
   const [state, setState] = useState<"idle" | "loading" | "missing">("idle");
   const known = notificationText(t, n);
-  const noticeId = n.kind === "copyright-removed" && n.data && typeof n.data === "object" ? (n.data as { notice_id?: unknown }).notice_id : null;
+  const dataObj = n.data && typeof n.data === "object" ? (n.data as Record<string, unknown>) : null;
+  const noticeId = n.kind === "copyright-removed" ? dataObj?.notice_id ?? null : null;
+  const reportStatus = n.kind === "report-filed"
+    ? (dataObj?.report_status === "done" ? "done" : "open")
+    : null;
 
   async function loadCopy() {
     if (typeof noticeId !== "string") return setState("missing");
@@ -31,6 +35,24 @@ export function NotificationRow({ n }: { n: N }) {
 
   return (
     <div className="notif-item">
+      {reportStatus && (
+        <span
+          className={"notif-report-status notif-report-status-" + reportStatus}
+          style={{
+            display: "inline-block",
+            fontSize: 11,
+            fontWeight: 600,
+            padding: "1px 6px",
+            borderRadius: 999,
+            marginInlineEnd: 6,
+            background: reportStatus === "open" ? "#fde8e8" : "#e6f4ea",
+            color: reportStatus === "open" ? "#b71c1c" : "#1e6b34",
+            border: reportStatus === "open" ? "1px solid #f5bcbc" : "1px solid #b7dfc2",
+          }}
+        >
+          {t(reportStatus === "open" ? "notif.reportStatus.open" : "notif.reportStatus.done")}
+        </span>
+      )}
       {known ?? <Translated type="notification" id={n.id} field="body" text={n.body} as="span" marker />}
       {n.kind === "copyright-removed" && (
         <div className="tiny" style={{ marginTop: 4 }}>

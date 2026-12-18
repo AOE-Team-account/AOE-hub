@@ -61,7 +61,14 @@ export function TopBar() {
         .limit(10);
       if (cancelled) return;
       setNotifications(
-        (data ?? []).map((row) => ({ id: row.id, body: row.body, createdAt: row.created_at, read: row.read }))
+        (data ?? []).map((row) => ({
+          id: row.id,
+          body: row.body,
+          kind: row.kind ?? null,
+          data: (row.data && typeof row.data === "object" ? row.data : null) as Record<string, unknown> | null,
+          createdAt: row.created_at,
+          read: row.read,
+        }))
       );
     })();
     return () => {

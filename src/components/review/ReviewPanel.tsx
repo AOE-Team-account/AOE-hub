@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Translated } from "@/components/ui/Translated";
 import { ChipRow } from "@/components/ui/ChipRow";
+import { WarningRulesCard } from "@/components/review/WarningRulesCard";
 import type { ReviewData, ReviewItem, ReviewReport, Summary } from "@/lib/data/review";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 import { creatorLocked } from "@/lib/creator-lock";
@@ -227,6 +228,8 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
           </div>
         </div>
       )}
+
+      <WarningRulesCard />
 
       <ChipRow
         options={[
