@@ -58,11 +58,11 @@ export function BuzzComposer() {
       <input required value={f.country} onChange={set("country")} maxLength={60} />
       <label className="field-label">{t("buzz.new.headline")}</label>
       <input required value={f.title} onChange={set("title")} maxLength={140} />
-      <label className="field-label">{t("buzz.new.summary")}</label>
+      <label className="field-label" id="buzz-summary-label">{t("buzz.new.summary")}</label>
       {/* Same formatting editor as Post an Experience. The server cleans the HTML before saving. */}
-      <HtmlEditor value={f.summaryHtml} onChange={(html, text) => setF((p) => ({ ...p, summary: text, summaryHtml: html }))} minHeight={120} maxChars={1600} />
-      <label className="field-label">{t("buzz.new.limits")}</label>
-      <HtmlEditor value={f.limitsHtml} onChange={(html, text) => setF((p) => ({ ...p, limits: text, limitsHtml: html }))} minHeight={70} maxChars={600} compact />
+      <HtmlEditor labelledBy="buzz-summary-label" value={f.summaryHtml} onChange={(html, text) => setF((p) => ({ ...p, summary: text, summaryHtml: html }))} minHeight={120} maxChars={1600} />
+      <label className="field-label" id="buzz-limits-label">{t("buzz.new.limits")}</label>
+      <HtmlEditor labelledBy="buzz-limits-label" value={f.limitsHtml} onChange={(html, text) => setF((p) => ({ ...p, limits: text, limitsHtml: html }))} minHeight={70} maxChars={600} compact />
       <label className="field-label">{t("buzz.new.publisher")}</label>
       <input required value={f.sourcePublisher} onChange={set("sourcePublisher")} maxLength={80} />
       <label className="field-label">{t("buzz.new.sourceTitle")}</label>

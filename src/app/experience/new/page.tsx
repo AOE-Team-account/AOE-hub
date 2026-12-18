@@ -98,8 +98,8 @@ export default function NewExperiencePostPage() {
 
       <label className="field-label" htmlFor="exp-title">{t("xnew.postTitle")}</label>
       <input id="exp-title" value={title} maxLength={300} placeholder={t("xnew.postTitlePh")} onChange={(e) => setTitle(e.target.value)} />
-      <label className="field-label">{t("xnew.story")}</label>
-      <HtmlEditor placeholder={t("xnew.storyPlaceholder")} value={bodyHtml} onChange={(html, text) => { setBodyHtml(html); setBody(text); }} maxChars={20000} />
+      <label className="field-label" id="xnew-story-label">{t("xnew.story")}</label>
+      <HtmlEditor labelledBy="xnew-story-label" placeholder={t("xnew.storyPlaceholder")} value={bodyHtml} onChange={(html, text) => { setBodyHtml(html); setBody(text); }} maxChars={20000} />
 
       <PreviewPicker single images={previewImages} videos={[]} onChange={(i) => setPreviewImages(i)} />
 

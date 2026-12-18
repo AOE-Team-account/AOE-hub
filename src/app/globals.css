@@ -74,7 +74,8 @@ h1, h2, h3, .serif { font-family: var(--font-heading); }
   .search-wrap input::placeholder { color: transparent; }
   .search-wrap:has(input:focus) input::placeholder { color: var(--text-muted); }
 }
-.search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); width: 15px; height: 15px; }
+.search-icon-btn { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--text-muted); border-radius: 6px; }
+.search-icon-btn svg, .search-wrap svg { color: var(--text-muted); width: 15px; height: 15px; }
 .search-wrap input { width: 100%; padding-left: 32px; }
 .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
 .icon-btn { background: none; border: none; color: var(--text-secondary); cursor: pointer; position: relative; padding: 4px; display: flex; }
@@ -367,5 +368,12 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 /* Phones: keep the floating AI button away from the board tabs at the top. */
 @media (max-width: 600px) {
   .ai-fab-fixed.ai-fab-default { top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); right: 12px; }
+}
+/* Small phones: a smaller AI button tucked into the corner, and room under the page so the
+   last card can scroll above it (Dec 18, 2026). */
+@media (max-width: 480px) {
+  .ai-fab-fixed.ai-fab-default { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); right: 8px; }
+  .ai-fab-fixed button#ai-fab-btn { width: 40px; height: 40px; }
+  main.page-body { padding-bottom: 72px; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

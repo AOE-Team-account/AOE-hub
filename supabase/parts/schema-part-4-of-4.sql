@@ -2868,6 +2868,7 @@ create or replace function private.shortener_in(p_text text)
 returns text
 language plpgsql
 immutable
+set search_path = ''
 as $$
 declare
   v_shorteners constant text[] := array[

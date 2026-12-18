@@ -117,8 +117,8 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
               )}
             </>
           )}
-          <label className="field-label" htmlFor="edit-text">{t(kind === "file" ? "upload.description" : "xnew.story")}</label>
-          <HtmlEditor id="edit-text" value={html} onChange={(h, plain) => { setHtml(h); setText(plain); }} maxChars={kind === "file" ? 10000 : 20000} minHeight={200} />
+          <label className="field-label" id="edit-text-label">{t(kind === "file" ? "upload.description" : "xnew.story")}</label>
+          <HtmlEditor id="edit-text" labelledBy="edit-text-label" value={html} onChange={(h, plain) => { setHtml(h); setText(plain); }} maxChars={kind === "file" ? 10000 : 20000} minHeight={200} />
           {kind === "file" && <LicencePicker value={licence} onChange={setLicence} idPrefix="edit-licence" />}
           </div>
           {error && <p className="tiny" style={{ color: "#b5471f", margin: "8px 0 0" }}>{error}</p>}

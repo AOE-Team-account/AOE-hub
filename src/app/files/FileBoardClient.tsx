@@ -8,6 +8,7 @@ import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ClickableCard } from "@/components/ui/ClickableCard";
 import { Badge } from "@/components/ui/Badge";
+import { FileThumb } from "@/components/files/FileThumb";
 import { Translated } from "@/components/ui/Translated";
 import { cardParts } from "@/lib/text/preview";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -100,19 +101,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
         return (
           <ClickableCard key={file.id} href={`/files/${file.id}`} className="file-card board-card">
             <div className="preview-img" style={{ overflow: "hidden" }}>
-              {file.media?.find((m) => m.kind === "image") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/media/${file.media.find((m) => m.kind === "image")!.id}`} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              ) : (
-                <>
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <path d="M21 15l-5-5L5 21" />
-                  </svg>
-                  {t("files.previewLabel")}
-                </>
-              )}
+              <FileThumb file={file} />
             </div>
             <div className="body card-col">
               <div className="row between card-title-row">
