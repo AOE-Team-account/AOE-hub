@@ -4,6 +4,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { banHash, banHashMethod, banHashSecretSet } from "@/lib/moderation/ban-hash";
 import { sendEmail, isEmailConfigured } from "@/lib/email/send";
 import { baselessNoticeEmail } from "@/lib/moderation/takedown-email";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -20,6 +21,8 @@ const REASONS = ["own_or_allowed_material", "repeated_rejected_claim", "harassme
 const id = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = typeof b.action === "string" ? b.action : "";
 

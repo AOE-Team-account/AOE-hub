@@ -10,6 +10,7 @@ import { loadEnglishPolicy, splitPolicy } from "@/lib/policies/load";
 import { isPolicySlug } from "@/lib/policies/slugs";
 import { clientIp } from "@/lib/client-ip";
 import { createClient } from "@/lib/supabase/server";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -18,6 +19,8 @@ export const runtime = "nodejs";
 // (per language and per version), so a page is translated once for everyone.
 // The result is shown as an unofficial translation.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabaseAuth = await createClient();
   const { data: { user } } = await supabaseAuth.auth.getUser();
   if (!user) {

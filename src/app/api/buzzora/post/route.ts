@@ -5,6 +5,7 @@ import { cleanFormattedText, cleanText } from "@/lib/buzzora/text";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { cleanHtml, prepareHtml } from "@/lib/html/sanitize";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -13,6 +14,8 @@ export const runtime = "nodejs";
 // The Creator or a Watcher posts to the Buzzora Board by hand. The post is
 // written as AOEhub (so no staff name shows); who wrote it is kept privately in posted_by.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireBuzzStaff();
   if (!guard.ok) return guard.response;
   if (await rateLimitedShared(`buzz-post:${guard.userId}`, 20, 60 * 60_000)) return NextResponse.json({ error: "Too many posts this hour." }, { status: 429 });

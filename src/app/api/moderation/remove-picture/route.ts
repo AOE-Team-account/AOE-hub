@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { deleteFromR2 } from "@/lib/storage/r2";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -8,6 +9,8 @@ export const runtime = "nodejs";
 // database function checks the reviewer's role, refuses self-review, closes the
 // report and sends the member the notice; this route then deletes the stored file.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const body = (await request.json().catch(() => ({}))) as { userId?: string; reportId?: string };
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!body.userId || !body.reportId || !uuid.test(body.userId) || !uuid.test(body.reportId)) {

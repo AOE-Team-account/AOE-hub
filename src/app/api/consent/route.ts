@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { getRequestLanguage } from "@/lib/i18n/server";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,8 @@ const LANG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const VERSION = /^[A-Za-z0-9._-]{1,64}$/;
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const body = (await request.json().catch(() => ({}))) as { terms_version?: unknown; copyright_version?: unknown; ui_language?: unknown };
   const termsVersion = typeof body.terms_version === "string" ? body.terms_version : "";
   const copyrightVersion = typeof body.copyright_version === "string" ? body.copyright_version : "";

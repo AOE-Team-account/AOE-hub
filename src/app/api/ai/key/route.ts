@@ -5,6 +5,7 @@ import { AIProviderError, chatComplete } from "@/lib/ai/server/chat-providers";
 import type { ChatTarget } from "@/lib/ai/server/config";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { checkPublicHttpsUrl } from "@/lib/buzzora/safe-fetch";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
@@ -90,7 +93,9 @@ export async function POST(request: Request) {
   return NextResponse.json({ hasKey: true, provider: providerId, model, name: customName });
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });

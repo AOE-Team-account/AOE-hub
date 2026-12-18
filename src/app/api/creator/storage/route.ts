@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireCreator } from "@/lib/ai/server/creator-guard";
 import { checkStorage, readStorageState, FREE_ALLOWANCE_BYTES } from "@/lib/storage/watch";
 import { isAlertEmailConfigured } from "@/lib/email/alert";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -13,7 +14,9 @@ export async function GET() {
   return NextResponse.json({ state: await readStorageState(), free: FREE_ALLOWANCE_BYTES, emailOn: isAlertEmailConfigured });
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireCreator();
   if (!guard.ok) return guard.response;
   try {

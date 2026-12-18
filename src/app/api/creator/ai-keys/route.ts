@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { requireCreator } from "@/lib/ai/server/creator-guard";
 import { invalidateKeyPool, testPoolKey, type PoolProvider } from "@/lib/ai/server/key-pool";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireCreator();
   if (!guard.ok) return guard.response;
   const body = (await request.json().catch(() => ({}))) as { action?: string; provider?: string; label?: string; key?: string; id?: string; active?: boolean };

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { sendEmail, isEmailConfigured } from "@/lib/email/send";
 import { canadianNoticeForwardEmail, canadianSenderToldEmail } from "@/lib/moderation/takedown-email";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -38,6 +39,8 @@ async function tellSender(svc: Svc, staff: string, record: string) {
 }
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = typeof b.action === "string" ? b.action : "";
 

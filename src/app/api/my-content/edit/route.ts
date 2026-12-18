@@ -5,6 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { cleanCustomKind, validCustomKind } from "@/lib/posts/custom-kind";
 import { prepareHtml } from "@/lib/html/sanitize";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 const POST_KINDS = ["question", "starting-out", "milestones", "struggles", "curriculum-reviews", "philosophy", "reflections", "just-sharing", "custom"];
 
@@ -24,6 +25,8 @@ export const runtime = "nodejs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const b = (await request.json().catch(() => ({}))) as { kind?: unknown; id?: unknown; title?: unknown; text?: unknown; licence?: unknown; category?: unknown; customKind?: unknown; html?: unknown };
   const kind = b.kind === "file" ? "file" : b.kind === "post" ? "post" : null;
   const id = typeof b.id === "string" && UUID.test(b.id) ? b.id : null;

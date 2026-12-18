@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { prepareHtml } from "@/lib/html/sanitize";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,8 @@ export const runtime = "nodejs";
 // post_announcement runs with the Creator's OWN session (it checks they are the unlocked
 // Creator and the lengths); then the cleaned HTML is added with the server key.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const b = (await request.json().catch(() => ({}))) as { title?: unknown; html?: unknown };
   const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim() : "";
   const prepared = prepareHtml(b.html, 5000);

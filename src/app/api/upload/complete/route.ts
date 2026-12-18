@@ -5,6 +5,7 @@ import { finishMultipart, deleteStaged, readSealed, sealStaged, abortMultipart, 
 import { GameZipError } from "@/lib/games";
 import { checkGameZip } from "@/lib/games-unpack";
 import { runScan } from "@/lib/scanner/run";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -20,6 +21,8 @@ export const maxDuration = 300;
 interface PartIn { PartNumber: number; ETag: string }
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "You must be signed in." }, { status: 401 });

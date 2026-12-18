@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { clientIp } from "@/lib/client-ip";
 import { countryForIp } from "@/lib/geo/country";
 import { AGE_GATE_COOKIE, AGE_GATE_COOKIE_MAX_AGE_S, ageCheckOutcome } from "@/lib/age";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,8 @@ const unavailable = () =>
   NextResponse.json({ error: "Sign-up is not available right now. Please try again later." }, { status: 500 });
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   let body: { month?: unknown; year?: unknown } | null = null;
   try {
     body = await request.json();

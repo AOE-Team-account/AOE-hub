@@ -6,6 +6,7 @@ import { cleanText } from "@/lib/buzzora/text";
 import { platformName } from "@/lib/buzzora/platforms";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,8 @@ export const runtime = "nodejs";
 //   { url, title, note }                   -> posts the link as AOEhub on the Experience Board (tag "Videos")
 // Only a link is stored. The video stays on its own platform.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const guard = await requireBuzzStaff();
   if (!guard.ok) return guard.response;
   if (await rateLimitedShared(`video-link:${guard.userId}`, 40, 60 * 60_000)) return NextResponse.json({ error: "Too many links this hour." }, { status: 429 });

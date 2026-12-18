@@ -11,6 +11,7 @@ import { GAME_MAX_BYTES } from "@/lib/games";
 import { ABSOLUTE_MAX_FILE_BYTES, DEFAULT_MAX_FILE_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
 import type { MediaType } from "@/lib/types";
 import { prepareHtml } from "@/lib/html/sanitize";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,8 @@ interface InstructionSingle { mode: "single"; url: string }
 interface InstructionMultipart { mode: "multipart"; partSize: number; urls: string[] }
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "You must be signed in to upload." }, { status: 401 });

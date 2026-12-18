@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { prepareHtml } from "@/lib/html/sanitize";
 import { cleanCustomKind, validCustomKind } from "@/lib/posts/custom-kind";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,8 @@ export const runtime = "nodejs";
 const KINDS = ["question", "starting-out", "milestones", "struggles", "curriculum-reviews", "philosophy", "reflections", "just-sharing", "custom"];
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const b = (await request.json().catch(() => ({}))) as { category?: unknown; customKind?: unknown; title?: unknown; html?: unknown; madeWithAi?: unknown };
   const category = typeof b.category === "string" && KINDS.includes(b.category) ? b.category : null;
   if (!category) return NextResponse.json({ error: "Unknown kind.", code: "kind" }, { status: 400 });

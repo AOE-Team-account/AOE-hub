@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { deleteFile, type StorageBackend } from "@/lib/storage/router";
 import { deleteFromR2Prefix } from "@/lib/storage/r2";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,8 @@ export const runtime = "nodejs";
 // (hidden from everyone, kept for the reviewers as evidence) and the 30-day purge
 // removes it and its stored files later. Members cannot delete through the API directly.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const body = (await request.json().catch(() => ({}))) as { kind?: string; id?: string };
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if ((body.kind !== "file" && body.kind !== "post") || !body.id || !uuid.test(body.id)) {

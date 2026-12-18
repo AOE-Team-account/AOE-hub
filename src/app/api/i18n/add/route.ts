@@ -5,12 +5,15 @@ import { addLanguage, buildStep } from "@/lib/translate/ui-languages";
 import { LANG_PATTERN } from "@/lib/translate/languages";
 import { normalizeLangCode } from "@/lib/translate/ui-fill";
 import { isStaticLanguage } from "@/lib/i18n/strings";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
 // Step 1: name a language ({ name }). Step 2 and on: keep calling with
 // { lang } until the language is ready; each call translates the next block.
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   // Adding or building a language calls the hub AI, so only signed-in members may do it.

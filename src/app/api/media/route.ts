@@ -7,6 +7,7 @@ import { uploadFile, deleteFile } from "@/lib/storage/router";
 import { putStaged, deleteStaged } from "@/lib/storage/staging";
 import { runPreviewScan } from "@/lib/scanner/run";
 import { MEDIA_LIMITS } from "@/lib/media";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,8 @@ function looksLikeVideo(buf: Buffer): "mp4" | "webm" | null {
 }
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "You must be signed in." }, { status: 401 });

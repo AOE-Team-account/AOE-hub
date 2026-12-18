@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { cleanEmail } from "@/lib/blocked-emails";
 import { banHash, banHashMethod, banHashSecretSet } from "@/lib/moderation/ban-hash";
+import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,8 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const optUuid = (v: unknown) => (v == null || v === "" ? null : typeof v === "string" && UUID.test(v) ? v : undefined);
 
 export async function POST(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
   const body = (await request.json().catch(() => ({}))) as Body;
   const action = str(body.action);
   if (!["add", "clear", "close"].includes(action)) return NextResponse.json({ error: "Bad request." }, { status: 400 });
