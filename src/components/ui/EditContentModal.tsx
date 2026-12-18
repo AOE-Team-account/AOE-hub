@@ -75,17 +75,17 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     const res = await fetch("/api/my-content/edit", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind, id, title: kind === "file" ? title : undefined, text, html, licence: kind === "file" ? licence : undefined, ...(kind === "post" && category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : null } : {}) }),
+      body: JSON.stringify({ kind, id, title, text, html, licence: kind === "file" ? licence : undefined, ...(kind === "post" && category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : null } : {}) }),
     });
     setBusy(false);
     if (!res.ok) {
       const d = (await res.json().catch(() => ({}))) as { code?: string };
       return setError(d.code === "blocked-link" ? t("edit.blockedLink") : t("edit.failed"));
     }
-    onSaved({ title: kind === "file" ? title.trim() : undefined, text: text.trim(), ...(kind === "post" && category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : undefined } : {}) });
+    onSaved({ title: title.trim() || undefined, text: text.trim(), ...(kind === "post" && category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : undefined } : {}) });
   }
 
-  const tooLong = kind === "file" ? text.length > 10000 || title.length > 300 : text.length > 20000;
+  const tooLong = kind === "file" ? text.length > 10000 || title.length > 300 : text.length > 20000 || title.length > 300;
   const empty = kind === "file" ? !title.trim() : !text.trim();
   const customBad = kind === "post" && category === "custom" && !validCustomKind(customKind);
 
@@ -100,12 +100,8 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
       ) : (
         <>
           <div className="edit-modal-body">
-          {kind === "file" && (
-            <>
-              <label className="field-label" htmlFor="edit-title" style={{ marginTop: 0 }}>{t("upload.titleLabel")}</label>
-              <input id="edit-title" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
-            </>
-          )}
+          <label className="field-label" htmlFor="edit-title" style={{ marginTop: 0 }}>{t(kind === "file" ? "upload.titleLabel" : "xnew.postTitle")}</label>
+          <input id="edit-title" value={title} maxLength={300} placeholder={kind === "post" ? t("xnew.postTitlePh") : undefined} onChange={(e) => setTitle(e.target.value)} />
           {kind === "post" && category && (
             <>
               <label className="field-label" htmlFor="edit-kind" style={{ marginTop: 0 }}>{t("edit.kind")}</label>

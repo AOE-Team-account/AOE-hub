@@ -62,7 +62,9 @@ export async function POST(request: Request) {
   if (kind === "file" && b.licence !== undefined && !licence) return NextResponse.json({ error: "Unknown licence." }, { status: 400 });
   const fileHtml = prepared ? { description_html: prepared.html, description_format: "html" } : { description_html: null, description_format: "markdown" };
   const postHtml = prepared ? { body_html: prepared.html, body_format: "html" } : { body_html: null, body_format: "markdown" };
-  const patch = kind === "file" ? { title, description: text, updated_at: new Date().toISOString(), ...fileHtml, ...(licence ? { licence } : {}) } : { body: text, ...postHtml, ...kindPatch };
+  const postTitle = kind === "post" && typeof b.title === "string" ? b.title.trim() : undefined;
+  if (postTitle !== undefined && postTitle.length > 300) return NextResponse.json({ error: "Title must be 300 characters or fewer." }, { status: 400 });
+  const patch = kind === "file" ? { title, description: text, updated_at: new Date().toISOString(), ...fileHtml, ...(licence ? { licence } : {}) } : { ...(postTitle !== undefined ? { title: postTitle || null } : {}), body: text, ...postHtml, ...kindPatch };
   const { error } = await svc.from(table).update(patch).eq("id", id).eq("author_id", user.id).is("deleted_at", null);
   if (error) {
     const blocked = /blocked|not allowed/i.test(error.message);

@@ -30,7 +30,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html, wrapBody,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -53,6 +53,8 @@ export function Translated({
   html?: string;
   /** Kept so existing pages can still pass it; the "Translate" button now covers the paused case. */
   noteWhenPaused?: boolean;
+  /** Optional wrapper around just the rendered text/HTML (e.g. CommentBody fold), keeping the translation note visible. */
+  wrapBody?: (node: React.ReactNode) => React.ReactNode;
 }) {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
@@ -91,11 +93,17 @@ export function Translated({
   const shown = previewWords ? previewText(full, previewWords) : full;
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
+  const bodyNode = html && !previewWords && !(translated && !showOriginal)
+    ? <RichHtml html={html} className={className} style={style} />
+    : rich && !previewWords
+      ? <RichText text={shown} className={className} style={style} />
+      : previewWords
+        ? <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>
+        : <Tag className={className} style={style}>{shown}</Tag>;
+
   return (
     <>
-      {html && !previewWords && !(translated && !showOriginal) ? <RichHtml html={html} className={className} style={style} /> : rich && !previewWords ? <RichText text={shown} className={className} style={style} /> : previewWords ? (
-        <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>
-      ) : <Tag className={className} style={style}>{shown}</Tag>}
+      {wrapBody ? wrapBody(bodyNode) : bodyNode}
       {marker && !note && translated && !showOriginal && (
         <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4 }}>{t("translate.machineShort")}</span>
       )}

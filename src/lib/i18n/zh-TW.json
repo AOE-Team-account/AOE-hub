@@ -1449,7 +1449,7 @@
   "editor.help": "選取文字，再點按鈕即可設定格式。大家看到的貼文和「預覽」裡的一樣。",
   "menu.more": "更多操作",
   "menu.edit": "編輯",
-  "edit.postTitle": "標題（選填）",
+  "edit.postTitle": "更新你的貼文",
   "edit.fileTitle": "更新你的檔案",
   "edit.failed": "無法儲存修改，請再試一次。",
   "edit.blockedLink": "這段文字裡有 AOEhub 不允許的連結，請刪除後再儲存。",

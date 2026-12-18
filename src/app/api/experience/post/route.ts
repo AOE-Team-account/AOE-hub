@@ -17,10 +17,12 @@ export const runtime = "nodejs";
 const KINDS = ["question", "starting-out", "milestones", "struggles", "curriculum-reviews", "philosophy", "reflections", "just-sharing", "custom"];
 
 export async function POST(request: Request) {
-  const b = (await request.json().catch(() => ({}))) as { category?: unknown; customKind?: unknown; html?: unknown; madeWithAi?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { category?: unknown; customKind?: unknown; title?: unknown; html?: unknown; madeWithAi?: unknown };
   const category = typeof b.category === "string" && KINDS.includes(b.category) ? b.category : null;
   if (!category) return NextResponse.json({ error: "Unknown kind.", code: "kind" }, { status: 400 });
   if (category === "custom" && !validCustomKind(b.customKind)) return NextResponse.json({ error: "Bad custom kind.", code: "kind" }, { status: 400 });
+  const rawTitle = typeof b.title === "string" ? b.title.trim() : "";
+  if (rawTitle.length > 300) return NextResponse.json({ error: "Title must be 300 characters or fewer.", code: "length" }, { status: 400 });
   const prepared = prepareHtml(b.html, 20000);
   if (!prepared) return NextResponse.json({ error: "Please write 1 to 20000 characters.", code: "length" }, { status: 400 });
 
@@ -30,7 +32,7 @@ export async function POST(request: Request) {
 
   const { data: created, error } = await supabase
     .from("experience_posts")
-    .insert({ author_id: user.id, category, body: prepared.text, made_with_ai: b.madeWithAi === true, ...(category === "custom" ? { custom_kind: cleanCustomKind(b.customKind) } : {}) })
+    .insert({ author_id: user.id, category, ...(rawTitle ? { title: rawTitle } : {}), body: prepared.text, made_with_ai: b.madeWithAi === true, ...(category === "custom" ? { custom_kind: cleanCustomKind(b.customKind) } : {}) })
     .select("id")
     .single();
   // The database message is passed on so the page can pick a friendly message in the reader's language.
