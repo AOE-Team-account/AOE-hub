@@ -5,7 +5,7 @@ import { getServerT } from "@/lib/i18n/server";
 import { RoleBadges } from "@/components/ui/RoleBadges";
 import { CreatorUnpinButton } from "@/components/boards/CreatorUnpinButton";
 import { Translated } from "@/components/ui/Translated";
-import { cardParts } from "@/lib/text/preview";
+import { pinnedParts } from "@/lib/text/preview";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { initialsFromName } from "@/lib/profile";
 
@@ -60,8 +60,9 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
         const isFile = board === "file";
         const title = (i.title as string) || "";
         const body = ((isFile ? i.description : i.body) as string) || "";
-        // Title: the post's own title, or its body's first heading; the heading is dropped from the preview.
-        const parts = isFile ? { title, preview: body, titleFromBody: false } : cardParts(title, body);
+        // Title: the post's own title, its body's first heading, or (no title, no heading) the first sentence.
+        // The preview starts after that title, so the same opening words are never shown twice.
+        const parts = pinnedParts(title, body);
         const titleField = parts.titleFromBody ? "body" : "title";
         const titleText = parts.title;
         const bodyText = parts.preview;
@@ -73,8 +74,8 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
               {!isFile && bodyText && (
                 <Translated type="experience-post" id={i.id as string} field="body" text={bodyText} className={titleText ? "muted pinned-body" : "pinned-title"} previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
               )}
-              {isFile && body && (
-                <Translated type="file" id={i.id as string} field="description" text={body} className="muted pinned-body" previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
+              {isFile && bodyText && (
+                <Translated type="file" id={i.id as string} field="description" text={bodyText} className="muted pinned-body" previewWords={25} style={{ fontWeight: 400, fontSize: 14, WebkitLineClamp: 2, margin: "2px 0 0" }} />
               )}
             </Link>
             <AuthorAvatar userId={authorId} name={names.get(authorId) ?? t("verified.aMember")} initials={names.get(authorId) ? initialsFromName(names.get(authorId)!) : "?"} avatarV={avatars.get(authorId)} size={24} />

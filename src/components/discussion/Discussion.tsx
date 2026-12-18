@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { NoticeBox } from "@/components/review/NoticeBox";
 import { CommentMenu } from "@/components/discussion/CommentMenu";
+import { CommentBody } from "@/components/discussion/CommentBody";
 
 const TYPE_LABEL_KEY: Record<CommentType, UiKey> = {
   question: "discussion.type.question",
@@ -220,7 +221,7 @@ function CommentRow({
         <CommentMenu commentId={comment.id} authorId={comment.authorId} onDeleted={onDeleted} />
       </div>
       <NoticeBox notice={notices[comment.id]} itemKey={`comment:${comment.id}`} />
-      <Translated type="comment" id={comment.id} field="body" text={comment.body} className="muted" note />
+      <CommentBody><Translated type="comment" id={comment.id} field="body" text={comment.body} className="muted" note /></CommentBody>
       <p className="tiny" style={{ margin: "2px 0 8px" }}>
         <button type="button" className="link-btn" onClick={() => openReply()}>{t("discussion.reply")}</button>
       </p>
@@ -234,7 +235,7 @@ function CommentRow({
               <CommentMenu commentId={reply.id} authorId={reply.authorId} onDeleted={onDeleted} />
             </div>
             <NoticeBox notice={notices[reply.id]} itemKey={`comment:${reply.id}`} />
-            <Translated type="comment" id={reply.id} field="body" text={reply.body} className="muted" style={{ margin: 0, fontSize: 13 }} note />
+            <CommentBody><Translated type="comment" id={reply.id} field="body" text={reply.body} className="muted" style={{ margin: 0, fontSize: 13 }} note /></CommentBody>
             <p className="tiny" style={{ margin: "2px 0 0" }}>
               <button type="button" className="link-btn" onClick={() => openReply(replyAuthor?.name)}>{t("discussion.reply")}</button>
             </p>
