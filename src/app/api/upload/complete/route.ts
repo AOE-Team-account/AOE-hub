@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   if (!postId || wanted.length === 0) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
   const svc = createServiceRoleClient();
-  const { data: post } = await svc.from("file_posts").select("id, author_id, media_type").eq("id", postId).maybeSingle();
+  const { data: post } = await svc.from("file_posts").select("id, author_id, media_type, upload_status, uses_one_time_lift").eq("id", postId).maybeSingle();
   if (!post || post.author_id !== user.id) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   const results: { assetId: string; status: "pending" | "failed"; code?: string; error?: string }[] = [];
@@ -133,6 +133,27 @@ export async function POST(request: Request) {
     } catch (err) {
       console.error("Could not finish the upload:", err instanceof Error ? err.message : err);
       await fail("failed", "Could not finish the upload.");
+    }
+  }
+
+  if (toScan.length > 0) {
+    // Upload finished: publish the post and consume any one-time size allowance now.
+    await svc.from("file_posts").update({ upload_status: "ready", uses_one_time_lift: false }).eq("id", postId);
+    if (post.uses_one_time_lift) {
+      await svc.rpc("consume_one_time_max", { p_user: user.id });
+    }
+  } else if (post.upload_status === "uploading") {
+    // All file uploads failed: if there are no clean link assets either, delete the orphan post.
+    const { count: cleanLinks } = await svc
+      .from("file_assets")
+      .select("id", { count: "exact", head: true })
+      .eq("file_post_id", postId)
+      .eq("is_link", true)
+      .eq("scan_status", "clean");
+    if ((cleanLinks ?? 0) > 0) {
+      await svc.from("file_posts").update({ upload_status: "ready", uses_one_time_lift: false }).eq("id", postId);
+    } else {
+      await svc.from("file_posts").delete().eq("id", postId);
     }
   }
 

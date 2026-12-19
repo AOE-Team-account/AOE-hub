@@ -3,11 +3,10 @@
 import { useState } from "react";
 import { useReport } from "@/contexts/ReportContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { createClient } from "@/lib/supabase/client";
-import { Modal } from "@/components/ui/Modal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import type { ReportReason } from "@/lib/types";
+import { Modal } from "@/components/ui/Modal";
 
 const REASONS: { value: ReportReason; label: UiKey }[] = [
   { value: "scam", label: "report.reason.scam" },
@@ -38,23 +37,30 @@ export function ReportModal() {
   }
 
   async function submit() {
-    // ReportContext only opens this modal via requireAuth(), so `user`
-    // should already be set — this is a defensive backstop, not the gate.
     if (!target || !user) return;
     setBusy(true);
     setError(null);
-    const supabase = createClient();
-    const { error: insertError } = await supabase.from("reports").insert({
-      target_type: target.targetType,
-      target_id: target.targetId,
-      reason: isPicture ? "inappropriate" : reason,
-      details: details.trim() || null,
-      reported_by: user.id,
-      urgent,
-    });
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        targetType: target.targetType,
+        targetId: target.targetId,
+        reason: isPicture ? "inappropriate" : reason,
+        details: details.trim() || null,
+        urgent,
+      }),
+    }).catch(() => null);
     setBusy(false);
-    if (insertError) {
-      setError(t("report.error"));
+    if (!res || !res.ok) {
+      const body = res ? ((await res.json().catch(() => ({}))) as { code?: string }) : {};
+      if (body.code === "duplicate-report") {
+        setError(t("report.alreadyReported"));
+      } else if (body.code === "self-report") {
+        setError(t("report.selfNotAllowed"));
+      } else {
+        setError(t("report.error"));
+      }
       return;
     }
     reset();
@@ -62,8 +68,10 @@ export function ReportModal() {
   }
 
   return (
-    <Modal open={Boolean(target)} onClose={closeReport}>
-      <p role="heading" aria-level={2} className="title">{isPicture ? t("report.pictureTitle") : t("report.title")}</p>
+    <Modal open={Boolean(target)} onClose={closeReport} ariaLabelledBy="report-modal-title">
+      <p id="report-modal-title" role="heading" aria-level={2} className="title">
+        {isPicture ? t("report.pictureTitle") : t("report.title")}
+      </p>
       <p className="muted" style={{ marginBottom: 10 }}>
         {isPicture ? t("report.pictureHelp") : t("report.whatIssue")}
       </p>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { deleteFile, type StorageBackend } from "@/lib/storage/router";
+import { abortMultipart, deleteStaged } from "@/lib/storage/staging";
 import { deleteFromR2Prefix } from "@/lib/storage/r2";
 import { isCronRequest } from "@/lib/server-secrets";
 
@@ -120,7 +121,26 @@ export async function POST(request: Request) {
     console.error("purge-trash: tombstone purge failed:", tombstoneError.message);
     return NextResponse.json({ error: "Tombstone purge failed.", removedFiles, ...(data as object) }, { status: 500 });
   }
-  return NextResponse.json({ removedFiles, ...(data as object), ...(consent as object), ...(strikes as object),
+  // Clean up abandoned incomplete uploads (older than 4 hours) so staging and DB stay clean.
+  let abandonedPurged = 0;
+  const { data: abandoned, error: abandonedError } = await supabase.rpc("purge_abandoned_uploads");
+  if (abandonedError) {
+    console.error("purge-trash: abandoned uploads purge failed:", abandonedError.message);
+  } else if (Array.isArray(abandoned) && abandoned.length > 0) {
+    const rows = abandoned as { post_id: string; author_id: string; staging_key: string | null; multipart_upload_id: string | null; size_bytes: number }[];
+    abandonedPurged = new Set(rows.map((r) => r.post_id)).size;
+    for (const row of rows) {
+      if (row.staging_key) {
+        if (row.multipart_upload_id) await abortMultipart(row.staging_key, row.multipart_upload_id).catch(() => null);
+        await deleteStaged(row.staging_key).catch(() => null);
+      }
+      if (row.author_id && row.size_bytes > 0) {
+        await supabase.rpc("refund_upload_allowance", { p_user: row.author_id, p_files: 1, p_bytes: Number(row.size_bytes) });
+      }
+    }
+  }
+
+  return NextResponse.json({ removedFiles, abandonedUploadsPurged: abandonedPurged, ...(data as object), ...(consent as object), ...(strikes as object),
     erasure_tombstones_purged: tombstones ?? 0,
     takedown_timers: timers ?? null, takedown_purge: takedown, ...(moderation as object), ...(senders as object),
     canadian_reminders: canadianReminders ?? null, decision_reminders: decisionReminders ?? null, canadian_notice_records_purged: canadian ?? 0 });
