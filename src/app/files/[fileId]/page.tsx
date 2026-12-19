@@ -14,7 +14,7 @@ import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { ReportButton } from "@/components/ui/ReportButton";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { Badge } from "@/components/ui/Badge";
-import { MediaGallery } from "@/components/ui/MediaGallery";
+import { MediaFlowContent } from "@/components/ui/MediaGallery";
 import { GamePlayer } from "@/components/files/GamePlayer";
 import { Discussion } from "@/components/discussion/Discussion";
 import { NoticeBox } from "@/components/review/NoticeBox";
@@ -90,7 +90,6 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
           </div>
         )}
         <div style={{ padding: "1rem 1.1rem" }}>
-          <MediaGallery media={file.media ?? []} />
           <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
             <Badge>{t(file.authorship === "original" ? "files.badge.original" : file.authorship === "remix" ? "files.badge.remix" : "files.badge.found")}</Badge>
             {file.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
@@ -103,7 +102,9 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             </div>
           </div>
           <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: "0 0 8px" }} />
-          <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich />
+          <MediaFlowContent media={file.media ?? []}>
+            <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich />
+          </MediaFlowContent>
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
             {(() => {

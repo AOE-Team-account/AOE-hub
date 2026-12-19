@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import type { MediaRef } from "@/lib/media";
+import { cleanPlacement, type MediaRef } from "@/lib/media";
 
 // The preview pictures and videos of a set of posts. Row-level security keeps
 // anything that has not passed the check (or whose post is hidden) out.
@@ -8,14 +8,14 @@ export async function mediaFor(ownerType: "file" | "experience", ownerIds: strin
   const supabase = await createClient();
   const { data } = await supabase
     .from("post_media")
-    .select("id, owner_id, kind, sort_order")
+    .select("id, owner_id, kind, placement, sort_order")
     .eq("owner_type", ownerType)
     .eq("scan_status", "clean")
     .in("owner_id", ownerIds)
     .order("sort_order");
   const out: Record<string, MediaRef[]> = {};
-  for (const r of (data ?? []) as { id: string; owner_id: string; kind: "image" | "video" }[]) {
-    (out[r.owner_id] ??= []).push({ id: r.id, kind: r.kind });
+  for (const r of (data ?? []) as { id: string; owner_id: string; kind: "image" | "video"; placement?: string | null }[]) {
+    (out[r.owner_id] ??= []).push({ id: r.id, kind: r.kind, placement: cleanPlacement(r.placement) });
   }
   return out;
 }

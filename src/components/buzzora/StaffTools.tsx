@@ -6,6 +6,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
+import { PreviewPicker } from "@/components/ui/PreviewPicker";
+import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
+import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
+import { uploadPreviews } from "@/lib/media-client";
 import { platformName } from "@/lib/buzzora/platforms";
 import type { BuzzKind, VideoPlatform } from "@/lib/types";
 import { friendlyError } from "@/lib/i18n/friendly-error";
@@ -30,6 +34,7 @@ export function BuzzComposer() {
     if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
   }, []);
   const [f, setF] = useState({ kind: "news" as BuzzKind, country: "", title: "", summary: "", summaryHtml: "", limits: "", limitsHtml: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
+  const [previewImages, setPreviewImages] = useState<SelectedImage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   if (!staff) return null;
@@ -41,9 +46,14 @@ export function BuzzComposer() {
     if (f.summary.trim().length < 40) { setError(true); return; }
     setBusy(true); setError(false);
     const res = await fetch("/api/buzzora/post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(f) });
+    if (!res.ok) { setBusy(false); return setError(true); }
+    const created = (await res.json().catch(() => ({}))) as { id?: string };
+    if (created.id && previewImages.length > 0) {
+      await uploadPreviews("experience", created.id, previewImages);
+    }
     setBusy(false);
-    if (!res.ok) return setError(true);
     setOpen(false);
+    setPreviewImages([]);
     setF({ kind: "news", country: "", title: "", summary: "", summaryHtml: "", limits: "", limitsHtml: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
     router.refresh();
   }
@@ -69,6 +79,8 @@ export function BuzzComposer() {
       <input value={f.sourceTitle} onChange={set("sourceTitle")} maxLength={200} />
       <label className="field-label">{t("buzz.new.sourceUrl")}</label>
       <input required type="url" pattern="https://.*" value={f.sourceUrl} onChange={set("sourceUrl")} />
+      <PreviewPicker maxImages={MEDIA_LIMITS.buzzoraImages} images={previewImages} onChange={(i) => setPreviewImages(i)} />
+      <PostPreviewToggle title={f.title} bodyHtml={f.summaryHtml} bodyText={f.summary} selectedImages={previewImages} />
       {error && <p className="muted" role="alert" style={{ color: "#b5471f" }}>{t("buzz.new.error")}</p>}
       <div className="row" style={{ gap: 8, marginTop: 14 }}>
         <Button variant="primary" type="submit" disabled={busy}>{busy ? t("buzz.new.posting") : t("buzz.new.post")}</Button>

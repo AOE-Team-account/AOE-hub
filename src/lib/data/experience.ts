@@ -160,6 +160,7 @@ export async function getExperiencePostById(id: string): Promise<ExperiencePost 
   return {
     ...fromRow(row, counts[id] ?? 0),
     imageId: media[id]?.find((m) => m.kind === "image")?.id,
+    media: media[id] ?? [],
     posterAvatar: row.board === "buzzora" && !row.is_ai ? posterAvatars[id] : undefined,
   };
 }

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Translated, TranslationNotice } from "@/components/ui/Translated";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { ReportButton } from "@/components/ui/ReportButton";
+import { MediaFlowContent } from "@/components/ui/MediaGallery";
 import { Discussion } from "@/components/discussion/Discussion";
 import { NoticeBox } from "@/components/review/NoticeBox";
 import { BuzzSources } from "@/components/buzzora/BuzzSources";
@@ -54,7 +55,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
           ) : (
             <AuthorAvatar logo name="AOEhub" size={28} />
           )}
-          <span style={{ fontWeight: 500 }}>AOEhub</span>
+          <span style={{ fontWeight: 500 }}>{!post.isAi && post.posterAvatar ? post.posterAvatar.name : "AOEhub"}</span>
           {kindKey && <Badge>{t(kindKey)}</Badge>}
           {post.country && <Badge variant="neutral">{post.country}</Badge>}
           <span className="tiny"><LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })}</span>
@@ -63,7 +64,9 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
           </div>
         </div>
         {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 6px" }} />}
-        <Translated type="experience-post" id={post.id} field="body" text={post.body} html={post.bodyHtml} className="muted" rich />
+        <MediaFlowContent media={post.media?.length ? post.media : post.imageId ? [{ id: post.imageId, kind: "image", placement: "center" }] : []}>
+          <Translated type="experience-post" id={post.id} field="body" text={post.body} html={post.bodyHtml} className="muted" rich />
+        </MediaFlowContent>
         {post.sources && <BuzzSources sources={post.sources} />}
         <p className="tiny" style={{ margin: "6px 0 0" }}>{post.isAi ? t("buzz.aiLabel") : t("buzz.staffLabel")}</p>
       </div>
