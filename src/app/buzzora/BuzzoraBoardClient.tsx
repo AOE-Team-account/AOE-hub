@@ -52,7 +52,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
             ) : (
               <AuthorAvatar logo name="AOEhub" />
             )}
-            <span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span>
+            <span style={{ fontWeight: 500, fontSize: 13 }}>{!post.isAi && post.posterAvatar ? post.posterAvatar.name : "AOEhub"}</span>
             {post.buzzKind && <Badge>{t(TAB_KEYS[post.buzzKind])}</Badge>}
             {post.country && <Badge variant="neutral">{post.country}</Badge>}
             <span className="tiny">{new Date(post.createdAt).toLocaleDateString(lang)}</span>

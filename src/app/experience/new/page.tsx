@@ -7,6 +7,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import { friendlyWriteMessage } from "@/lib/i18n/friendly-error";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
+import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
+import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
 import { uploadPreviews } from "@/lib/media-client";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
@@ -43,7 +45,7 @@ export default function NewExperiencePostPage() {
   const [madeWithAi, setMadeWithAi] = useState(false);
   const [pinIt, setPinIt] = useState(false);
   const canPin = useCanPin();
-  const [previewImages, setPreviewImages] = useState<File[]>([]);
+  const [previewImages, setPreviewImages] = useState<SelectedImage[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,7 +104,8 @@ export default function NewExperiencePostPage() {
       <label className="field-label" id="xnew-story-label">{t("xnew.story")}</label>
       <HtmlEditor labelledBy="xnew-story-label" placeholder={t("xnew.storyPlaceholder")} value={bodyHtml} onChange={(html, text) => { setBodyHtml(html); setBody(text); }} maxChars={20000} />
 
-      <PreviewPicker single images={previewImages} videos={[]} onChange={(i) => setPreviewImages(i)} />
+      <PreviewPicker maxImages={MEDIA_LIMITS.experienceImages} images={previewImages} onChange={(i) => setPreviewImages(i)} />
+      <PostPreviewToggle title={title} bodyHtml={bodyHtml} bodyText={body} selectedImages={previewImages} />
 
       <label className="check-item" style={{ alignItems: "flex-start", marginTop: 14 }}>
         <input type="checkbox" checked={madeWithAi} onChange={(e) => setMadeWithAi(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />

@@ -1,20 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, after } from "next/server";
-import sharp from "sharp";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { uploadFile, deleteFile } from "@/lib/storage/router";
 import { putStaged, deleteStaged } from "@/lib/storage/staging";
 import { runPreviewScan } from "@/lib/scanner/run";
-import { MEDIA_LIMITS } from "@/lib/media";
+import { cleanPlacement, MEDIA_LIMITS } from "@/lib/media";
+import { compressPostImage } from "@/lib/media-process";
 import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
 
-// One optional preview (a picture or a short video) for a post the caller owns.
-// Pictures are decoded and written out again as WebP at a sensible size, so
-// only picture data survives (no hidden code, no camera location). Videos
-// wait in the private staging bucket, are checked by the virus scanner, and stay hidden until it says they are clean.
+// Optional preview pictures (up to 4, auto-resized to <=1200x1200 px and <=1 MB) and short videos
+// (up to 2 on file posts, <=5 min, <=50 MB) for a post the caller owns (Experience, Buzzora, or File).
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function looksLikeVideo(buf: Buffer): "mp4" | "webm" | null {
@@ -33,17 +31,25 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const ownerType = form.get("ownerType")?.toString();
   const ownerId = form.get("ownerId")?.toString() ?? "";
+  const placement = cleanPlacement(form.get("placement")?.toString());
   const file = form.get("file");
   if ((ownerType !== "file" && ownerType !== "experience") || !UUID.test(ownerId) || !(file instanceof File)) {
     return NextResponse.json({ error: "Missing fields." }, { status: 400 });
   }
 
-  // The post must be the caller's own.
-  const table = ownerType === "file" ? "file_posts" : "experience_posts";
-  const { data: post } = await supabase.from(table).select("id").eq("id", ownerId).eq("author_id", user.id).maybeSingle();
-  if (!post) return NextResponse.json({ error: "That post is not yours." }, { status: 403 });
-
   const svc = createServiceRoleClient();
+  // Verify ownership. For Buzzora posts written by a Watcher/Creator, author_id is the AOEhub system
+  // user and posted_by holds the real author's user id.
+  let ownsPost = false;
+  if (ownerType === "file") {
+    const { data: post } = await supabase.from("file_posts").select("id").eq("id", ownerId).eq("author_id", user.id).maybeSingle();
+    ownsPost = Boolean(post);
+  } else {
+    const { data: post } = await svc.from("experience_posts").select("id, author_id, posted_by").eq("id", ownerId).maybeSingle();
+    ownsPost = Boolean(post && (post.author_id === user.id || post.posted_by === user.id));
+  }
+  if (!ownsPost) return NextResponse.json({ error: "That post is not yours." }, { status: 403 });
+
   const { data: existing } = await svc.from("post_media").select("kind").eq("owner_type", ownerType).eq("owner_id", ownerId);
   const images = (existing ?? []).filter((m) => m.kind === "image").length;
   const videos = (existing ?? []).filter((m) => m.kind === "video").length;
@@ -53,7 +59,7 @@ export async function POST(request: Request) {
   const isVideo = video !== null;
 
   if (isVideo) {
-    if (ownerType !== "file") return NextResponse.json({ error: "A post can have a picture only.", code: "no-video" }, { status: 400 });
+    if (ownerType !== "file") return NextResponse.json({ error: "A post can have pictures only.", code: "no-video" }, { status: 400 });
     if (buffer.length > MEDIA_LIMITS.videoBytes) return NextResponse.json({ error: "That video is too big.", code: "video-too-big" }, { status: 413 });
     if (videos >= MEDIA_LIMITS.fileVideos) return NextResponse.json({ error: "Too many videos.", code: "too-many" }, { status: 400 });
   } else {
@@ -77,18 +83,17 @@ export async function POST(request: Request) {
     ext = video;
   } else {
     try {
-      outBuffer = await sharp(buffer, { failOn: "error" }).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+      const processed = await compressPostImage(buffer);
+      outBuffer = processed.buffer;
+      mime = processed.mime;
+      ext = processed.ext;
     } catch {
       await refund();
       return NextResponse.json({ error: "That does not look like a picture.", code: "not-image" }, { status: 400 });
     }
-    mime = "image/webp";
-    ext = "webp";
   }
 
   const key = `previews/${ownerType}/${ownerId}/${randomUUID()}.${ext}`;
-  // A picture was re-drawn from scratch above, so it is safe as it is. A video
-  // waits in the private staging bucket until the virus scanner has checked it.
   try {
     if (isVideo) await putStaged(key, outBuffer, mime);
     else await uploadFile("r2", key, outBuffer, mime);
@@ -103,6 +108,7 @@ export async function POST(request: Request) {
     owner_type: ownerType,
     owner_id: ownerId,
     kind: isVideo ? "video" : "image",
+    placement: isVideo ? "center" : placement,
     storage_backend: "r2",
     storage_path: isVideo ? null : key,
     staging_key: isVideo ? key : null,
@@ -119,5 +125,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not save the preview." }, { status: 500 });
   }
   if (isVideo) after(() => runPreviewScan(row.id).catch((e) => console.error("Preview scan failed to run:", e instanceof Error ? e.message : e)));
-  return NextResponse.json({ id: row.id, kind: isVideo ? "video" : "image", scanStatus });
+  return NextResponse.json({ id: row.id, kind: isVideo ? "video" : "image", scanStatus, placement: isVideo ? "center" : placement });
 }

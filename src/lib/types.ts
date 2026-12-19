@@ -158,6 +158,7 @@ export interface ExperiencePost {
   madeWithAi?: boolean;
   /** The picture of the post, if it has one. */
   imageId?: string;
+  media?: import("@/lib/media").MediaRef[];
   /** 'experience' (default) or 'buzzora'. */
   board?: "experience" | "buzzora";
   buzzKind?: BuzzKind;

@@ -1,42 +1,64 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatBytes } from "@/lib/format";
-import { IMAGE_ACCEPT, MEDIA_LIMITS, VIDEO_ACCEPT } from "@/lib/media";
+import { IMAGE_ACCEPT, MEDIA_LIMITS, VIDEO_ACCEPT, type MediaPlacement, type SelectedImage } from "@/lib/media";
 import { videoSeconds } from "@/lib/media-client";
 
+const PLACEMENTS: MediaPlacement[] = ["left", "center", "right"];
+
 /**
- * The optional "Previews" part of a form. `single` = one picture only (an
- * experience post); otherwise several pictures and a couple of short videos
- * (a file post). The chosen files stay in the form until the post is sent.
+ * Optional pictures (up to 4 on Experience, Buzzora, and File descriptions, auto-resized to
+ * <=1200x1200 px and <=1 MB) with simple Word/Pages-style placement controls (Left / Center / Right),
+ * plus up to 2 short videos (<=5 min, <=50 MB) on File descriptions when allowVideos is true.
  */
 export function PreviewPicker({
-  single = false,
+  allowVideos = false,
+  maxImages = MEDIA_LIMITS.experienceImages,
   images,
-  videos,
+  videos = [],
   onChange,
 }: {
-  single?: boolean;
-  images: File[];
-  videos: File[];
-  onChange: (images: File[], videos: File[]) => void;
+  allowVideos?: boolean;
+  maxImages?: number;
+  images: SelectedImage[];
+  videos?: File[];
+  onChange: (images: SelectedImage[], videos: File[]) => void;
 }) {
   const { t } = useLanguage();
   const [error, setError] = useState<string | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
-  const maxImages = single ? MEDIA_LIMITS.experienceImages : MEDIA_LIMITS.fileImages;
+
+  const previews = useMemo(
+    () => images.map((img) => ({ img, url: URL.createObjectURL(img.file) })),
+    [images]
+  );
+  useEffect(() => {
+    return () => {
+      for (const p of previews) URL.revokeObjectURL(p.url);
+    };
+  }, [previews]);
 
   function addImages(list: FileList | null) {
     setError(null);
     if (!list) return;
     const next = [...images];
     for (const f of Array.from(list)) {
-      if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) { setError(t("previews.tooMany", { images: maxImages, videos: MEDIA_LIMITS.fileVideos })); continue; }
-      if (f.size > MEDIA_LIMITS.imageInputBytes) { setError(t("previews.imageTooBig", { size: formatBytes(MEDIA_LIMITS.imageInputBytes) })); continue; }
-      if (next.length >= maxImages) { setError(t("previews.tooMany", { images: maxImages, videos: MEDIA_LIMITS.fileVideos })); break; }
-      next.push(f);
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) {
+        setError(t("previews.imageType"));
+        continue;
+      }
+      if (f.size > MEDIA_LIMITS.imageInputBytes) {
+        setError(t("previews.imageTooBig", { size: formatBytes(MEDIA_LIMITS.imageInputBytes) }));
+        continue;
+      }
+      if (next.length >= maxImages) {
+        setError(t("previews.tooManyImages", { images: maxImages }));
+        break;
+      }
+      next.push({ file: f, placement: "center" });
     }
     onChange(next, videos);
     if (imageInput.current) imageInput.current.value = "";
@@ -55,13 +77,20 @@ export function PreviewPicker({
     onChange(images, [...videos, f]);
   }
 
+  function setPlacement(idx: number, placement: MediaPlacement) {
+    const next = images.map((item, i) => (i === idx ? { ...item, placement } : item));
+    onChange(next, videos);
+  }
+
   return (
     <div style={{ marginTop: 16 }}>
-      <label className="field-label">{single ? t("previews.onePicture") : t("previews.title")}</label>
-      {!single && (
+      <label className="field-label">{allowVideos ? t("previews.title") : t("previews.picturesTitle")}</label>
+      <p className="tiny" style={{ marginBottom: 6 }}>
+        {t("previews.imageRules", { count: maxImages })}
+      </p>
+      {allowVideos && (
         <p className="tiny" style={{ marginBottom: 8 }}>
-          {t("previews.help", {
-            images: MEDIA_LIMITS.fileImages,
+          {t("previews.videoRules", {
             videos: MEDIA_LIMITS.fileVideos,
             minutes: MEDIA_LIMITS.videoSeconds / 60,
             size: formatBytes(MEDIA_LIMITS.videoBytes),
@@ -69,35 +98,73 @@ export function PreviewPicker({
         </p>
       )}
       <div className="row wrap" style={{ gap: 8 }}>
-        <input ref={imageInput} type="file" accept={IMAGE_ACCEPT} multiple={!single} style={{ display: "none" }} onChange={(e) => addImages(e.target.files)} />
+        <input ref={imageInput} type="file" accept={IMAGE_ACCEPT} multiple style={{ display: "none" }} onChange={(e) => addImages(e.target.files)} />
         <button className="btn small" type="button" disabled={images.length >= maxImages} onClick={() => imageInput.current?.click()}>
-          {single ? t("previews.onePicture") : t("previews.addImages")}
+          {t("previews.addImages")} ({images.length}/{maxImages})
         </button>
-        {!single && (
+        {allowVideos && (
           <>
             <input ref={videoInput} type="file" accept={VIDEO_ACCEPT} style={{ display: "none" }} onChange={(e) => addVideo(e.target.files)} />
             <button className="btn small" type="button" disabled={videos.length >= MEDIA_LIMITS.fileVideos} onClick={() => videoInput.current?.click()}>
-              {t("previews.addVideo")}
+              {t("previews.addVideo")} ({videos.length}/{MEDIA_LIMITS.fileVideos})
             </button>
           </>
         )}
       </div>
-      <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-        {images.map((f, i) => (
-          <span key={`i${i}`} style={{ position: "relative" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={URL.createObjectURL(f)} alt="" style={{ width: 84, height: 84, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
-            <button type="button" className="btn small" style={{ position: "absolute", top: 2, right: 2, padding: "0 6px" }} aria-label={t("previews.remove")} onClick={() => onChange(images.filter((_, idx) => idx !== i), videos)}>×</button>
-          </span>
-        ))}
-        {videos.map((f, i) => (
-          <span key={`v${i}`} className="tiny" style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border)", borderRadius: 8, padding: "6px 8px" }}>
-            ▶ {f.name.slice(0, 22)} · {formatBytes(f.size)}
-            <button type="button" className="btn small" style={{ padding: "0 6px" }} aria-label={t("previews.remove")} onClick={() => onChange(images, videos.filter((_, idx) => idx !== i))}>×</button>
-          </span>
-        ))}
-      </div>
-      {!single && videos.length > 0 && <p className="tiny" style={{ marginTop: 6 }}>{t("previews.videoChecking")}</p>}
+
+      {previews.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+          {previews.map(({ img, url }, i) => (
+            <div key={img.file.name + i} className="card" style={{ padding: 10, margin: 0, background: "var(--bg)" }}>
+              <div className="row wrap" style={{ gap: 10, alignItems: "center" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }} />
+                <div style={{ flex: "1 1 180px", minWidth: 0 }}>
+                  <p className="tiny" style={{ margin: "0 0 6px", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {img.file.name} ({formatBytes(img.file.size)})
+                  </p>
+                  <div className="row wrap" style={{ gap: 6, alignItems: "center" }}>
+                    <span className="tiny">{t("previews.placementLabel")}:</span>
+                    {PLACEMENTS.map((pl) => (
+                      <button
+                        key={pl}
+                        type="button"
+                        className={`btn small${img.placement === pl ? " primary" : ""}`}
+                        aria-pressed={img.placement === pl}
+                        onClick={() => setPlacement(i, pl)}
+                      >
+                        {t(`previews.placement.${pl}` as const)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button className="btn small" type="button" onClick={() => onChange(images.filter((_, j) => j !== i), videos)}>
+                  {t("previews.remove")}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {videos.length > 0 && (
+        <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
+          {videos.map((f, i) => (
+            <span key={f.name + i} className="chip" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {f.name} ({formatBytes(f.size)})
+              <button
+                type="button"
+                aria-label={t("previews.remove")}
+                onClick={() => onChange(images, videos.filter((_, j) => j !== i))}
+                style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", color: "inherit" }}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
       {error && <p className="tiny" style={{ color: "#b5471f", marginTop: 6 }}>{error}</p>}
     </div>
   );
