@@ -1647,5 +1647,22 @@
   "reportEmail.openPanel": "Open review panel",
   "reportEmail.footer": "You received this daily summary because there is at least one open report in your scope. When all reports are handled, no email is sent.",
   "error.httpsRequired": "Only https:// links are allowed here. Please change http:// to https:// and try again.",
-  "error.shortenerBlocked": "Shortened links (such as bit.ly or tinyurl.com) are not allowed here. Please paste the full https:// link instead."
+  "error.shortenerBlocked": "Shortened links (such as bit.ly or tinyurl.com) are not allowed here. Please paste the full https:// link instead.",
+  "profile.saveError": "Could not save your profile. Please try again.",
+  "profile.displayNameHelp": "Shown across the hub on your profile, posts, and comments.",
+  "profile.cropTitle": "Adjust your profile picture",
+  "profile.cropHelp": "Drag to move and use the slider to zoom in or out.",
+  "profile.cropZoom": "Zoom",
+  "profile.cropReset": "Reset",
+  "profile.cropSave": "Save picture",
+  "profile.frame.rose": "Rose",
+  "profile.frame.aurora": "Aurora",
+  "profile.frame.custom": "Custom ring",
+  "profile.uploadCustomRing": "Upload custom ring",
+  "profile.removeCustomRing": "Remove custom ring",
+  "profile.customRingHelp": "PNG, WebP, or JPEG (transparent PNG/WebP looks best, up to 3 MB).",
+  "profile.ringError": "Could not upload that ring. Use a PNG, WebP, or JPEG under {size}.",
+  "report.alreadyReported": "You already have an open report for this item.",
+  "report.selfNotAllowed": "You cannot report your own content.",
+  "upload.largeArchiveNote": "Files over 50 MB are stored on the public Internet Archive. Even if you delete the post from AOEhub later, copies may remain on the Internet Archive."
 }

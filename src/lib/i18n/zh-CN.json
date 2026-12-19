@@ -1647,5 +1647,22 @@
   "reportEmail.openPanel": "打开审核面板",
   "reportEmail.footer": "因为你的负责范围内仍有未处理的举报，所以系统发送了这份每日提醒。若所有举报均已处理，系统不会发送邮件。",
   "error.httpsRequired": "这里只允许使用 https:// 链接。请将 http:// 改为 https:// 后再试。",
-  "error.shortenerBlocked": "这里不允许使用短链接（例如 bit.ly 或 tinyurl.com）。请粘贴完整的 https:// 链接。"
+  "error.shortenerBlocked": "这里不允许使用短链接（例如 bit.ly 或 tinyurl.com）。请粘贴完整的 https:// 链接。",
+  "profile.saveError": "无法保存你的个人资料，请再试一次。",
+  "profile.displayNameHelp": "会在你的主页、帖子和评论中显示。",
+  "profile.cropTitle": "调整头像大小与裁剪",
+  "profile.cropHelp": "拖动调整位置，滑动缩放大小。",
+  "profile.cropZoom": "缩放",
+  "profile.cropReset": "重置",
+  "profile.cropSave": "保存头像",
+  "profile.frame.rose": "玫瑰金",
+  "profile.frame.aurora": "极光",
+  "profile.frame.custom": "自定义头像框",
+  "profile.uploadCustomRing": "上传自定义头像框",
+  "profile.removeCustomRing": "移除自定义头像框",
+  "profile.customRingHelp": "支持 PNG、WebP 或 JPEG（透明背景 PNG/WebP 效果最佳，最大 3 MB）。",
+  "profile.ringError": "无法上传该头像框，请使用小于 {size} 的 PNG、WebP 或 JPEG 图片。",
+  "report.alreadyReported": "你已经举报过此内容，目前仍在处理中。",
+  "report.selfNotAllowed": "你不能举报自己的内容。",
+  "upload.largeArchiveNote": "超过 50 MB 的文件会存放在公开的 Internet Archive（互联网档案馆）。即使以后在 AOEhub 删除了帖子，副本仍可能保留在互联网档案馆中。"
 }

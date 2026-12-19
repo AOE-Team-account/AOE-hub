@@ -14,10 +14,7 @@ export function FollowButton({ targetUserId }: { targetUserId: string }) {
   const isSelf = Boolean(user && user.id === targetUserId);
 
   useEffect(() => {
-    if (!user || isSelf) {
-      setFollowing(false);
-      return;
-    }
+    if (!user || isSelf) return;
     let cancelled = false;
     fetch(`/api/follow?userId=${encodeURIComponent(targetUserId)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { following: false }))

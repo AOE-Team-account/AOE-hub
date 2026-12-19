@@ -8,7 +8,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
 import { VerifiedPinsCard } from "@/components/profile/VerifiedPinsCard";
 import { EditContentModal, type EditKind } from "@/components/ui/EditContentModal";
-import { Translated } from "@/components/ui/Translated";
 import { cardParts } from "@/lib/text/preview";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { Button } from "@/components/ui/Button";
@@ -308,7 +307,7 @@ export default function ProfilePage() {
         <div className="row wrap" style={{ gap: 6 }}>
           {BACKGROUND_CODES.map((c) => <button key={c} type="button" className={`chip${background === c ? " active" : ""}`} onClick={() => setBackground(c)}>{t(`profile.bg.${c}` as UiKey)}</button>)}
         </div>
-        <label className="field-label">{t("profile.postFont")}</label>
+        <label className="field-label">{t("profile.font")}</label>
         <div className="row wrap" style={{ gap: 6 }}>
           {FONT_CODES.map((c) => <button key={c} type="button" className={`chip${postFont === c ? " active" : ""}`} onClick={() => setPostFont(c)}>{t(`profile.font.${c}` as UiKey)}</button>)}
         </div>
@@ -319,15 +318,26 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <div className="row" style={{ gap: 10, margin: "12px 0" }}>
+      {(user.roles.includes("creator") || user.roles.includes("watcher") || user.roles.includes("deacon")) && (
+        <div className="card row wrap" style={{ gap: 8 }}>
+          {user.roles.includes("creator") && <Link href="/creator" className="btn small">{t("profile.openCreator")}</Link>}
+          {user.roles.includes("watcher") && <Link href="/mod" className="btn small">{t("profile.openWatcher")}</Link>}
+          {!user.roles.includes("watcher") && user.roles.includes("deacon") && (
+            <Link href="/mod" className="btn small">{t("profile.openDeacon")}</Link>
+          )}
+        </div>
+      )}
+
+      {(user.badges.includes("verified") || user.badges.includes("answerer")) && <VerifiedPinsCard />}
+
+      <div className="card row wrap" style={{ gap: 18 }}>
+        <Stat label={t("profile.files")} value={String(myFiles.length)} />
         <Stat label={t("profile.followers")} value={user.followers.toLocaleString()} />
         <Stat label={t("profile.following")} value={user.following.toLocaleString()} />
-        <Stat label={t("profile.files")} value={String(myFiles.length)} />
       </div>
+      <p className="tiny" style={{ marginBottom: 12 }}><Link href="/appeal" style={{ color: "var(--accent-link)" }}>{t("appeal.link")}</Link></p>
 
-      <VerifiedPinsCard />
-
-      <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.yourFiles")}</p>
+      <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.myFiles")}</p>
       {myFiles.length === 0 && <p className="muted">{t("profile.noFiles")}</p>}
       <div className="board-grid">
       {myFiles.map((f) => (
@@ -341,7 +351,7 @@ export default function ProfilePage() {
             <p className="tiny" style={{ margin: 0 }}>{t("files.views", { n: f.views.toLocaleString() })}</p>
             <div className="row" style={{ gap: 6, position: "relative", zIndex: 2 }}>
               <Button size="small" onClick={() => setEditingItem({ kind: "file", id: f.id })}>{t("profile.update")}</Button>
-              <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>{t("profile.delete")}</Button>
+              <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>{t("common.delete")}</Button>
             </div>
           </div>
           <Link href={`/files/${f.id}`} className="card-cover" aria-label={f.title} tabIndex={-1} />
@@ -349,7 +359,7 @@ export default function ProfilePage() {
       ))}
       </div>
 
-      <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.yourPosts")}</p>
+      <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.myPosts")}</p>
       {myPosts.length === 0 && <p className="muted">{t("profile.noPosts")}</p>}
       <div className="board-grid">
       {myPosts.map((p) => (
@@ -363,15 +373,16 @@ export default function ProfilePage() {
             <p className="tiny" style={{ margin: 0 }}>{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
             <div className="row" style={{ gap: 6, position: "relative", zIndex: 2 }}>
               <Button size="small" onClick={() => setEditingItem({ kind: "post", id: p.id })}>{t("profile.update")}</Button>
-              <Button size="small" variant="danger" onClick={() => deletePost(p.id)}>{t("profile.delete")}</Button>
+              <Button size="small" variant="danger" onClick={() => deletePost(p.id)}>{t("common.delete")}</Button>
             </div>
           </div>
-          <Link href={p.board === "buzzora" ? `/buzzora/${p.id}` : `/experience/${p.id}`} className="card-cover" aria-label={cardParts(p.title, p.body).heading || "Post"} tabIndex={-1} />
+          <Link href={p.board === "buzzora" ? `/buzzora/${p.id}` : `/experience/${p.id}`} className="card-cover" aria-label={cardParts(p.title, p.body).title || "Post"} tabIndex={-1} />
         </div>
       ))}
       </div>
 
       <AvatarCropModal
+        key={cropFile ? `${cropFile.name}-${cropFile.size}-${cropFile.lastModified}` : "none"}
         file={cropFile}
         busy={pictureBusy}
         onCancel={() => setCropFile(null)}
@@ -382,7 +393,6 @@ export default function ProfilePage() {
         <EditContentModal
           kind={editingItem.kind}
           id={editingItem.id}
-          open={true}
           onClose={() => setEditingItem(null)}
           onSaved={({ title, text }) => {
             if (editingItem.kind === "file") {
