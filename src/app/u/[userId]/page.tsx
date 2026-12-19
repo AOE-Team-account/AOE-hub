@@ -12,6 +12,8 @@ import { ReportProfilePicture } from "@/components/profile/ReportProfilePicture"
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import Link from "next/link";
 
+export const dynamic = "force-dynamic";
+
 function ProfileCard({ href, author, shownName, logo, preview, foot }: {
   href: string; author: { id: string; initials: string; avatarV?: string; avatarRingV?: string; frame: string };
   shownName: string; logo?: boolean; preview: React.ReactNode; foot: React.ReactNode;
@@ -47,7 +49,10 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
         <div className="row" style={{ gap: 14 }}>
           <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} size={60} />
           <div>
-            <p role="heading" aria-level={2} className="title" style={{ margin: 0, color: "inherit" }}>{shownName}</p>
+            <p role="heading" aria-level={2} className="title" style={{ margin: 0, color: "inherit" }}>{user.name}</p>
+            {user.displayName && user.displayName.trim() && user.displayName.trim() !== user.name && (
+              <p className="tiny" style={{ margin: "2px 0 0", opacity: 0.8 }}>{t("profile.displayName")}: {user.displayName}</p>
+            )}
             <p className="tiny" style={{ color: "inherit", opacity: 0.8 }}>
               {t("u.memberSince", {
                 date: new Date(user.memberSince).toLocaleDateString(lang, { month: "long", year: "numeric" }),
@@ -58,6 +63,21 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
           </div>
         </div>
         <FollowButton targetUserId={user.id} />
+      </div>
+
+      <div className="card row wrap" style={{ gap: 18 }}>
+        <div>
+          <p className="title" style={{ margin: 0, color: "inherit" }}>{userPosts.length.toLocaleString()}</p>
+          <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.posts")}</p>
+        </div>
+        <div>
+          <p className="title" style={{ margin: 0, color: "inherit" }}>{userFiles.length.toLocaleString()}</p>
+          <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.files")}</p>
+        </div>
+        <div>
+          <p className="title" style={{ margin: 0, color: "inherit" }}>{user.followers.toLocaleString()}</p>
+          <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.followers")}</p>
+        </div>
       </div>
 
       {userFiles.length > 0 && (

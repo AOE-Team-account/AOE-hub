@@ -12,13 +12,15 @@ interface N { id: string; body: string; kind?: string | null; data?: unknown }
 // One notification in the bell. Known kinds are shown from the site's own translations. A copyright removal
 // keeps the copyright (DMCA) flow: it says it was for copyright, offers a copy of the notice (loaded only for
 // the affected member, migration 48), and links to the counter-notice and appeal page.
-export function NotificationRow({ n }: { n: N }) {
+export function NotificationRow({ n, onNavigate }: { n: N; onNavigate?: () => void }) {
   const { t } = useLanguage();
   const [copy, setCopy] = useState<null | { claimant_name: string; rights_holder: string | null; original_work: string; infringing_url: string }>(null);
   const [state, setState] = useState<"idle" | "loading" | "missing">("idle");
   const known = notificationText(t, n);
   const dataObj = n.data && typeof n.data === "object" ? (n.data as Record<string, unknown>) : null;
   const noticeId = n.kind === "copyright-removed" ? dataObj?.notice_id ?? null : null;
+  const rawHref = typeof dataObj?.href === "string" ? dataObj.href : "";
+  const safeHref = rawHref.startsWith("/") && !rawHref.startsWith("//") ? rawHref : null;
   const reportStatus = n.kind === "report-filed"
     ? (dataObj?.report_status === "done" ? "done" : "open")
     : null;
@@ -53,7 +55,13 @@ export function NotificationRow({ n }: { n: N }) {
           {t(reportStatus === "open" ? "notif.reportStatus.open" : "notif.reportStatus.done")}
         </span>
       )}
-      {known ?? <Translated type="notification" id={n.id} field="body" text={n.body} as="span" marker />}
+      {safeHref ? (
+        <Link href={safeHref} onClick={onNavigate} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+          {known ?? <Translated type="notification" id={n.id} field="body" text={n.body} as="span" marker />}
+        </Link>
+      ) : (
+        known ?? <Translated type="notification" id={n.id} field="body" text={n.body} as="span" marker />
+      )}
       {n.kind === "copyright-removed" && (
         <div className="tiny" style={{ marginTop: 4 }}>
           {!copy && (

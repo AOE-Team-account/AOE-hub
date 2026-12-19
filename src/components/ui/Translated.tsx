@@ -121,16 +121,20 @@ export function Translated({
         </p>
       )}
       {toggle && !note && translated && (
-        <p className="tiny" style={{ margin: "2px 0 4px" }}>
-          <button
-            type="button"
-            onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
-            style={{ background: "none", border: 0, padding: 0, color: "var(--accent-link)", cursor: "pointer", font: "inherit" }}
-          >
-            {showOriginal ? t("translate.showTranslation") : t("translate.showOriginal")}
-          </button>
-          {!showOriginal && <>{" · "}{t("translate.machine")}</>}
-        </p>
+        <div className="tiny translation-notice-2line" style={{ margin: "4px 0 6px" }}>
+          <div className="translation-notice-line1">
+            <span>{t("translate.from", { language: result?.source ? languageLabel(result.source, lang) : "…" })}</span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              className="btn small translate-toggle-btn"
+              onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
+            >
+              {showOriginal ? t("translate.showTranslation") : t("translate.showOriginal")}
+            </button>
+          </div>
+          {!showOriginal && <div className="translation-notice-line2">{t("translate.machine")}</div>}
+        </div>
       )}
       {canRetry && (
         <p className="tiny" style={{ margin: "2px 0 8px" }}>
@@ -197,18 +201,20 @@ export function TranslationNotice({
 
   if (translated) {
     return (
-      <span className="tiny translation-notice-top">
-        {t("translate.from", { language: result?.source ? languageLabel(result.source, lang) : "…" })}
-        {" · "}
-        <button
-          type="button"
-          onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
-          style={{ background: "none", border: 0, padding: 0, color: "var(--accent-link)", cursor: "pointer", font: "inherit" }}
-        >
-          {showOriginal ? t("translate.showTranslation") : t("translate.showOriginal")}
-        </button>
-        {!showOriginal && <>{" · "}{t("translate.machine")}</>}
-      </span>
+      <div className="tiny translation-notice-top translation-notice-2line">
+        <div className="translation-notice-line1">
+          <span>{t("translate.from", { language: result?.source ? languageLabel(result.source, lang) : "…" })}</span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            className="btn small translate-toggle-btn"
+            onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
+          >
+            {showOriginal ? t("translate.showTranslation") : t("translate.showOriginal")}
+          </button>
+        </div>
+        {!showOriginal && <div className="translation-notice-line2">{t("translate.machine")}</div>}
+      </div>
     );
   }
 

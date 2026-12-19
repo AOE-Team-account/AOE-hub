@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { listBuzzoraPosts } from "@/lib/data/experience";
 import { BuzzoraBoardClient } from "./BuzzoraBoardClient";
 

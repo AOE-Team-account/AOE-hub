@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 
 export function FollowButton({ targetUserId }: { targetUserId: string }) {
   const { t } = useLanguage();
-  const { user, requireAuth } = useAuth();
+  const { user, requireAuth, refreshProfile } = useAuth();
+  const router = useRouter();
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -38,7 +40,11 @@ export function FollowButton({ targetUserId }: { targetUserId: string }) {
       body: JSON.stringify({ userId: targetUserId }),
     }).catch(() => null);
     setBusy(false);
-    if (res?.ok) setFollowing(next);
+    if (res?.ok) {
+      setFollowing(next);
+      router.refresh();
+      refreshProfile().catch(() => null);
+    }
   }
 
   return (

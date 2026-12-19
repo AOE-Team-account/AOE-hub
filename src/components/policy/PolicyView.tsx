@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useAuth } from "@/contexts/AuthContext";
+import { languageLabel } from "@/lib/translate/languages";
 import { Markdown } from "./Markdown";
 import { BackLink } from "@/components/ui/BackLink";
 
@@ -20,18 +20,15 @@ export interface PolicyViewDoc {
 
 // One policy page. English and Chinese are official; Traditional Chinese uses
 // a written zh-TW file when one exists, otherwise it is converted automatically (characters only);
-// any other language sees English first, with a
-// button that machine-translates it (labelled unofficial, official text one
-// click away).
+// any other language sees English first, with a button that machine-translates it (works even
+// before sign-in) using the same 2-line translation notice and visible Show original button.
 export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTitle?: boolean; top?: ReactNode }) {
   const { t, lang } = useLanguage();
-  const { requireAuth } = useAuth();
   const [state, setState] = useState<"idle" | "busy" | "paused" | "error" | "done">("idle");
   const [translated, setTranslated] = useState<{ title: string; text: string } | null>(null);
   const [showOfficial, setShowOfficial] = useState(false);
 
   async function translate() {
-    if (!requireAuth()) return;
     setState("busy");
     try {
       const res = await fetch("/api/policy-translate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug: doc.slug, lang }) });
@@ -62,14 +59,21 @@ export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTi
       {doc.needsTranslation && (
         <div style={{ marginBottom: 14 }}>
           {!translated && (
-            <button type="button" className="btn small" onClick={translate} disabled={state === "busy"}>
+            <button type="button" className="btn small translate-toggle-btn" onClick={translate} disabled={state === "busy"}>
               {state === "busy" ? t("policy.translating") : t("policy.translate")}
             </button>
           )}
           {translated && (
-            <button type="button" className="btn small" onClick={() => setShowOfficial((v) => !v)}>
-              {showOfficial ? t("policy.showTranslation") : t("policy.showOfficial")}
-            </button>
+            <div className="tiny translation-notice-2line">
+              <div className="translation-notice-line1">
+                <span>{t("translate.from", { language: languageLabel("en", lang) })}</span>
+                <span aria-hidden="true">·</span>
+                <button type="button" className="btn small translate-toggle-btn" onClick={() => setShowOfficial((v) => !v)}>
+                  {showOfficial ? t("translate.showTranslation") : t("translate.showOriginal")}
+                </button>
+              </div>
+              {!showOfficial && <div className="translation-notice-line2">{t("translate.machine")}</div>}
+            </div>
           )}
           {state === "paused" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.paused")}</p>}
           {state === "error" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.error")}</p>}
