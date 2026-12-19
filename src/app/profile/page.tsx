@@ -217,9 +217,9 @@ export default function ProfilePage() {
         <div className="row" style={{ gap: 14 }}>
           <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} size={60} />
           <div>
-            <p role="heading" aria-level={2} className="title" style={{ margin: 0, color: "inherit" }}>{shownName}</p>
+            <p role="heading" aria-level={2} className="title" style={{ margin: 0, color: "inherit" }}>{user.name}</p>
             {user.displayName && user.displayName.trim() && user.displayName.trim() !== user.name && (
-              <p className="tiny" style={{ margin: "2px 0 0", opacity: 0.75 }}>{user.name}</p>
+              <p className="tiny" style={{ margin: "2px 0 0", opacity: 0.8 }}>{t("profile.displayName")}: {user.displayName}</p>
             )}
             <p className="tiny" style={{ color: "inherit", opacity: 0.8 }}>
               {t("profile.memberSince", { date: new Date(user.memberSince).toLocaleDateString(lang, { month: "long", year: "numeric" }) })}
@@ -331,6 +331,7 @@ export default function ProfilePage() {
       {(user.badges.includes("verified") || user.badges.includes("answerer")) && <VerifiedPinsCard />}
 
       <div className="card row wrap" style={{ gap: 18 }}>
+        <Stat label={t("profile.posts")} value={String(myPosts.length)} />
         <Stat label={t("profile.files")} value={String(myFiles.length)} />
         <Stat label={t("profile.followers")} value={user.followers.toLocaleString()} />
         <Stat label={t("profile.following")} value={user.following.toLocaleString()} />

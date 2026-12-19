@@ -56,6 +56,19 @@ export function notificationText(t: T, n: NotificationLike): string | null {
   const role = roleOf(n.data);
   const roleName = role && ROLE_NAME[role] ? t(ROLE_NAME[role]) : role ?? "";
   switch (n.kind) {
+    case "new-comment": {
+      const d = n.data && typeof n.data === "object" ? (n.data as Record<string, unknown>) : {};
+      const name = typeof d.commenter_name === "string" && d.commenter_name.trim() ? d.commenter_name.trim() : t("verified.aMember");
+      const title = typeof d.title === "string" ? d.title.trim() : "";
+      const targetKind = typeof d.target_kind === "string" ? d.target_kind : "post";
+      if (targetKind === "file") {
+        return title ? t("notif.newCommentFileTitle", { name, title }) : t("notif.newCommentFile", { name });
+      }
+      if (targetKind === "buzzora") {
+        return title ? t("notif.newCommentBuzzoraTitle", { name, title }) : t("notif.newCommentBuzzora", { name });
+      }
+      return title ? t("notif.newCommentPostTitle", { name, title }) : t("notif.newCommentPost", { name });
+    }
     case "report-filed": {
       const d = n.data && typeof n.data === "object" ? (n.data as Record<string, unknown>) : {};
       const kindCode = typeof d.item_kind === "string" ? d.item_kind : "";

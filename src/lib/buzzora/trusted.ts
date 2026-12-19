@@ -25,7 +25,7 @@ const MAJOR_NEWS = [
   "scmp.com", "rthk.hk", "hk01.com", "thestandard.com.hk", "hongkongfp.com", "mingpao.com", "straitstimes.com", "channelnewsasia.com",
   "koreaherald.com", "koreatimes.co.kr", "yna.co.kr", "chinadaily.com.cn", "xinhuanet.com", "news.cn", "thepaper.cn", "caixin.com", "people.com.cn",
   "hindustantimes.com", "thehindu.com", "indianexpress.com", "timesofindia.indiatimes.com", "ndtv.com",
-  "edweek.org", "chalkbeat.org", "the74million.org", "hechingerreport.org", "k12dive.com", "ednc.org", "yahoo.com",
+  "edweek.org", "chalkbeat.org", "the74million.org", "hechingerreport.org", "k12dive.com", "ednc.org", "yahoo.com", "msn.com",
   // US regional papers and state news services
   "ctmirror.org", "nj.com", "pennlive.com", "courierpostonline.com", "latimes.com", "chicagotribune.com", "bostonglobe.com", "seattletimes.com",
   "texastribune.org", "tennessean.com", "courant.com", "dallasnews.com", "houstonchronicle.com", "azcentral.com", "denverpost.com", "startribune.com",

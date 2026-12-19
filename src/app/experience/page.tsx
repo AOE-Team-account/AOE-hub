@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { listExperiencePosts } from "@/lib/data/experience";
 import { getUserById } from "@/lib/data/users";
 import type { User } from "@/lib/types";

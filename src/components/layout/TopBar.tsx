@@ -44,37 +44,58 @@ export function TopBar() {
   }
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     if (!user) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setNotifications([]);
+      setUnreadCount(0);
       return;
     }
     let cancelled = false;
     (async () => {
       const supabase = createClient();
-      const { data } = await supabase
-        .from("notifications")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(10);
+      const [{ data }, { count }] = await Promise.all([
+        supabase
+          .from("notifications")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("notifications")
+          .select("id", { count: "exact", head: true })
+          .eq("read", false),
+      ]);
       if (cancelled) return;
-      setNotifications(
-        (data ?? []).map((row) => ({
-          id: row.id,
-          body: row.body,
-          kind: row.kind ?? null,
-          data: (row.data && typeof row.data === "object" ? row.data : null) as Record<string, unknown> | null,
-          createdAt: row.created_at,
-          read: row.read,
-        }))
-      );
+      const list = (data ?? []).map((row) => ({
+        id: row.id,
+        body: row.body,
+        kind: row.kind ?? null,
+        data: (row.data && typeof row.data === "object" ? row.data : null) as Record<string, unknown> | null,
+        createdAt: row.created_at,
+        read: row.read,
+      }));
+      setNotifications(list);
+      setUnreadCount(typeof count === "number" ? count : list.filter((n) => !n.read).length);
     })();
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, pathname]);
+
+  async function markVisibleNotificationsRead() {
+    if (!user || unreadCount === 0) return;
+    const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+    setUnreadCount(0);
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    const supabase = createClient();
+    if (unreadIds.length > 0) {
+      await supabase.from("notifications").update({ read: true }).in("id", unreadIds);
+    } else {
+      await supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false);
+    }
+  }
 
   return (
     <div className="topbar" role="banner" ref={containerRef}>
@@ -157,23 +178,29 @@ export function TopBar() {
               <div className="avatar-wrap">
                 <button
                   className="icon-btn"
-                  aria-label={t("nav.notifications")}
+                  aria-label={unreadCount > 0 ? t("nav.notificationsUnread", { n: unreadCount }) : t("nav.notifications")}
                   onClick={(e) => {
                     e.stopPropagation();
+                    const opening = openDropdown !== "notif";
                     toggleDropdown("notif");
+                    if (opening) void markVisibleNotificationsRead();
                   }}
                 >
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.7 21a2 2 0 0 1-3.4 0" />
                   </svg>
-                  {notifications.some((n) => !n.read) && <span className="dot" />}
+                  {unreadCount > 0 && (
+                    <span className="notif-badge" aria-hidden="true">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
                 </button>
                 <div className={`dropdown${openDropdown === "notif" ? " open" : ""}`}>
                   {notifications.length === 0 && <div className="notif-item">{t("nav.noNotifications")}</div>}
                   {notifications.map((n, i) => (
                     <div key={n.id}>
-                      <NotificationRow n={n} />
+                      <NotificationRow n={n} onNavigate={() => setOpenDropdown(null)} />
                       {i < notifications.length - 1 && <hr />}
                     </div>
                   ))}
