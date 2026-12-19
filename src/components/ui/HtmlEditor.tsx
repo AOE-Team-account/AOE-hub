@@ -56,6 +56,7 @@ export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, 
 
   const editor = useEditor({
     immediatelyRender: false,
+    injectCSS: false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },

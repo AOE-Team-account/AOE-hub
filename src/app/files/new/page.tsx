@@ -83,7 +83,7 @@ export default function UploadFilePage() {
   const [askOpen, setAskOpen] = useState(false);
   const [askText, setAskText] = useState("");
   const [askSent, setAskSent] = useState(false);
-  const { user } = useAuth();
+  const { user, hydrated } = useAuth();
   const [acknowledged, setAcknowledged] = useState(false);
   const [licence, setLicence] = useState<Licence>(DEFAULT_LICENCE);
   const [submitting, setSubmitting] = useState(false);
@@ -99,6 +99,7 @@ export default function UploadFilePage() {
       .then(({ data }) => setHosts((data ?? []) as { host: string; name: string }[]));
   }, []);
 
+  if (!hydrated) return <p className="muted">{t("common.loading")}</p>;
   if (!ready) return null;
 
   const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable);

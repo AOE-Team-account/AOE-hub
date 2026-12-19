@@ -88,24 +88,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        if (cancelled) return;
+        if (session?.user) {
+          setStatus("authed");
+          try {
+            await loadProfile(session.user.id);
+          } catch {
+            // Keep authenticated status even if profile fetch hits a transient error.
+          }
+        }
+      })
+      .catch(() => {
+        // Never leave hydrated stuck false on transient auth errors.
+      })
+      .finally(() => {
+        if (!cancelled) setHydrated(true);
+      });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (cancelled) return;
       if (session?.user) {
         setStatus("authed");
-        await loadProfile(session.user.id);
-      }
-      setHydrated(true);
-    });
-
-    const { data: subscription } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
-        setStatus("authed");
-        await loadProfile(session.user.id);
+        try {
+          await loadProfile(session.user.id);
+        } catch {
+          // ignore transient profile fetch error
+        }
       } else {
         setStatus("guest");
         setUser(null);
         if (event === "SIGNED_OUT") resetTheme();
       }
+      setHydrated(true);
     });
 
     return () => {

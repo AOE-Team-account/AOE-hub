@@ -30,7 +30,7 @@ const CATEGORIES: { value: ExperienceCategory; key: UiKey }[] = [
 export default function NewExperiencePostPage() {
   const { t } = useLanguage();
   const ready = useRequireAuthPage("/experience");
-  const { user } = useAuth();
+  const { user, hydrated } = useAuth();
   const router = useRouter();
   const [acknowledged, setAcknowledged] = useState(false);
   const [category, setCategory] = useState<ExperienceCategory>("starting-out");
@@ -47,6 +47,7 @@ export default function NewExperiencePostPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (!hydrated) return <p className="muted">{t("common.loading")}</p>;
   if (!ready) return null;
 
   async function submit() {
