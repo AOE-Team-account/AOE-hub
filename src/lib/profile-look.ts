@@ -2,13 +2,30 @@ import type { CSSProperties } from "react";
 
 // The cosmetic profile look (frame, background, post font): open to every
 // account, never changes what anyone may do.
+export const FRAME_CODES = ["none", "gold", "leaf", "sky", "double", "rose", "aurora", "custom"] as const;
+export const BUILTIN_FRAME_CODES = ["none", "gold", "leaf", "sky", "double", "rose", "aurora"] as const;
+export const BACKGROUND_CODES = ["none", "paper", "sage", "night"] as const;
+export const FONT_CODES = ["default", "serif", "rounded", "mono"] as const;
+
 export const FRAME_SHADOW: Record<string, string> = {
   none: "none",
-  gold: "0 0 0 3px #fff, 0 0 0 6px #d69e2e",
-  leaf: "0 0 0 3px #fff, 0 0 0 6px #2f7d4f",
-  sky: "0 0 0 3px #fff, 0 0 0 6px #3b82c4",
-  double: "0 0 0 3px #fff, 0 0 0 5px #b7791f, 0 0 0 8px #fff, 0 0 0 10px #b7791f",
+  gold: "0 0 0 2px #fffdf5, 0 0 0 5px #d9a036, 0 3px 10px rgba(217,160,54,0.35)",
+  leaf: "0 0 0 2px #f6fbf7, 0 0 0 5px #2e8b57, 0 3px 10px rgba(46,139,87,0.32)",
+  sky: "0 0 0 2px #f4f9ff, 0 0 0 5px #3888d8, 0 3px 10px rgba(56,136,216,0.32)",
+  double: "0 0 0 2px #fffdf5, 0 0 0 4.5px #c58a24, 0 0 0 6.5px #fff7e0, 0 0 0 8.5px #8e5d10",
+  rose: "0 0 0 2px #fff6f8, 0 0 0 5px #e05a84, 0 3px 10px rgba(224,90,132,0.34)",
+  aurora: "0 0 0 2px #f7f4ff, 0 0 0 5px #7c5ce6, 0 3px 12px rgba(124,92,230,0.38)",
+  custom: "none",
 };
+
+/** Returns the CSS ring class for decorative gradient/halo avatar rings. */
+export function frameRingClass(frame?: string): string {
+  const f = frame ?? "none";
+  if (f === "none" || f === "custom") return "";
+  if ((BUILTIN_FRAME_CODES as readonly string[]).includes(f)) return `avatar-ring-${f}`;
+  return "";
+}
+
 export const BACKGROUNDS: Record<string, { bg: string; color: string } | null> = {
   none: null,
   paper: { bg: "#f6efdf", color: "#2b2b2b" },
@@ -21,10 +38,6 @@ export const FONTS: Record<string, string> = {
   rounded: "'Trebuchet MS', 'Segoe UI', sans-serif",
   mono: "ui-monospace, Menlo, Consolas, monospace",
 };
-
-export const FRAME_CODES = ["none", "gold", "leaf", "sky", "double"] as const;
-export const BACKGROUND_CODES = ["none", "paper", "sage", "night"] as const;
-export const FONT_CODES = ["default", "serif", "rounded", "mono"] as const;
 
 /** Background and font for a card or header that shows someone's content. */
 export function lookStyle(look: { background?: string; postFont?: string }, withBackground = true): CSSProperties {
@@ -39,15 +52,10 @@ export function lookStyle(look: { background?: string; postFont?: string }, with
   return style;
 }
 
-/**
- * Only the author's background colour, never their post font (Dec 17, 2026): post and file
- * detail pages use the normal site fonts, the same as the board cards.
- */
 export function lookBackgroundStyle(look: { background?: string }): CSSProperties {
   return lookStyle({ background: look.background });
 }
 
-/** Only the font (for the text of a post). */
 export function fontStyle(look: { postFont?: string }): CSSProperties {
   const font = FONTS[look.postFont ?? "default"];
   return font ? { fontFamily: font } : {};

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import { publicDisplayName } from "@/lib/profile";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ClickableCard } from "@/components/ui/ClickableCard";
 import { Badge } from "@/components/ui/Badge";
@@ -114,8 +115,8 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
               </div>
               <Translated type="file" id={file.id} field="description" text={cardParts(file.title, file.description).preview || " "} className="muted card-body" previewWords={40} />
               <div className="row tiny wrap card-foot" style={{ gap: 8 }}>
-                {author && <AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} size={24} />}
-                {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
+                {author && <AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={24} />}
+                {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
                 <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
                 <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
               </div>

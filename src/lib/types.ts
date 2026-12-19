@@ -82,6 +82,7 @@ export interface User {
   filesCount: number;
   /** Changes whenever the profile picture does (used in the picture address); undefined = no picture. */
   avatarV?: string;
+  avatarRingV?: string;
   frame: string;
   background: string;
   postFont: string;

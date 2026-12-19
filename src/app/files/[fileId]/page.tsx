@@ -4,7 +4,7 @@ import { getFilePostById, listFileComments } from "@/lib/data/files";
 import { getUserById } from "@/lib/data/users";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { userFromProfileRow, type ProfileRow, PUBLIC_PROFILE_COLUMNS } from "@/lib/profile";
+import { userFromProfileRow, publicDisplayName, type ProfileRow, PUBLIC_PROFILE_COLUMNS } from "@/lib/profile";
 import { getBadgeMap } from "@/lib/data/badges";
 import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
@@ -95,8 +95,8 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             <Badge>{t(file.authorship === "original" ? "files.badge.original" : file.authorship === "remix" ? "files.badge.remix" : "files.badge.found")}</Badge>
             {file.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
             <span className="tiny">{t("file.postedBy")}</span>
-            {author && <AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} size={26} />}
-            {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
+            {author && <AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={26} />}
+            {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
             <div className="detail-header-right">
               <TranslationNotice type="file" id={file.id} field="description" text={file.description} />
               <ItemMenu kind="file" id={file.id} authorId={file.authorId} />

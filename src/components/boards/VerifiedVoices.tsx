@@ -36,11 +36,13 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
 
   const authorIds = [...new Set((items ?? []).map((i) => (i as unknown as { author_id: string }).author_id))];
   const [{ data: people }, badges] = await Promise.all([
-    authorIds.length ? supabase.from("profiles").select("id, name, display_name, avatar_path").in("id", authorIds) : { data: [] },
+    authorIds.length ? supabase.from("profiles").select("id, name, display_name, avatar_path, avatar_ring_path, profile_frame").in("id", authorIds) : { data: [] },
     getBadgeMap(supabase, authorIds),
   ]);
   // Public picture version, same rule as userFromProfileRow (avatar_path is a public column).
   const avatars = new Map((people ?? []).map((p) => [p.id as string, p.avatar_path ? String(p.avatar_path).split("/").pop()!.slice(0, 8) : undefined]));
+  const rings = new Map((people ?? []).map((p) => [p.id as string, p.avatar_ring_path ? String(p.avatar_ring_path).split("/").pop()!.slice(0, 8) : undefined]));
+  const frames = new Map((people ?? []).map((p) => [p.id as string, (p.profile_frame as string) || "none"]));
   const names = new Map((people ?? []).map((p) => [p.id as string, (p.display_name as string) || (p.name as string)]));
 
   const pinnerOf = new Map(pins.map((p) => [p.item_id as string, p.user_id as string]));
@@ -65,7 +67,7 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
               {/* Bold title line + short preview, split the same way in the original and in a machine translation. */}
               <PinnedLines type={isFile ? "file" : "experience-post"} id={i.id as string} title={title} body={body} isFile={isFile} />
             </Link>
-            <AuthorAvatar userId={authorId} name={names.get(authorId) ?? t("verified.aMember")} initials={names.get(authorId) ? initialsFromName(names.get(authorId)!) : "?"} avatarV={avatars.get(authorId)} size={24} />
+            <AuthorAvatar userId={authorId} name={names.get(authorId) ?? t("verified.aMember")} initials={names.get(authorId) ? initialsFromName(names.get(authorId)!) : "?"} avatarV={avatars.get(authorId)} ringV={rings.get(authorId)} frame={frames.get(authorId)} size={24} />
             <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
             <RoleBadges roles={badges[authorId]} />
             <CreatorUnpinButton board={board} itemId={i.id as string} pinnerId={pinnerOf.get(i.id as string) ?? ""} />

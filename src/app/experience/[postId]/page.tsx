@@ -4,7 +4,7 @@ import { getExperiencePostById, listExperienceComments } from "@/lib/data/experi
 import { getUserById } from "@/lib/data/users";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { userFromProfileRow, type ProfileRow, PUBLIC_PROFILE_COLUMNS } from "@/lib/profile";
+import { userFromProfileRow, publicDisplayName, type ProfileRow, PUBLIC_PROFILE_COLUMNS } from "@/lib/profile";
 import { getBadgeMap } from "@/lib/data/badges";
 import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
@@ -74,7 +74,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
           {post.isAnnouncement || post.linkUrl ? (
             <><AuthorAvatar logo name="AOEhub" size={28} /><span style={{ fontWeight: 500 }}>AOEhub</span></>
           ) : author && (
-            <><AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} size={28} /><AuthorLink userId={author.id} name={author.name} badges={author.badges} /></>
+            <><AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={28} /><AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} /></>
           )}
           <span className="tiny">
             {new Date(post.createdAt).toLocaleDateString(lang)} · {t("files.views", { n: post.views })}
