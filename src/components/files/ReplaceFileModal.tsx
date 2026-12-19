@@ -111,7 +111,7 @@ export function ReplaceFileButton({
           <p id={"replace-title-" + assetId} role="heading" aria-level={2} className="title" style={{ margin: 0 }}>
             {t("file.replace.title")}
           </p>
-          <button className="btn small" type="button" disabled={busy} onClick={() => setOpen(false)}>{t("common.close")}</button>
+          <button className="btn small" type="button" disabled={busy} onClick={() => setOpen(false)}>{t("common.cancel")}</button>
         </div>
         <p className="tiny" style={{ margin: "0 0 10px" }}>{t("file.replace.replacing", { name: assetLabel })}</p>
 

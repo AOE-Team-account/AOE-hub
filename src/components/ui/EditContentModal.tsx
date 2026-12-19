@@ -128,7 +128,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     if (!res.ok) {
       setBusy(false);
       const d = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-      setError(d.code === "blocked-link" ? t("error.blockedLink") : d.error || t("edit.error"));
+      setError(d.code === "blocked-link" ? t("upload.linkBlocked") : d.error || t("profile.saveError"));
       return;
     }
     if (newImages.length > 0) {
@@ -143,12 +143,12 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
   }
 
   return (
-    <Modal open onClose={onClose} boxClass="edit-modal-box edit-modal-panel" ariaLabelledBy="edit-modal-title">
+    <Modal open onClose={onClose} boxClass="edit-modal" ariaLabelledBy="edit-modal-title">
       <div className="row between" style={{ marginBottom: 8 }}>
         <p id="edit-modal-title" role="heading" aria-level={2} className="title" style={{ margin: 0 }}>
           {t(kind === "file" ? "edit.fileTitle" : "edit.postTitle")}
         </p>
-        <button className="btn small" type="button" onClick={onClose}>{t("common.close")}</button>
+        <button className="btn small" type="button" onClick={onClose}>{t("common.cancel")}</button>
       </div>
       {!loaded ? (
         <p className="tiny">{t("common.loading")}</p>

@@ -106,7 +106,8 @@ export default function UploadFilePage() {
   if (!hydrated) return <p className="muted">{t("common.loading")}</p>;
   if (!ready) return null;
 
-  const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable);
+  const hasLargeFile = mediaType !== "game" && mediaType !== "app" && rows.some((r) => r.kind === "file" && r.file && r.file.size > LARGE_ARCHIVE_THRESHOLD_BYTES);
+  const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable) && (!hasLargeFile || iaConsent);
 
   async function sendAsk() {
     if (!user || !askText.trim()) return;
@@ -318,6 +319,7 @@ export default function UploadFilePage() {
           <p style={{ fontWeight: 600, fontSize: 14, margin: "0 0 8px" }}>{t("upload.largeChoicesTitle")}</p>
           <div style={{ marginBottom: 10 }}>
             <p className="tiny" style={{ fontWeight: 600, margin: "0 0 4px" }}>{t("upload.largeChoice1Title")}</p>
+            <p className="tiny" style={{ margin: "0 0 6px" }}>{t("upload.largeArchiveNote")}</p>
             <label className="check-item" style={{ alignItems: "flex-start", margin: 0 }}>
               <input
                 type="checkbox"

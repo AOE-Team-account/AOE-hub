@@ -1,418 +1,6 @@
 -- AOEhub database setup, part 2 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Moderation actions (chat6: Roles & moderation powers; Trust & safety)
--- Every one of these checks the caller's role on the server, every time,
--- writes the activity log, and tells the affected person privately. None of
--- them announces anything publicly.
--- ============================================================================
-
--- Delete (to the trash) a file post, experience post or comment.
-create or replace function public.soft_delete_item(p_kind text, p_id uuid, p_reason text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_author uuid;
-  v_row jsonb;
-  v_reason public.moderation_reasons;
-  v_reports uuid[];
-  v_report_type text;
-  v_label text;
-begin
-  if v_uid is null then raise exception 'Sign in required.'; end if;
-  if p_kind not in ('file', 'post', 'comment') then raise exception 'Unknown kind of item.'; end if;
-  if not private.reviewer_can(v_uid, p_kind, 'delete') then
-    raise exception 'You are not allowed to delete this kind of item.';
-  end if;
-
-  select * into v_reason from public.moderation_reasons
-   where code = p_reason and active and 'delete' = any (applies_to);
-  if not found then raise exception 'Pick a reason from the list.'; end if;
-
-  if p_kind = 'file' then
-    select author_id, to_jsonb(t) into v_author, v_row from public.file_posts t where id = p_id and deleted_at is null;
-  elsif p_kind = 'post' then
-    select author_id, to_jsonb(t) into v_author, v_row from public.experience_posts t where id = p_id and deleted_at is null;
-  else
-    select author_id, to_jsonb(t) into v_author, v_row from public.comments t where id = p_id and deleted_at is null;
-  end if;
-  if v_row is null then raise exception 'That item does not exist or is already deleted.'; end if;
-
-  -- No self-review: you may see reports about your own item but never act on it.
-  if v_author = v_uid then
-    raise exception 'This one is yours. Another reviewer will handle it.';
-  end if;
-
-  if p_kind = 'file' then
-    update public.file_posts set deleted_at = now(), deleted_by = v_uid, deleted_reason = p_reason where id = p_id;
-    delete from public.kb_documents where source_type = 'file-post' and source_id = p_id;
-  elsif p_kind = 'post' then
-    update public.experience_posts set deleted_at = now(), deleted_by = v_uid, deleted_reason = p_reason where id = p_id;
-    delete from public.kb_documents where source_type = 'experience-post' and source_id = p_id;
-  else
-    update public.comments set deleted_at = now(), deleted_by = v_uid, deleted_reason = p_reason where id = p_id;
-  end if;
-
-  -- Reports about it are settled by this deletion; remember which, so undoing
-  -- the deletion can reopen exactly those.
-  perform private.clear_pins_for_item(p_kind, p_id);
-  if p_kind = 'comment' then perform private.drop_kb_for_comment(p_id); end if;
-  if p_kind = 'post' then perform private.drop_kb_answers_on_post(p_id); end if;
-  v_report_type := case p_kind when 'file' then 'file' when 'post' then 'experience-post' else 'comment' end;
-  select coalesce(array_agg(id), '{}') into v_reports
-    from public.reports where target_type = v_report_type and target_id = p_id and status = 'open';
-  update public.reports set status = 'resolved' where id = any (v_reports);
-
-  perform private.log_activity(
-    v_uid, 'delete', p_kind, p_id, v_author, p_reason,
-    jsonb_build_object('reason_label', v_reason.label, 'resolved_reports', to_jsonb(v_reports), 'snapshot', v_row)
-  );
-
-  v_label := case p_kind when 'file' then 'file' when 'post' then 'post' else 'comment' end;
-  insert into public.notifications (user_id, body, kind, data)
-  values (
-    v_author,
-    format('Your %s was removed because it broke our rules: %s.', v_label, v_reason.label),
-    'content-removed',
-    jsonb_build_object('item_kind', p_kind, 'reason', p_reason)
-  );
-end;
-$$;
-
--- Settle a report without acting on the content.
-create or replace function public.dismiss_report(p_report_id uuid, p_reason text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_report public.reports;
-  v_kind text;
-  v_author uuid;
-  v_reason public.moderation_reasons;
-begin
-  if v_uid is null then raise exception 'Sign in required.'; end if;
-
-  select * into v_report from public.reports where id = p_report_id and status = 'open';
-  if not found then raise exception 'That report does not exist or is already settled.'; end if;
-
-  v_kind := private.report_kind(v_report.target_type);
-  if not private.reviewer_can(v_uid, v_kind, 'dismiss') then
-    raise exception 'You are not allowed to dismiss this kind of report.';
-  end if;
-
-  select * into v_reason from public.moderation_reasons
-   where code = p_reason and active and 'dismiss' = any (applies_to);
-  if not found then raise exception 'Pick a reason from the list.'; end if;
-
-  v_author := private.item_author(v_kind, v_report.target_id);
-  if v_author = v_uid then
-    raise exception 'This one is yours. Another reviewer will handle it.';
-  end if;
-
-  update public.reports set status = 'dismissed' where id = p_report_id;
-
-  perform private.log_activity(
-    v_uid, 'dismiss-report', 'report', p_report_id, v_author, p_reason,
-    jsonb_build_object('reason_label', v_reason.label, 'report_target_type', v_report.target_type,
-                       'report_target_id', v_report.target_id, 'report_reason', v_report.reason)
-  );
-end;
-$$;
-
--- Creator only: put a deleted item back (the same as undoing its deletion).
-create or replace function public.restore_item(p_kind text, p_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_log_id bigint;
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then
-    raise exception 'Only the Creator can restore.';
-  end if;
-  select l.id into v_log_id from public.activity_log l
-   where l.action = 'delete' and l.target_kind = p_kind and l.target_id = p_id
-     and not exists (select 1 from public.activity_log u where u.undoes = l.id)
-   order by l.id desc limit 1;
-  if v_log_id is null then raise exception 'That item is not in the trash.'; end if;
-  perform public.undo_activity(v_log_id);
-end;
-$$;
-
--- Creator only: everything currently in the trash, with a snapshot.
-create or replace function public.list_trash()
-returns table (kind text, id uuid, title text, author_id uuid, deleted_at timestamptz, deleted_by uuid, deleted_reason text, snapshot jsonb)
-language plpgsql
-security definer
-stable
-set search_path = public
-as $$
-begin
-  if auth.uid() is null or not private.creator_unlocked(true) then
-    raise exception 'Only the Creator can see deleted items.';
-  end if;
-  return query
-    select 'file'::text, t.id, t.title, t.author_id, t.deleted_at, t.deleted_by, t.deleted_reason, to_jsonb(t)
-      from public.file_posts t where t.deleted_at is not null
-    union all
-    select 'post'::text, t.id, coalesce(t.title, left(t.body, 80)), t.author_id, t.deleted_at, t.deleted_by, t.deleted_reason, to_jsonb(t)
-      from public.experience_posts t where t.deleted_at is not null
-    union all
-    select 'comment'::text, t.id, left(t.body, 80), t.author_id, t.deleted_at, t.deleted_by, t.deleted_reason, to_jsonb(t)
-      from public.comments t where t.deleted_at is not null
-    order by 5 desc;
-end;
-$$;
-
--- Creator only: give or take away a role. The Creator role itself is never
--- handed out here (it is set directly in the database; see RECOVERY.md).
-create or replace function public.grant_role(p_user_id uuid, p_role text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_def public.role_definitions;
-  v_n integer;
-  v_body text;
-begin
-  if v_uid is null or not private.creator_unlocked(true) then
-    raise exception 'Only the Creator can give roles.';
-  end if;
-  select * into v_def from public.role_definitions where code = p_role;
-  if not found or p_role = 'creator' then raise exception 'That role cannot be given here.'; end if;
-  if not exists (select 1 from public.profiles where id = p_user_id) then raise exception 'That person does not exist.'; end if;
-  if p_role in ('watcher', 'deacon') and private.setting_true('require_2fa_staff')
-     and not exists (select 1 from auth.mfa_factors where user_id = p_user_id and status = 'verified') then
-    raise exception 'They need to turn on two-step sign-in (Settings) before they can be made a %.', v_def.label;
-  end if;
-
-  insert into public.user_roles (user_id, role, granted_by) values (p_user_id, p_role, v_uid)
-  on conflict do nothing;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then return; end if;
-
-  perform private.log_activity(v_uid, 'role-granted', 'user', p_user_id, p_user_id, null, jsonb_build_object('role', p_role));
-
-  v_body := case p_role
-    when 'watcher'  then 'You have been chosen by the Creator to become a Watcher. You can now see every post, comment and file, review reports, add notices, warn and delete.'
-    when 'deacon'   then 'You have been chosen by the Creator to become a Deacon. You can now see every post and comment, review their reports, add notices, warn and delete.'
-    when 'answerer' then 'The Creator has made you an Answerer. Your posts, files and comments are pinned to the top and an A badge appears next to your name.'
-    when 'verified' then 'The Creator has verified you. A V badge appears next to your name and your comments are highlighted.'
-    else format('The Creator has given you the %s role.', v_def.label)
-  end;
-  insert into public.notifications (user_id, body, kind, data)
-  values (p_user_id, v_body, 'role-granted', jsonb_build_object('role', p_role));
-end;
-$$;
-
-create or replace function public.revoke_role(p_user_id uuid, p_role text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_def public.role_definitions;
-  v_n integer;
-begin
-  if v_uid is null or not private.creator_unlocked(true) then
-    raise exception 'Only the Creator can take roles away.';
-  end if;
-  select * into v_def from public.role_definitions where code = p_role;
-  if not found or p_role = 'creator' then raise exception 'That role cannot be removed here.'; end if;
-
-  delete from public.user_roles where user_id = p_user_id and role = p_role;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then return; end if;
-
-  if p_role = 'verified' then
-    delete from public.verified_pins where user_id = p_user_id;
-  end if;
-  -- Their answers stop feeding the AI at once; if they still hold the other
-  -- badge role, the next index run puts them back.
-  if p_role in ('answerer', 'verified') then
-    perform private.drop_kb_answers_by(p_user_id);
-  end if;
-  perform private.log_activity(v_uid, 'role-revoked', 'user', p_user_id, p_user_id, null, jsonb_build_object('role', p_role));
-  insert into public.notifications (user_id, body, kind, data)
-  values (p_user_id, format('The Creator has removed your %s role. Your account stays as it is.', v_def.label),
-          'role-revoked', jsonb_build_object('role', p_role));
-end;
-$$;
-
-drop function if exists public.record_account_deletion(uuid, uuid);
-
--- Records that the signed-in person accepted a version of a document.
-create or replace function public.accept_terms(p_kind text, p_version text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if auth.uid() is null then raise exception 'Sign in required.'; end if;
-  if not exists (select 1 from public.terms_versions where kind = p_kind and version = p_version) then
-    raise exception 'Unknown document version.';
-  end if;
-  insert into public.terms_acceptances (user_id, kind, version) values (auth.uid(), p_kind, p_version)
-  on conflict do nothing;
-end;
-$$;
-
--- Which documents the signed-in member must agree to again, for one scope. Only
--- the Terms and the Copyright Policy, and only after a MATERIAL change (or when
--- they have no agreement on record). Powers the "We updated our Terms" screen;
--- the Privacy Policy is never listed (it is shown, not agreed to).
-create or replace function public.pending_terms(p_scope text default 'hub')
-returns table (kind text, version text)
-language sql
-security definer
-stable
-set search_path = public
-as $$
-  select v.kind, v.version
-    from (values (1, 'terms', private.current_policy_version('terms')),
-                 (2, 'copyright', private.current_policy_version('copyright'))) as v(ord, kind, version)
-   where p_scope = 'hub'
-     and v.version is not null
-     and private.needs_reconsent(auth.uid())
-   order by v.ord;
-$$;
--- Superseded by record_consent (server only). Kept for the old code until the
--- deploy; it only writes the old table, which nothing reads any more.
--- accept_terms(text, text): unchanged.
-
--- Server only (POST /api/consent): records one agreement to the CURRENT Terms and
--- Copyright Policy for an open account. Agreeing again to versions already on
--- record is a no-op that returns the existing record.
--- The method is 'signup' or 'reconsent_after_change'.
-create or replace function public.record_consent(
-  p_user uuid, p_terms_version text, p_copyright_version text, p_method text, p_ui_language text
-)
-returns uuid
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-declare
-  v_id uuid;
-  v_lang text := p_ui_language;
-begin
-  perform private.require_server();
-  if p_method is null or p_method not in ('signup', 'reconsent_after_change') then
-    raise exception 'Unknown consent method.' using errcode = '22023';
-  end if;
-  if p_user is null or not exists (select 1 from public.profiles where id = p_user and account_status <> 'deleted') then
-    raise exception 'No open account.' using errcode = '42501';
-  end if;
-  if p_terms_version is distinct from private.current_policy_version('terms')
-     or p_copyright_version is distinct from private.current_policy_version('copyright') then
-    raise exception 'These are not the current versions. Please reload the page.' using errcode = '22023';
-  end if;
-  if v_lang is not null and (length(v_lang) > 35 or v_lang !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') then v_lang := null; end if;
-  -- One at a time per member, so a double click cannot add two rows.
-  perform pg_advisory_xact_lock(hashtextextended('consent:' || p_user::text, 0));
-  select r.id into v_id from public.consent_records r
-   where r.user_id = p_user and r.terms_version = p_terms_version and r.copyright_version = p_copyright_version
-   order by r.accepted_at, r.id
-   limit 1;
-  if v_id is not null then return v_id; end if;
-  insert into public.consent_records (user_id, terms_version, copyright_version, method, ui_language)
-  values (p_user, p_terms_version, p_copyright_version, p_method, v_lang)
-  returning id into v_id;
-  return v_id;
-end;
-$$;
-revoke execute on function public.record_consent(uuid, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.record_consent(uuid, text, text, text, text) to service_role;
-
--- Server only (daily, from /api/cron/purge-trash): erases consent records
--- consent_retention_after_close_days (hub_settings; default 365 = 1 year,
--- never under 365) after the account closed. Also starts the clock for records
--- of an account that was removed some other way (for example by hand).
-create or replace function public.purge_closed_consent_records()
-returns jsonb
-language plpgsql
-security definer
-volatile
-set search_path = public
-as $$
-declare
-  v_days integer;
-  v_stamped integer;
-  v_purged integer;
-begin
-  perform private.require_server();
-  v_days := coalesce((select least(greatest(trunc((value)::numeric), 365), 36500)::integer
-                        from public.hub_settings
-                       where key = 'consent_retention_after_close_days' and jsonb_typeof(value) = 'number'), 1095);
-  update public.consent_records r set account_closed_at = now()
-   where r.account_closed_at is null and not exists (select 1 from public.profiles p where p.id = r.user_id);
-  get diagnostics v_stamped = row_count;
-  perform set_config('app.consent_purge_ok', 'on', true);
-  delete from public.consent_records
-   where account_closed_at is not null and account_closed_at < now() - make_interval(days => v_days);
-  get diagnostics v_purged = row_count;
-  perform set_config('app.consent_purge_ok', 'off', true);
-  if v_stamped + v_purged > 0 then
-    perform private.log_activity(null, 'consent-purge', null, null, null, null,
-      jsonb_build_object('closed_stamped', v_stamped, 'purged', v_purged, 'days', v_days));
-  end if;
-  return jsonb_build_object('consent_closed_stamped', v_stamped, 'consent_purged', v_purged, 'consent_days', v_days);
-end;
-$$;
-revoke execute on function public.purge_closed_consent_records() from public, anon, authenticated;
-grant execute on function public.purge_closed_consent_records() to service_role;
-
-revoke execute on function public.soft_delete_item(text, uuid, text) from public, anon;
-revoke execute on function public.dismiss_report(uuid, text) from public, anon;
-revoke execute on function public.restore_item(text, uuid) from public, anon;
-revoke execute on function public.list_trash() from public, anon;
-revoke execute on function public.grant_role(uuid, text) from public, anon;
-revoke execute on function public.revoke_role(uuid, text) from public, anon;
-revoke execute on function public.accept_terms(text, text) from public, anon;
-revoke execute on function public.pending_terms(text) from public, anon;
-grant execute on function public.soft_delete_item(text, uuid, text) to authenticated;
-grant execute on function public.dismiss_report(uuid, text) to authenticated;
-grant execute on function public.restore_item(text, uuid) to authenticated;
-grant execute on function public.list_trash() to authenticated;
-grant execute on function public.grant_role(uuid, text) to authenticated;
-grant execute on function public.revoke_role(uuid, text) to authenticated;
-grant execute on function public.accept_terms(text, text) to authenticated;
-grant execute on function public.pending_terms(text) to authenticated;
-
--- ---- Retire the old is_admin flag ------------------------------------------
--- Everything above now decides by role. Anyone who held the old flag becomes
--- Creator (the closest match: they could do everything), the flag and the
--- public is_admin() function go, and from now on the Creator role is set
--- only in the database (see RECOVERY.md). Must stay last: it drops things the
--- older definitions above depended on.
-do $$
-begin
-  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'is_admin') then
-    execute 'insert into public.user_roles (user_id, role) select id, ''creator'' from public.profiles where is_admin on conflict do nothing';
-    execute 'alter table public.profiles drop column is_admin';
-  end if;
-end $$;
-drop function if exists public.is_admin(uuid);
-drop function if exists private.is_admin(uuid);
-
-
--- ============================================================================
 -- Warnings, notices, suspension, account deletion (chat6: Warnings, Roles)
 -- ============================================================================
 
@@ -2512,4 +2100,694 @@ create policy "clean file assets are publicly readable" on public.file_assets
     or exists (select 1 from public.file_posts where id = file_post_id and author_id = auth.uid() and deleted_at is null)
     or private.reviewer_can(auth.uid(), 'file', 'view')
   );
+
+-- ============================================================================
+-- Shared rate limits (AOE-SEC-04). Counters every server process shares and that
+-- survive a restart. Buckets are fingerprints (hashes) made by the server, never
+-- raw addresses. Server only. Old windows are cleared as it goes.
+-- ============================================================================
+create table if not exists public.rate_limit_counters (
+  bucket text not null,
+  window_start timestamptz not null,
+  hits integer not null default 0,
+  primary key (bucket, window_start)
+);
+alter table public.rate_limit_counters enable row level security;
+revoke all on public.rate_limit_counters from anon, authenticated;
+
+create or replace function public.take_rate_limit(p_bucket text, p_limit integer, p_window_seconds integer)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_window integer := greatest(coalesce(p_window_seconds, 60), 1);
+  v_start timestamptz := to_timestamp(floor(extract(epoch from now()) / v_window) * v_window);
+  v_hits integer;
+begin
+  perform private.require_server();
+  if p_bucket is null or length(p_bucket) > 100 then raise exception 'Bad bucket.'; end if;
+  insert into public.rate_limit_counters as c (bucket, window_start, hits)
+  values (p_bucket, v_start, 1)
+  on conflict (bucket, window_start) do update set hits = c.hits + 1
+  returning hits into v_hits;
+  if random() < 0.01 then
+    delete from public.rate_limit_counters where window_start < now() - interval '2 days';
+  end if;
+  return v_hits <= greatest(p_limit, 0);
+end;
+$$;
+revoke execute on function public.take_rate_limit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.take_rate_limit(text, integer, integer) to service_role;
+
+-- The hub AI's daily allowance (questions a day), kept in translation_usage under
+-- the kinds 'hub-ai' and 'hub-ai-guest'. The Creator can change these numbers.
+insert into public.hub_settings (key, value) values
+  ('hub_ai_daily_cap', '1500'::jsonb),
+  ('hub_ai_guest_daily_cap', '300'::jsonb)
+on conflict (key) do nothing;
+-- Each member's own daily share of the hub AI (AOE-SEC-28). 0 = members can't ask.
+insert into public.hub_settings (key, value) values
+  ('hub_ai_member_daily_cap', '100'::jsonb)
+on conflict (key) do nothing;
+-- How long consent records are kept after an account closes (policy item 1;
+-- Privacy Policy section 13). Days; never less than 365 whatever is set.
+insert into public.hub_settings (key, value) values
+  ('consent_retention_after_close_days', '365'::jsonb)
+on conflict (key) do nothing;
+
+-- ---- Functions: only the listed ones are callable from a browser ----------
+do $$
+declare
+  f record;
+begin
+  for f in
+    select p.oid::regprocedure as sig
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.prokind = 'f'
+       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+  loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f.sig);
+    execute format('grant execute on function %s to service_role', f.sig);
+  end loop;
+end $$;
+
+-- Functions members may call (always as themselves; each checks auth.uid()).
+grant execute on function public.set_my_ai_key(text, text, text) to authenticated;
+grant execute on function public.remove_my_ai_key() to authenticated;
+grant execute on function public.soft_delete_item(text, uuid, text) to authenticated;
+grant execute on function public.dismiss_report(uuid, text) to authenticated;
+grant execute on function public.undo_activity(bigint) to authenticated;
+grant execute on function public.restore_item(text, uuid) to authenticated;
+grant execute on function public.list_trash() to authenticated;
+grant execute on function public.grant_role(uuid, text) to authenticated;
+grant execute on function public.revoke_role(uuid, text) to authenticated;
+grant execute on function public.accept_terms(text, text) to authenticated;
+grant execute on function public.pending_terms(text) to authenticated;
+grant execute on function public.post_announcement(text, text) to authenticated;
+grant execute on function public.warn_user(text, uuid, text) to authenticated;
+grant execute on function public.set_notice(text, uuid, text) to authenticated;
+grant execute on function public.remove_notice(text, uuid) to authenticated;
+grant execute on function public.suspend_account(uuid, text) to authenticated;
+grant execute on function public.set_account_status(uuid, text, text) to authenticated;
+grant execute on function public.delete_my_account() to authenticated;
+grant execute on function public.restrict_account(uuid, text) to authenticated;
+grant execute on function public.report_to_creator(uuid) to authenticated;
+grant execute on function public.decide_referral(uuid, text) to authenticated;
+grant execute on function public.warning_summaries(uuid[]) to authenticated;
+grant execute on function public.person_evidence(uuid) to authenticated;
+grant execute on function public.find_people(text) to authenticated;
+grant execute on function public.creator_status() to authenticated;
+grant execute on function public.set_creator_code(text, text) to authenticated;
+grant execute on function public.verify_creator_code(text) to authenticated;
+grant execute on function public.use_recovery_key(text) to authenticated;
+grant execute on function public.create_recovery_keys() to authenticated;
+grant execute on function public.lock_creator_panel() to authenticated;
+grant execute on function public.creator_security_events_list() to authenticated;
+grant execute on function public.get_hub_settings() to authenticated;
+grant execute on function public.set_hub_setting(text, jsonb) to authenticated;
+grant execute on function public.member_upload_limit(uuid) to authenticated;
+grant execute on function public.export_my_data() to authenticated;
+grant execute on function public.my_standing() to authenticated;
+grant execute on function public.file_appeal(text, uuid, text) to authenticated;
+grant execute on function public.list_appeals() to authenticated;
+grant execute on function public.decide_appeal(uuid, text, text) to authenticated;
+grant execute on function public.remove_profile_picture(uuid, uuid) to authenticated;
+grant execute on function public.add_link_host(text, text) to authenticated;
+grant execute on function public.remove_link_host(text) to authenticated;
+grant execute on function public.resolve_link_host_request(uuid, boolean) to authenticated;
+grant execute on function public.add_hub_ai_key(text, text, text) to authenticated;
+grant execute on function public.set_hub_ai_key_active(uuid, boolean) to authenticated;
+grant execute on function public.remove_hub_ai_key(uuid) to authenticated;
+grant execute on function public.list_hub_ai_keys() to authenticated;
+grant execute on function public.set_member_upload_limit(uuid, integer, bigint) to authenticated;
+grant execute on function public.set_member_one_time_max(uuid, bigint) to authenticated;
+grant execute on function public.my_two_step_status() to authenticated;
+grant execute on function public.set_ai_key_help(text, text[], text, boolean) to authenticated;
+grant execute on function public.list_ai_key_help() to authenticated;
+grant execute on function public.ask_for_two_step(uuid) to authenticated;
+grant execute on function public.pin_my_item(text, uuid) to authenticated;
+grant execute on function public.unpin_my_item(text) to authenticated;
+grant execute on function public.creator_account_queue() to authenticated;
+grant execute on function public.my_profile() to authenticated;
+-- list_expired_storage, purge_expired, get_upload_max_file, consume_one_time_max, claim_scan: server (service role) only.
+-- record_view, record_download, record_account_deletion,
+-- get_user_ai_key, match_kb_chunks: server (service role) only.
+-- record_consent, purge_closed_consent_records: server (service role) only.
+-- add_copyright_strike, clear_copyright_strike, close_account_for_infringement, is_email_banned,
+-- purge_closed_strike_records: server (service role) only (granted in the strikes section).
+-- Takedown case functions (set_takedown_decision, file_counter_notice, restore_after_counter_notice,
+-- process_takedown_timers, ...): server (service role) only (granted in the appeal windows section).
+
+-- ============================================================================
+-- Sign-up records acceptance of ALL six policy documents (Terms, Content,
+-- Community, Safety, Copyright, Privacy). For databases created before
+-- "community" and "copyright" existed: widen the allowed kinds and add the
+-- draft versions. (A fresh database already has them from the table above.)
+-- When the final texts are ready, add version '1.0' rows here the same way.
+-- ============================================================================
+alter table public.terms_versions drop constraint if exists terms_versions_kind_check;
+alter table public.terms_versions add constraint terms_versions_kind_check
+  check (kind in ('terms', 'content-policy', 'safety-policy', 'privacy', 'community', 'copyright'));
+insert into public.terms_versions (kind, version, scope, summary) values
+  ('privacy',   'draft-1', 'hub', 'Placeholder until the final Privacy Policy text is approved.'),
+  ('community', 'draft-1', 'hub', 'Placeholder until the final Community Policy text is approved.'),
+  ('copyright', 'draft-1', 'hub', 'Placeholder until the final Copyright and Takedown Policy text is approved.')
+on conflict (kind, version) do nothing;
+
+-- Reason names reworded 2026-10-31 (the Content Policy does not allow
+-- removal for "wrong ideas" or "harmful ideology"); r7 wording is in the app.
+update public.moderation_reasons set label = 'Harmful content (as defined in the Terms and Conditions)' where code = 'harmful';
+update public.moderation_reasons set label = 'Breaks a rule in the Terms and Conditions',
+  note = 'Renamed 2026-10-31: the Terms and Conditions do not allow removal for "wrong ideas".' where code = 'wrong-ideas';
+update public.moderation_reasons set label = 'Something else that worries me (please explain)' where code = 'other';
+
+-- ============================================================================
+-- Buzzora Board (news, law and regulation about homeschooling and
+-- unschooling) and "Videos" picks (links to videos on other platforms).
+--
+-- Both live in experience_posts so comments, reports, review, trash, restore,
+-- translation and the "Show original" switch all work with no extra code.
+--   board 'experience' (default) = the AOE Experience Board
+--   board 'buzzora'              = the Buzzora Board
+-- Posts are written by the AOEhub system account (see src/lib/buzzora/system-user.ts):
+-- by the daily AI jobs, or by the Creator / a Watcher through the staff routes.
+-- Only those can create such posts; members cannot, even by calling the database directly.
+-- ============================================================================
+alter table public.experience_posts add column if not exists board text not null default 'experience';
+alter table public.experience_posts add column if not exists buzz_kind text;
+alter table public.experience_posts add column if not exists country text;
+alter table public.experience_posts add column if not exists sources jsonb;
+alter table public.experience_posts add column if not exists is_ai boolean not null default false;
+alter table public.experience_posts add column if not exists link_url text;
+alter table public.experience_posts add column if not exists link_platform text;
+alter table public.experience_posts add column if not exists posted_by uuid;
+
+alter table public.experience_posts drop constraint if exists experience_posts_board_check;
+alter table public.experience_posts add constraint experience_posts_board_check check (board in ('experience', 'buzzora'));
+alter table public.experience_posts drop constraint if exists experience_posts_buzz_kind_check;
+alter table public.experience_posts add constraint experience_posts_buzz_kind_check check (buzz_kind is null or buzz_kind in ('news', 'law', 'regulation'));
+alter table public.experience_posts drop constraint if exists experience_posts_link_platform_check;
+alter table public.experience_posts add constraint experience_posts_link_platform_check
+  check (link_platform is null or link_platform in ('youtube', 'bilibili', 'tiktok', 'xiaohongshu', 'wechat', 'facebook'));
+alter table public.experience_posts drop constraint if exists experience_posts_category_check;
+alter table public.experience_posts add constraint experience_posts_category_check
+  check (category in ('philosophy', 'starting-out', 'milestones', 'struggles', 'curriculum-reviews', 'reflections', 'just-sharing', 'question', 'videos'));
+
+create index if not exists experience_posts_board_idx on public.experience_posts (board, created_at desc);
+create unique index if not exists experience_posts_link_url_uniq on public.experience_posts (link_url) where link_url is not null;
+
+-- Only the Creator and Watchers (or the server's own jobs, which have no signed-in user and
+-- check the role themselves) may create Buzzora posts, Videos posts, AI posts or posts with
+-- links/sources. Changing an existing post is guarded only when it changes those things, so a
+-- Deacon can still delete or restore one through the normal review tools.
+create or replace function private.guard_curated_posts()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_curated boolean;
+begin
+  v_curated := new.board = 'buzzora' or new.category = 'videos' or new.is_ai
+               or new.link_url is not null or new.link_platform is not null
+               or new.buzz_kind is not null or new.sources is not null;
+  if tg_op = 'UPDATE' then
+    v_curated := v_curated and (
+      new.board is distinct from old.board or new.category is distinct from old.category
+      or new.is_ai is distinct from old.is_ai or new.link_url is distinct from old.link_url
+      or new.link_platform is distinct from old.link_platform or new.buzz_kind is distinct from old.buzz_kind
+      or new.sources is distinct from old.sources
+    );
+  end if;
+  if v_curated and auth.uid() is not null
+     and not (private.has_role(auth.uid(), 'creator') or private.has_role(auth.uid(), 'watcher')) then
+    raise exception 'Only the Creator and Watchers can post here.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists experience_posts_guard_curated on public.experience_posts;
+create trigger experience_posts_guard_curated
+  before insert or update on public.experience_posts
+  for each row execute function private.guard_curated_posts();
+
+-- Links the daily jobs have already looked at (so the same article is not judged twice).
+-- Server only: no one signed in can read or write it.
+create table if not exists public.buzz_seen_urls (
+  url_hash text primary key,
+  url text not null,
+  verdict text not null,
+  seen_at timestamptz not null default now()
+);
+alter table public.buzz_seen_urls enable row level security;
+revoke all on public.buzz_seen_urls from anon, authenticated;
+create index if not exists buzz_seen_urls_seen_at_idx on public.buzz_seen_urls (seen_at);
+
+-- Daily limits and switches (the Creator can change them in hub_settings without a deploy).
+insert into public.hub_settings (key, value) values
+  ('buzzora_enabled', 'true'::jsonb),
+  ('buzzora_daily_cap', '3'::jsonb),
+  ('video_picks_enabled', 'true'::jsonb),
+  ('video_picks_daily_cap', '3'::jsonb)
+on conflict (key) do nothing;
+
+-- ============================================================================
+-- Daily automatic policy check (decided by Clara, 2026-11-17).
+-- Once a day the AI reads NEW posts and comments and, when it thinks one
+-- breaks the Terms and Conditions, files an ordinary report (no reporter:
+-- the details start with "AOEhub auto-check"). It never deletes, hides or
+-- warns. Each item is checked only once, so an item whose report was
+-- dismissed is never reported by the auto-check again.
+-- ============================================================================
+create table if not exists public.auto_checks (
+  item_type text not null check (item_type in ('experience-post', 'comment')),
+  item_id uuid not null,
+  flagged boolean not null default false,
+  checked_at timestamptz not null default now(),
+  primary key (item_type, item_id)
+);
+alter table public.auto_checks enable row level security;
+revoke all on public.auto_checks from anon, authenticated;
+
+insert into public.hub_settings (key, value) values
+  ('auto_check_enabled', 'true'::jsonb),
+  ('auto_check_daily_cap', '200'::jsonb)
+on conflict (key) do nothing;
+
+-- ============================================================================
+-- Stored file locations are server-only (AOE-SEC-25). Visitors and members may
+-- read the display columns of a file record; where it is stored (bucket keys,
+-- game folder, upload ids, ETag, scan details) is read only by the hub's server.
+-- ============================================================================
+revoke select on public.file_assets from anon, authenticated;
+grant select (id, file_post_id, label, mime_type, downloads, scan_status, created_at,
+              size_bytes, is_link, link_url, link_host, is_game)
+  on public.file_assets to anon, authenticated;
+
+-- ============================================================================
+-- Copyright strikes and banned-account identifiers (policy item 2; Leo's rules
+-- of 27 Nov 2026, Terms section 13 = Copyright Policy section 5).
+--  * One strike per copyright notice the hub acts on (at most one per notice).
+--    A strike is cleared, never deleted, when the material is restored after a
+--    counter-notice or an appeal shows the notice was wrong.
+--  * Strikes are counted separately from the green/yellow/red warnings.
+--  * copyright_strike_limit (3) uncleared strikes within copyright_strike_window_days
+--    (365) put the account in the Creator's review queue. Closing it is a staff
+--    action (close_account_for_infringement), never automatic. Staff may also
+--    close at once for deliberate or large-scale copying.
+--  * Closing stores a keyed hash (HMAC) of the email, never the email, so a new
+--    sign-up with it can be refused. The hash is made by the hub's server with the
+--    BAN_HASH_SECRET setting; the database never sees the secret. The method name
+--    is the hub setting ban_email_hash_method (UNDECIDED: Coco/lawyer).
+--  * Strike rows outlive the 30-day erase (no foreign keys) and are purged
+--    copyright_strike_retention_after_close_days (365) after the account closed;
+--    ban hashes ban_hash_retention_days (365) after the closing or the end of the
+--    ban, whichever is later. Both never under 365 days (1 year: Carita, 27 Nov
+--    2026; to change it, change the settings, not the code).
+--  * Members read their own strikes (not who gave them or staff notes). Staff use
+--    the Creator functions below; every write goes through the hub's server.
+-- ============================================================================
+create table if not exists public.copyright_strikes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  notice_id uuid,
+  target_type text check (target_type is null or target_type in ('file', 'experience-post', 'comment')),
+  target_id uuid,
+  staff_note text check (staff_note is null or char_length(staff_note) <= 1000),
+  created_at timestamptz not null default now(),
+  created_by uuid,
+  cleared_at timestamptz,
+  cleared_by uuid,
+  cleared_reason text check (cleared_reason is null or cleared_reason in ('counter_notice_restore', 'appeal_overturned', 'notice_withdrawn', 'staff_error')),
+  account_closed_at timestamptz,
+  check ((cleared_at is null) = (cleared_reason is null))
+);
+create unique index if not exists copyright_strikes_one_per_notice on public.copyright_strikes (notice_id) where notice_id is not null;
+create index if not exists copyright_strikes_user_idx on public.copyright_strikes (user_id, created_at desc);
+create index if not exists copyright_strikes_closed_idx on public.copyright_strikes (account_closed_at) where account_closed_at is not null;
+
+create table if not exists public.account_ban_hashes (
+  id uuid primary key default gen_random_uuid(),
+  email_hash text not null check (email_hash ~ '^[0-9a-f]{64}$'),
+  hash_method text not null check (hash_method ~ '^[a-z0-9-]{1,40}$'),
+  user_id uuid,
+  reason text not null check (reason in ('repeat_infringer', 'deliberate_copying')),
+  strike_count integer not null default 0 check (strike_count >= 0),
+  closed_at timestamptz not null default now(),
+  ban_ends_at timestamptz,
+  created_by uuid,
+  unique (hash_method, email_hash)
+);
+
+-- Evidence is not edited: a strike may be cleared once and get its closing date
+-- once; a ban hash may only be renewed by a later closing. Rows are deleted only
+-- by purge_closed_strike_records().
+create or replace function private.strike_records_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if current_setting('app.strike_purge_ok', true) = 'on' then return old; end if;
+    raise exception 'Strike and ban records are kept as evidence and cannot be deleted.' using errcode = '42501';
+  end if;
+  if tg_table_name = 'copyright_strikes' then
+    if (new.id, new.user_id, new.notice_id, new.target_type, new.target_id, new.staff_note, new.created_at, new.created_by)
+         is distinct from (old.id, old.user_id, old.notice_id, old.target_type, old.target_id, old.staff_note, old.created_at, old.created_by)
+       or (old.cleared_at is not null and (new.cleared_at, new.cleared_by, new.cleared_reason) is distinct from (old.cleared_at, old.cleared_by, old.cleared_reason))
+       or (old.account_closed_at is not null and new.account_closed_at is distinct from old.account_closed_at) then
+      raise exception 'Strike records cannot be changed.' using errcode = '42501';
+    end if;
+  else
+    if (new.id, new.email_hash, new.hash_method) is distinct from (old.id, old.email_hash, old.hash_method)
+       or new.closed_at < old.closed_at then
+      raise exception 'Ban records cannot be changed.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists copyright_strikes_no_change on public.copyright_strikes;
+create trigger copyright_strikes_no_change before update or delete on public.copyright_strikes
+  for each row execute function private.strike_records_guard();
+drop trigger if exists account_ban_hashes_no_change on public.account_ban_hashes;
+create trigger account_ban_hashes_no_change before update or delete on public.account_ban_hashes
+  for each row execute function private.strike_records_guard();
+
+-- When an account is erased, its strikes stay and start their retention clock
+-- from the day the account was closed.
+create or replace function private.stamp_strikes_on_account_erase()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.copyright_strikes
+     set account_closed_at = case when old.account_status = 'deleted' and old.account_status_changed_at is not null
+                                  then old.account_status_changed_at else now() end
+   where user_id = old.id and account_closed_at is null;
+  return old;
+end;
+$$;
+drop trigger if exists profiles_stamp_strikes_on_erase on public.profiles;
+create trigger profiles_stamp_strikes_on_erase after delete on public.profiles
+  for each row execute function private.stamp_strikes_on_account_erase();
+
+alter table public.copyright_strikes enable row level security;
+alter table public.account_ban_hashes enable row level security;
+revoke all on public.copyright_strikes, public.account_ban_hashes from public, anon, authenticated, service_role;
+grant select on public.copyright_strikes, public.account_ban_hashes to service_role;
+-- Members: their own strikes, without who gave them or the staff note.
+grant select (id, user_id, notice_id, target_type, target_id, created_at, cleared_at, cleared_reason, account_closed_at)
+  on public.copyright_strikes to authenticated;
+drop policy if exists "members read their own copyright strikes" on public.copyright_strikes;
+create policy "members read their own copyright strikes" on public.copyright_strikes
+  for select to authenticated using (auth.uid() = user_id);
+
+insert into public.hub_settings (key, value) values
+  ('copyright_strike_limit', '3'::jsonb),
+  ('copyright_strike_window_days', '365'::jsonb),
+  ('copyright_strike_retention_after_close_days', '365'::jsonb),
+  ('ban_hash_retention_days', '365'::jsonb),
+  ('ban_email_hash_method', '"hmac-sha256-v1"'::jsonb)
+on conflict (key) do nothing;
+
+-- A whole-number hub setting, clamped to [p_min, p_max]; p_default when missing.
+create or replace function private.int_setting(p_key text, p_default integer, p_min integer, p_max integer)
+returns integer
+language sql
+stable
+set search_path = public
+as $$
+  select coalesce((select least(greatest(trunc((value)::numeric), p_min), p_max)::integer
+                     from public.hub_settings where key = p_key and jsonb_typeof(value) = 'number'),
+                  p_default);
+$$;
+
+-- Uncleared strikes of a member inside the rolling window.
+create or replace function private.active_strike_count(p_user uuid)
+returns integer
+language sql
+stable
+set search_path = public
+as $$
+  select count(*)::integer from public.copyright_strikes
+   where user_id = p_user and cleared_at is null
+     and created_at > now() - make_interval(days => private.int_setting('copyright_strike_window_days', 365, 1, 3650));
+$$;
+revoke execute on function private.strike_records_guard() from public, anon, authenticated;
+revoke execute on function private.stamp_strikes_on_account_erase() from public, anon, authenticated;
+revoke execute on function private.int_setting(text, integer, integer, integer) from public, anon, authenticated;
+revoke execute on function private.active_strike_count(uuid) from public, anon, authenticated;
+
+-- The server asks this (as the signed-in person) before any strike action.
+create or replace function public.can_manage_copyright_strikes()
+returns boolean
+language sql
+security definer
+volatile
+set search_path = public
+as $$
+  select private.creator_unlocked(true);
+$$;
+
+-- Creator: members at or over the strike limit whose account is still open.
+create or replace function public.copyright_strike_queue()
+returns table (user_id uuid, name text, active_strikes integer, strike_limit integer, last_strike_at timestamptz)
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.' using errcode = '42501'; end if;
+  return query
+  select p.id, coalesce(nullif(p.display_name, ''), p.name), private.active_strike_count(p.id),
+         private.int_setting('copyright_strike_limit', 3, 1, 100),
+         (select max(s.created_at) from public.copyright_strikes s where s.user_id = p.id)
+    from public.profiles p
+   where p.account_status <> 'deleted'
+     and private.active_strike_count(p.id) >= private.int_setting('copyright_strike_limit', 3, 1, 100)
+   order by 5 desc;
+end;
+$$;
+
+-- Creator: every strike of one member, with the staff details.
+create or replace function public.list_copyright_strikes(p_user uuid)
+returns setof public.copyright_strikes
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.' using errcode = '42501'; end if;
+  return query select * from public.copyright_strikes where user_id = p_user order by created_at desc;
+end;
+$$;
+
+-- Server only (POST /api/moderation/copyright-strikes, after it has checked the
+-- Creator): one strike for a notice acted on. A second call for the same notice
+-- returns the existing strike. Tells the Creator (no personal details) when the
+-- member reaches the limit.
+create or replace function public.add_copyright_strike(
+  p_staff uuid, p_user uuid, p_notice_id uuid, p_target_type text, p_target_id uuid, p_note text
+)
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_id uuid;
+  v_new boolean := false;
+  v_count integer;
+  v_limit integer := private.int_setting('copyright_strike_limit', 3, 1, 100);
+begin
+  perform private.require_server();
+  if p_staff is null or not private.has_role(p_staff, 'creator') then raise exception 'Only the Creator can do this.' using errcode = '42501'; end if;
+  if p_user is null or p_user = p_staff then raise exception 'Choose another member.' using errcode = '22023'; end if;
+  if not exists (select 1 from public.profiles where id = p_user and account_status <> 'deleted') then
+    raise exception 'No open account.' using errcode = '22023';
+  end if;
+  if p_notice_id is not null and not exists (select 1 from public.takedown_notices where id = p_notice_id) then
+    raise exception 'Unknown notice.' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('strike:' || p_user::text, 0));
+  if p_notice_id is not null then
+    select id into v_id from public.copyright_strikes where notice_id = p_notice_id;
+    if v_id is not null and (select user_id from public.copyright_strikes where id = v_id) <> p_user then
+      raise exception 'That notice already gave a strike to another member.' using errcode = '22023';
+    end if;
+  end if;
+  if v_id is null then
+    insert into public.copyright_strikes (user_id, notice_id, target_type, target_id, staff_note, created_by)
+    values (p_user, p_notice_id, p_target_type, p_target_id, nullif(left(trim(coalesce(p_note, '')), 1000), ''), p_staff)
+    returning id into v_id;
+    v_new := true;
+    perform private.log_activity(p_staff, 'copyright-strike', 'user', p_user, p_user, null,
+      jsonb_build_object('strike_id', v_id, 'notice_id', p_notice_id));
+  end if;
+  v_count := private.active_strike_count(p_user);
+  if v_new and v_count >= v_limit then
+    perform private.notify_creators('A member reached the copyright strike limit. Open the Creator panel to review the account.',
+      'copyright-strike-limit', jsonb_build_object('user_id', p_user, 'active_strikes', v_count));
+  end if;
+  return jsonb_build_object('strike_id', v_id, 'new', v_new, 'active_strikes', v_count, 'strike_limit', v_limit, 'limit_reached', v_count >= v_limit);
+end;
+$$;
+
+-- Server only: clears a strike (restored after a counter-notice, appeal upheld,
+-- notice withdrawn, or a staff mistake). The row stays as evidence.
+create or replace function public.clear_copyright_strike(p_staff uuid, p_strike_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_user uuid;
+begin
+  perform private.require_server();
+  if p_staff is null or not private.has_role(p_staff, 'creator') then raise exception 'Only the Creator can do this.' using errcode = '42501'; end if;
+  if p_reason is null or p_reason not in ('counter_notice_restore', 'appeal_overturned', 'notice_withdrawn', 'staff_error') then
+    raise exception 'Unknown reason.' using errcode = '22023';
+  end if;
+  update public.copyright_strikes set cleared_at = now(), cleared_by = p_staff, cleared_reason = p_reason
+   where id = p_strike_id and cleared_at is null
+  returning user_id into v_user;
+  if v_user is null then raise exception 'No such strike, or it is already cleared.' using errcode = '22023'; end if;
+  perform private.log_activity(p_staff, 'copyright-strike-cleared', 'user', v_user, v_user, null,
+    jsonb_build_object('strike_id', p_strike_id, 'reason', p_reason));
+end;
+$$;
+
+-- Server only: the Creator closes an account for repeated copyright infringement
+-- (needs the strike limit reached) or at once for deliberate or large-scale
+-- copying. The server passes the keyed hash of the email (never the email). The
+-- account is disabled at once and erased after 30 days like any closed account.
+create or replace function public.close_account_for_infringement(
+  p_staff uuid, p_user uuid, p_reason text, p_email_hash text, p_hash_method text, p_ban_ends_at timestamptz
+)
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_count integer;
+  v_limit integer := private.int_setting('copyright_strike_limit', 3, 1, 100);
+  v_method text := (select value #>> '{}' from public.hub_settings where key = 'ban_email_hash_method');
+begin
+  perform private.require_server();
+  if p_staff is null or not private.has_role(p_staff, 'creator') then raise exception 'Only the Creator can do this.' using errcode = '42501'; end if;
+  if p_user is null or p_user = p_staff or private.has_role(p_user, 'creator') then raise exception 'This account cannot be closed here.' using errcode = '22023'; end if;
+  if p_reason is null or p_reason not in ('repeat_infringer', 'deliberate_copying') then raise exception 'Unknown reason.' using errcode = '22023'; end if;
+  if p_email_hash is null or p_email_hash !~ '^[0-9a-f]{64}$' or p_hash_method is distinct from v_method then
+    raise exception 'The banned-email identifier is missing or uses another method.' using errcode = '22023';
+  end if;
+  if p_ban_ends_at is not null and p_ban_ends_at <= now() then raise exception 'The ban must end in the future.' using errcode = '22023'; end if;
+  if not exists (select 1 from public.profiles where id = p_user and account_status <> 'deleted') then
+    raise exception 'No open account.' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('strike:' || p_user::text, 0));
+  v_count := private.active_strike_count(p_user);
+  if p_reason = 'repeat_infringer' and v_count < v_limit then
+    raise exception 'This member has % of % strikes in the window.', v_count, v_limit using errcode = '22023';
+  end if;
+
+  perform private.apply_account_status(p_staff, p_user, 'deleted', 'closed: ' || replace(p_reason, '_', ' '));
+  insert into public.account_ban_hashes (email_hash, hash_method, user_id, reason, strike_count, closed_at, ban_ends_at, created_by)
+  values (p_email_hash, p_hash_method, p_user, p_reason, v_count, now(), p_ban_ends_at, p_staff)
+  on conflict (hash_method, email_hash) do update
+     set user_id = excluded.user_id, reason = excluded.reason, strike_count = excluded.strike_count,
+         closed_at = excluded.closed_at, ban_ends_at = excluded.ban_ends_at, created_by = excluded.created_by;
+  perform private.log_activity(p_staff, 'close-for-infringement', 'user', p_user, p_user, null,
+    jsonb_build_object('reason', p_reason, 'active_strikes', v_count, 'ban_ends_at', p_ban_ends_at));
+  return jsonb_build_object('closed', true, 'active_strikes', v_count);
+end;
+$$;
+
+-- Server only (sign-up check): is this keyed email hash banned right now?
+create or replace function public.is_email_banned(p_email_hash text, p_hash_method text)
+returns boolean
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  perform private.require_server();
+  return exists (select 1 from public.account_ban_hashes
+                  where email_hash = p_email_hash and hash_method = p_hash_method
+                    and (ban_ends_at is null or ban_ends_at > now()));
+end;
+$$;
+
+-- Server only (daily, from /api/cron/purge-trash): erases strike records and ban
+-- hashes whose retention has passed (see the settings above; never under 365 days).
+-- Also starts the clock for strikes of an account removed some other way.
+create or replace function public.purge_closed_strike_records()
+returns jsonb
+language plpgsql
+security definer
+volatile
+set search_path = public
+as $$
+declare
+  v_strike_days integer := private.int_setting('copyright_strike_retention_after_close_days', 1095, 365, 36500);
+  v_ban_days integer := private.int_setting('ban_hash_retention_days', 1095, 365, 36500);
+  v_stamped integer;
+  v_strikes integer;
+  v_bans integer;
+begin
+  perform private.require_server();
+  update public.copyright_strikes s set account_closed_at = now()
+   where s.account_closed_at is null and not exists (select 1 from public.profiles p where p.id = s.user_id);
+  get diagnostics v_stamped = row_count;
+  perform set_config('app.strike_purge_ok', 'on', true);
+  delete from public.copyright_strikes
+   where account_closed_at is not null and account_closed_at < now() - make_interval(days => v_strike_days);
+  get diagnostics v_strikes = row_count;
+  delete from public.account_ban_hashes
+   where greatest(closed_at, coalesce(ban_ends_at, closed_at)) < now() - make_interval(days => v_ban_days);
+  get diagnostics v_bans = row_count;
+  perform set_config('app.strike_purge_ok', 'off', true);
+  if v_stamped + v_strikes + v_bans > 0 then
+    perform private.log_activity(null, 'strike-purge', null, null, null, null,
+      jsonb_build_object('closed_stamped', v_stamped, 'strikes', v_strikes, 'ban_hashes', v_bans,
+                         'strike_days', v_strike_days, 'ban_days', v_ban_days));
+  end if;
+  return jsonb_build_object('strikes_closed_stamped', v_stamped, 'strikes_purged', v_strikes, 'ban_hashes_purged', v_bans);
+end;
+$$;
+
+revoke execute on function public.can_manage_copyright_strikes() from public, anon;
+revoke execute on function public.copyright_strike_queue() from public, anon;
+revoke execute on function public.list_copyright_strikes(uuid) from public, anon;
+grant execute on function public.can_manage_copyright_strikes() to authenticated, service_role;
+grant execute on function public.copyright_strike_queue() to authenticated, service_role;
+grant execute on function public.list_copyright_strikes(uuid) to authenticated, service_role;
+revoke execute on function public.add_copyright_strike(uuid, uuid, uuid, text, uuid, text) from public, anon, authenticated;
+revoke execute on function public.clear_copyright_strike(uuid, uuid, text) from public, anon, authenticated;
+revoke execute on function public.close_account_for_infringement(uuid, uuid, text, text, text, timestamptz) from public, anon, authenticated;
+revoke execute on function public.is_email_banned(text, text) from public, anon, authenticated;
+revoke execute on function public.purge_closed_strike_records() from public, anon, authenticated;
+grant execute on function public.add_copyright_strike(uuid, uuid, uuid, text, uuid, text) to service_role;
+grant execute on function public.clear_copyright_strike(uuid, uuid, text) to service_role;
+grant execute on function public.close_account_for_infringement(uuid, uuid, text, text, text, timestamptz) to service_role;
+grant execute on function public.is_email_banned(text, text) to service_role;
+grant execute on function public.purge_closed_strike_records() to service_role;
 

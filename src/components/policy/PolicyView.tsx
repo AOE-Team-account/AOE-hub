@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { languageLabel } from "@/lib/translate/languages";
+import { LANGUAGE_NAMES } from "@/lib/i18n/strings";
 import { Markdown } from "./Markdown";
 import { BackLink } from "@/components/ui/BackLink";
 
@@ -66,7 +66,7 @@ export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTi
           {translated && (
             <div className="tiny translation-notice-2line">
               <div className="translation-notice-line1">
-                <span>{t("translate.from", { language: languageLabel("en", lang) })}</span>
+                <span>{t("translate.from", { language: LANGUAGE_NAMES.en })}</span>
                 <span aria-hidden="true">·</span>
                 <button type="button" className="btn small translate-toggle-btn" onClick={() => setShowOfficial((v) => !v)}>
                   {showOfficial ? t("translate.showTranslation") : t("translate.showOriginal")}
