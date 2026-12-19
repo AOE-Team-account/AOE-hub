@@ -120,7 +120,7 @@ export function TopBar() {
             className="search-icon-btn"
             aria-label={t("nav.search")}
             onClick={() => {
-              if (search.trim()) router.push("/files?q=" + encodeURIComponent(search.trim()));
+              if (search.trim()) router.push("/search?q=" + encodeURIComponent(search.trim()));
               else document.getElementById("site-search")?.focus();
             }}
           >

@@ -6,6 +6,7 @@ import { GameZipError } from "@/lib/games";
 import { checkGameZip } from "@/lib/games-unpack";
 import { runScan } from "@/lib/scanner/run";
 import { refuseCrossSite } from "@/lib/origin-guard";
+import { checkLinkSafety } from "@/lib/links/safety";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -143,7 +144,22 @@ export async function POST(request: Request) {
       await svc.rpc("consume_one_time_max", { p_user: user.id });
     }
     if (body?.replaceMeta?.note && body.replaceMeta.note.trim()) {
-      await svc.from("file_post_updates").insert({
+      const updateNote = body.replaceMeta.note.trim().slice(0, 2000);
+      const noteSafety = checkLinkSafety(updateNote);
+      if (!noteSafety.ok) {
+        const msg =
+          noteSafety.reason === "https_required"
+            ? "Only https:// links are allowed here. Please change http:// to https://."
+            : noteSafety.reason === "shortener_blocked"
+              ? "Shortened links are not allowed here. Please paste the full https:// link."
+              : "Redirect links are not allowed here. Please paste the direct https:// destination link.";
+        return NextResponse.json({ error: msg, code: noteSafety.reason }, { status: 400 });
+      }
+      const { data: blockedNote } = await svc.rpc("blocked_link_check", { p_text: updateNote });
+      if (blockedNote) {
+        return NextResponse.json({ error: "This contains a link that is on the hub's block list, so it cannot be posted.", code: "blocked-link" }, { status: 400 });
+      }
+      const { error: updateNoteErr } = await svc.from("file_post_updates").insert({
         file_post_id: postId,
         author_id: user.id,
         note: body.replaceMeta.note.trim().slice(0, 2000),
@@ -152,6 +168,9 @@ export async function POST(request: Request) {
         old_file_name: body.replaceMeta.oldFileName ? String(body.replaceMeta.oldFileName).slice(0, 200) : null,
         new_file_name: body.replaceMeta.newFileName ? String(body.replaceMeta.newFileName).slice(0, 200) : null,
       });
+      if (updateNoteErr) {
+        return NextResponse.json({ error: updateNoteErr.message || "Could not save update note." }, { status: 400 });
+      }
     }
   } else if (post.upload_status === "uploading") {
     // All file uploads failed: if there are no clean link assets either, delete the orphan post.

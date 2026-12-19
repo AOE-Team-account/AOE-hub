@@ -16,12 +16,13 @@ export interface PolicyViewDoc {
   written: "en" | "zh-CN" | "zh-TW";
   converted: boolean;
   needsTranslation: boolean;
+  original?: { title: string; body: string };
 }
 
-// One policy page. English and Chinese are official; Traditional Chinese uses
-// a written zh-TW file when one exists, otherwise it is converted automatically (characters only);
-// any other language sees English first, with a button that machine-translates it (works even
-// before sign-in) using the same 2-line translation notice and visible Show original button.
+// One policy page. When viewing a non-English policy (either a pre-translated Chinese
+// edition with an English original, or a machine-translated edition in another language),
+// always show the 2-line translation notice + visible "Show original" button (works both
+// before sign-in and after sign-in).
 export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTitle?: boolean; top?: ReactNode }) {
   const { t, lang } = useLanguage();
   const [state, setState] = useState<"idle" | "busy" | "paused" | "error" | "done">("idle");
@@ -40,8 +41,14 @@ export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTi
     }
   }
 
-  const unofficial = translated && !showOfficial;
-  const shown = unofficial ? translated : { title: doc.title, text: doc.body };
+  const hasBuiltInNonEnglish = doc.written !== "en" && Boolean(doc.original);
+  const unofficial = Boolean(translated && !showOfficial);
+  const showingOriginalEnglish = hasBuiltInNonEnglish && showOfficial && doc.original;
+  const shown = unofficial && translated
+    ? translated
+    : showingOriginalEnglish
+      ? { title: showingOriginalEnglish.title, text: showingOriginalEnglish.body }
+      : { title: doc.title, text: doc.body };
 
   return (
     <>
@@ -52,9 +59,24 @@ export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTi
       <p className="tiny" style={{ marginBottom: 12 }}>{t(doc.draft ? "policy.version" : "policy.versionEffective", { version: doc.version, date: doc.updated })}</p>
 
       {doc.draft && <p className="policy-note"><strong>{t("policy.draft")}</strong></p>}
-      {doc.converted && <p className="tiny" style={{ marginBottom: 10 }}>{t("policy.converted")}</p>}
+      {doc.converted && !showOfficial && <p className="tiny" style={{ marginBottom: 10 }}>{t("policy.converted")}</p>}
       {doc.needsTranslation && !translated && <p className="tiny" style={{ marginBottom: 10 }}>{t("policy.englishOfficial")}</p>}
       {unofficial && <p className="policy-note"><strong>{t("policy.unofficial")}</strong></p>}
+
+      {hasBuiltInNonEnglish && (
+        <div style={{ marginBottom: 14 }}>
+          <div className="tiny translation-notice-2line">
+            <div className="translation-notice-line1">
+              <span>{t("translate.from", { language: LANGUAGE_NAMES.en })}</span>
+              <span aria-hidden="true">·</span>
+              <button type="button" className="btn small translate-toggle-btn" onClick={() => setShowOfficial((v) => !v)}>
+                {showOfficial ? t("translate.showTranslation") : t("translate.showOriginal")}
+              </button>
+            </div>
+            {!showOfficial && <div className="translation-notice-line2">{t("translate.machine")}</div>}
+          </div>
+        </div>
+      )}
 
       {doc.needsTranslation && (
         <div style={{ marginBottom: 14 }}>
@@ -76,7 +98,7 @@ export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTi
             </div>
           )}
           {state === "paused" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.paused")}</p>}
-          {state === "error" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.error")}</p>}
+          {state === "error" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.failed")}</p>}
         </div>
       )}
 

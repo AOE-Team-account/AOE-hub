@@ -102,7 +102,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             {author && <AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={26} />}
             {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
             <div className="detail-header-right">
-              <TranslationNotice type="file" id={file.id} field="description" text={file.description} />
+              <TranslationNotice type="file" id={file.id} field={file.description.trim() ? "description" : "title"} text={file.description.trim() ? file.description : file.title} />
               <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
             </div>
           </div>
@@ -111,6 +111,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich />
           </MediaFlowContent>
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
+            <LocalDate iso={file.createdAt} />
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
             {(() => {
               const lic = file.licence ?? DEFAULT_LICENCE;

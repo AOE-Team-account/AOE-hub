@@ -25,6 +25,8 @@ export interface PolicyDoc {
   converted: boolean;
   /** True when the reader's language has no official text (they see English, with the translate button). */
   needsTranslation: boolean;
+  /** Original English text, included when viewing a non-English policy so readers can toggle Show original. */
+  original?: { title: string; body: string };
 }
 
 const DIR = path.join(process.cwd(), "content", "policies");
@@ -49,6 +51,7 @@ export function loadPolicy(slugIn: string, lang: string): PolicyDoc | null {
   if (lang === "zh-TW") {
     const tw = read(slug, "zh-TW");
     if (tw) {
+      const enOrig = read(slug, "en");
       return {
         slug,
         title: tw.meta.title ?? slug,
@@ -59,6 +62,7 @@ export function loadPolicy(slugIn: string, lang: string): PolicyDoc | null {
         written: "zh-TW",
         converted: false,
         needsTranslation: false,
+        original: enOrig ? { title: enOrig.meta.title ?? slug, body: enOrig.body } : undefined,
       };
     }
   }
@@ -68,6 +72,7 @@ export function loadPolicy(slugIn: string, lang: string): PolicyDoc | null {
   if (!doc) return null;
   const converted = lang === "zh-TW" && written === "zh-CN";
   const text = (s: string) => (converted ? toTW(s) : s);
+  const enOrig = written !== "en" ? read(slug, "en") : null;
   return {
     slug,
     title: text(doc.meta.title ?? slug),
@@ -78,6 +83,7 @@ export function loadPolicy(slugIn: string, lang: string): PolicyDoc | null {
     written,
     converted,
     needsTranslation: lang !== "en" && !zh,
+    original: enOrig ? { title: enOrig.meta.title ?? slug, body: enOrig.body } : undefined,
   };
 }
 
