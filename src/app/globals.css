@@ -515,3 +515,7 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
   border: 2px dashed rgba(255, 255, 255, 0.65);
   pointer-events: none;
 }
+
+/* Static ProseMirror base rules (replaces Tiptap runtime <style> injection for strict CSP). */
+.ProseMirror { position: relative; word-wrap: break-word; white-space: pre-wrap; font-variant-ligatures: none; }
+.ProseMirror-focused { outline: none; }

@@ -8,6 +8,7 @@ import { userFromProfileRow, publicDisplayName, type ProfileRow, PUBLIC_PROFILE_
 import { getBadgeMap } from "@/lib/data/badges";
 import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
+import { LocalDate } from "@/components/ui/LocalDate";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { Badge } from "@/components/ui/Badge";
 import { Translated, TranslationNotice } from "@/components/ui/Translated";
@@ -30,7 +31,7 @@ function collectAuthorIds(comments: Awaited<ReturnType<typeof listExperienceComm
 }
 
 export default async function ExperiencePostPage({ params }: PageProps<"/experience/[postId]">) {
-  const { t, lang } = await getServerT();
+  const { t } = await getServerT();
   const { postId } = await params;
   const post = await getExperiencePostById(postId);
   if (!post) notFound();
@@ -77,7 +78,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
             <><AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={28} /><AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} /></>
           )}
           <span className="tiny">
-            {new Date(post.createdAt).toLocaleDateString(lang)} · {t("files.views", { n: post.views })}
+            <LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })}
           </span>
           {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge>{post.customKind}</Badge>}
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}

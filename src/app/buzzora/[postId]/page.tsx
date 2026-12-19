@@ -6,6 +6,7 @@ import { userFromProfileRow, type ProfileRow, PUBLIC_PROFILE_COLUMNS } from "@/l
 import { getBadgeMap } from "@/lib/data/badges";
 import type { User } from "@/lib/types";
 import { BackLink } from "@/components/ui/BackLink";
+import { LocalDate } from "@/components/ui/LocalDate";
 import { Badge } from "@/components/ui/Badge";
 import { Translated, TranslationNotice } from "@/components/ui/Translated";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
@@ -18,7 +19,7 @@ import { getServerT } from "@/lib/i18n/server";
 import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 
 export default async function BuzzoraPostPage({ params }: { params: Promise<{ postId: string }> }) {
-  const { t, lang } = await getServerT();
+  const { t } = await getServerT();
   const { postId } = await params;
   const post = await getExperiencePostById(postId);
   if (!post || post.board !== "buzzora") notFound();
@@ -56,7 +57,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
           <span style={{ fontWeight: 500 }}>AOEhub</span>
           {kindKey && <Badge>{t(kindKey)}</Badge>}
           {post.country && <Badge variant="neutral">{post.country}</Badge>}
-          <span className="tiny">{new Date(post.createdAt).toLocaleDateString(lang)} · {t("files.views", { n: post.views })}</span>
+          <span className="tiny"><LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })}</span>
           <div className="detail-header-right">
             <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} />
           </div>
