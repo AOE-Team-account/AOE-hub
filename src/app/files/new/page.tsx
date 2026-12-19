@@ -17,6 +17,8 @@ import { Button } from "@/components/ui/Button";
 import { GAME_MAX_BYTES } from "@/lib/games";
 import { LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
+import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
+import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
 import { uploadPreviews } from "@/lib/media-client";
 import { sendFile, type SentPart, type UploadInstruction } from "@/lib/upload-client";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -78,7 +80,8 @@ export default function UploadFilePage() {
   const [madeWithAi, setMadeWithAi] = useState(false);
   const [pinIt, setPinIt] = useState(false);
   const canPin = useCanPin();
-  const [previewImages, setPreviewImages] = useState<File[]>([]);
+  const [previewImages, setPreviewImages] = useState<SelectedImage[]>([]);
+  const [iaConsent, setIaConsent] = useState(false);
   const [previewVideos, setPreviewVideos] = useState<File[]>([]);
   const [hosts, setHosts] = useState<{ host: string; name: string }[]>([]);
   const [askOpen, setAskOpen] = useState(false);
@@ -154,6 +157,7 @@ export default function UploadFilePage() {
           authorship,
           madeWithAi,
           licence,
+          internetArchiveConsent: iaConsent,
           labels: fileRows.map((r) => r.label || r.file!.name),
           files: fileRows.map((r) => ({ name: r.file!.name, size: r.file!.size, type: r.file!.type })),
           links: linkRows.map((r) => ({ label: r.label, url: r.url.trim() })),
@@ -168,6 +172,7 @@ export default function UploadFilePage() {
         if (data.code === "link-host") return fail(t("upload.linkBadHost"));
         if (data.code === "link-invalid") return fail(t("upload.linkInvalid"));
         if (data.code === "link-blocked") return fail(t("upload.linkBlocked"));
+        if (data.code === "ia-consent-required") return fail(t("upload.largeArchiveConsentRequired"));
         if (data.code === "daily-limit") {
           return fail(
             data.filesLeft > 0 && data.bytesLeft > 0
@@ -308,9 +313,40 @@ export default function UploadFilePage() {
       {(mediaType === "game" || mediaType === "app") && (
         <p className="tiny" style={{ marginTop: 10 }}>{t("upload.gameHelp", { size: formatBytes(GAME_MAX_BYTES) })}</p>
       )}
-      {mediaType !== "game" && mediaType !== "app" && rows.some((r) => r.kind === "file" && r.file && r.file.size > LARGE_ARCHIVE_THRESHOLD_BYTES) && (
-        <div className="card" style={{ marginTop: 10, padding: "10px 12px", background: "var(--bg)", borderColor: "var(--accent)" }}>
-          <p className="tiny" style={{ margin: 0 }}>{t("upload.largeArchiveNote")}</p>
+      {hasLargeFile && (
+        <div className="card" style={{ marginTop: 12, padding: 12, background: "var(--bg)", borderColor: "var(--accent)" }}>
+          <p style={{ fontWeight: 600, fontSize: 14, margin: "0 0 8px" }}>{t("upload.largeChoicesTitle")}</p>
+          <div style={{ marginBottom: 10 }}>
+            <p className="tiny" style={{ fontWeight: 600, margin: "0 0 4px" }}>{t("upload.largeChoice1Title")}</p>
+            <label className="check-item" style={{ alignItems: "flex-start", margin: 0 }}>
+              <input
+                type="checkbox"
+                checked={iaConsent}
+                onChange={(e) => setIaConsent(e.target.checked)}
+                style={{ width: "auto", marginTop: 3 }}
+              />
+              <span className="tiny">{t("upload.largeArchiveConsent")}</span>
+            </label>
+          </div>
+          <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+            <p className="tiny" style={{ fontWeight: 600, margin: "0 0 4px" }}>{t("upload.largeChoice2Title")}</p>
+            <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.largeChoice2Desc")}</p>
+            <Button
+              size="small"
+              onClick={() => {
+                setRows((prev) =>
+                  prev.map((r) =>
+                    r.kind === "file" && r.file && r.file.size > LARGE_ARCHIVE_THRESHOLD_BYTES
+                      ? { kind: "link", label: r.label || r.file.name, file: null, url: "" }
+                      : r
+                  )
+                );
+                setIaConsent(false);
+              }}
+            >
+              {t("upload.largeChoice2Switch")}
+            </Button>
+          </div>
         </div>
       )}
       {rows.some((r) => r.kind === "link") && (
@@ -331,7 +367,8 @@ export default function UploadFilePage() {
         </div>
       )}
 
-      <PreviewPicker images={previewImages} videos={previewVideos} onChange={(i, v) => { setPreviewImages(i); setPreviewVideos(v); }} />
+      <PreviewPicker allowVideos maxImages={MEDIA_LIMITS.fileImages} images={previewImages} videos={previewVideos} onChange={(i, v) => { setPreviewImages(i); setPreviewVideos(v); }} />
+      <PostPreviewToggle title={title} bodyHtml={descriptionHtml} bodyText={description} selectedImages={previewImages} />
 
       <label className="check-item" style={{ alignItems: "flex-start", marginTop: 16 }}>
         <input type="checkbox" checked={madeWithAi} onChange={(e) => setMadeWithAi(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />

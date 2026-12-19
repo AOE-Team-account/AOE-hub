@@ -124,3 +124,32 @@ export async function listFileComments(fileId: string): Promise<Comment[]> {
 
   return nestComments((data ?? []) as CommentRow[]);
 }
+
+export interface FilePostUpdateItem {
+  id: string;
+  note: string;
+  version?: string;
+  updateDate?: string;
+  oldFileName?: string;
+  newFileName?: string;
+  createdAt: string;
+}
+
+export async function listFilePostUpdates(filePostId: string): Promise<FilePostUpdateItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("file_post_updates")
+    .select("id, note, version, update_date, old_file_name, new_file_name, created_at")
+    .eq("file_post_id", filePostId)
+    .order("created_at", { ascending: false })
+    .limit(30);
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    note: r.note as string,
+    version: (r.version as string | null) ?? undefined,
+    updateDate: (r.update_date as string | null) ?? undefined,
+    oldFileName: (r.old_file_name as string | null) ?? undefined,
+    newFileName: (r.new_file_name as string | null) ?? undefined,
+    createdAt: r.created_at as string,
+  }));
+}
