@@ -24,6 +24,11 @@ export function TopBar() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpenDropdown(null);
+  }, [pathname]);
+
+  useEffect(() => {
     function onDocClick(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
@@ -200,7 +205,7 @@ export function TopBar() {
                   {notifications.length === 0 && <div className="notif-item">{t("nav.noNotifications")}</div>}
                   {notifications.map((n, i) => (
                     <div key={n.id}>
-                      <NotificationRow n={n} onNavigate={() => setOpenDropdown(null)} />
+                      <NotificationRow n={n} />
                       {i < notifications.length - 1 && <hr />}
                     </div>
                   ))}

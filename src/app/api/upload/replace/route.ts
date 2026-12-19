@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { prepareStagedUpload } from "@/lib/storage/staging";
-import { chooseBackend } from "@/lib/storage/router";
-import { checkFileName, maxSizeFor, LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
+import { PART_SIZE_BYTES, SINGLE_PUT_MAX_BYTES, presignPart, presignSinglePut, startMultipart } from "@/lib/storage/staging";
+import { chooseStorageBackend } from "@/lib/storage/router";
+import { isStagingConfigured, isScannerConfigured } from "@/lib/storage/config";
+import { DEFAULT_MAX_FILE_BYTES, LARGE_ARCHIVE_THRESHOLD_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
 import { GAME_MAX_BYTES } from "@/lib/games";
 import { refuseCrossSite } from "@/lib/origin-guard";
 import type { MediaType } from "@/lib/types";
@@ -20,6 +21,9 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
+  if (!isStagingConfigured || !isScannerConfigured) {
+    return NextResponse.json({ error: "Uploads are not configured right now." }, { status: 503 });
+  }
 
   const body = (await request.json().catch(() => null)) as {
     postId?: unknown;
@@ -55,7 +59,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing file details." }, { status: 400 });
   }
 
-  // Verify author owns the file post and the target asset belongs to it (and is a file, not a link).
   const svc = createServiceRoleClient();
   const { data: post } = await svc.from("file_posts").select("id, author_id, media_type").eq("id", postId).maybeSingle();
   if (!post || post.author_id !== user.id) {
@@ -74,10 +77,11 @@ export async function POST(request: Request) {
   const mediaType = (post.media_type as MediaType) || "document";
   const isGame = mediaType === "game" || mediaType === "app";
 
-  const badName = checkFileName(name, { allowGame: isGame });
-  if (badName) return NextResponse.json({ error: badName, code: "bad-filename" }, { status: 400 });
+  if (isBlockedFileName(name)) {
+    return NextResponse.json({ error: "That file type is not allowed.", code: "blocked-type" }, { status: 400 });
+  }
 
-  const normalMax = isGame ? GAME_MAX_BYTES : maxSizeFor(mediaType);
+  const normalMax = isGame ? GAME_MAX_BYTES : DEFAULT_MAX_FILE_BYTES;
   if (size > normalMax) {
     return NextResponse.json({ error: "This file is too big.", code: "too-big", max: normalMax }, { status: 413 });
   }
@@ -88,13 +92,11 @@ export async function POST(request: Request) {
     );
   }
 
-  // Check blocked links on update note
   const { data: blockedLink } = await svc.rpc("blocked_link_check", { p_text: note });
   if (blockedLink) {
     return NextResponse.json({ error: "A link in your update note is on the hub's block list.", code: "link-blocked" }, { status: 400 });
   }
 
-  // Check daily allowance
   const allowance = await svc.rpc("take_upload_allowance", { p_user: user.id, p_files: 1, p_bytes: size });
   const allow = allowance.data as { ok: boolean; files_left: number | null; bytes_left: number | null } | null;
   if (allowance.error || !allow) return NextResponse.json({ error: "Could not check upload allowance." }, { status: 500 });
@@ -103,13 +105,25 @@ export async function POST(request: Request) {
   }
 
   const newAssetId = randomUUID();
-  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "file";
+  const safeName = safeFileName(name);
   const stagingKey = `staging/${postId}/${newAssetId}/${safeName}`;
-  const finalBackend = isGame ? "r2" : chooseBackend(size);
+  const finalBackend = isGame ? "r2" : chooseStorageBackend(size);
   const finalKey = `files/${postId}/${newAssetId}/${safeName}`;
 
   try {
-    const instruction = await prepareStagedUpload(stagingKey, size, mimeType);
+    let instruction: { mode: "single"; url: string } | { mode: "multipart"; partSize: number; urls: string[] };
+    let multipartUploadId: string | null = null;
+    if (size <= SINGLE_PUT_MAX_BYTES) {
+      instruction = { mode: "single", url: await presignSinglePut(stagingKey, mimeType) };
+    } else {
+      multipartUploadId = await startMultipart(stagingKey, mimeType);
+      const count = Math.ceil(size / PART_SIZE_BYTES);
+      const urls = await Promise.all(
+        Array.from({ length: count }, (_, idx) => presignPart(stagingKey, multipartUploadId!, idx + 1))
+      );
+      instruction = { mode: "multipart", partSize: PART_SIZE_BYTES, urls };
+    }
+
     const { error: insertErr } = await svc.from("file_assets").insert({
       id: newAssetId,
       file_post_id: postId,
@@ -121,7 +135,7 @@ export async function POST(request: Request) {
       staging_key: stagingKey,
       final_key: finalKey,
       final_backend: finalBackend,
-      multipart_upload_id: instruction.mode === "multipart" ? instruction.uploadId : null,
+      multipart_upload_id: multipartUploadId,
       is_game: isGame && /\.zip$/i.test(name),
       replaces_asset_id: assetId,
     });

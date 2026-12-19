@@ -646,20 +646,20 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 }
 
 /* Responsive Edit Modal: comfortable on phone (360-400px) & roomy on computer */
-.edit-modal-panel {
+.edit-modal {
   width: min(760px, 100%);
   max-width: 100%;
 }
 @media (max-width: 600px) {
-  .edit-modal-panel {
+  .edit-modal {
     width: 100%;
     padding: 14px 12px !important;
   }
-  .edit-modal-panel .row.between {
+  .edit-modal .row.between {
     flex-wrap: wrap;
     gap: 8px;
   }
-  .edit-modal-panel button.btn {
+  .edit-modal button.btn {
     min-height: 40px;
   }
 }

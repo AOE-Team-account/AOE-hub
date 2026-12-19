@@ -8,7 +8,7 @@ import { chooseStorageBackend } from "@/lib/storage/router";
 import { isStagingConfigured, isScannerConfigured } from "@/lib/storage/config";
 import { PART_SIZE_BYTES, SINGLE_PUT_MAX_BYTES, presignPart, presignSinglePut, startMultipart } from "@/lib/storage/staging";
 import { GAME_MAX_BYTES } from "@/lib/games";
-import { ABSOLUTE_MAX_FILE_BYTES, DEFAULT_MAX_FILE_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
+import { ABSOLUTE_MAX_FILE_BYTES, DEFAULT_MAX_FILE_BYTES, LARGE_ARCHIVE_THRESHOLD_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
 import type { MediaType } from "@/lib/types";
 import { prepareHtml } from "@/lib/html/sanitize";
 import { refuseCrossSite } from "@/lib/origin-guard";
