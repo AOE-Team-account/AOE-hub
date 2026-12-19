@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { friendlyWriteMessage } from "@/lib/i18n/friendly-error";
 import type { Comment, CommentType, User } from "@/lib/types";
 import { AuthorLink } from "@/components/ui/AuthorLink";
+import { publicDisplayName } from "@/lib/profile";
 import { Translated } from "@/components/ui/Translated";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -337,7 +338,7 @@ function CommentRow({
       <div className="row wrap" style={{ gap: 6, marginBottom: 4 }}>
         {pinned && <Badge variant="neutral">{t("discussion.pinned")}</Badge>}
         <Badge variant="neutral">{t(TYPE_LABEL_KEY[comment.type])}</Badge>
-        {author && <AuthorLink userId={author.id} name={author.name} badges={author.badges} />}
+        {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
         <span className="tiny">
           {new Date(comment.createdAt).toLocaleDateString()}
           {comment.updatedAt ? ` · ${t("discussion.edited")}` : ""}

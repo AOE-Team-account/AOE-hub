@@ -13,8 +13,10 @@ import { cardParts } from "@/lib/text/preview";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/profile/Avatar";
+import { AvatarCropModal } from "@/components/profile/AvatarCropModal";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
-import { BACKGROUND_CODES, FONT_CODES, FRAME_CODES } from "@/lib/profile-look";
+import { BACKGROUND_CODES, BUILTIN_FRAME_CODES, FONT_CODES } from "@/lib/profile-look";
+import { publicDisplayName } from "@/lib/profile";
 import { formatBytes } from "@/lib/format";
 import type { UiKey } from "@/lib/i18n/strings";
 import type { ExperiencePost, FilePost } from "@/lib/types";
@@ -32,15 +34,16 @@ export default function ProfilePage() {
   const [postFont, setPostFont] = useState("default");
   const [pictureMsg, setPictureMsg] = useState<string | null>(null);
   const [pictureBusy, setPictureBusy] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [ringMsg, setRingMsg] = useState<string | null>(null);
+  const [ringBusy, setRingBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [myFiles, setMyFiles] = useState<FilePost[]>([]);
   const [myPosts, setMyPosts] = useState<ExperiencePost[]>([]);
-  // The item whose "Update" form is open (it had no form before, so the button did nothing).
   const [editingItem, setEditingItem] = useState<{ kind: EditKind; id: string } | null>(null);
 
   useEffect(() => {
-    // Seeds the edit form from the auth-provided user once it's loaded —
-    // can't be known until the async session/profile fetch resolves.
     if (user) {
       /* eslint-disable react-hooks/set-state-in-effect */
       setName(user.name);
@@ -58,7 +61,7 @@ export default function ProfilePage() {
     (async () => {
       const supabase = createClient();
       const [{ data: files }, { data: posts }] = await Promise.all([
-        supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, created_at, updated_at").eq("author_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, created_at, updated_at").eq("author_id", user.id).eq("upload_status", "ready").order("created_at", { ascending: false }),
         supabase
           .from("experience_posts")
           .select("id, author_id, category, title, body, views, created_at, pinned, is_announcement, board, link_url")
@@ -107,13 +110,31 @@ export default function ProfilePage() {
 
   if (!user) return null;
 
+  const shownName = publicDisplayName(user);
+
   async function saveProfile() {
     if (!user) return;
     setSaving(true);
+    setSaveError(null);
+    const cleanName = name.trim() || user.name;
+    const cleanDisplay = displayName.trim() || null;
     const supabase = createClient();
-    await supabase.from("profiles").update({ name: name.trim(), display_name: displayName.trim() || null, profile_frame: frame, profile_background: background, post_font: postFont }).eq("id", user.id);
-    setFontChoice(postFont as FontCode);
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        name: cleanName,
+        display_name: cleanDisplay,
+        profile_frame: frame,
+        profile_background: background,
+        post_font: postFont,
+      })
+      .eq("id", user.id);
     setSaving(false);
+    if (error) {
+      setSaveError(error.message || t("profile.saveError"));
+      return;
+    }
+    setFontChoice(postFont as FontCode);
     setEditing(false);
     await refreshProfile();
   }
@@ -126,6 +147,7 @@ export default function ProfilePage() {
     form.set("file", file);
     const res = await fetch("/api/profile/picture", { method: "POST", body: form });
     setPictureBusy(false);
+    setCropFile(null);
     if (!res.ok) return setPictureMsg(t("profile.pictureError", { size: formatBytes(5 * 1024 * 1024) }));
     await refreshProfile();
   }
@@ -134,6 +156,27 @@ export default function ProfilePage() {
     setPictureBusy(true);
     await fetch("/api/profile/picture", { method: "DELETE" });
     setPictureBusy(false);
+    await refreshProfile();
+  }
+
+  async function uploadRing(file: File | undefined) {
+    if (!file) return;
+    setRingBusy(true);
+    setRingMsg(null);
+    const form = new FormData();
+    form.set("file", file);
+    const res = await fetch("/api/profile/ring", { method: "POST", body: form });
+    setRingBusy(false);
+    if (!res.ok) return setRingMsg(t("profile.ringError", { size: formatBytes(3 * 1024 * 1024) }));
+    setFrame("custom");
+    await refreshProfile();
+  }
+
+  async function removeRing() {
+    setRingBusy(true);
+    await fetch("/api/profile/ring", { method: "DELETE" });
+    setRingBusy(false);
+    if (frame === "custom") setFrame("none");
     await refreshProfile();
   }
 
@@ -151,137 +194,202 @@ export default function ProfilePage() {
     setMyPosts((posts) => posts.filter((p) => p.id !== id));
   }
 
+  const picturePickerButton = (
+    <label className="btn primary small profile-picture-cta" style={{ cursor: "pointer" }}>
+      <span aria-hidden="true">📷</span>
+      <span>{pictureBusy ? t("common.saving") : t("profile.choosePicture")}</span>
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        style={{ display: "none" }}
+        disabled={pictureBusy}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) setCropFile(f);
+          e.target.value = "";
+        }}
+      />
+    </label>
+  );
+
   return (
     <>
-      <div className="card row between">
+      <div className="card row between wrap" style={{ gap: 12 }}>
         <div className="row" style={{ gap: 14 }}>
-          <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} frame={user.frame} />
+          <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} size={60} />
           <div>
-            <p role="heading" aria-level={2} className="title" style={{ margin: 0, color: "inherit" }}>{user.name}</p>
+            <p role="heading" aria-level={2} className="title" style={{ margin: 0, color: "inherit" }}>{shownName}</p>
+            {user.displayName && user.displayName.trim() && user.displayName.trim() !== user.name && (
+              <p className="tiny" style={{ margin: "2px 0 0", opacity: 0.75 }}>{user.name}</p>
+            )}
             <p className="tiny" style={{ color: "inherit", opacity: 0.8 }}>
               {t("profile.memberSince", { date: new Date(user.memberSince).toLocaleDateString(lang, { month: "long", year: "numeric" }) })}
             </p>
           </div>
         </div>
-        <Button size="small" onClick={() => setEditing((e) => !e)}>{t("profile.edit")}</Button>
+        <div className="row wrap" style={{ gap: 8 }}>
+          {picturePickerButton}
+          <Button size="small" onClick={() => setEditing((e) => !e)}>{t("profile.edit")}</Button>
+        </div>
       </div>
+
+      {pictureMsg && <p className="tiny" style={{ color: "#b5471f", margin: "6px 0" }}>{pictureMsg}</p>}
 
       <div className={`compose-inline${editing ? " open" : ""}`}>
         <label className="field-label" style={{ marginTop: 0 }}>{t("profile.picture")}</label>
         <div className="row wrap" style={{ gap: 8 }}>
-          <label className="btn small" style={{ cursor: "pointer" }}>
-            {pictureBusy ? t("common.saving") : t("profile.choosePicture")}
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: "none" }} disabled={pictureBusy} onChange={(e) => { uploadPicture(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
+          {picturePickerButton}
           {user.avatarV && <button className="btn small" type="button" disabled={pictureBusy} onClick={removePicture}>{t("profile.removePicture")}</button>}
         </div>
-        <p className="tiny" style={{ marginTop: 4 }}>{t("profile.pictureHelp")}</p>
-        {pictureMsg && <p className="tiny" style={{ color: "#b5471f" }}>{pictureMsg}</p>}
-        <label className="field-label">{t("profile.frame")}</label>
-        <select value={frame} onChange={(e) => setFrame(e.target.value)}>
-          {FRAME_CODES.map((c) => <option key={c} value={c}>{t(`profile.frame.${c}` as UiKey)}</option>)}
-        </select>
-        <label className="field-label">{t("profile.background")}</label>
-        <select value={background} onChange={(e) => setBackground(e.target.value)}>
-          {BACKGROUND_CODES.map((c) => <option key={c} value={c}>{t(`profile.background.${c}` as UiKey)}</option>)}
-        </select>
-        <label className="field-label">{t("profile.font")}</label>
-        <select value={postFont} onChange={(e) => setPostFont(e.target.value)}>
-          {FONT_CODES.map((c) => <option key={c} value={c}>{t(`profile.font.${c}` as UiKey)}</option>)}
-        </select>
-        <p className="tiny" style={{ marginTop: 6 }}>{t("profile.lookHelp")}</p>
-        <label className="field-label">{t("profile.name")}</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="field-label">{t("profile.displayName")}</label>
+        <p className="tiny" style={{ margin: "4px 0 0" }}>{t("profile.pictureHelp")}</p>
+
+        <label className="field-label" htmlFor="profile-name">{t("profile.name")}</label>
+        <input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="field-label" htmlFor="profile-display-name">{t("profile.displayName")}</label>
         <input
+          id="profile-display-name"
           placeholder={t("profile.displayNamePlaceholder")}
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
         />
-        <Button variant="primary" size="small" style={{ marginTop: 12 }} disabled={saving} onClick={saveProfile}>
-          {saving ? t("common.saving") : t("common.save")}
-        </Button>
-      </div>
+        <p className="tiny" style={{ margin: "4px 0 0" }}>{t("profile.displayNameHelp")}</p>
 
-      {(user.roles.includes("creator") || user.roles.includes("watcher") || user.roles.includes("deacon")) && (
-        <div className="card row wrap" style={{ gap: 8 }}>
-          {/* Only the person themselves ever sees these; the panel pages
-              re-check the role on the server for every request. */}
-          {user.roles.includes("creator") && <Link href="/creator" className="btn small">{t("profile.openCreator")}</Link>}
-          {user.roles.includes("watcher") && <Link href="/mod" className="btn small">{t("profile.openWatcher")}</Link>}
-          {!user.roles.includes("watcher") && user.roles.includes("deacon") && (
-            <Link href="/mod" className="btn small">{t("profile.openDeacon")}</Link>
+        <label className="field-label">{t("profile.frame")}</label>
+        <div className="avatar-ring-picker">
+          {BUILTIN_FRAME_CODES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`avatar-ring-option${frame === c ? " active" : ""}`}
+              onClick={() => setFrame(c)}
+              aria-pressed={frame === c}
+            >
+              <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} frame={c} size={38} />
+              <span className="tiny">{t(`profile.frame.${c}` as UiKey)}</span>
+            </button>
+          ))}
+          {user.avatarRingV && (
+            <button
+              type="button"
+              className={`avatar-ring-option${frame === "custom" ? " active" : ""}`}
+              onClick={() => setFrame("custom")}
+              aria-pressed={frame === "custom"}
+            >
+              <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame="custom" size={38} />
+              <span className="tiny">{t("profile.frame.custom")}</span>
+            </button>
           )}
         </div>
-      )}
 
-      {(user.badges.includes("verified") || user.badges.includes("answerer")) && <VerifiedPinsCard />}
+        <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
+          <label className="btn small" style={{ cursor: "pointer" }}>
+            {ringBusy ? t("common.saving") : t("profile.uploadCustomRing")}
+            <input
+              type="file"
+              accept="image/png,image/webp,image/jpeg"
+              style={{ display: "none" }}
+              disabled={ringBusy}
+              onChange={(e) => {
+                uploadRing(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {user.avatarRingV && (
+            <button className="btn small" type="button" disabled={ringBusy} onClick={removeRing}>
+              {t("profile.removeCustomRing")}
+            </button>
+          )}
+        </div>
+        <p className="tiny" style={{ margin: "4px 0 0" }}>{t("profile.customRingHelp")}</p>
+        {ringMsg && <p className="tiny" style={{ color: "#b5471f", margin: "4px 0 0" }}>{ringMsg}</p>}
 
-      <div className="card row wrap" style={{ gap: 18 }}>
-        <Stat label={t("profile.files")} value={String(myFiles.length)} />
+        <label className="field-label">{t("profile.background")}</label>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {BACKGROUND_CODES.map((c) => <button key={c} type="button" className={`chip${background === c ? " active" : ""}`} onClick={() => setBackground(c)}>{t(`profile.bg.${c}` as UiKey)}</button>)}
+        </div>
+        <label className="field-label">{t("profile.postFont")}</label>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {FONT_CODES.map((c) => <button key={c} type="button" className={`chip${postFont === c ? " active" : ""}`} onClick={() => setPostFont(c)}>{t(`profile.font.${c}` as UiKey)}</button>)}
+        </div>
+        {saveError && <p className="tiny" style={{ color: "#b5471f", marginTop: 8 }}>{saveError}</p>}
+        <div className="row" style={{ gap: 8, marginTop: 12 }}>
+          <Button variant="primary" size="small" onClick={saveProfile} disabled={saving}>{saving ? t("common.saving") : t("common.save")}</Button>
+          <Button size="small" onClick={() => setEditing(false)}>{t("common.cancel")}</Button>
+        </div>
+      </div>
+
+      <div className="row" style={{ gap: 10, margin: "12px 0" }}>
         <Stat label={t("profile.followers")} value={user.followers.toLocaleString()} />
         <Stat label={t("profile.following")} value={user.following.toLocaleString()} />
+        <Stat label={t("profile.files")} value={String(myFiles.length)} />
       </div>
-      <p className="tiny" style={{ marginBottom: 12 }}><Link href="/appeal" style={{ color: "var(--accent-link)" }}>{t("appeal.link")}</Link></p>
 
-      <p className="label" style={{ fontWeight: 500, margin: "0 0 8px" }}>{t("profile.myFiles")}</p>
+      <VerifiedPinsCard />
+
+      <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.yourFiles")}</p>
       {myFiles.length === 0 && <p className="muted">{t("profile.noFiles")}</p>}
       <div className="board-grid">
       {myFiles.map((f) => (
         <div className="card board-card profile-card" key={f.id}>
           <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
-            <AuthorAvatar userId={user.id} name={user.name} initials={user.initials} avatarV={user.avatarV} frame={user.frame} />
-            <span style={{ fontWeight: 500, fontSize: 13 }}>{user.name}</span>
+            <AuthorAvatar userId={user.id} name={shownName} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} />
+            <span style={{ fontWeight: 500, fontSize: 13 }}>{shownName}</span>
           </div>
-          <Translated type="file" id={f.id} field="title" text={f.title} previewWords={40} className="title card-title" style={{ margin: "0 0 4px" }} />
-          <Translated type="file" id={f.id} field="description" text={cardParts(f.title, f.description).preview || " "} className="muted card-body" previewWords={40} />
-          <div className="row between wrap card-foot" style={{ gap: 6 }}>
-          <p className="tiny" style={{ margin: 0 }}>{t("files.views", { n: f.views.toLocaleString() })}</p>
-          <div className="row card-actions" style={{ gap: 6 }}>
-            <Button size="small" onClick={() => setEditingItem({ kind: "file", id: f.id })}>{t("profile.update")}</Button>
-            <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>
-              {t("common.delete")}
-            </Button>
-          </div>
+          <CardPreview type="file" id={f.id} title={f.title} body={f.description} bodyField="description" words={40} />
+          <div className="row between card-foot">
+            <p className="tiny" style={{ margin: 0 }}>{t("files.views", { n: f.views.toLocaleString() })}</p>
+            <div className="row" style={{ gap: 6, position: "relative", zIndex: 2 }}>
+              <Button size="small" onClick={() => setEditingItem({ kind: "file", id: f.id })}>{t("profile.update")}</Button>
+              <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>{t("profile.delete")}</Button>
+            </div>
           </div>
           <Link href={`/files/${f.id}`} className="card-cover" aria-label={f.title} tabIndex={-1} />
         </div>
       ))}
       </div>
 
-      <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.myPosts")}</p>
+      <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.yourPosts")}</p>
       {myPosts.length === 0 && <p className="muted">{t("profile.noPosts")}</p>}
       <div className="board-grid">
       {myPosts.map((p) => (
         <div className="card board-card profile-card" key={p.id}>
           <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
-            {p.board === "buzzora" || p.linkUrl ? <AuthorAvatar logo name="AOEhub" /> : <AuthorAvatar userId={user.id} name={user.name} initials={user.initials} avatarV={user.avatarV} frame={user.frame} />}
-            <span style={{ fontWeight: 500, fontSize: 13 }}>{p.board === "buzzora" || p.linkUrl ? "AOEhub" : user.name}</span>
+            {p.board === "buzzora" || p.linkUrl ? <AuthorAvatar logo name="AOEhub" /> : <AuthorAvatar userId={user.id} name={shownName} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} />}
+            <span style={{ fontWeight: 500, fontSize: 13 }}>{p.board === "buzzora" || p.linkUrl ? "AOEhub" : shownName}</span>
           </div>
           <CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={40} />
-          <div className="row between wrap card-foot" style={{ gap: 6 }}>
-          <p className="tiny" style={{ margin: 0 }}>{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
-          <div className="row card-actions" style={{ gap: 6 }}>
-            <Button size="small" onClick={() => setEditingItem({ kind: "post", id: p.id })}>{t("profile.update")}</Button>
-            <Button size="small" variant="danger" onClick={() => deletePost(p.id)}>
-              {t("common.delete")}
-            </Button>
+          <div className="row between card-foot">
+            <p className="tiny" style={{ margin: 0 }}>{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
+            <div className="row" style={{ gap: 6, position: "relative", zIndex: 2 }}>
+              <Button size="small" onClick={() => setEditingItem({ kind: "post", id: p.id })}>{t("profile.update")}</Button>
+              <Button size="small" variant="danger" onClick={() => deletePost(p.id)}>{t("profile.delete")}</Button>
+            </div>
           </div>
-          </div>
-          <Link href={p.board === "buzzora" ? `/buzzora/${p.id}` : `/experience/${p.id}`} className="card-cover" aria-label={p.title ?? undefined} tabIndex={-1} />
+          <Link href={p.board === "buzzora" ? `/buzzora/${p.id}` : `/experience/${p.id}`} className="card-cover" aria-label={cardParts(p.title, p.body).heading || "Post"} tabIndex={-1} />
         </div>
       ))}
       </div>
+
+      <AvatarCropModal
+        file={cropFile}
+        busy={pictureBusy}
+        onCancel={() => setCropFile(null)}
+        onConfirm={(cropped) => uploadPicture(cropped)}
+      />
+
       {editingItem && (
         <EditContentModal
           kind={editingItem.kind}
           id={editingItem.id}
+          open={true}
           onClose={() => setEditingItem(null)}
-          onSaved={(v) => {
-            const { kind, id } = editingItem;
-            if (kind === "file") setMyFiles((list) => list.map((f) => (f.id === id ? { ...f, title: v.title ?? f.title, description: v.text } : f)));
-            else setMyPosts((list) => list.map((p) => (p.id === id ? { ...p, body: v.text } : p)));
-            setEditingItem(null);
+          onSaved={({ title, text }) => {
+            if (editingItem.kind === "file") {
+              setMyFiles((files) => files.map((f) => (f.id === editingItem.id ? { ...f, title: title ?? f.title, description: text } : f)));
+            } else {
+              setMyPosts((posts) => posts.map((p) => (p.id === editingItem.id ? { ...p, title, body: text } : p)));
+            }
           }}
         />
       )}
@@ -291,9 +399,9 @@ export default function ProfilePage() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="stat-block">
-      <p className="tiny" style={{ margin: 0 }}>{label}</p>
-      <p role="heading" aria-level={2} className="title" style={{ margin: 0 }}>{value}</p>
+    <div className="card" style={{ flex: 1, textAlign: "center", padding: 12, marginBottom: 0 }}>
+      <div style={{ fontFamily: "var(--font-heading)", fontWeight: 600, fontSize: 18 }}>{value}</div>
+      <div className="tiny">{label}</div>
     </div>
   );
 }

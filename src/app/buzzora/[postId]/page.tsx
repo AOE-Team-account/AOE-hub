@@ -49,7 +49,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
       <div className="card">
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
           {!post.isAi && post.posterAvatar ? (
-            <AuthorAvatar userId={post.posterAvatar.userId} name={post.posterAvatar.name} initials={post.posterAvatar.initials} avatarV={post.posterAvatar.avatarV} frame={post.posterAvatar.frame} size={28} />
+            <AuthorAvatar userId={post.posterAvatar.userId} name={post.posterAvatar.name} initials={post.posterAvatar.initials} avatarV={post.posterAvatar.avatarV} ringV={post.posterAvatar.avatarRingV} frame={post.posterAvatar.frame} size={28} />
           ) : (
             <AuthorAvatar logo name="AOEhub" size={28} />
           )}

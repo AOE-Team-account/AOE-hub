@@ -48,7 +48,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
         <ClickableCard key={post.id} href={`/buzzora/${post.id}`} className="board-card">
           <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
             {!post.isAi && post.posterAvatar ? (
-              <AuthorAvatar userId={post.posterAvatar.userId} name={post.posterAvatar.name} initials={post.posterAvatar.initials} avatarV={post.posterAvatar.avatarV} frame={post.posterAvatar.frame} />
+              <AuthorAvatar userId={post.posterAvatar.userId} name={post.posterAvatar.name} initials={post.posterAvatar.initials} avatarV={post.posterAvatar.avatarV} ringV={post.posterAvatar.avatarRingV} frame={post.posterAvatar.frame} />
             ) : (
               <AuthorAvatar logo name="AOEhub" />
             )}

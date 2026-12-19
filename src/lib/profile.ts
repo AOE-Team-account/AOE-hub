@@ -7,11 +7,17 @@ export function initialsFromName(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/** The member's chosen display name when set, falling back to their account name. */
+export function publicDisplayName(u: { name: string; displayName?: string | null }): string {
+  const d = (u.displayName ?? "").trim();
+  return d || u.name;
+}
+
 // The profile columns anyone may read (AOE-SEC-03). The database only lets the
 // browser read these; region, language, onboarding answers, referral source and
 // age check are private and are read by the owner through the my_profile() function.
 export const PUBLIC_PROFILE_COLUMNS =
-  "id, name, display_name, member_since, followers_count, following_count, files_count, avatar_path, profile_frame, profile_background, post_font" as const;
+  "id, name, display_name, member_since, followers_count, following_count, files_count, avatar_path, avatar_ring_path, profile_frame, profile_background, post_font" as const;
 
 // Row shape from the `profiles` table (see supabase/schema.sql).
 export interface ProfileRow {
@@ -26,6 +32,7 @@ export interface ProfileRow {
   region?: "china" | "world" | null;
   language?: string | null;
   avatar_path?: string | null;
+  avatar_ring_path?: string | null;
   profile_frame?: string | null;
   profile_background?: string | null;
   post_font?: string | null;
@@ -39,11 +46,12 @@ export function userFromProfileRow(
   restrictedUntil?: string,
   badges?: ("answerer" | "verified")[]
 ): User {
+  const shownName = (row.display_name ?? "").trim() || row.name;
   return {
     id: row.id,
     name: row.name,
     displayName: row.display_name ?? undefined,
-    initials: initialsFromName(row.display_name || row.name),
+    initials: initialsFromName(shownName),
     roles,
     badges: badges ?? (roles.filter((r) => r === "answerer" || r === "verified") as ("answerer" | "verified")[]),
     isCreator: roles.includes("creator"),
@@ -56,6 +64,7 @@ export function userFromProfileRow(
     following: row.following_count,
     filesCount: row.files_count,
     avatarV: row.avatar_path ? row.avatar_path.split("/").pop()!.slice(0, 8) : undefined,
+    avatarRingV: row.avatar_ring_path ? row.avatar_ring_path.split("/").pop()!.slice(0, 8) : undefined,
     frame: row.profile_frame ?? "none",
     background: row.profile_background ?? "none",
     postFont: row.post_font ?? "default",

@@ -3,7 +3,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { PUBLIC_PROFILE_COLUMNS, userFromProfileRow, type ProfileRow } from "@/lib/profile";
+import { PUBLIC_PROFILE_COLUMNS, publicDisplayName, userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import { cleanHtml } from "@/lib/html/sanitize";
 import type { ExperiencePost, Comment, BuzzKind, BuzzSource, VideoPlatform, PosterAvatar } from "@/lib/types";
 import { mediaFor } from "./media";
@@ -123,7 +123,7 @@ async function buzzoraPosterAvatars(postIds: string[]): Promise<Record<string, P
     const byUser = new Map<string, PosterAvatar>();
     for (const row of (profiles ?? []) as ProfileRow[]) {
       const u = userFromProfileRow(row);
-      byUser.set(u.id, { userId: u.id, name: u.name, initials: u.initials, avatarV: u.avatarV, frame: u.frame });
+      byUser.set(u.id, { userId: u.id, name: publicDisplayName(u), initials: u.initials, avatarV: u.avatarV, avatarRingV: u.avatarRingV, frame: u.frame });
     }
     const out: Record<string, PosterAvatar> = {};
     for (const p of pairs) {

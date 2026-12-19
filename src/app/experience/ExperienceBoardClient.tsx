@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import { publicDisplayName } from "@/lib/profile";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { Card } from "@/components/ui/Card";
@@ -135,7 +136,7 @@ export function ExperienceBoardClient({
               {post.isAnnouncement || post.linkUrl ? (
                 <><AuthorAvatar logo name="AOEhub" /><span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span></>
               ) : author && (
-                <><AuthorAvatar userId={author.id} name={author.name} initials={author.initials} avatarV={author.avatarV} frame={author.frame} /><AuthorLink userId={author.id} name={author.name} badges={author.badges} /></>
+                <><AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} /><AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} /></>
               )}
               {post.isAnnouncement ? <Badge>{t("exp.fromAoehub")}</Badge> : post.category === "custom" && post.customKind ? <Badge>{post.customKind}</Badge> : post.category && <Badge>{t(CATEGORY_LABEL_KEYS[post.category])}</Badge>}
               {isAnswerer(post.authorId) && <Badge variant="neutral">{t("exp.pinned")}</Badge>}
