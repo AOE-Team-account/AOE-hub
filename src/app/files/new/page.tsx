@@ -15,6 +15,7 @@ import { friendlyError } from "@/lib/i18n/friendly-error";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { GAME_MAX_BYTES } from "@/lib/games";
+import { LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { uploadPreviews } from "@/lib/media-client";
 import { sendFile, type SentPart, type UploadInstruction } from "@/lib/upload-client";
@@ -306,6 +307,11 @@ export default function UploadFilePage() {
       </button>
       {(mediaType === "game" || mediaType === "app") && (
         <p className="tiny" style={{ marginTop: 10 }}>{t("upload.gameHelp", { size: formatBytes(GAME_MAX_BYTES) })}</p>
+      )}
+      {mediaType !== "game" && mediaType !== "app" && rows.some((r) => r.kind === "file" && r.file && r.file.size > LARGE_ARCHIVE_THRESHOLD_BYTES) && (
+        <div className="card" style={{ marginTop: 10, padding: "10px 12px", background: "var(--bg)", borderColor: "var(--accent)" }}>
+          <p className="tiny" style={{ margin: 0 }}>{t("upload.largeArchiveNote")}</p>
+        </div>
       )}
       {rows.some((r) => r.kind === "link") && (
         <div style={{ marginTop: 10 }}>

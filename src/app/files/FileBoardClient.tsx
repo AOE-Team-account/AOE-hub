@@ -55,6 +55,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
   const query = searchParams.get("q") ?? "";
   const [section, setSection] = useState<FileSection | "all">("all");
   const [mediaType, setMediaType] = useState<MediaType | "all">("all");
+  const [sortBy, setSortBy] = useState<"relevant" | "newest" | "discussed">("relevant");
 
   const filtered = useMemo(() => {
     const matching = files.filter((f) => {
@@ -63,12 +64,18 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
       if (query && !`${f.title} ${f.description}`.toLowerCase().includes(query.toLowerCase())) return false;
       return true;
     });
-    // Answerers' files are pinned to the top of the board, but never inside a
-    // search: results stay in relevance order.
-    if (query) return matching;
+    const list = matching.length > 0 ? matching : (sortBy === "relevant" && !query && section === "all" && mediaType === "all" ? files : []);
+    if (sortBy === "newest") {
+      return [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+    if (sortBy === "discussed") {
+      return [...list].sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
+    }
+    if (query) return list;
     const answerer = (f: FilePost) => authors[f.authorId]?.badges.includes("answerer") ?? false;
-    return [...matching.filter(answerer), ...matching.filter((f) => !answerer(f))];
-  }, [files, section, mediaType, query, authors]);
+    const prioritized = [...list.filter(answerer), ...list.filter((f) => !answerer(f))];
+    return prioritized.length > 0 ? prioritized : list;
+  }, [files, section, mediaType, query, sortBy, authors]);
 
   return (
     <>
@@ -89,10 +96,10 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
 
       <div className="row between" style={{ marginBottom: 12 }}>
         <p role="heading" aria-level={2} className="title" style={{ margin: 0 }}>{query ? t("files.resultsFor", { query }) : t("files.recommended")}</p>
-        <select>
-          <option>{t("files.sort.relevant")}</option>
-          <option>{t("files.sort.newest")}</option>
-          <option>{t("files.sort.discussed")}</option>
+        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "relevant" | "newest" | "discussed")} aria-label={t("files.recommended")}>
+          <option value="relevant">{t("files.sort.relevant")}</option>
+          <option value="newest">{t("files.sort.newest")}</option>
+          <option value="discussed">{t("files.sort.discussed")}</option>
         </select>
       </div>
 

@@ -97,7 +97,7 @@ async function assetsFor(postIds: string[]): Promise<Record<string, FileAsset[]>
 
 export async function listFilePosts(): Promise<FilePost[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("file_posts").select(FILE_COLUMNS).order("created_at", { ascending: false });
+  const { data } = await supabase.from("file_posts").select(FILE_COLUMNS).eq("upload_status", "ready").order("created_at", { ascending: false });
 
   const rows = (data ?? []) as FilePostRow[];
   const ids = rows.map((r) => r.id);

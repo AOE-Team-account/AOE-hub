@@ -144,6 +144,7 @@ export async function POST(request: Request) {
     .rpc("create_file_post", {
       p_author: user.id, p_title: title, p_description: description, p_section: section, p_media_type: mediaType,
       p_authorship: authorship, p_remix_of: remixOfPostId, p_made_with_ai: madeWithAi, p_licence: licence,
+      p_upload_status: specs.length > 0 ? "uploading" : "ready", p_uses_one_time_lift: usesLift,
     })
     .single<{ id: string }>();
   if (postError || !post) {
@@ -215,6 +216,6 @@ export async function POST(request: Request) {
   }
   if (linkFailures > 0) await refund(linkFailures, 0);
 
-  if (usesLift) await svc.rpc("consume_one_time_max", { p_user: user.id });
+  // One-time extra size allowance is consumed on /api/upload/complete so a dropped upload never wastes it.
   return NextResponse.json({ postId: post.id, files });
 }
