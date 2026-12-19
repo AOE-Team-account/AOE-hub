@@ -98,7 +98,7 @@ export function PolicyView({ doc, hideTitle, top }: { doc: PolicyViewDoc; hideTi
             </div>
           )}
           {state === "paused" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.paused")}</p>}
-          {state === "error" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.failed")}</p>}
+          {state === "error" && <p className="tiny" style={{ marginTop: 6 }}>{t("policy.error")}</p>}
         </div>
       )}
 

@@ -52,7 +52,8 @@ export async function POST(request: Request) {
   if (profile.avatar_path) {
     try { await deleteFromR2(profile.avatar_path as string); } catch (err) { console.error("Could not delete the old picture:", err); }
   }
-  return NextResponse.json({ ok: true });
+  const avatarV = key.split("/").pop()!.slice(0, 8);
+  return NextResponse.json({ ok: true, avatarV });
 }
 
 export async function DELETE(request: Request) {

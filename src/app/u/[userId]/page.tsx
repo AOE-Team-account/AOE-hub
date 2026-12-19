@@ -6,9 +6,7 @@ import { getServerT } from "@/lib/i18n/server";
 import { publicDisplayName } from "@/lib/profile";
 import { BackLink } from "@/components/ui/BackLink";
 import { CardPreview } from "@/components/ui/CardPreview";
-import { FollowButton } from "@/components/profile/FollowButton";
-import { Avatar } from "@/components/profile/Avatar";
-import { ReportProfilePicture } from "@/components/profile/ReportProfilePicture";
+import { PublicProfileHeader } from "@/components/profile/PublicProfileHeader";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import Link from "next/link";
 
@@ -32,7 +30,7 @@ function ProfileCard({ href, author, shownName, logo, preview, foot }: {
 }
 
 export default async function PublicProfilePage({ params }: PageProps<"/u/[userId]">) {
-  const { t, lang } = await getServerT();
+  const { t } = await getServerT();
   const { userId } = await params;
   const user = await getUserById(userId);
   if (!user) notFound();
@@ -45,40 +43,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
   return (
     <>
       <BackLink href="/experience" label={t("common.back")} />
-      <div className="card row between">
-        <div className="row" style={{ gap: 14 }}>
-          <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} size={60} />
-          <div>
-            <p role="heading" aria-level={2} className="title" style={{ margin: 0, color: "inherit" }}>{user.name}</p>
-            {user.displayName && user.displayName.trim() && user.displayName.trim() !== user.name && (
-              <p className="tiny" style={{ margin: "2px 0 0", opacity: 0.8 }}>{t("profile.displayName")}: {user.displayName}</p>
-            )}
-            <p className="tiny" style={{ color: "inherit", opacity: 0.8 }}>
-              {t("u.memberSince", {
-                date: new Date(user.memberSince).toLocaleDateString(lang, { month: "long", year: "numeric" }),
-                followers: user.followers.toLocaleString(),
-              })}
-            </p>
-            {(user.avatarV || user.avatarRingV) && <ReportProfilePicture userId={user.id} />}
-          </div>
-        </div>
-        <FollowButton targetUserId={user.id} />
-      </div>
-
-      <div className="card row wrap" style={{ gap: 18 }}>
-        <div>
-          <p className="title" style={{ margin: 0, color: "inherit" }}>{userPosts.length.toLocaleString()}</p>
-          <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.posts")}</p>
-        </div>
-        <div>
-          <p className="title" style={{ margin: 0, color: "inherit" }}>{userFiles.length.toLocaleString()}</p>
-          <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.files")}</p>
-        </div>
-        <div>
-          <p className="title" style={{ margin: 0, color: "inherit" }}>{user.followers.toLocaleString()}</p>
-          <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.followers")}</p>
-        </div>
-      </div>
+      <PublicProfileHeader user={user} postsCount={userPosts.length} filesCount={userFiles.length} />
 
       {userFiles.length > 0 && (
         <>

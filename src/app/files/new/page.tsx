@@ -370,7 +370,7 @@ export default function UploadFilePage() {
       )}
 
       <PreviewPicker allowVideos maxImages={MEDIA_LIMITS.fileImages} images={previewImages} videos={previewVideos} onChange={(i, v) => { setPreviewImages(i); setPreviewVideos(v); }} />
-      <PostPreviewToggle title={title} bodyHtml={descriptionHtml} bodyText={description} selectedImages={previewImages} />
+      <PostPreviewToggle title={title} bodyHtml={descriptionHtml} bodyText={description} selectedImages={previewImages} selectedVideos={previewVideos} />
 
       <label className="check-item" style={{ alignItems: "flex-start", marginTop: 16 }}>
         <input type="checkbox" checked={madeWithAi} onChange={(e) => setMadeWithAi(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />

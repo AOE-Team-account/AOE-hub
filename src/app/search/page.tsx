@@ -117,7 +117,7 @@ export default async function SearchPage({
               {t("search.experienceHeading", { n: matchingPosts.length })}
             </h2>
             <Link href="/experience" className="tiny" style={{ color: "var(--accent-link)" }}>
-              {t("nav.experience")} →
+              {t("search.browseExperience")} →
             </Link>
           </div>
           <div className="board-grid">
@@ -142,7 +142,7 @@ export default async function SearchPage({
                   </div>
                   <CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={36} />
                   <p className="tiny card-foot">{t("u.expBoard", { n: p.replyCount })}</p>
-                  <Link href={`/experience/${p.id}`} className="card-cover" aria-label={p.title || t("nav.experience")} tabIndex={-1} />
+                  <Link href={`/experience/${p.id}`} className="card-cover" aria-label={p.title || t("search.browseExperience")} tabIndex={-1} />
                 </div>
               );
             })}
@@ -157,7 +157,7 @@ export default async function SearchPage({
               {t("search.filesHeading", { n: matchingFiles.length })}
             </h2>
             <Link href={`/files?q=${encodeURIComponent(q)}`} className="tiny" style={{ color: "var(--accent-link)" }}>
-              {t("nav.files")} →
+              {t("search.browseFiles")} →
             </Link>
           </div>
           <div className="board-grid">

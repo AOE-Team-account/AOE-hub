@@ -1649,7 +1649,7 @@
   "error.httpsRequired": "這裡只允許使用 https:// 連結。請將 http:// 改為 https:// 後再試。",
   "error.shortenerBlocked": "這裡不允許使用短連結（例如 bit.ly 或 tinyurl.com）。請貼上完整的 https:// 連結。",
   "profile.saveError": "無法儲存你的個人資料，請再試一次。",
-  "profile.displayNameHelp": "會在你的主頁、貼文與留言中顯示。",
+  "profile.displayNameHelp": "您的「姓名」會顯示在個人主頁上。「顯示名稱」會顯示在您的貼文、檔案、留言和 Buzzora 上。",
   "profile.cropTitle": "調整頭像大小與裁切",
   "profile.cropHelp": "拖曳調整位置，滑動縮放大小。",
   "profile.cropZoom": "縮放",
@@ -1707,5 +1707,15 @@
   "upload.largeArchiveConsentRequired": "超過 50 MB 的檔案請先勾選 Internet Archive 同意項，或改用外部連結。",
   "upload.largeChoice2Title": "方式 2：改用外部連結（如果你希望以後能隨時刪除）",
   "upload.largeChoice2Desc": "把檔案上傳到 Google Drive、Dropbox、GitHub 或 MEGA，再把 https:// 連結貼到這裡。下方選擇的授權條款同樣適用。",
-  "upload.largeChoice2Switch": "將大於 50 MB 的檔案切換為外部連結"
+  "upload.largeChoice2Switch": "將大於 50 MB 的檔案切換為外部連結",
+  "common.member": "成員",
+  "error.redirectorBlocked": "這裡不允許使用跳轉連結（例如 google.com/url 或 l.facebook.com）。請直接貼上目標 https:// 連結。",
+  "search.title": "搜尋 AOEhub",
+  "search.summary": "「{q}」共找到 {total} 筆結果 — {posts} 篇經驗貼文，{files} 個檔案",
+  "search.prompt": "在上方輸入關鍵字，同時搜尋經驗貼文和檔案。",
+  "search.empty": "找不到與「{q}」相符的經驗貼文或檔案。",
+  "search.experienceHeading": "經驗貼文（{n}）",
+  "search.filesHeading": "檔案（{n}）",
+  "search.browseExperience": "經驗交流區",
+  "search.browseFiles": "檔案區"
 }
