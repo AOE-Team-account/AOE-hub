@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
 
-  let body: { postId?: unknown; files?: { assetId?: unknown; parts?: unknown }[] };
+  let body: { postId?: unknown; files?: { assetId?: unknown; parts?: unknown }[]; replaceMeta?: { note?: string; version?: string | null; updateDate?: string | null; oldFileName?: string | null; newFileName?: string | null } };
   try {
     body = await request.json();
   } catch {
@@ -141,6 +141,17 @@ export async function POST(request: Request) {
     await svc.from("file_posts").update({ upload_status: "ready", uses_one_time_lift: false }).eq("id", postId);
     if (post.uses_one_time_lift) {
       await svc.rpc("consume_one_time_max", { p_user: user.id });
+    }
+    if (body?.replaceMeta?.note && body.replaceMeta.note.trim()) {
+      await svc.from("file_post_updates").insert({
+        file_post_id: postId,
+        author_id: user.id,
+        note: body.replaceMeta.note.trim().slice(0, 2000),
+        version: body.replaceMeta.version ? String(body.replaceMeta.version).trim().slice(0, 60) : null,
+        update_date: body.replaceMeta.updateDate && /^\d{4}-\d{2}-\d{2}$/.test(body.replaceMeta.updateDate) ? body.replaceMeta.updateDate : null,
+        old_file_name: body.replaceMeta.oldFileName ? String(body.replaceMeta.oldFileName).slice(0, 200) : null,
+        new_file_name: body.replaceMeta.newFileName ? String(body.replaceMeta.newFileName).slice(0, 200) : null,
+      });
     }
   } else if (post.upload_status === "uploading") {
     // All file uploads failed: if there are no clean link assets either, delete the orphan post.

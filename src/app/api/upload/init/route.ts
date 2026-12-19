@@ -53,6 +53,7 @@ export async function POST(request: Request) {
   const authorship = str("authorship");
   const remixOfPostId = str("remixOfPostId") || null;
   const madeWithAi = body.madeWithAi === true;
+  const internetArchiveConsent = body.internetArchiveConsent === true;
   const licence = cleanLicence(body.licence) ?? DEFAULT_LICENCE;
   const labels = Array.isArray(body.labels) ? (body.labels as unknown[]).map((l) => (typeof l === "string" ? l.slice(0, 120) : "")) : [];
   const specs: FileSpec[] = (Array.isArray(body.files) ? (body.files as unknown[]) : []).slice(0, MAX_FILES + 1).map((f) => {
@@ -114,6 +115,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "This file is too big.", code: kind === "media" ? "too-big-media" : "too-big-document", name: f.name, max: effectiveMax }, { status: 413 });
     }
     if (!m.unlimited && f.size > normalMax) { usesLift = true; liftedBytes += f.size; }
+  }
+
+  // Choice 1 (>50 MB Internet Archive): require explicit consent server-side too.
+  if (mediaType !== "game" && mediaType !== "app" && specs.some((f) => f.size > LARGE_ARCHIVE_THRESHOLD_BYTES) && !internetArchiveConsent) {
+    return NextResponse.json(
+      { error: "Please agree to the Internet Archive notice for files over 50 MB, or use an external link instead.", code: "ia-consent-required" },
+      { status: 400 }
+    );
   }
 
   // The hub's block list of banned sites and addresses (migration 35): refuse before anything is stored.

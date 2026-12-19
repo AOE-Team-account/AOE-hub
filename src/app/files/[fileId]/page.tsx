@@ -1,6 +1,6 @@
 import { DEFAULT_LICENCE, LICENCE_KEY, LICENCE_URL } from "@/lib/files/licences";
 import { notFound } from "next/navigation";
-import { getFilePostById, listFileComments } from "@/lib/data/files";
+import { getFilePostById, listFileComments, listFilePostUpdates } from "@/lib/data/files";
 import { getUserById } from "@/lib/data/users";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
@@ -23,6 +23,8 @@ import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 import { ScanWatcher } from "@/components/files/ScanWatcher";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { DownloadButton, RemixButton } from "@/components/files/FileDetailActions";
+import { ReplaceFileButton } from "@/components/files/ReplaceFileModal";
+import { LocalDate } from "@/components/ui/LocalDate";
 import { FilePreview, canPreview } from "@/components/files/FilePreview";
 import { FileThumb } from "@/components/files/FileThumb";
 
@@ -74,10 +76,13 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
 
-  const [fileNotices, commentNotices] = await Promise.all([
+  const [fileNotices, commentNotices, updates] = await Promise.all([
     getNotices(supabase, "file", [file.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
+    listFilePostUpdates(file.id),
   ]);
+  const isOwner = Boolean(viewer && viewer.id === file.authorId);
+  const isGameOrApp = file.mediaType === "game" || file.mediaType === "app";
 
   return (
     <>
@@ -167,12 +172,35 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                 </p>
                 {asset.scanStatus === "clean" && canPreview(asset.label, asset.mimeType) && <FilePreview assetId={asset.id} />}
               </div>
-              <DownloadButton assetId={asset.id} scanStatus={asset.scanStatus} />
+              <div className="row wrap" style={{ gap: 6 }}>
+                {isOwner && asset.scanStatus === "clean" && (
+                  <ReplaceFileButton postId={file.id} assetId={asset.id} assetLabel={asset.label} isGameOrApp={isGameOrApp} />
+                )}
+                <DownloadButton assetId={asset.id} scanStatus={asset.scanStatus} />
+              </div>
             </div>
           )
         )}
         <RemixButton />
       </div>
+
+      {updates.length > 0 && (
+        <div className="card">
+          <p role="heading" aria-level={2} className="title" style={{ marginBottom: 8 }}>{t("file.updates.title")}</p>
+          {updates.map((u) => (
+            <div key={u.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}>
+              <div className="row wrap" style={{ gap: 8, alignItems: "center", marginBottom: 4 }}>
+                {u.version && <Badge>{u.version}</Badge>}
+                <span className="tiny">
+                  {u.updateDate ? u.updateDate : <LocalDate iso={u.createdAt} />}
+                </span>
+                {u.newFileName && <span className="tiny" style={{ opacity: 0.8 }}>{u.newFileName}</span>}
+              </div>
+              <p className="muted" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{u.note}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       <ReportButton targetType="file" targetId={file.id} authorId={file.authorId} />
 
