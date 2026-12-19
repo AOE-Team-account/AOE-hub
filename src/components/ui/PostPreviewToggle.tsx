@@ -14,12 +14,14 @@ export function PostPreviewToggle({
   bodyHtml,
   bodyText,
   selectedImages = [],
+  selectedVideos = [],
   existingMedia = [],
 }: {
   title?: string;
   bodyHtml?: string;
   bodyText?: string;
   selectedImages?: SelectedImage[];
+  selectedVideos?: File[];
   existingMedia?: MediaRef[];
 }) {
   const { t } = useLanguage();
@@ -36,11 +38,28 @@ export function PostPreviewToggle({
     };
   }, [localUrls]);
 
+  const localVideoUrls = useMemo(
+    () => selectedVideos.map((vid) => ({ url: URL.createObjectURL(vid), name: vid.name })),
+    [selectedVideos]
+  );
+  useEffect(() => {
+    return () => {
+      for (const item of localVideoUrls) URL.revokeObjectURL(item.url);
+    };
+  }, [localVideoUrls]);
+
   const allImages: { key: string; src: string; placement: MediaPlacement }[] = [
     ...existingMedia
       .filter((m) => m.kind === "image")
       .map((m) => ({ key: "ex-" + m.id, src: "/api/media/" + m.id, placement: m.placement ?? ("center" as MediaPlacement) })),
     ...localUrls.map((u, i) => ({ key: "loc-" + i, src: u.url, placement: u.placement })),
+  ];
+
+  const allVideos: { key: string; src: string; name: string }[] = [
+    ...existingMedia
+      .filter((m) => m.kind === "video")
+      .map((m) => ({ key: "ex-v-" + m.id, src: "/api/media/" + m.id, name: "" })),
+    ...localVideoUrls.map((v, i) => ({ key: "loc-v-" + i, src: v.url, name: v.name })),
   ];
 
   const floated = allImages.filter((i) => i.placement === "left" || i.placement === "right");
@@ -109,6 +128,30 @@ export function PostPreviewToggle({
                     <figure key={img.key} className="media-item-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={img.src} alt="" />
+                    </figure>
+                  ))}
+                </div>
+              )}
+              {allVideos.length > 0 && (
+                <div style={{ clear: "both", marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+                  {allVideos.map((vid) => (
+                    <figure key={vid.key} style={{ margin: 0 }}>
+                      <video
+                        src={vid.src}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        style={{
+                          width: "100%",
+                          maxHeight: mode === "phone" ? 220 : 340,
+                          borderRadius: 10,
+                          background: "#000",
+                          display: "block",
+                        }}
+                      />
+                      {vid.name && (
+                        <figcaption className="tiny" style={{ marginTop: 4, opacity: 0.78 }}>{vid.name}</figcaption>
+                      )}
                     </figure>
                   ))}
                 </div>

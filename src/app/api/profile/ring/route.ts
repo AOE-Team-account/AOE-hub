@@ -66,7 +66,8 @@ export async function POST(request: Request) {
   if (profile.avatar_ring_path) {
     try { await deleteFromR2(profile.avatar_ring_path as string); } catch (err) { console.error("Could not delete old ring:", err); }
   }
-  return NextResponse.json({ ok: true });
+  const avatarRingV = key.split("/").pop()!.slice(0, 8);
+  return NextResponse.json({ ok: true, avatarRingV, frame: "custom" });
 }
 
 export async function DELETE(request: Request) {

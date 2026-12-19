@@ -22,7 +22,7 @@ import type { ExperiencePost, FilePost } from "@/lib/types";
 
 export default function ProfilePage() {
   const { t, lang } = useLanguage();
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, patchUser } = useAuth();
   const { setFontChoice } = useTheme();
   useRequireAuthPage("/");
   const [editing, setEditing] = useState(false);
@@ -134,6 +134,7 @@ export default function ProfilePage() {
       return;
     }
     setFontChoice(postFont as FontCode);
+    patchUser({ name: cleanName, displayName: cleanDisplay ?? undefined, frame, background, postFont });
     setEditing(false);
     await refreshProfile();
   }
@@ -148,13 +149,16 @@ export default function ProfilePage() {
     setPictureBusy(false);
     setCropFile(null);
     if (!res.ok) return setPictureMsg(t("profile.pictureError", { size: formatBytes(5 * 1024 * 1024) }));
+    const data = (await res.json().catch(() => ({}))) as { avatarV?: string };
+    if (data.avatarV) patchUser({ avatarV: data.avatarV });
     await refreshProfile();
   }
 
   async function removePicture() {
     setPictureBusy(true);
-    await fetch("/api/profile/picture", { method: "DELETE" });
+    const res = await fetch("/api/profile/picture", { method: "DELETE" });
     setPictureBusy(false);
+    if (res.ok) patchUser({ avatarV: undefined });
     await refreshProfile();
   }
 
@@ -167,15 +171,18 @@ export default function ProfilePage() {
     const res = await fetch("/api/profile/ring", { method: "POST", body: form });
     setRingBusy(false);
     if (!res.ok) return setRingMsg(t("profile.ringError", { size: formatBytes(3 * 1024 * 1024) }));
+    const data = (await res.json().catch(() => ({}))) as { avatarRingV?: string; frame?: string };
     setFrame("custom");
+    patchUser({ avatarRingV: data.avatarRingV ?? String(Date.now()).slice(-8), frame: data.frame ?? "custom" });
     await refreshProfile();
   }
 
   async function removeRing() {
     setRingBusy(true);
-    await fetch("/api/profile/ring", { method: "DELETE" });
+    const res = await fetch("/api/profile/ring", { method: "DELETE" });
     setRingBusy(false);
     if (frame === "custom") setFrame("none");
+    if (res.ok) patchUser({ avatarRingV: undefined, frame: frame === "custom" ? "none" : user?.frame });
     await refreshProfile();
   }
 

@@ -9,7 +9,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 test("Item 1: Profile pages show user.name heading while posts/Buzzora show display name", () => {
   const profile = read("src/app/profile/page.tsx");
-  const pubProfile = read("src/app/u/[userId]/page.tsx");
+  const pubProfile = read("src/app/u/[userId]/page.tsx") + "\n" + read("src/components/profile/PublicProfileHeader.tsx");
   const buzzBoard = read("src/app/buzzora/BuzzoraBoardClient.tsx");
   const buzzDetail = read("src/app/buzzora/[postId]/page.tsx");
 
@@ -97,7 +97,7 @@ test("Item 6: 2-line TranslationNotice + visible Show original button on boards 
 
 test("Item 7: Profile stats show posts & files on own and public profiles, FollowButton refreshes", () => {
   const profile = read("src/app/profile/page.tsx");
-  const pubProfile = read("src/app/u/[userId]/page.tsx");
+  const pubProfile = read("src/app/u/[userId]/page.tsx") + "\n" + read("src/components/profile/PublicProfileHeader.tsx");
   const followBtn = read("src/components/profile/FollowButton.tsx");
 
   assert.match(profile, /profile\.posts/);

@@ -1649,7 +1649,7 @@
   "error.httpsRequired": "这里只允许使用 https:// 链接。请将 http:// 改为 https:// 后再试。",
   "error.shortenerBlocked": "这里不允许使用短链接（例如 bit.ly 或 tinyurl.com）。请粘贴完整的 https:// 链接。",
   "profile.saveError": "无法保存你的个人资料，请再试一次。",
-  "profile.displayNameHelp": "会在你的主页、帖子和评论中显示。",
+  "profile.displayNameHelp": "您的“姓名”会显示在个人主页上。“显示名称”会显示在您的帖子、文件、评论和 Buzzora 上。",
   "profile.cropTitle": "调整头像大小与裁剪",
   "profile.cropHelp": "拖动调整位置，滑动缩放大小。",
   "profile.cropZoom": "缩放",
@@ -1707,5 +1707,15 @@
   "upload.largeArchiveConsentRequired": "超过 50 MB 的文件请先勾选 Internet Archive 同意项，或改用外部链接。",
   "upload.largeChoice2Title": "方式 2：改用外部链接（如果你希望以后能随时删除）",
   "upload.largeChoice2Desc": "把文件上传到 Google Drive、Dropbox、GitHub 或 MEGA，再把 https:// 链接粘贴到这里。下方选择的许可协议同样适用。",
-  "upload.largeChoice2Switch": "将大于 50 MB 的文件切换为外部链接"
+  "upload.largeChoice2Switch": "将大于 50 MB 的文件切换为外部链接",
+  "common.member": "成员",
+  "error.redirectorBlocked": "这里不允许使用跳转链接（例如 google.com/url 或 l.facebook.com）。请直接粘贴目标 https:// 链接。",
+  "search.title": "搜索 AOEhub",
+  "search.summary": "“{q}”共找到 {total} 条结果 — {posts} 篇经验帖，{files} 个文件",
+  "search.prompt": "在上方输入关键词，同时搜索经验帖和文件。",
+  "search.empty": "没有找到与“{q}”匹配的经验帖或文件。",
+  "search.experienceHeading": "经验帖（{n}）",
+  "search.filesHeading": "文件（{n}）",
+  "search.browseExperience": "经验交流区",
+  "search.browseFiles": "文件区"
 }

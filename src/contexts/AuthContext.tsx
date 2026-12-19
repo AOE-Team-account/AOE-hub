@@ -35,6 +35,8 @@ interface AuthContextValue {
   /** Re-fetches the profiles row for the current user (e.g. after onboarding
    *  writes onboarding_experience/onboarding_reason, or points change). */
   refreshProfile: () => Promise<void>;
+  /** Immediately merges local profile changes (e.g. avatar, ring, following count) into React state without waiting for a reload. */
+  patchUser: (patch: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -157,6 +159,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user) await loadProfile(user.id);
   }
 
+  function patchUser(patch: Partial<User>) {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+
   const value = useMemo(
     () => ({
       status,
@@ -169,6 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       consumePendingReturn,
       refreshProfile,
+      patchUser,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [status, user, hydrated, isSignInModalOpen, pathname, pendingReturn]

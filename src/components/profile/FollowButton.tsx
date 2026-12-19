@@ -6,9 +6,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 
-export function FollowButton({ targetUserId }: { targetUserId: string }) {
+export function FollowButton({
+  targetUserId,
+  onFollowChange,
+}: {
+  targetUserId: string;
+  onFollowChange?: (nextFollowing: boolean) => void;
+}) {
   const { t } = useLanguage();
-  const { user, requireAuth, refreshProfile } = useAuth();
+  const { user, requireAuth, refreshProfile, patchUser } = useAuth();
   const router = useRouter();
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,6 +48,10 @@ export function FollowButton({ targetUserId }: { targetUserId: string }) {
     setBusy(false);
     if (res?.ok) {
       setFollowing(next);
+      onFollowChange?.(next);
+      if (user) {
+        patchUser({ following: Math.max(0, (user.following ?? 0) + (next ? 1 : -1)) });
+      }
       router.refresh();
       refreshProfile().catch(() => null);
     }
