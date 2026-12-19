@@ -8,6 +8,7 @@ import { isStagingConfigured, isScannerConfigured } from "@/lib/storage/config";
 import { DEFAULT_MAX_FILE_BYTES, LARGE_ARCHIVE_THRESHOLD_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
 import { GAME_MAX_BYTES } from "@/lib/games";
 import { refuseCrossSite } from "@/lib/origin-guard";
+import { checkLinkSafety } from "@/lib/links/safety";
 import type { MediaType } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -49,6 +50,16 @@ export async function POST(request: Request) {
   if (note.length < 1 || note.length > 2000) {
     return NextResponse.json({ error: "Please write a short note explaining what you updated (1–2000 characters).", code: "note-required" }, { status: 400 });
   }
+  const noteCheck = checkLinkSafety(note);
+  if (!noteCheck.ok) {
+    const msg =
+      noteCheck.reason === "https_required"
+        ? "Only https:// links are allowed here. Please change http:// to https://."
+        : noteCheck.reason === "shortener_blocked"
+          ? "Shortened links are not allowed here. Please paste the full https:// link."
+          : "Redirect links are not allowed here. Please paste the direct https:// destination link.";
+    return NextResponse.json({ error: msg, code: noteCheck.reason }, { status: 400 });
+  }
 
   const name = typeof body.file.name === "string" ? body.file.name.trim() : "";
   const size = Number(body.file.size);
@@ -60,6 +71,10 @@ export async function POST(request: Request) {
   }
 
   const svc = createServiceRoleClient();
+  const { data: blockedNoteLink } = await svc.rpc("blocked_link_check", { p_text: note });
+  if (blockedNoteLink) {
+    return NextResponse.json({ error: "This contains a link that is on the hub's block list, so it cannot be posted.", code: "blocked-link" }, { status: 400 });
+  }
   const { data: post } = await svc.from("file_posts").select("id, author_id, media_type").eq("id", postId).maybeSingle();
   if (!post || post.author_id !== user.id) {
     return NextResponse.json({ error: "You can only update files on your own posts." }, { status: 403 });

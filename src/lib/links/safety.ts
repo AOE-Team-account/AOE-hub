@@ -1,7 +1,8 @@
 // Free, no-API-key link safety helpers:
 //   1. Require https:// (reject plain http:// while keeping mailto: allowed)
 //   2. Reject common opaque URL shorteners (bit.ly, tinyurl.com, t.co, etc.)
-//   3. Extract clean unique domains from public URLHaus / OpenPhish feeds
+//   3. Reject common open-redirect wrappers (google.com/url, l.facebook.com, youtube.com/redirect, etc.)
+//   4. Extract clean unique domains from public URLHaus / OpenPhish feeds
 
 export const URL_SHORTENERS = new Set([
   "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
@@ -9,6 +10,23 @@ export const URL_SHORTENERS = new Set([
   "bit.do", "s.id", "lnkd.in", "t.ly", "clck.ru", "adf.ly", "short.io",
   "bl.ink", "snip.ly",
 ]);
+
+export const OPEN_REDIRECT_HOSTS = new Set([
+  "out.reddit.com", "exit.sc", "href.li", "dereferer.me", "anonym.to",
+  "l.facebook.com", "lm.facebook.com", "l.instagram.com", "l.messenger.com",
+]);
+
+export const OPEN_REDIRECT_HOST_PATHS: readonly (readonly [string, string])[] = [
+  ["google.com", "/url"],
+  ["youtube.com", "/redirect"],
+  ["facebook.com", "/l.php"],
+  ["vk.com", "/away.php"],
+  ["t.umblr.com", "/redirect"],
+  ["steamcommunity.com", "/linkfilter"],
+  ["slack-redir.net", "/link"],
+  ["bing.com", "/ck/a"],
+  ["duckduckgo.com", "/l/"],
+];
 
 const HTTP_LINK_RE = /http:\/\/[^\s<>"')\]]+/i;
 const HOST_IN_TEXT_RE = /((?:[a-z][a-z0-9+.-]*:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:\/[^\s<>"')\]]*)?)/gi;
@@ -32,10 +50,39 @@ export function isUrlShortener(host: string): boolean {
   return false;
 }
 
+/** Returns the matched open-redirect pattern if rawUrl is a known redirect wrapper, else null. */
+export function isOpenRedirectUrl(rawUrl: string): string | null {
+  const cleaned = rawUrl.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/^www\./, "");
+  const slashIdx = cleaned.indexOf("/");
+  const host = (slashIdx >= 0 ? cleaned.slice(0, slashIdx) : cleaned).split(":")[0] ?? "";
+  const path = slashIdx >= 0 ? cleaned.slice(slashIdx) : "";
+  if (!host) return null;
+
+  for (const rh of OPEN_REDIRECT_HOSTS) {
+    if (host === rh || host.endsWith("." + rh)) return rh;
+  }
+  if (path) {
+    for (const [reqHost, reqPath] of OPEN_REDIRECT_HOST_PATHS) {
+      if (host === reqHost || host.endsWith("." + reqHost)) {
+        if (
+          path === reqPath ||
+          path.startsWith(reqPath + "?") ||
+          path.startsWith(reqPath + "/") ||
+          (reqPath.endsWith("/") && path.startsWith(reqPath))
+        ) {
+          return reqHost + reqPath;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export type LinkSafetyResult =
   | { ok: true }
   | { ok: false; reason: "https_required" }
-  | { ok: false; reason: "shortener_blocked"; host: string };
+  | { ok: false; reason: "shortener_blocked"; host: string }
+  | { ok: false; reason: "redirector_blocked"; host: string };
 
 export function checkLinkSafety(text: string): LinkSafetyResult {
   if (!text) return { ok: true };
@@ -50,6 +97,10 @@ export function checkLinkSafety(text: string): LinkSafetyResult {
     const host = normalizeHost(token);
     if (host && isUrlShortener(host)) {
       return { ok: false, reason: "shortener_blocked", host };
+    }
+    const redirector = isOpenRedirectUrl(token);
+    if (redirector) {
+      return { ok: false, reason: "redirector_blocked", host: redirector };
     }
   }
   return { ok: true };
