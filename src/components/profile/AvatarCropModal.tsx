@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -19,7 +19,7 @@ interface Props {
 // exporting a clean 320x320 square WebP/PNG using HTML5 <canvas>.
 export function AvatarCropModal({ file, busy = false, onCancel, onConfirm }: Props) {
   const { t } = useLanguage();
-  const [imgUrl, setImgUrl] = useState<string | null>(null);
+  const imgUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -29,19 +29,9 @@ export function AvatarCropModal({ file, busy = false, onCancel, onConfirm }: Pro
   });
 
   useEffect(() => {
-    if (!file) {
-      setImgUrl(null);
-      setNatural(null);
-      setZoom(1);
-      setOffset({ x: 0, y: 0 });
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setImgUrl(url);
-    setZoom(1);
-    setOffset({ x: 0, y: 0 });
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    if (!imgUrl) return;
+    return () => URL.revokeObjectURL(imgUrl);
+  }, [imgUrl]);
 
   const baseScale = natural ? Math.max(VIEW_SIZE / natural.w, VIEW_SIZE / natural.h) : 1;
   const drawW = natural ? natural.w * baseScale * zoom : VIEW_SIZE;

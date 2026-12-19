@@ -1647,5 +1647,22 @@
   "reportEmail.openPanel": "開啟審核面板",
   "reportEmail.footer": "因為你的負責範圍內仍有未處理的檢舉，所以系統寄出了這份每日提醒。若所有檢舉均已處理，系統不會寄出郵件。",
   "error.httpsRequired": "這裡只允許使用 https:// 連結。請將 http:// 改為 https:// 後再試。",
-  "error.shortenerBlocked": "這裡不允許使用短連結（例如 bit.ly 或 tinyurl.com）。請貼上完整的 https:// 連結。"
+  "error.shortenerBlocked": "這裡不允許使用短連結（例如 bit.ly 或 tinyurl.com）。請貼上完整的 https:// 連結。",
+  "profile.saveError": "無法儲存你的個人資料，請再試一次。",
+  "profile.displayNameHelp": "會在你的主頁、貼文與留言中顯示。",
+  "profile.cropTitle": "調整頭像大小與裁切",
+  "profile.cropHelp": "拖曳調整位置，滑動縮放大小。",
+  "profile.cropZoom": "縮放",
+  "profile.cropReset": "重設",
+  "profile.cropSave": "儲存頭像",
+  "profile.frame.rose": "玫瑰金",
+  "profile.frame.aurora": "極光",
+  "profile.frame.custom": "自訂頭像框",
+  "profile.uploadCustomRing": "上傳自訂頭像框",
+  "profile.removeCustomRing": "移除自訂頭像框",
+  "profile.customRingHelp": "支援 PNG、WebP 或 JPEG（透明背景 PNG/WebP 效果最佳，最大 3 MB）。",
+  "profile.ringError": "無法上傳該頭像框，請使用小於 {size} 的 PNG、WebP 或 JPEG 圖片。",
+  "report.alreadyReported": "你已經檢舉過此內容，目前仍在處理中。",
+  "report.selfNotAllowed": "你不能檢舉自己的內容。",
+  "upload.largeArchiveNote": "超過 50 MB 的檔案會存放在公開的 Internet Archive（網際網路檔案館）。即使日後在 AOEhub 刪除了貼文，副本仍可能保留在網際網路檔案館中。"
 }

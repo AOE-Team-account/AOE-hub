@@ -177,7 +177,8 @@ export interface PosterAvatar {
   name: string;
   initials: string;
   avatarV?: string;
-  frame?: string;
+  avatarRingV?: string;
+  frame: string;
 }
 
 export interface NotificationItem {
