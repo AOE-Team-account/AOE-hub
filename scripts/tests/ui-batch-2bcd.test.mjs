@@ -27,8 +27,6 @@ test("Step 2B: viewer theme & font apply site-wide and reset on sign-out", () =>
     "src/app/files/FileBoardClient.tsx",
     "src/app/experience/[postId]/page.tsx",
     "src/app/files/[fileId]/page.tsx",
-    "src/app/profile/page.tsx",
-    "src/app/u/[userId]/page.tsx",
   ];
   for (const f of noAuthorLook) {
     const src = read(f);

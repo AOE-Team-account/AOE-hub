@@ -279,3 +279,16 @@ export function ReplaceFileButton({
             {t("file.replace.title")}
           </p>
           <button className="btn small" type="button" onClick={() => setOpen(false)}>{t("common.cancel")}</button>
+        </div>
+        <ReplaceFileForm
+          postId={postId}
+          assetId={assetId}
+          assetLabel={assetLabel}
+          isGameOrApp={isGameOrApp}
+          onDone={() => setOpen(false)}
+          onCancel={() => setOpen(false)}
+        />
+      </Modal>
+    </>
+  );
+}

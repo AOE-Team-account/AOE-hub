@@ -120,3 +120,32 @@ export async function runUnresolvedReportsEmail(opts: { dry: boolean; budgetMs: 
   const openReports = (openRows ?? []) as OpenReportRow[];
   result.openReports = openReports.length;
   if (openReports.length === 0) return result;
+
+  if (!opts.dry && (!isEmailConfigured() || !siteUrl())) throw new Error("not_configured");
+
+  const { data: targetRows, error: tgtErr } = await db.rpc("staff_report_email_targets");
+  if (tgtErr) throw new Error("Could not list staff recipients.");
+  const targets = (targetRows ?? []) as StaffEmailTarget[];
+  result.recipients = targets.length;
+
+  const origin = base();
+  for (const target of targets) {
+    if (Date.now() - started > opts.budgetMs) break;
+    const scoped = filterReportsForRole(openReports, target.top_role);
+    if (scoped.length === 0) {
+      result.skippedNoReports++;
+      continue;
+    }
+    if (opts.dry) {
+      result.sent++;
+      continue;
+    }
+    const mail = renderUnresolvedReportsEmail(langFor(target.language), scoped, target.top_role, origin);
+    const outcome = await sendEmailMessageDetailed(target.email, { subject: mail.subject, text: mail.text });
+    if (outcome === "sent") result.sent++;
+    else if (outcome === "bad_recipient") result.skippedBadAddress++;
+    else result.failed++;
+  }
+
+  return result;
+}

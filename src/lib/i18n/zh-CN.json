@@ -1730,5 +1730,8 @@
   "report.reasonLabel": "原因",
   "report.detailsLabel": "补充说明（可选）",
   "upload.largeExternalHelp": "将文件上传到 Google Drive、Dropbox、GitHub 或 MEGA，并在下方粘贴 https:// 链接。",
-  "upload.linkLabel": "链接显示名称（可选）"
+  "upload.linkLabel": "链接显示名称（可选）",
+  "like.button": "点赞",
+  "like.liked": "已赞",
+  "like.count": "{n} 个赞"
 }

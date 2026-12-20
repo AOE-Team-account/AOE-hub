@@ -1730,5 +1730,8 @@
   "report.reasonLabel": "Reason",
   "report.detailsLabel": "Details (optional)",
   "upload.largeExternalHelp": "Host your file on Google Drive, Dropbox, GitHub, or MEGA and paste the https:// link below.",
-  "upload.linkLabel": "Display name for this link (optional)"
+  "upload.linkLabel": "Display name for this link (optional)",
+  "like.button": "Like",
+  "like.liked": "Liked",
+  "like.count": "{n} likes"
 }

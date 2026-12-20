@@ -56,10 +56,8 @@ export function LikeButton({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setCount(initialCount);
-    setLiked(initialLiked);
     setSharedCount(key, initialCount);
-  }, [key, initialCount, initialLiked]);
+  }, [key, initialCount]);
 
   useEffect(() => {
     if (!user) return;

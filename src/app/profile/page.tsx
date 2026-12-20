@@ -203,7 +203,7 @@ export default function ProfilePage() {
   }
 
   const picturePickerButton = (
-    <label className="btn-pill-accent">
+    <label className="btn-pill-accent profile-picture-cta">
       <span aria-hidden="true">📷</span>
       <span>{pictureBusy ? t("common.saving") : t("profile.choosePicture")}</span>
       <input

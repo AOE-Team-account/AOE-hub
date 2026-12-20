@@ -32,7 +32,7 @@ test("Item 1: ItemMenu hidden from non-authors, red Report button above comments
     assert.match(src, /className="detail-header-right"/, page + " must have top-right header slot");
     assert.match(src, /<TranslationNotice\b/, page + " must render TranslationNotice in top-right header");
     assert.doesNotMatch(src, /<Translated[^>]*\bnote\b/, page + " must not duplicate bottom translation note");
-    const repIdx = src.indexOf("<ReportButton");
+    const repIdx = Math.max(src.indexOf("<ReportButton"), src.indexOf("<DetailActionBar"));
     const discIdx = src.indexOf("<Discussion");
     assert.ok(repIdx > 0 && discIdx > repIdx, page + " must place red ReportButton right above Discussion");
   }

@@ -253,7 +253,7 @@ export async function DELETE(request: Request) {
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const url = new URL(request.url);
   const assetId = url.searchParams.get("assetId") ?? "";
-  if (!UUID.test(assetId)) return NextResponse.json({ error: "Invalid asset id." }, { status: 400 });
+  if (!UUID_RE.test(assetId)) return NextResponse.json({ error: "Invalid asset id." }, { status: 400 });
 
   const svc = createServiceRoleClient();
   const { data: asset } = await svc

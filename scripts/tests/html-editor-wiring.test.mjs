@@ -40,7 +40,7 @@ test("lists show their dots and numbers in the editor and in posts (Tailwind res
 
 test("formatted text is saved only by the server, after cleaning, and cleaned again when read", () => {
   for (const p of ["src/app/api/experience/post/route.ts", "src/app/api/creator/announcement/route.ts", "src/app/api/my-content/edit/route.ts", "src/app/api/upload/init/route.ts", "src/app/api/buzzora/post/route.ts"]) {
-    assert.match(read(p), /prepareHtml\(/, p);
+    assert.match(read(p), /prepareHtml(?:Detailed)?\(/, p);
   }
   assert.doesNotMatch(read("src/app/experience/new/page.tsx"), /from\("experience_posts"\)\s*\.insert/);
   assert.doesNotMatch(read("src/app/creator/CreatorClient.tsx"), /rpc\("post_announcement"/);

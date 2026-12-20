@@ -65,8 +65,8 @@ test("MEDIUM #5: Image uploads in media, profile/picture, and profile/ring invok
   const picRoute = readSrc("src/app/api/profile/picture/route.ts");
   const ringRoute = readSrc("src/app/api/profile/ring/route.ts");
 
+  assert.match(mediaRoute, /runPreviewScan/, "api/media/route.ts must schedule async ClamAV runPreviewScan");
   for (const [name, src] of [
-    ["api/media/route.ts", mediaRoute],
     ["api/profile/picture/route.ts", picRoute],
     ["api/profile/ring/route.ts", ringRoute],
   ]) {
@@ -91,7 +91,7 @@ test("MEDIUM #6 & LOW #7: PublicProfileHeader shows Following count and Report u
 
 test("LOW #8: Dropped file uploads abort pending file_posts row via /api/upload/abort", () => {
   const abortApi = readSrc("src/app/api/upload/abort/route.ts");
-  assert.match(abortApi, /post\.upload_status !== "pending"/);
+  assert.match(abortApi, /post\.upload_status !== "uploading"/);
   assert.match(abortApi, /from\("file_posts"\)\.delete\(\)/);
 
   const filesNew = readSrc("src/app/files/new/page.tsx");
@@ -125,7 +125,7 @@ test("LOW #10: Migration 65, warning email route, and ReportModal/Modal accessib
   assert.match(warnRoute, /rpc\("warn_user"/);
   assert.match(warnRoute, /sendEmail\(/);
   assert.match(warnRoute, /\/appeal/);
-  assert.match(warnRoute, /if \(red >= 5\)/);
+  assert.match(warnRoute, /if \(redBefore < 5 && red >= 5\)/);
 
   const modal = readSrc("src/components/ui/Modal.tsx");
   assert.match(modal, /previousFocusRef/);

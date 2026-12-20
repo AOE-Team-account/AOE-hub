@@ -195,6 +195,7 @@ export function TranslationNotice({
     };
     runOne(field, text, setResult);
     if (secondaryField && secondaryText) runOne(secondaryField, secondaryText, setSecResult);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     else setSecResult(undefined);
     return () => { cancelled = true; };
   }, [lang, type, id, field, text, secondaryField, secondaryText]);
