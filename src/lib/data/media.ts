@@ -19,3 +19,17 @@ export async function mediaFor(ownerType: "file" | "experience", ownerIds: strin
   }
   return out;
 }
+
+/** True if this post/file has preview pictures or videos currently waiting on virus scanning. */
+export async function hasPendingMedia(ownerType: "file" | "experience", ownerId: string): Promise<boolean> {
+  const { createServiceRoleClient } = await import("@/lib/supabase/service");
+  const svc = createServiceRoleClient();
+  const { data } = await svc
+    .from("post_media")
+    .select("id")
+    .eq("owner_type", ownerType)
+    .eq("owner_id", ownerId)
+    .eq("scan_status", "pending")
+    .limit(1);
+  return (data ?? []).length > 0;
+}

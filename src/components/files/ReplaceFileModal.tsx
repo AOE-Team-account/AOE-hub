@@ -89,25 +89,35 @@ export function ReplaceFileForm({
 
       if (mode === "file" && file) {
         const instruction = initData.upload as UploadInstruction;
-        const parts = await sendFile(file, instruction, (bytes) => {
-          setStatus(t("upload.sending", { name: file.name.slice(0, 30), percent: Math.min(100, Math.round((bytes / file.size) * 100)) }));
-        });
+        const cleanupOrphan = async () => {
+          if (!instruction?.assetId) return;
+          await fetch(`/api/upload/replace?assetId=${encodeURIComponent(instruction.assetId)}`, { method: "DELETE" }).catch(() => undefined);
+        };
+        try {
+          const parts = await sendFile(file, instruction, (bytes) => {
+            setStatus(t("upload.sending", { name: file.name.slice(0, 30), percent: Math.min(100, Math.round((bytes / file.size) * 100)) }));
+          });
 
-        setStatus(t("upload.scanning"));
-        const completeRes = await fetch("/api/upload/complete", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            postId,
-            files: [{ assetId: instruction.assetId, parts }],
-            replaceMeta: initData.replaceMeta,
-          }),
-        });
-        if (!completeRes.ok) {
-          setBusy(false);
-          setStatus(null);
-          setError(t("file.replace.error"));
-          return;
+          setStatus(t("upload.scanning"));
+          const completeRes = await fetch("/api/upload/complete", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              postId,
+              files: [{ assetId: instruction.assetId, parts }],
+              replaceMeta: initData.replaceMeta,
+            }),
+          });
+          if (!completeRes.ok) {
+            await cleanupOrphan();
+            setBusy(false);
+            setStatus(null);
+            setError(t("file.replace.error"));
+            return;
+          }
+        } catch {
+          await cleanupOrphan();
+          throw new Error("replace-upload-failed");
         }
       }
 
@@ -157,12 +167,23 @@ export function ReplaceFileForm({
 
       {mode === "file" ? (
         <>
-          <label className="field-label">{t("file.replace.chooseNew")}</label>
+          <label className="field-label" htmlFor={`${prefix}-file`}>{t("file.replace.chooseNew")}</label>
           <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
-            <input ref={inputRef} type="file" style={{ display: "none" }} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setIaConsent(false); setDoneMsg(null); }} />
-            <Button size="small" onClick={() => inputRef.current?.click()} disabled={busy}>
+            <label
+              htmlFor={`${prefix}-file`}
+              className="btn small"
+              style={{ cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.5 : 1 }}
+            >
               {file ? `${file.name} (${formatBytes(file.size)})` : t("upload.chooseFile")}
-            </Button>
+            </label>
+            <input
+              id={`${prefix}-file`}
+              ref={inputRef}
+              type="file"
+              disabled={busy}
+              style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
+              onChange={(e) => { setFile(e.target.files?.[0] ?? null); setIaConsent(false); setDoneMsg(null); }}
+            />
           </div>
           {needsIaConsent && (
             <div className="card" style={{ marginTop: 10, padding: 10, background: "var(--bg)", borderColor: "var(--accent)" }}>
@@ -258,16 +279,3 @@ export function ReplaceFileButton({
             {t("file.replace.title")}
           </p>
           <button className="btn small" type="button" onClick={() => setOpen(false)}>{t("common.cancel")}</button>
-        </div>
-        <ReplaceFileForm
-          postId={postId}
-          assetId={assetId}
-          assetLabel={assetLabel}
-          isGameOrApp={isGameOrApp}
-          onDone={() => setOpen(false)}
-          onCancel={() => setOpen(false)}
-        />
-      </Modal>
-    </>
-  );
-}

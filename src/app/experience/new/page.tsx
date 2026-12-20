@@ -76,8 +76,7 @@ export default function NewExperiencePostPage() {
     // Answerers and Verified members can pin the new post to the top of the board.
     if (canPin && pinIt && !(await pinAfterPost("post", created.id as string))) window.alert(t("pins.notPinned"));
     setSubmitting(false);
-    router.push("/experience");
-    router.refresh();
+    router.push(`/experience/${created.id}`);
   }
 
   return (

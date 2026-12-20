@@ -5,7 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { uploadFile, deleteFile } from "@/lib/storage/router";
 import { putStaged, deleteStaged } from "@/lib/storage/staging";
 import { runPreviewScan } from "@/lib/scanner/run";
-import { scanImageBuffer } from "@/lib/scanner/buffer";
+import { isScannerConfigured, isStagingConfigured } from "@/lib/storage/config";
 import { cleanPlacement, MEDIA_LIMITS } from "@/lib/media";
 import { compressPostImage } from "@/lib/media-process";
 import { refuseCrossSite } from "@/lib/origin-guard";
@@ -94,21 +94,12 @@ export async function POST(request: Request) {
     }
   }
 
-  if (!isVideo) {
-    const scanRes = await scanImageBuffer(outBuffer, { name: `image.${ext}`, contentType: mime });
-    if (scanRes.status === "flagged") {
-      await refund();
-      return NextResponse.json({ error: "This picture did not pass our safety scan.", code: "scan-flagged" }, { status: 400 });
-    }
-    if (scanRes.status === "error") {
-      await refund();
-      return NextResponse.json({ error: "Could not scan the picture right now. Please try again.", code: "scan-error" }, { status: 503 });
-    }
-  }
-
+  // Stage & virus-scan BOTH images and videos asynchronously in the background via ClamAV (runPreviewScan)
+  // whenever the scanner & staging bucket are configured, so multi-image posts never hang on scanner cold starts.
+  const useAsyncScan = isVideo || (isScannerConfigured && isStagingConfigured);
   const key = `previews/${ownerType}/${ownerId}/${randomUUID()}.${ext}`;
   try {
-    if (isVideo) await putStaged(key, outBuffer, mime);
+    if (useAsyncScan) await putStaged(key, outBuffer, mime);
     else await uploadFile("r2", key, outBuffer, mime);
   } catch (err) {
     console.error("Preview upload failed:", err instanceof Error ? err.message : err);
@@ -116,16 +107,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not store the preview." }, { status: 500 });
   }
 
-  const scanStatus: "clean" | "pending" = isVideo ? "pending" : "clean";
+  const scanStatus: "clean" | "pending" = useAsyncScan ? "pending" : "clean";
   const { data: row, error } = await svc.from("post_media").insert({
     owner_type: ownerType,
     owner_id: ownerId,
     kind: isVideo ? "video" : "image",
     placement: isVideo ? "center" : placement,
     storage_backend: "r2",
-    storage_path: isVideo ? null : key,
-    staging_key: isVideo ? key : null,
-    final_key: isVideo ? key : null,
+    storage_path: useAsyncScan ? null : key,
+    staging_key: useAsyncScan ? key : null,
+    final_key: useAsyncScan ? key : null,
     mime_type: mime,
     size_bytes: outBuffer.length,
     scan_status: scanStatus,
@@ -133,10 +124,10 @@ export async function POST(request: Request) {
   }).select("id").single();
   if (error || !row) {
     console.error("Could not record preview:", error?.message);
-    try { if (isVideo) await deleteStaged(key); else await deleteFile("r2", key); } catch { /* nothing more to do */ }
+    try { if (useAsyncScan) await deleteStaged(key); else await deleteFile("r2", key); } catch { /* nothing more to do */ }
     await refund();
     return NextResponse.json({ error: "Could not save the preview." }, { status: 500 });
   }
-  if (isVideo) after(() => runPreviewScan(row.id).catch((e) => console.error("Preview scan failed to run:", e instanceof Error ? e.message : e)));
+  if (useAsyncScan) after(() => runPreviewScan(row.id).catch((e) => console.error("Preview scan failed to run:", e instanceof Error ? e.message : e)));
   return NextResponse.json({ id: row.id, kind: isVideo ? "video" : "image", scanStatus, placement: isVideo ? "center" : placement });
 }

@@ -192,7 +192,7 @@ export async function POST(request: Request) {
   const safeName = safeFileName(name);
   const stagingKey = `staging/${postId}/${newAssetId}/${safeName}`;
   const finalBackend = isGame ? "r2" : chooseStorageBackend(size);
-  const finalKey = `files/${postId}/${newAssetId}/${safeName}`;
+  const finalKey = `${postId}/${newAssetId}-${safeName}`;
 
   try {
     let instruction: { mode: "single"; url: string } | { mode: "multipart"; partSize: number; urls: string[] };
@@ -228,7 +228,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       postId,
       assetId: newAssetId,
-      upload: { assetId: newAssetId, ...instruction },
+      upload: { assetId: newAssetId, label, size, type: mimeType, upload: instruction },
       replaceMeta: {
         note,
         version,
@@ -242,4 +242,37 @@ export async function POST(request: Request) {
     console.error("Replace upload init failed:", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: "Could not start the file replacement." }, { status: 500 });
   }
+}
+
+/** Clean up an unfinished replacement asset if browser upload or complete fails. */
+export async function DELETE(request: Request) {
+  const cross = refuseCrossSite(request);
+  if (cross) return cross;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const url = new URL(request.url);
+  const assetId = url.searchParams.get("assetId") ?? "";
+  if (!UUID.test(assetId)) return NextResponse.json({ error: "Invalid asset id." }, { status: 400 });
+
+  const svc = createServiceRoleClient();
+  const { data: asset } = await svc
+    .from("file_assets")
+    .select("id, file_post_id, scan_status, staging_key, replaces_asset_id")
+    .eq("id", assetId)
+    .maybeSingle();
+  if (!asset || asset.scan_status !== "uploading" || !asset.replaces_asset_id) {
+    return NextResponse.json({ ok: true, skipped: true });
+  }
+  const { data: post } = await svc
+    .from("file_posts")
+    .select("id, author_id")
+    .eq("id", asset.file_post_id)
+    .maybeSingle();
+  if (!post || post.author_id !== user.id) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
+  if (asset.staging_key) await deleteStaged(asset.staging_key as string).catch(() => undefined);
+  await svc.from("file_assets").delete().eq("id", assetId).eq("scan_status", "uploading");
+  return NextResponse.json({ ok: true, deleted: true });
 }

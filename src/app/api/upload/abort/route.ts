@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Clean up an incomplete (upload_status = 'pending') file post when browser upload
+ * Clean up an incomplete (upload_status = 'uploading') file post when browser upload
  * fails or is dropped, so retrying never leaves duplicate file posts behind.
  */
 export async function POST(request: Request) {
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   // Only remove pending draft posts; never touch a published ('ready') post.
-  if (post.upload_status !== "pending") {
+  if (post.upload_status !== "uploading") {
     return NextResponse.json({ ok: true, skipped: true });
   }
 
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   }
 
   await svc.from("file_assets").delete().eq("file_post_id", postId);
-  await svc.from("file_posts").delete().eq("id", postId).eq("author_id", user.id).eq("upload_status", "pending");
+  await svc.from("file_posts").delete().eq("id", postId).eq("author_id", user.id).eq("upload_status", "uploading");
 
   return NextResponse.json({ ok: true, deleted: true });
 }

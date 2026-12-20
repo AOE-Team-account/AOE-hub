@@ -12,25 +12,39 @@ export async function uploadPreviews(
   items: UploadablePreview[],
   onProgress?: (done: number, total: number) => void
 ): Promise<number> {
+  if (items.length === 0) return 0;
   let failed = 0;
-  for (let i = 0; i < items.length; i++) {
-    onProgress?.(i, items.length);
-    const item = items[i];
-    const file = item instanceof File ? item : item.file;
-    const placement: MediaPlacement = item instanceof File ? "center" : item.placement;
-    const form = new FormData();
-    form.set("ownerType", ownerType);
-    form.set("ownerId", ownerId);
-    form.set("placement", placement);
-    form.set("file", file);
-    try {
-      const res = await fetch("/api/media", { method: "POST", body: form });
-      if (!res.ok) failed++;
-    } catch {
-      failed++;
+  let done = 0;
+  onProgress?.(0, items.length);
+  let next = 0;
+  const concurrency = Math.min(3, items.length);
+  const worker = async () => {
+    for (;;) {
+      const idx = next++;
+      if (idx >= items.length) return;
+      const item = items[idx];
+      const file = item instanceof File ? item : item.file;
+      const placement: MediaPlacement = item instanceof File ? "center" : item.placement;
+      const form = new FormData();
+      form.set("ownerType", ownerType);
+      form.set("ownerId", ownerId);
+      form.set("placement", placement);
+      form.set("file", file);
+      try {
+        const res = await fetch("/api/media", {
+          method: "POST",
+          body: form,
+          signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(45_000) : undefined,
+        });
+        if (!res.ok) failed++;
+      } catch {
+        failed++;
+      }
+      done++;
+      onProgress?.(done, items.length);
     }
-  }
-  onProgress?.(items.length, items.length);
+  };
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
   return failed;
 }
 

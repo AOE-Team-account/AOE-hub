@@ -23,6 +23,7 @@ import { NoticeBox } from "@/components/review/NoticeBox";
 import { getServerT } from "@/lib/i18n/server";
 import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 import { ScanWatcher } from "@/components/files/ScanWatcher";
+import { hasPendingMedia } from "@/lib/data/media";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { DownloadButton, RemixButton } from "@/components/files/FileDetailActions";
 import { ReplaceFileButton } from "@/components/files/ReplaceFileModal";
@@ -83,11 +84,12 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
 
-  const [fileNotices, commentNotices, updates, liked] = await Promise.all([
+  const [fileNotices, commentNotices, updates, liked, pendingMedia] = await Promise.all([
     getNotices(supabase, "file", [file.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
     listFilePostUpdates(file.id),
     getUserLiked("file", file.id),
+    hasPendingMedia("file", file.id),
   ]);
   const isOwner = Boolean(viewer && viewer.id === file.authorId);
   const isGameOrApp = file.mediaType === "game" || file.mediaType === "app";
@@ -139,7 +141,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
         <p className="tiny" style={{ marginBottom: 10 }}>
           {t("file.translatedNote")}
         </p>
-        <ScanWatcher active={file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending")} />
+        <ScanWatcher active={pendingMedia || file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending")} />
         {file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending") && (
           <p className="policy-note" style={{ marginBottom: 10 }}>{t("file.scanBanner")}</p>
         )}

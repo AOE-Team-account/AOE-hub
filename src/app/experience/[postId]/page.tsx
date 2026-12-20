@@ -17,6 +17,8 @@ import { DetailActionBar } from "@/components/ui/DetailActionBar";
 import { LikesCount } from "@/components/ui/LikeButton";
 import { getUserLiked } from "@/lib/data/likes";
 import { MediaFlowContent } from "@/components/ui/MediaGallery";
+import { ScanWatcher } from "@/components/files/ScanWatcher";
+import { hasPendingMedia } from "@/lib/data/media";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { VideoLink } from "@/components/video/VideoLink";
 import { Discussion } from "@/components/discussion/Discussion";
@@ -63,10 +65,11 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
 
-  const [postNotices, commentNotices, liked] = await Promise.all([
+  const [postNotices, commentNotices, liked, pendingMedia] = await Promise.all([
     getNotices(supabase, "post", [post.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
     getUserLiked("experience-post", post.id),
+    hasPendingMedia("experience", post.id),
   ]);
 
   return (
@@ -92,6 +95,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
           </div>
         </div>
         {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 700 }} />}
+        <ScanWatcher active={pendingMedia} />
         <MediaFlowContent media={post.media?.length ? post.media : post.imageId ? [{ id: post.imageId, kind: "image", placement: "center" }] : []}>
           <Translated type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} html={post.bodyHtml ? stripLeadingLinkLabel(post.bodyHtml) : post.bodyHtml} className="muted" rich />
         </MediaFlowContent>

@@ -4,6 +4,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { refuseCrossSite } from "@/lib/origin-guard";
 import { isEmailConfigured, sendEmail } from "@/lib/email/send";
 import { siteUrl } from "@/lib/site-private";
+import { redEquivalentCount } from "@/lib/moderation/warning-counts";
 
 export const runtime = "nodejs";
 
@@ -44,17 +45,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid warning parameters." }, { status: 400 });
   }
 
+  // Snapshot red-equivalent count before issuing the warning so we only email Creator on the first crossing of 5 Red.
+  const svcPre = createServiceRoleClient();
+  const preAuthorId = await resolveAuthorId(kind, id).catch(() => null);
+  let redBefore = 0;
+  if (preAuthorId) {
+    const { data: beforeRows } = await svcPre
+      .from("warnings")
+      .select("level")
+      .eq("user_id", preAuthorId)
+      .is("withdrawn_at", null);
+    redBefore = redEquivalentCount((beforeRows ?? []) as { level: string }[]);
+  }
+
   // Run the existing SECURITY DEFINER RPC under the staff member's session so all role, 2FA, and self-warn checks run identically.
   const { error } = await supabase.rpc("warn_user", { p_kind: kind, p_id: id, p_reason: reason });
   if (error) {
     return NextResponse.json({ error: error.message || "Could not issue warning." }, { status: 400 });
   }
 
-  // Best-effort warning email to the warned member + immediate Creator alert email if 5 Red warnings was reached.
+  // Best-effort warning email to the warned member + immediate Creator alert email on first crossing of 5 Red warnings.
   if (isEmailConfigured()) {
     try {
       const svc = createServiceRoleClient();
-      const authorId = await resolveAuthorId(kind, id);
+      const authorId = preAuthorId ?? (await resolveAuthorId(kind, id));
       if (authorId) {
         const [{ data: reasonRow }, { data: authUser }, { data: activeWarnings }] = await Promise.all([
           svc.from("moderation_reasons").select("label, level").eq("code", reason).maybeSingle(),
@@ -79,13 +93,9 @@ export async function POST(request: Request) {
           await sendEmail(memberEmail, subject, text).catch(() => false);
         }
 
-        // Count red-equivalent warnings (1 red = 1, 2 orange = 1 red, 3 yellow = 1 orange -> 6 yellow = 1 red).
-        const rows = (activeWarnings ?? []) as { level: string }[];
-        const yellow = rows.filter((w) => w.level === "yellow").length;
-        const orange = rows.filter((w) => w.level === "orange").length + Math.floor(yellow / 3);
-        const red = rows.filter((w) => w.level === "red").length + Math.floor(orange / 2);
+        const red = redEquivalentCount((activeWarnings ?? []) as { level: string }[]);
 
-        if (red >= 5) {
+        if (redBefore < 5 && red >= 5) {
           const { data: targets } = await svc.rpc("staff_report_email_targets");
           const creators = ((targets ?? []) as StaffEmailTarget[]).filter((t) => t.top_role === "creator");
           if (creators.length > 0) {
