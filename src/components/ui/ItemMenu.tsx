@@ -20,6 +20,7 @@ export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const wrap = useRef<HTMLSpanElement | null>(null);
   const sessionId = useSessionUserId();
   const mine = sameId(user?.id, authorId) || sameId(sessionId, authorId);
@@ -34,12 +35,21 @@ export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
   async function remove() {
+    if (deleting) return;
     setOpen(false);
     if (!confirm(t(kind === "file" ? "profile.confirmDeleteFile" : "profile.confirmDeletePost"))) return;
-    const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, id }) });
-    if (!res.ok) return window.alert(t("profile.deleteFailed"));
-    if (onDeleted) onDeleted();
-    else { router.push(kind === "file" ? "/files" : "/experience"); router.refresh(); }
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, id }) });
+      if (!res.ok && res.status !== 404) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        return window.alert(body.error || t("profile.deleteFailed"));
+      }
+      if (onDeleted) onDeleted();
+      else { router.push(kind === "file" ? "/files" : "/experience"); router.refresh(); }
+    } finally {
+      setDeleting(false);
+    }
   }
 
   if (!mine) return null;
@@ -52,7 +62,7 @@ export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id
       {open && (
         <span role="menu" className="card" style={{ position: "absolute", insetInlineEnd: 0, top: "100%", zIndex: 30, padding: 4, margin: 0, display: "flex", flexDirection: "column", minWidth: 130 }}>
           <button role="menuitem" type="button" className="btn small" style={{ justifyContent: "flex-start" }} onClick={(e) => { stop(e); setOpen(false); setEditing(true); }}>{t("menu.edit")}</button>
-          <button role="menuitem" type="button" className="btn small" style={{ justifyContent: "flex-start", color: "#b5471f" }} onClick={(e) => { stop(e); remove(); }}>{t("common.delete")}</button>
+          <button role="menuitem" type="button" className="btn small" disabled={deleting} style={{ justifyContent: "flex-start", color: "#b5471f" }} onClick={(e) => { stop(e); remove(); }}>{t("common.delete")}</button>
         </span>
       )}
       {editing && <EditContentModal kind={kind} id={id} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); router.refresh(); }} />}

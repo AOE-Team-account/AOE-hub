@@ -37,6 +37,7 @@ export default function ProfilePage() {
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [ringMsg, setRingMsg] = useState<string | null>(null);
   const [ringBusy, setRingBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [myFiles, setMyFiles] = useState<FilePost[]>([]);
@@ -194,17 +195,35 @@ export default function ProfilePage() {
   }
 
   async function deleteFile(id: string) {
+    if (deletingId === id) return;
     if (!confirm(t("profile.confirmDeleteFile"))) return;
-    const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "file", id }) });
-    if (!res.ok) return window.alert(t("profile.deleteFailed"));
-    setMyFiles((files) => files.filter((f) => f.id !== id));
+    setDeletingId(id);
+    try {
+      const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "file", id }) });
+      if (!res.ok && res.status !== 404) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        return window.alert(body.error || t("profile.deleteFailed"));
+      }
+      setMyFiles((files) => files.filter((f) => f.id !== id));
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   async function deletePost(id: string) {
+    if (deletingId === id) return;
     if (!confirm(t("profile.confirmDeletePost"))) return;
-    const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "post", id }) });
-    if (!res.ok) return window.alert(t("profile.deleteFailed"));
-    setMyPosts((posts) => posts.filter((p) => p.id !== id));
+    setDeletingId(id);
+    try {
+      const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "post", id }) });
+      if (!res.ok && res.status !== 404) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        return window.alert(body.error || t("profile.deleteFailed"));
+      }
+      setMyPosts((posts) => posts.filter((p) => p.id !== id));
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   const picturePickerButton = (

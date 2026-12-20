@@ -5,7 +5,8 @@ import type { MediaPlacement, SelectedImage } from "@/lib/media";
 export type UploadablePreview = File | SelectedImage;
 
 // Sends the chosen preview pictures and videos of a new post, one request each
-// (so a failure of one does not lose the others). Returns how many failed.
+// (so a failure of one does not lose the others). Retries once on transient errors.
+// Returns how many failed.
 export async function uploadPreviews(
   ownerType: "file" | "experience",
   ownerId: string,
@@ -17,14 +18,9 @@ export async function uploadPreviews(
   let done = 0;
   onProgress?.(0, items.length);
   let next = 0;
-  const concurrency = Math.min(3, items.length);
-  const worker = async () => {
-    for (;;) {
-      const idx = next++;
-      if (idx >= items.length) return;
-      const item = items[idx];
-      const file = item instanceof File ? item : item.file;
-      const placement: MediaPlacement = item instanceof File ? "center" : item.placement;
+  const concurrency = Math.min(2, items.length);
+  const uploadOne = async (file: File, placement: MediaPlacement): Promise<boolean> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
       const form = new FormData();
       form.set("ownerType", ownerType);
       form.set("ownerId", ownerId);
@@ -34,12 +30,27 @@ export async function uploadPreviews(
         const res = await fetch("/api/media", {
           method: "POST",
           body: form,
-          signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(45_000) : undefined,
+          signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(90_000) : undefined,
         });
-        if (!res.ok) failed++;
+        if (res.ok) return true;
+        // Do not retry 4xx client errors (too big, invalid image, daily limit, etc.).
+        if (res.status >= 400 && res.status < 500) return false;
       } catch {
-        failed++;
+        // Transient network error or timeout: retry once.
       }
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
+    }
+    return false;
+  };
+  const worker = async () => {
+    for (;;) {
+      const idx = next++;
+      if (idx >= items.length) return;
+      const item = items[idx];
+      const file = item instanceof File ? item : item.file;
+      const placement: MediaPlacement = item instanceof File ? "center" : item.placement;
+      const ok = await uploadOne(file, placement);
+      if (!ok) failed++;
       done++;
       onProgress?.(done, items.length);
     }

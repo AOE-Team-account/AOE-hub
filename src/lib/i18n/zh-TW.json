@@ -1735,5 +1735,15 @@
   "like.liked": "已讚",
   "like.count": "{n} 個讚",
   "edit.saved": "已儲存 ✓",
-  "edit.networkError": "無法儲存。請檢查網路連線後再試一次。"
+  "edit.networkError": "無法儲存。請檢查網路連線後再試一次。",
+  "xnew.missingPrefix": "發布前請先補充：{items}。",
+  "xnew.missingStory": "貼文內容",
+  "xnew.missingCustomKind": "自訂分類名稱",
+  "xnew.missingNotice": "確認公開貼文提示",
+  "upload.missingPrefix": "上傳前請先補充：{items}。",
+  "upload.missingTitle": "標題",
+  "upload.missingDescription": "簡介",
+  "upload.missingFile": "至少一個檔案或連結",
+  "upload.missingIaConsent": "超過 50 MB 檔案的 Internet Archive 同意勾選",
+  "upload.missingNotice": "確認免費分享提示"
 }

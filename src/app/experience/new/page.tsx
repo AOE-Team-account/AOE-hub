@@ -69,15 +69,23 @@ export default function NewExperiencePostPage() {
       setError(friendlyWriteMessage(t, { code: answer.code, message: answer.error }, { status: res?.status, writer: user ?? undefined }));
       return;
     }
-    if (previewImages.length > 0) {
-      const failed = await uploadPreviews("experience", created.id, previewImages);
-      if (failed > 0) window.alert(t("previews.failedSome", { n: failed }));
+    try {
+      if (previewImages.length > 0) {
+        const failed = await uploadPreviews("experience", created.id, previewImages);
+        if (failed > 0) window.alert(t("previews.failedSome", { n: failed }));
+      }
+      // Answerers and Verified members can pin the new post to the top of the board.
+      if (canPin && pinIt && !(await pinAfterPost("post", created.id as string))) window.alert(t("pins.notPinned"));
+    } finally {
+      setSubmitting(false);
     }
-    // Answerers and Verified members can pin the new post to the top of the board.
-    if (canPin && pinIt && !(await pinAfterPost("post", created.id as string))) window.alert(t("pins.notPinned"));
-    setSubmitting(false);
     router.push(`/experience/${created.id}`);
   }
+
+  const missingExp: string[] = [];
+  if (customBad) missingExp.push(t("xnew.missingCustomKind"));
+  if (!body.trim()) missingExp.push(t("xnew.missingStory"));
+  if (!acknowledged) missingExp.push(t("xnew.missingNotice"));
 
   return (
     <>
@@ -140,6 +148,11 @@ export default function NewExperiencePostPage() {
       >
         {submitting ? t("discussion.posting") : t("xnew.post")}
       </Button>
+      {!submitting && missingExp.length > 0 && (
+        <p className="tiny muted" style={{ marginTop: 6 }}>
+          {t("xnew.missingPrefix", { items: missingExp.join(" · ") })}
+        </p>
+      )}
     </>
   );
 }

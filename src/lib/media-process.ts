@@ -12,27 +12,61 @@ export interface ProcessedImage {
 /**
  * Re-encodes any uploaded post/file-description image safely (strips EXIF, fixes orientation):
  * - Preserves aspect ratio (any shape: horizontal, vertical, square, circle — never flattens/stretches).
- * - Shrinks proportionally to fit inside 1200x1200 px if larger (without enlarging smaller images).
- * - Compresses automatically under 1 MB (1,048,576 bytes), stepping down quality and, if still
- *   needed for extremely dense images, stepping down max dimensions proportionally.
+ * - Decodes and resizes the raw input ONCE to <= 1200x1200 px (fast even for huge JPEGs/PNGs).
+ * - Compresses automatically under 1 MB (1,048,576 bytes) with fast WebP effort, stepping down
+ *   quality and dimensions from the already-resized intermediate only when needed.
  */
 export async function compressPostImage(
   input: Buffer,
   maxDim: number = MEDIA_LIMITS.imageMaxDim,
   maxBytes: number = MEDIA_LIMITS.imageMaxOutputBytes
 ): Promise<ProcessedImage> {
-  const qualities = [82, 72, 60, 48, 36, 26];
-  const dims = [maxDim, Math.round(maxDim * 0.82), Math.round(maxDim * 0.65), Math.round(maxDim * 0.5)];
+  // Pass 1: decode + orient + resize ONCE to maxDim and encode WebP at quality 80 (effort 2).
+  // For almost all photos (even 6000x6000 px), this single pass finishes in <300 ms and <1 MB.
+  const first = await sharp(input, { failOn: "error" })
+    .rotate()
+    .resize({ width: maxDim, height: maxDim, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 80, effort: 2 })
+    .toBuffer({ resolveWithObject: true });
 
-  let lastBuf: Buffer | null = null;
-  let lastInfo = { width: 0, height: 0 };
+  if (first.data.length <= maxBytes) {
+    return {
+      buffer: first.data,
+      width: first.info.width,
+      height: first.info.height,
+      mime: "image/webp",
+      ext: "webp",
+    };
+  }
 
-  for (const dim of dims) {
-    for (const quality of qualities) {
-      const { data, info } = await sharp(input, { failOn: "error" })
-        .rotate()
+  // Only for extraordinarily dense/noisy images > 1 MB at 1200px: create ONE 1200px intermediate
+  // so subsequent passes never re-decode the huge original input buffer.
+  const basePng = await sharp(input, { failOn: "error" })
+    .rotate()
+    .resize({ width: maxDim, height: maxDim, fit: "inside", withoutEnlargement: true })
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+
+  let lastBuf: Buffer = first.data;
+  let lastInfo = { width: first.info.width, height: first.info.height };
+
+  for (const quality of [64, 48, 34]) {
+    const { data, info } = await sharp(basePng)
+      .webp({ quality, effort: 2 })
+      .toBuffer({ resolveWithObject: true });
+    lastBuf = data;
+    lastInfo = { width: info.width, height: info.height };
+    if (data.length <= maxBytes) {
+      return { buffer: data, width: info.width, height: info.height, mime: "image/webp", ext: "webp" };
+    }
+  }
+
+  for (const scale of [0.75, 0.5]) {
+    const dim = Math.max(320, Math.round(maxDim * scale));
+    for (const quality of [52, 34]) {
+      const { data, info } = await sharp(basePng)
         .resize({ width: dim, height: dim, fit: "inside", withoutEnlargement: true })
-        .webp({ quality })
+        .webp({ quality, effort: 2 })
         .toBuffer({ resolveWithObject: true });
       lastBuf = data;
       lastInfo = { width: info.width, height: info.height };
@@ -43,7 +77,7 @@ export async function compressPostImage(
   }
 
   return {
-    buffer: lastBuf!,
+    buffer: lastBuf,
     width: lastInfo.width,
     height: lastInfo.height,
     mime: "image/webp",

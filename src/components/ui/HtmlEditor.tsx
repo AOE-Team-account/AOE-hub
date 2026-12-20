@@ -141,7 +141,7 @@ export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, 
         <EditorContent editor={editor} style={{ minHeight }} className="wysi-box" />
       </div>
       {maxChars && chars > maxChars * 0.8 && (
-        <p className="tiny" style={{ margin: "4px 0 0", color: chars > maxChars ? "#b5471f" : undefined }}>{chars} / {maxChars}</p>
+        <p className="tiny" aria-live="polite" style={{ margin: "4px 0 0", color: chars > maxChars ? "#b5471f" : undefined }}>{chars} / {maxChars}</p>
       )}
     </div>
   );

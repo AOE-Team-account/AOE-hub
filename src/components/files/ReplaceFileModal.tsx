@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { sendFile, type UploadInstruction } from "@/lib/upload-client";
-import { LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
+import { isBlockedFileName, LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
 import { formatBytes } from "@/lib/format";
 
 export function ReplaceFileForm({
@@ -42,7 +42,8 @@ export function ReplaceFileForm({
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const prefix = idPrefix ?? `replace-${assetId}`;
+  const uid = useId();
+  const prefix = `${idPrefix ?? `replace-${assetId}`}-${uid}`;
   const needsIaConsent = mode === "file" && !isGameOrApp && Boolean(file && file.size > LARGE_ARCHIVE_THRESHOLD_BYTES);
   const hasPayload = mode === "file" ? Boolean(file) : Boolean(linkUrl.trim());
   const canSubmit = Boolean(hasPayload && note.trim().length > 0 && (!needsIaConsent || iaConsent) && !busy);
@@ -167,22 +168,38 @@ export function ReplaceFileForm({
 
       {mode === "file" ? (
         <>
-          <label className="field-label" htmlFor={`${prefix}-file`}>{t("file.replace.chooseNew")}</label>
+          <span className="field-label" id={`${prefix}-file-label`}>{t("file.replace.chooseNew")}</span>
           <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
-            <label
-              htmlFor={`${prefix}-file`}
+            <button
+              type="button"
               className="btn small"
-              style={{ cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.5 : 1 }}
+              disabled={busy}
+              aria-labelledby={`${prefix}-file-label`}
+              onClick={() => inputRef.current?.click()}
             >
               {file ? `${file.name} (${formatBytes(file.size)})` : t("upload.chooseFile")}
-            </label>
+            </button>
             <input
               id={`${prefix}-file`}
               ref={inputRef}
               type="file"
               disabled={busy}
-              style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
-              onChange={(e) => { setFile(e.target.files?.[0] ?? null); setIaConsent(false); setDoneMsg(null); }}
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const picked = e.target.files?.[0] ?? null;
+                if (picked && isBlockedFileName(picked.name)) {
+                  setFile(null);
+                  setIaConsent(false);
+                  setDoneMsg(null);
+                  setError(t("upload.blockedType"));
+                  e.target.value = "";
+                  return;
+                }
+                setFile(picked);
+                setIaConsent(false);
+                setDoneMsg(null);
+                setError(null);
+              }}
             />
           </div>
           {needsIaConsent && (

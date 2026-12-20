@@ -1735,5 +1735,15 @@
   "like.liked": "Liked",
   "like.count": "{n} likes",
   "edit.saved": "Saved ✓",
-  "edit.networkError": "Could not save. Please check your internet connection and try again."
+  "edit.networkError": "Could not save. Please check your internet connection and try again.",
+  "xnew.missingPrefix": "To publish, please add: {items}.",
+  "xnew.missingStory": "your post text",
+  "xnew.missingCustomKind": "a custom category name",
+  "xnew.missingNotice": "confirm the public-posting notice",
+  "upload.missingPrefix": "To upload, please add: {items}.",
+  "upload.missingTitle": "a title",
+  "upload.missingDescription": "a description",
+  "upload.missingFile": "at least one file or link",
+  "upload.missingIaConsent": "Internet Archive consent for files over 50 MB",
+  "upload.missingNotice": "confirm the free-sharing notice"
 }

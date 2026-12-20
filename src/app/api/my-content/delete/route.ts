@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { deleteFile, type StorageBackend } from "@/lib/storage/router";
 import { deleteFromR2Prefix } from "@/lib/storage/r2";
+import { deleteStaged } from "@/lib/storage/staging";
 import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
@@ -27,10 +28,15 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const table = body.kind === "file" ? "file_posts" : "experience_posts";
-  const { data: own } = await supabase.from(table).select("id").eq("id", body.id).eq("author_id", user.id).maybeSingle();
-  if (!own) return NextResponse.json({ error: "That is not yours." }, { status: 403 });
-
   const svc = createServiceRoleClient();
+  const { data: target } = await svc.from(table).select("id, author_id, deleted_at").eq("id", body.id).maybeSingle();
+  if (!target || target.deleted_at) {
+    return NextResponse.json({ error: "Already deleted.", code: "not-found" }, { status: 404 });
+  }
+  if (target.author_id !== user.id) {
+    return NextResponse.json({ error: "That is not yours." }, { status: 403 });
+  }
+
   const reportType = body.kind === "file" ? "file" : "experience-post";
   const { count: openReports } = await svc
     .from("reports")
@@ -55,15 +61,17 @@ export async function POST(request: Request) {
 
   try {
     if (body.kind === "file") {
-      const { data: assets } = await svc.from("file_assets").select("storage_backend, storage_path, game_prefix").eq("file_post_id", body.id);
-      for (const a of (assets ?? []) as { storage_backend: StorageBackend | null; storage_path: string | null; game_prefix: string | null }[]) {
+      const { data: assets } = await svc.from("file_assets").select("storage_backend, storage_path, staging_key, game_prefix").eq("file_post_id", body.id);
+      for (const a of (assets ?? []) as { storage_backend: StorageBackend | null; storage_path: string | null; staging_key: string | null; game_prefix: string | null }[]) {
         if (a.storage_backend && a.storage_path) await deleteFile(a.storage_backend, a.storage_path);
+        if (a.staging_key) await deleteStaged(a.staging_key);
         if (a.game_prefix) await deleteFromR2Prefix(a.game_prefix);
       }
     }
-    const { data: media } = await svc.from("post_media").select("storage_backend, storage_path").eq("owner_type", body.kind === "file" ? "file" : "experience").eq("owner_id", body.id);
-    for (const m of (media ?? []) as { storage_backend: StorageBackend; storage_path: string | null }[]) {
+    const { data: media } = await svc.from("post_media").select("storage_backend, storage_path, staging_key").eq("owner_type", body.kind === "file" ? "file" : "experience").eq("owner_id", body.id);
+    for (const m of (media ?? []) as { storage_backend: StorageBackend; storage_path: string | null; staging_key: string | null }[]) {
       if (m.storage_path) await deleteFile(m.storage_backend, m.storage_path);
+      if (m.staging_key) await deleteStaged(m.staging_key);
     }
   } catch (err) {
     console.error("Could not remove stored files of a deleted post:", err instanceof Error ? err.message : err);
@@ -79,6 +87,13 @@ export async function POST(request: Request) {
     if (!/fetch failed|ECONNRESET|timeout|network/i.test(error.message)) break;
     await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
   }
+
+  // If the connection dropped after Postgres already committed the delete, do not report a false failure.
+  const { data: stillThere } = await svc.from(table).select("id").eq("id", body.id).maybeSingle();
+  if (!stillThere) {
+    return NextResponse.json({ ok: true });
+  }
+
   console.error("Could not delete a post after removing its files:", lastError?.message);
   return NextResponse.json({ error: "Could not delete it. Please try again." }, { status: 500 });
 }

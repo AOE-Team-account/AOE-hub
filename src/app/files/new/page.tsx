@@ -15,7 +15,7 @@ import { friendlyError } from "@/lib/i18n/friendly-error";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { GAME_MAX_BYTES } from "@/lib/games";
-import { LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
+import { isBlockedFileName, LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
 import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
@@ -93,6 +93,7 @@ export default function UploadFilePage() {
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fileTypeWarning, setFileTypeWarning] = useState<string | null>(null);
   const fileInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -222,6 +223,7 @@ export default function UploadFilePage() {
           await cleanupPendingPost();
           if (failed?.code === "game-invalid") return fail(t("upload.gameInvalid"));
           if (failed?.code === "file-blocked") return fail(t("upload.fileBlocked"));
+          if (failed?.code === "blocked-type") return fail(t("upload.blockedType"));
           return fail(t("upload.sendFailed", { email: contactEmail }));
         }
         createdPostId = null;
@@ -303,7 +305,17 @@ export default function UploadFilePage() {
                 }}
                 type="file"
                 style={{ display: "none" }}
-                onChange={(e) => updateRow(i, { file: e.target.files?.[0] ?? null })}
+                onChange={(e) => {
+                  const picked = e.target.files?.[0] ?? null;
+                  if (picked && isBlockedFileName(picked.name)) {
+                    updateRow(i, { file: null });
+                    setFileTypeWarning(`${picked.name}: ${t("upload.blockedType")}`);
+                    e.target.value = "";
+                    return;
+                  }
+                  setFileTypeWarning(null);
+                  updateRow(i, { file: picked });
+                }}
               />
               <button className="btn small" type="button" onClick={() => fileInputRefs.current[i]?.click()}>
                 {row.file ? row.file.name.slice(0, 20) : t("upload.chooseFile")}
@@ -328,6 +340,11 @@ export default function UploadFilePage() {
       <button className="btn small" type="button" onClick={() => setRows((r) => [...r, newRow()])}>
         {t("upload.addAnother")}
       </button>
+      {fileTypeWarning && (
+        <p className="tiny" role="alert" style={{ color: "#b5471f", marginTop: 8 }}>
+          {fileTypeWarning}
+        </p>
+      )}
       {(mediaType === "game" || mediaType === "app") && (
         <p className="tiny" style={{ marginTop: 10 }}>{t("upload.gameHelp", { size: formatBytes(GAME_MAX_BYTES) })}</p>
       )}
@@ -428,6 +445,19 @@ export default function UploadFilePage() {
       <Button variant="primary" style={{ width: "100%", marginTop: 14 }} disabled={!canSubmit || submitting} onClick={submit}>
         {submitting ? t("upload.uploading") : t("upload.post")}
       </Button>
+      {!submitting && !canSubmit && (() => {
+        const missing: string[] = [];
+        if (!title.trim()) missing.push(t("upload.missingTitle"));
+        if (!description.trim()) missing.push(t("upload.missingDescription"));
+        if (!rows.some(usable)) missing.push(t("upload.missingFile"));
+        if (hasLargeFile && !iaConsent) missing.push(t("upload.missingIaConsent"));
+        if (!acknowledged) missing.push(t("upload.missingNotice"));
+        return missing.length > 0 ? (
+          <p className="tiny muted" style={{ marginTop: 6 }}>
+            {t("upload.missingPrefix", { items: missing.join(" · ") })}
+          </p>
+        ) : null;
+      })()}
     </>
   );
 }

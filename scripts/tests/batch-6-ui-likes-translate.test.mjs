@@ -87,7 +87,7 @@ test("#7 Async image scan + parallel preview uploads + non-racing redirects on /
 
   assert.ok(mediaRoute.includes("const useAsyncScan = isVideo || (isScannerConfigured && isStagingConfigured)"), "Images use async ClamAV background scan like videos");
   assert.ok(mediaRoute.includes("after(() => runPreviewScan(row.id)"), "Background runPreviewScan scheduled");
-  assert.ok(mediaClient.includes("const concurrency = Math.min(3, items.length)"), "Preview uploads run in parallel");
+  assert.ok(/const concurrency = Math\.min\([23], items\.length\)/.test(mediaClient), "Preview uploads run in parallel");
   assert.ok(!expNew.includes('router.push("/experience");\n    router.refresh()'), "/experience/new does not race router.refresh() after push");
   assert.ok(expNew.includes('router.push(`/experience/${created.id}`)'), "/experience/new redirects to created post");
   assert.ok(!filesNew.includes('router.push(`/files/${data.postId}`);\n      router.refresh()'), "/files/new does not race router.refresh() after push");
@@ -100,7 +100,7 @@ test("#8 Replace-file: UploadInstruction shape, scanner-valid finalKey, native l
   assert.ok(replaceRoute.includes("const finalKey = `${postId}/${newAssetId}-${safeName}`"), "finalKey matches scanner FINAL_KEY regex");
   assert.ok(replaceRoute.includes("upload: { assetId: newAssetId, label, size, type: mimeType, upload: instruction }"), "replace route returns full UploadInstruction shape");
   assert.ok(replaceRoute.includes("export async function DELETE"), "replace route supports cleaning up failed uploads");
-  assert.ok(replaceModal.includes('htmlFor={`${prefix}-file`}'), "ReplaceFileForm uses native label htmlFor for file picker");
+  assert.ok(replaceModal.includes("inputRef.current?.click()"), "ReplaceFileForm uses button ref click for file picker");
   assert.ok(replaceModal.includes("cleanupOrphan"), "ReplaceFileForm cleans up orphan uploading asset on failure");
 });
 
