@@ -1,56 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceRoleClient } from "@/lib/supabase/service";
 import { refuseCrossSite } from "@/lib/origin-guard";
-import { isEmailConfigured, sendEmail } from "@/lib/email/send";
-import { siteUrl } from "@/lib/site-private";
+import { notifyUrgentByEmail } from "@/lib/moderation/urgent-report-email";
 
 export const runtime = "nodejs";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_TYPES = new Set(["file", "experience-post", "comment", "user", "profile-picture"]);
 const VALID_REASONS = new Set(["scam", "off-topic", "inappropriate", "paywalled", "copyright", "other"]);
-
-interface StaffEmailTarget {
-  user_id: string;
-  email: string;
-  language: string | null;
-  top_role: "creator" | "watcher" | "deacon";
-}
-
-async function notifyUrgentByEmail(reportId: string, targetType: string, reason: string, details: string | null) {
-  if (!isEmailConfigured()) return;
-  try {
-    const svc = createServiceRoleClient();
-    const { data: targets } = await svc.rpc("staff_report_email_targets");
-    const rows = (targets ?? []) as StaffEmailTarget[];
-    // Creator always gets urgent emails; Watchers get urgent emails for non-account reports.
-    const recipients = rows.filter((r) =>
-      r.top_role === "creator" || (r.top_role === "watcher" && targetType !== "user")
-    );
-    if (recipients.length === 0) return;
-
-    const base = siteUrl() || "https://aoe.name";
-    const subject = `[AOEhub] Urgent report (${targetType} · ${reason})`;
-    const body = [
-      "An URGENT report was just filed on AOEhub.",
-      "",
-      `Report ID: ${reportId}`,
-      `Target type: ${targetType}`,
-      `Reason: ${reason}`,
-      details ? `Details: ${details.slice(0, 400)}` : null,
-      "",
-      `Open the review panel: ${base}/watcher`,
-      `Creator panel: ${base}/creator`,
-    ].filter((l) => l !== null).join("\n");
-
-    await Promise.all(
-      recipients.map((r) => sendEmail(r.email, subject, body).catch(() => false))
-    );
-  } catch (err) {
-    console.error("Urgent report email failed:", err instanceof Error ? err.message : err);
-  }
-}
 
 export async function POST(request: Request) {
   const cross = refuseCrossSite(request);

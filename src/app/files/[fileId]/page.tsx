@@ -25,7 +25,8 @@ import { CONTACT_EMAIL } from "@/lib/site";
 import { DownloadButton, RemixButton } from "@/components/files/FileDetailActions";
 import { ReplaceFileButton } from "@/components/files/ReplaceFileModal";
 import { LocalDate } from "@/components/ui/LocalDate";
-import { FilePreview, canPreview } from "@/components/files/FilePreview";
+import { FilePreview } from "@/components/files/FilePreview";
+import { canPreview } from "@/lib/files/preview";
 import { FileThumb } from "@/components/files/FileThumb";
 
 /** Host name of a stored link; never throws on an odd address (a crash here showed the error page). */
@@ -64,7 +65,11 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   } = await supabase.auth.getUser();
   if (viewer) {
     // Server-only function: the viewer id comes from the verified session above.
-    await createServiceRoleClient().rpc("record_view", { p_target_type: "file", p_target_id: file.id, p_viewer_id: viewer.id });
+    try {
+      await createServiceRoleClient().rpc("record_view", { p_target_type: "file", p_target_id: file.id, p_viewer_id: viewer.id });
+    } catch (err) {
+      console.error("record_view failed:", err instanceof Error ? err.message : err);
+    }
   }
 
   const commentAuthorIds = [...new Set(collectAuthorIds(comments))];

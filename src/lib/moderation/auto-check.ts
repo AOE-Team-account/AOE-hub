@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { createServiceRoleClient } from "@/lib/supabase/service";
+import { notifyUrgentByEmail } from "@/lib/moderation/urgent-report-email";
 import { hubChat } from "@/lib/ai/server/hub-ai";
 import { getSetting } from "@/lib/buzzora/settings";
 import { cleanText, parseJson } from "@/lib/buzzora/text";
@@ -148,7 +149,19 @@ export async function runAutoCheck(opts: { dry?: boolean; max?: number } = {}): 
         // Never report the same item twice (in case it was reported by the auto-check before).
         const { count } = await db.from("reports").select("id", { count: "exact", head: true }).eq("target_type", it.type).eq("target_id", it.id).like("details", "AOEhub auto-check%");
         if ((count ?? 0) > 0) continue;
-        await db.from("reports").insert({ target_type: it.type, target_id: it.id, reason: f.reason, details: `AOEhub auto-check (AI, may be wrong): ${f.why}`, reported_by: null, urgent: f.urgent });
+        const details = `AOEhub auto-check (AI, may be wrong): ${f.why}`;
+        const { data: insertedReport } = await db
+          .from("reports")
+          .insert({ target_type: it.type, target_id: it.id, reason: f.reason, details, reported_by: null, urgent: f.urgent })
+          .select("id")
+          .single();
+        if (f.urgent && insertedReport?.id) {
+          try {
+            await notifyUrgentByEmail(String(insertedReport.id), it.type, f.reason, details);
+          } catch (err) {
+            console.error("Auto-check urgent report email failed:", err instanceof Error ? err.message : err);
+          }
+        }
       }
       await db.from("auto_checks").upsert(batch.map((it, k) => ({ item_type: it.type, item_id: it.id, flagged: flagged.has(k) })));
       // Private log of content decisions only (no author, no inference about anyone).

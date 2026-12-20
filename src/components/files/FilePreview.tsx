@@ -5,13 +5,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { RichText } from "@/components/ui/RichText";
 
-/** File names this can preview (the server checks again). */
-export function canPreview(label: string, mime: string): boolean {
-  return mime === "text/plain" || mime === "text/markdown" || mime === "application/pdf"
-    || mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    || /\.(txt|md|docx|pdf)$/i.test(label);
-}
-
 // "Preview" under a .txt, .docx or .pdf file: shows the words with their simple
 // formatting, drawn by the page itself (never the file's own code), so a file
 // cannot run anything in the reader's browser.
