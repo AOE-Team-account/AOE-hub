@@ -48,15 +48,23 @@ function inline(text: string, keyBase: string): ReactNode[] {
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const key = `${keyBase}-${n++}`;
-    if (m[1] != null) out.push(<mark key={key} className="policy-todo">{m[1]}</mark>);
-    else if (m[2] != null) out.push(<strong key={key}>{m[2]}</strong>);
-    else if (m[3] != null) out.push(<em key={key}>{m[3]}</em>);
-    else if (m[4] != null) out.push(<code key={key}>{m[4]}</code>);
+    if (m[1] != null) out.push(<mark key={key} className="policy-todo">{linkifyPlain(m[1], key, 0)}</mark>);
+    else if (m[2] != null) out.push(<strong key={key}>{linkifyPlain(m[2], key, 0)}</strong>);
+    else if (m[3] != null) out.push(<em key={key}>{linkifyPlain(m[3], key, 0)}</em>);
+    else if (m[4] != null) out.push(<code key={key}>{linkifyPlain(m[4], key, 0)}</code>);
     else {
       const href = m[6];
-      if (/^\/[^/]/.test(href) || href === "/") out.push(<Link key={key} href={href} style={{ color: "var(--accent-link)" }}>{m[5]}</Link>);
-      else if (/^https:\/\//.test(href)) out.push(<a key={key} href={href} rel="noopener noreferrer" target="_blank" style={{ color: "var(--accent-link)" }}>{m[5]}</a>);
-      else out.push(m[5]);
+      const mailtoMatch = /^mailto:([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})$/i.exec(href);
+      if (mailtoMatch) {
+        const labelHasEmail = /@/.test(m[5]);
+        out.push(
+          <SafeEmailLink key={key} user={mailtoMatch[1]} domain={mailtoMatch[2]} style={{ color: "var(--accent-link)" }}>
+            {labelHasEmail ? undefined : m[5]}
+          </SafeEmailLink>
+        );
+      } else if (/^\/[^/]/.test(href) || href === "/") out.push(<Link key={key} href={href} style={{ color: "var(--accent-link)" }}>{linkifyPlain(m[5], key, 0)}</Link>);
+      else if (/^https:\/\//.test(href)) out.push(<a key={key} href={href} rel="noopener noreferrer" target="_blank" style={{ color: "var(--accent-link)" }}>{linkifyPlain(m[5], key, 0)}</a>);
+      else out.push(...linkifyPlain(m[5], key, 0));
     }
     last = m.index + m[0].length;
   }

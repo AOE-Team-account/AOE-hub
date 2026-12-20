@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { cleanCustomKind, validCustomKind } from "@/lib/posts/custom-kind";
-import { prepareHtml } from "@/lib/html/sanitize";
+import { prepareHtmlDetailed } from "@/lib/html/sanitize";
 import { refuseCrossSite } from "@/lib/origin-guard";
 
 const POST_KINDS = ["question", "starting-out", "milestones", "struggles", "curriculum-reviews", "philosophy", "reflections", "just-sharing", "custom"];
@@ -27,17 +27,48 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(request: Request) {
   const cross = refuseCrossSite(request);
   if (cross) return cross;
-  const b = (await request.json().catch(() => ({}))) as { kind?: unknown; id?: unknown; title?: unknown; text?: unknown; licence?: unknown; category?: unknown; customKind?: unknown; html?: unknown };
+  const b = (await request.json().catch(() => ({}))) as {
+    kind?: unknown; id?: unknown; title?: unknown; text?: unknown; body?: unknown; description?: unknown;
+    licence?: unknown; category?: unknown; customKind?: unknown; html?: unknown; bodyHtml?: unknown; descriptionHtml?: unknown;
+  };
   const kind = b.kind === "file" ? "file" : b.kind === "post" ? "post" : null;
   const id = typeof b.id === "string" && UUID.test(b.id) ? b.id : null;
-  const max = b.kind === "file" ? 10000 : 20000;
-  const prepared = b.html !== undefined && b.html !== "" ? prepareHtml(b.html, max) : null;
-  if (b.html !== undefined && b.html !== "" && !prepared) return NextResponse.json({ error: "Bad length.", code: "length" }, { status: 400 });
-  const text = prepared ? prepared.text : typeof b.text === "string" ? b.text.replace(/\r/g, "").replace(/\u0000/g, "").trim() : "";
-  const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim() : "";
   if (!kind || !id) return NextResponse.json({ error: "Bad request." }, { status: 400 });
-  if (kind === "post" && (text.length < 1 || text.length > 20000)) return NextResponse.json({ error: "Bad length.", code: "length" }, { status: 400 });
-  if (kind === "file" && (title.length < 1 || title.length > 300 || text.length > 10000)) return NextResponse.json({ error: "Bad length.", code: "length" }, { status: 400 });
+
+  const max = kind === "file" ? 10000 : 20000;
+  const rawHtml = b.html ?? (kind === "file" ? b.descriptionHtml : b.bodyHtml);
+  const rawText = b.text ?? (kind === "file" ? b.description : b.body);
+  let prepared: { html: string; text: string } | null = null;
+  if (rawHtml !== undefined && rawHtml !== null && rawHtml !== "") {
+    const detailed = prepareHtmlDetailed(rawHtml, max);
+    if (!detailed.ok) {
+      if (detailed.reason === "empty") {
+        return NextResponse.json({ error: kind === "file" ? "Description cannot be empty." : "Post text cannot be empty.", code: "length", field: "body", current: 0, max }, { status: 400 });
+      }
+      if (detailed.reason === "html-too-long") {
+        return NextResponse.json(
+          { error: `Formatted content is too large (${detailed.current.toLocaleString()} / ${detailed.max.toLocaleString()} HTML characters). Try simplifying heavy formatting.`, code: "length", field: "html", current: detailed.current, max: detailed.max },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json(
+        { error: `${kind === "file" ? "Description" : "Post"} is too long (${detailed.current.toLocaleString()} / ${detailed.max.toLocaleString()} characters).`, code: "length", field: "body", current: detailed.current, max: detailed.max },
+        { status: 400 }
+      );
+    }
+    prepared = { html: detailed.html, text: detailed.text };
+  }
+  const text = prepared ? prepared.text : typeof rawText === "string" ? rawText.replace(/\r/g, "").replace(/\u0000/g, "").trim() : "";
+  const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim() : "";
+  if (kind === "post") {
+    if (text.length < 1) return NextResponse.json({ error: "Post text cannot be empty.", code: "length", field: "body", current: 0, max: 20000 }, { status: 400 });
+    if (text.length > 20000) return NextResponse.json({ error: `Post is too long (${text.length.toLocaleString()} / 20,000 characters).`, code: "length", field: "body", current: text.length, max: 20000 }, { status: 400 });
+  }
+  if (kind === "file") {
+    if (title.length < 1) return NextResponse.json({ error: "Title cannot be empty.", code: "length", field: "title", current: 0, max: 300 }, { status: 400 });
+    if (title.length > 300) return NextResponse.json({ error: `Title is too long (${title.length.toLocaleString()} / 300 characters).`, code: "length", field: "title", current: title.length, max: 300 }, { status: 400 });
+    if (text.length > 10000) return NextResponse.json({ error: `Description is too long (${text.length.toLocaleString()} / 10,000 characters).`, code: "length", field: "body", current: text.length, max: 10000 }, { status: 400 });
+  }
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

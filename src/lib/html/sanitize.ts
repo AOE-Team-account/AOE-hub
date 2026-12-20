@@ -12,7 +12,7 @@
 import sanitizeHtml from "sanitize-html";
 
 /** Longest editor HTML we keep (characters). The plain-text limits still apply on top. */
-export const HTML_MAX = 100_000;
+export const HTML_MAX = 250_000;
 
 const FONT_SIZE = [/^(?:[1-3]\d|4[0-8])(?:\.\d{1,2})?px$/, /^(?:0\.[6-9]\d?|[12](?:\.\d{1,2})?|3(?:\.0{1,2})?)em$/];
 const COLOR = [/^#[0-9a-fA-F]{3}$/, /^#[0-9a-fA-F]{6}$/, /^rgb\(\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*\)$/];
@@ -138,11 +138,26 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
+export type PrepareHtmlResult =
+  | { ok: true; html: string; text: string }
+  | { ok: false; reason: "empty" | "html-too-long" | "text-too-long"; current: number; max: number };
+
+/** Clean editor HTML and return detailed reason when length limits fail. */
+export function prepareHtmlDetailed(input: unknown, maxText: number): PrepareHtmlResult {
+  if (typeof input !== "string") return { ok: false, reason: "empty", current: 0, max: maxText };
+  if (input.length > HTML_MAX * 3) return { ok: false, reason: "html-too-long", current: input.length, max: HTML_MAX };
+  const stripped = input.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "");
+  const out = sanitizeHtml(stripped, OPTIONS).trim();
+  if (out.length > HTML_MAX) return { ok: false, reason: "html-too-long", current: out.length, max: HTML_MAX };
+  if (!out) return { ok: false, reason: "empty", current: 0, max: maxText };
+  const text = htmlToText(out);
+  if (text.length < 1) return { ok: false, reason: "empty", current: 0, max: maxText };
+  if (text.length > maxText) return { ok: false, reason: "text-too-long", current: text.length, max: maxText };
+  return { ok: true, html: out, text };
+}
+
 /** Clean editor HTML and make its plain text, ready to save. Null when it is unusable or empty. */
 export function prepareHtml(input: unknown, maxText: number): { html: string; text: string } | null {
-  const html = cleanHtml(input);
-  if (!html) return null;
-  const text = htmlToText(html);
-  if (text.length < 1 || text.length > maxText) return null;
-  return { html, text };
+  const res = prepareHtmlDetailed(input, maxText);
+  return res.ok ? { html: res.html, text: res.text } : null;
 }

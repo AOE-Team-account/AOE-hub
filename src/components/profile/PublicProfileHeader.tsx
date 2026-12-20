@@ -9,6 +9,7 @@ import { FollowButton } from "@/components/profile/FollowButton";
 import { ReportProfilePicture } from "@/components/profile/ReportProfilePicture";
 import { sameId } from "@/components/ui/ItemMenu";
 import { useSessionUserId } from "@/lib/auth/use-session-user-id";
+import { lookBackgroundStyle } from "@/lib/profile-look";
 
 export function PublicProfileHeader({
   user,
@@ -23,6 +24,7 @@ export function PublicProfileHeader({
     avatarV?: string;
     avatarRingV?: string;
     frame: string;
+    background?: string;
     memberSince: string;
     followers: number;
     following: number;
@@ -45,7 +47,10 @@ export function PublicProfileHeader({
 
   return (
     <>
-      <div className="card row between wrap" style={{ gap: 12 }}>
+      <div
+        className={`card row between wrap${user.background === "night" ? " profile-header-night" : ""}`}
+        style={{ gap: 12, ...lookBackgroundStyle({ background: user.background }) }}
+      >
         <div className="row" style={{ gap: 14 }}>
           <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} size={60} />
           <div>

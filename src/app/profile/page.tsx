@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/profile/Avatar";
 import { AvatarCropModal } from "@/components/profile/AvatarCropModal";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
-import { BACKGROUND_CODES, BUILTIN_FRAME_CODES, FONT_CODES } from "@/lib/profile-look";
+import { BACKGROUND_CODES, BUILTIN_FRAME_CODES, FONT_CODES, lookBackgroundStyle } from "@/lib/profile-look";
 import { publicDisplayName } from "@/lib/profile";
 import { formatBytes } from "@/lib/format";
 import type { UiKey } from "@/lib/i18n/strings";
@@ -201,7 +201,7 @@ export default function ProfilePage() {
   }
 
   const picturePickerButton = (
-    <label className="btn primary small profile-picture-cta" style={{ cursor: "pointer" }}>
+    <label className="btn-pill-accent">
       <span aria-hidden="true">📷</span>
       <span>{pictureBusy ? t("common.saving") : t("profile.choosePicture")}</span>
       <input
@@ -220,7 +220,10 @@ export default function ProfilePage() {
 
   return (
     <>
-      <div className="card row between wrap" style={{ gap: 12 }}>
+      <div
+        className={`card row between wrap${background === "night" ? " profile-header-night" : ""}`}
+        style={{ gap: 12, ...lookBackgroundStyle({ background }) }}
+      >
         <div className="row" style={{ gap: 14 }}>
           <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} size={60} />
           <div>
@@ -234,7 +237,6 @@ export default function ProfilePage() {
           </div>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
-          {picturePickerButton}
           <Button size="small" onClick={() => setEditing((e) => !e)}>{t("profile.edit")}</Button>
         </div>
       </div>
@@ -288,8 +290,8 @@ export default function ProfilePage() {
         </div>
 
         <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
-          <label className="btn small" style={{ cursor: "pointer" }}>
-            {ringBusy ? t("common.saving") : t("profile.uploadCustomRing")}
+          <label className="btn-pill-accent">
+            <span>{ringBusy ? t("common.saving") : t("profile.uploadCustomRing")}</span>
             <input
               type="file"
               accept="image/png,image/webp,image/jpeg"
@@ -312,7 +314,7 @@ export default function ProfilePage() {
 
         <label className="field-label">{t("profile.background")}</label>
         <div className="row wrap" style={{ gap: 6 }}>
-          {BACKGROUND_CODES.map((c) => <button key={c} type="button" className={`chip${background === c ? " active" : ""}`} onClick={() => setBackground(c)}>{t(`profile.bg.${c}` as UiKey)}</button>)}
+          {BACKGROUND_CODES.map((c) => <button key={c} type="button" className={`chip${background === c ? " active" : ""}`} onClick={() => setBackground(c)}>{t(`profile.background.${c}` as UiKey)}</button>)}
         </div>
         <label className="field-label">{t("profile.font")}</label>
         <div className="row wrap" style={{ gap: 6 }}>

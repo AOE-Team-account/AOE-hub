@@ -67,8 +67,17 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
               {/* Bold title line + short preview, split the same way in the original and in a machine translation. */}
               <PinnedLines type={isFile ? "file" : "experience-post"} id={i.id as string} title={title} body={body} isFile={isFile} />
             </Link>
-            <AuthorAvatar userId={authorId} name={names.get(authorId) ?? t("verified.aMember")} initials={names.get(authorId) ? initialsFromName(names.get(authorId)!) : "?"} avatarV={avatars.get(authorId)} ringV={rings.get(authorId)} frame={frames.get(authorId)} size={24} />
-            <span className="tiny">{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
+            {authorId ? (
+              <Link href={`/u/${authorId}`} className="row" style={{ gap: 6, alignItems: "center", color: "inherit", textDecoration: "none" }}>
+                <AuthorAvatar userId={authorId} name={names.get(authorId) ?? t("verified.aMember")} initials={names.get(authorId) ? initialsFromName(names.get(authorId)!) : "?"} avatarV={avatars.get(authorId)} ringV={rings.get(authorId)} frame={frames.get(authorId)} size={24} />
+                <span className="tiny" style={{ textDecoration: "underline", textUnderlineOffset: 2 }}>{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
+              </Link>
+            ) : (
+              <>
+                <AuthorAvatar userId={authorId} name={t("verified.aMember")} initials="?" size={24} />
+                <span className="tiny">{t("verified.by", { name: t("verified.aMember") })}</span>
+              </>
+            )}
             <RoleBadges roles={badges[authorId]} />
             <CreatorUnpinButton board={board} itemId={i.id as string} pinnerId={pinnerOf.get(i.id as string) ?? ""} />
           </div>

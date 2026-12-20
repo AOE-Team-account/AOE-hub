@@ -26,11 +26,11 @@ export function frameRingClass(frame?: string): string {
   return "";
 }
 
-export const BACKGROUNDS: Record<string, { bg: string; color: string } | null> = {
+export const BACKGROUNDS: Record<string, { bg: string; color: string; border: string } | null> = {
   none: null,
-  paper: { bg: "#f6efdf", color: "#2b2b2b" },
-  sage: { bg: "#e4eee4", color: "#2b2b2b" },
-  night: { bg: "#26304a", color: "#f2f2f2" },
+  paper: { bg: "#f5ecda", color: "#2b2418", border: "#d8c7a3" },
+  sage: { bg: "#dfece0", color: "#1d2e20", border: "#b3ceb6" },
+  night: { bg: "#1f2940", color: "#f4f6fb", border: "#39486b" },
 };
 export const FONTS: Record<string, string> = {
   default: "",
@@ -46,6 +46,7 @@ export function lookStyle(look: { background?: string; postFont?: string }, with
   if (withBackground && bg) {
     style.background = bg.bg;
     style.color = bg.color;
+    style.borderColor = bg.border;
   }
   const font = FONTS[look.postFont ?? "default"];
   if (font) style.fontFamily = font;

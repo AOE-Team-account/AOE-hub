@@ -129,13 +129,13 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     if (busy || empty || tooLong || customBad) return;
     setBusy(true); setError(null);
     const body = kind === "file"
-      ? { kind, id, title: title.trim(), description: text.trim(), descriptionHtml: html, licence }
+      ? { kind, id, title: title.trim(), text: text.trim(), html, licence }
       : {
           kind,
           id,
           title: title.trim() || null,
-          body: text.trim(),
-          bodyHtml: html,
+          text: text.trim(),
+          html,
           ...(category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : null } : {}),
         };
     const res = await fetch("/api/my-content/edit", {
