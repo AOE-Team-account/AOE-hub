@@ -1,6 +1,7 @@
 "use client";
 
 import { LicencePicker } from "@/components/files/LicencePicker";
+import { ReplaceFileForm } from "@/components/files/ReplaceFileModal";
 import { cleanLicence, DEFAULT_LICENCE, type Licence } from "@/lib/files/licences";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -44,6 +45,9 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
   const [customKind, setCustomKind] = useState("");
   const [existingMedia, setExistingMedia] = useState<MediaRef[]>([]);
   const [newImages, setNewImages] = useState<SelectedImage[]>([]);
+  const [fileAssets, setFileAssets] = useState<{ id: string; label: string; scanStatus: string }[]>([]);
+  const [selectedAssetId, setSelectedAssetId] = useState<string>("");
+  const [isGameOrApp, setIsGameOrApp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,11 +58,14 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
     let gone = false;
     (async () => {
       const db = createClient();
-      const [{ data }, { data: mediaRows }] = await Promise.all([
+      const [{ data }, { data: mediaRows }, assetsRes] = await Promise.all([
         kind === "file"
-          ? db.from("file_posts").select("title, description, licence, description_html, description_format").eq("id", id).maybeSingle()
+          ? db.from("file_posts").select("title, description, licence, media_type, description_html, description_format").eq("id", id).maybeSingle()
           : db.from("experience_posts").select("title, body, category, custom_kind, board, is_announcement, link_url, body_html, body_format").eq("id", id).maybeSingle(),
         db.from("post_media").select("id, kind, placement, sort_order").eq("owner_type", ownerType).eq("owner_id", id).eq("scan_status", "clean").order("sort_order"),
+        kind === "file"
+          ? db.from("file_assets").select("id, label, scan_status").eq("file_post_id", id).order("created_at", { ascending: true })
+          : Promise.resolve({ data: [] as { id: string; label: string; scan_status: string }[] }),
       ]);
       if (gone) return;
       const row = (data ?? {}) as { title?: string | null; description?: string | null; body?: string | null; licence?: string | null; category?: ExperienceCategory | null; custom_kind?: string | null; board?: string | null; is_announcement?: boolean | null; link_url?: string | null; body_html?: string | null; body_format?: string | null; description_html?: string | null; description_format?: string | null };
@@ -66,7 +73,18 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
         setCategory(row.category);
         setCustomKind(row.custom_kind ?? "");
       }
-      if (kind === "file") setLicence(cleanLicence(row.licence) ?? DEFAULT_LICENCE);
+      if (kind === "file") {
+        setLicence(cleanLicence(row.licence) ?? DEFAULT_LICENCE);
+        const mt = (row as { media_type?: string | null }).media_type ?? "";
+        setIsGameOrApp(mt === "game" || mt === "app");
+        const loadedAssets = ((assetsRes.data ?? []) as { id: string; label: string; scan_status: string }[]).map((a) => ({
+          id: a.id,
+          label: a.label,
+          scanStatus: a.scan_status,
+        }));
+        setFileAssets(loadedAssets);
+        if (loadedAssets.length > 0) setSelectedAssetId(loadedAssets[0].id);
+      }
       setTitle(row.title ?? "");
       const plain = (kind === "file" ? row.description : row.body) ?? "";
       const savedHtml = kind === "file"
@@ -221,6 +239,40 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
             />
 
             {kind === "file" && <LicencePicker value={licence} onChange={setLicence} idPrefix="edit-licence" />}
+            {kind === "file" && fileAssets.length > 0 && (
+              <div className="card" style={{ marginTop: 14, padding: 12, background: "var(--bg)" }}>
+                <p role="heading" aria-level={3} className="title" style={{ margin: "0 0 8px", fontSize: 15 }}>
+                  {t("file.replace.title")}
+                </p>
+                {fileAssets.length > 1 && (
+                  <>
+                    <label className="field-label" htmlFor="edit-replace-asset">{t("file.replace.selectAsset")}</label>
+                    <select
+                      id="edit-replace-asset"
+                      value={selectedAssetId}
+                      onChange={(e) => setSelectedAssetId(e.target.value)}
+                      style={{ marginBottom: 8 }}
+                    >
+                      {fileAssets.map((a) => (
+                        <option key={a.id} value={a.id}>{a.label}</option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                {(() => {
+                  const active = fileAssets.find((a) => a.id === selectedAssetId) ?? fileAssets[0];
+                  return active ? (
+                    <ReplaceFileForm
+                      postId={id}
+                      assetId={active.id}
+                      assetLabel={active.label}
+                      isGameOrApp={isGameOrApp}
+                      idPrefix={"edit-replace-" + active.id}
+                    />
+                  ) : null;
+                })()}
+              </div>
+            )}
           </div>
           {error && <p className="tiny" style={{ color: "#b5471f", margin: "8px 0 0" }}>{error}</p>}
           <div className="row edit-modal-foot" style={{ gap: 8 }}>
