@@ -1,273 +1,6 @@
 -- AOEhub database setup, part 4 of 4. Run the parts in order (1, 2, 3 ...). Each part is safe to run again.
 
 -- ============================================================================
--- Migration 35: Block list for banned files and links
--- ============================================================================
-
--- Block list for banned files and links (owner's choice, Dec 14 2026).
---
--- Two lists that a Watcher (after two-step sign-in) or the Creator (panel unlocked) can add to and remove from:
---   public.blocked_file_hashes  the SHA-256 fingerprint of a file that must never be uploaded again
---   public.blocked_links        a whole site (kind 'domain', also blocks its sub-sites) or one exact address (kind 'url')
--- Each entry keeps a reason, who added it and when. Nobody writes the tables directly: the functions
--- add_blocklist_entry, remove_blocklist_entry and block_files_of_post do it and write the activity log.
--- Checks:
---   * uploads: the server computes the SHA-256 of every uploaded file (api/upload/complete), saves it in the
---     new column file_assets.sha256, and refuses the file if the fingerprint is on the list;
---   * posts, comments, file pages and file links: a trigger refuses new or changed text that contains a
---     blocked site or address (the message names the block list; the app shows a friendly message).
---     Edits that do not change the text (for example a soft delete) are never refused.
--- Safe to run twice.
-
--- 1. Tables ---------------------------------------------------------------------------------------------
-create table if not exists public.blocked_file_hashes (
-  sha256     text primary key check (sha256 ~ '^[0-9a-f]{64}$'),
-  reason     text not null check (char_length(btrim(reason)) between 3 and 300),
-  added_by   uuid references auth.users (id) on delete set null,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.blocked_links (
-  pattern    text primary key check (char_length(pattern) between 3 and 300 and pattern = lower(pattern) and pattern !~ '\s'),
-  kind       text not null check (kind in ('domain', 'url')),
-  reason     text not null check (char_length(btrim(reason)) between 3 and 300),
-  added_by   uuid references auth.users (id) on delete set null,
-  created_at timestamptz not null default now()
-);
-
-alter table public.file_assets add column if not exists sha256 text check (sha256 is null or sha256 ~ '^[0-9a-f]{64}$');
-create index if not exists file_assets_sha256_idx on public.file_assets (sha256) where sha256 is not null;
-
--- 2. Who may manage the lists ------------------------------------------------------------------------------
-create or replace function private.can_manage_blocklist()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select auth.uid() is not null and (private.creator_unlocked(false) or private.watcher_ready(auth.uid()));
-$$;
-revoke execute on function private.can_manage_blocklist() from public, anon;
-grant execute on function private.can_manage_blocklist() to authenticated;
-
-alter table public.blocked_file_hashes enable row level security;
-alter table public.blocked_links enable row level security;
-revoke all on public.blocked_file_hashes, public.blocked_links from anon, authenticated;
-grant select on public.blocked_file_hashes, public.blocked_links to authenticated;
-grant all on public.blocked_file_hashes, public.blocked_links to service_role;
-
-drop policy if exists "watchers and the creator read the file block list" on public.blocked_file_hashes;
-create policy "watchers and the creator read the file block list" on public.blocked_file_hashes
-  for select using (private.can_manage_blocklist());
-drop policy if exists "watchers and the creator read the link block list" on public.blocked_links;
-create policy "watchers and the creator read the link block list" on public.blocked_links
-  for select using (private.can_manage_blocklist());
-
--- 3. Link helpers ---------------------------------------------------------------------------------------
--- One written form for every address: lower case, no "https://", no "www.", no trailing slash.
-create or replace function private.normalize_link(p_text text)
-returns text
-language sql
-immutable
-as $$
-  select nullif(rtrim(regexp_replace(regexp_replace(lower(btrim(coalesce(p_text, ''))), '^[a-z][a-z0-9+.-]*://', ''), '^www\.', ''), '/'), '');
-$$;
-
--- The first blocked site or address found in a piece of text, or null.
-create or replace function private.blocked_link_in(p_text text)
-returns text
-language plpgsql
-stable
-security definer
-set search_path = public
-as $$
-declare
-  v_link text;
-  v_host text;
-  v_hit text;
-begin
-  if p_text is null or p_text = '' or not exists (select 1 from public.blocked_links) then return null; end if;
-  for v_link in
-    select private.normalize_link(m[1])
-      from regexp_matches(p_text, '((?:[a-z][a-z0-9+.-]*://)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:/[^\s<>"'')\]]*)?)', 'gi') as m
-  loop
-    continue when v_link is null;
-    v_host := split_part(split_part(v_link, '/', 1), ':', 1);
-    select b.pattern into v_hit from public.blocked_links b
-     where (b.kind = 'domain' and (v_host = b.pattern or right(v_host, char_length(b.pattern) + 1) = '.' || b.pattern))
-        or (b.kind = 'url' and (v_link = b.pattern
-             or (starts_with(v_link, b.pattern) and substr(v_link, char_length(b.pattern) + 1, 1) in ('/', '?', '#'))))
-     limit 1;
-    if v_hit is not null then return v_hit; end if;
-  end loop;
-  return null;
-end;
-$$;
-revoke execute on function private.blocked_link_in(text) from public, anon, authenticated;
-
--- 4. The trigger on posts, comments, file pages and file links -------------------------------------------
-create or replace function private.refuse_blocked_links()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_new jsonb := to_jsonb(new);
-  v_old jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else null end;
-  v_cols text[];
-  v_text text;
-  v_old_text text;
-begin
-  v_cols := case tg_table_name
-    when 'experience_posts' then array['title', 'body', 'link_url', 'sources']
-    when 'comments' then array['body']
-    when 'file_posts' then array['title', 'description', 'changelog']
-    when 'file_assets' then array['link_url']
-    else array[]::text[] end;
-  select string_agg(coalesce(v_new ->> c, ''), ' ') into v_text from unnest(v_cols) c;
-  if v_old is not null then
-    select string_agg(coalesce(v_old ->> c, ''), ' ') into v_old_text from unnest(v_cols) c;
-    if v_text is not distinct from v_old_text then return new; end if;
-  end if;
-  if private.blocked_link_in(v_text) is not null then
-    raise exception 'This contains a link that is on the hub''s block list, so it cannot be posted.' using errcode = 'P0001';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists experience_posts_refuse_blocked_links on public.experience_posts;
-create trigger experience_posts_refuse_blocked_links before insert or update on public.experience_posts
-  for each row execute function private.refuse_blocked_links();
-drop trigger if exists comments_refuse_blocked_links on public.comments;
-create trigger comments_refuse_blocked_links before insert or update on public.comments
-  for each row execute function private.refuse_blocked_links();
-drop trigger if exists file_posts_refuse_blocked_links on public.file_posts;
-create trigger file_posts_refuse_blocked_links before insert or update on public.file_posts
-  for each row execute function private.refuse_blocked_links();
-drop trigger if exists file_assets_refuse_blocked_links on public.file_assets;
-create trigger file_assets_refuse_blocked_links before insert or update on public.file_assets
-  for each row execute function private.refuse_blocked_links();
-
--- 5. Managing the lists -------------------------------------------------------------------------------
--- p_kind: 'file' (a SHA-256 fingerprint, 64 letters and digits), 'domain' (a site) or 'url' (one address).
-create or replace function public.add_blocklist_entry(p_kind text, p_value text, p_reason text)
-returns text
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_reason text := btrim(coalesce(p_reason, ''));
-  v_value text;
-begin
-  if not private.can_manage_blocklist() then raise exception 'Only a Watcher or the Creator can change the block list.'; end if;
-  if char_length(v_reason) < 3 or char_length(v_reason) > 300 then raise exception 'Write a reason (3 to 300 characters).'; end if;
-  if (select count(*) from public.activity_log
-       where actor_id = v_uid and action = 'blocklist-add' and created_at > now() - interval '1 hour') >= 50 then
-    raise exception 'Too many block list changes in the last hour. Please wait.';
-  end if;
-  if p_kind = 'file' then
-    v_value := lower(btrim(coalesce(p_value, '')));
-    if v_value !~ '^[0-9a-f]{64}$' then raise exception 'A file fingerprint must be 64 letters and digits (SHA-256).'; end if;
-    insert into public.blocked_file_hashes (sha256, reason, added_by) values (v_value, v_reason, v_uid)
-    on conflict (sha256) do nothing;
-  elsif p_kind in ('domain', 'url') then
-    v_value := private.normalize_link(p_value);
-    if p_kind = 'domain' then v_value := split_part(split_part(coalesce(v_value, ''), '/', 1), ':', 1); end if;
-    if v_value is null or char_length(v_value) > 300 or v_value ~ '\s'
-       or (p_kind = 'domain' and v_value !~ '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
-       or (p_kind = 'url' and v_value !~ '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:[/?#]|$)') then
-      raise exception 'That does not look like a web address.';
-    end if;
-    insert into public.blocked_links (pattern, kind, reason, added_by) values (v_value, p_kind, v_reason, v_uid)
-    on conflict (pattern) do nothing;
-  else
-    raise exception 'Unknown block list.';
-  end if;
-  perform private.log_activity(v_uid, 'blocklist-add', 'blocklist', null, null, null,
-                               jsonb_build_object('kind', p_kind, 'value', v_value, 'reason', v_reason), null);
-  return v_value;
-end;
-$$;
-
-create or replace function public.remove_blocklist_entry(p_kind text, p_value text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_n integer;
-begin
-  if not private.can_manage_blocklist() then raise exception 'Only a Watcher or the Creator can change the block list.'; end if;
-  if p_kind = 'file' then
-    delete from public.blocked_file_hashes where sha256 = lower(btrim(coalesce(p_value, '')));
-  elsif p_kind in ('domain', 'url') then
-    delete from public.blocked_links where pattern = p_value and kind = p_kind;
-  else
-    raise exception 'Unknown block list.';
-  end if;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then raise exception 'That entry is not on the block list.'; end if;
-  perform private.log_activity(v_uid, 'blocklist-remove', 'blocklist', null, null, null,
-                               jsonb_build_object('kind', p_kind, 'value', p_value), null);
-end;
-$$;
-
--- Block the fingerprints of every file uploaded with one file page (used from the review panel).
--- Returns how many fingerprints were added. Files uploaded before migration 35 have no fingerprint.
-create or replace function public.block_files_of_post(p_post_id uuid, p_reason text)
-returns integer
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_reason text := btrim(coalesce(p_reason, ''));
-  v_n integer;
-begin
-  if not private.can_manage_blocklist() then raise exception 'Only a Watcher or the Creator can change the block list.'; end if;
-  if char_length(v_reason) < 3 or char_length(v_reason) > 300 then raise exception 'Write a reason (3 to 300 characters).'; end if;
-  insert into public.blocked_file_hashes (sha256, reason, added_by)
-  select distinct a.sha256, v_reason, v_uid from public.file_assets a
-   where a.file_post_id = p_post_id and a.sha256 is not null
-  on conflict (sha256) do nothing;
-  get diagnostics v_n = row_count;
-  perform private.log_activity(v_uid, 'blocklist-add', 'file', p_post_id, private.item_author('file', p_post_id), null,
-                               jsonb_build_object('kind', 'file', 'post_id', p_post_id, 'added', v_n, 'reason', v_reason), null);
-  return v_n;
-end;
-$$;
-
-revoke execute on function public.add_blocklist_entry(text, text, text) from public, anon;
-revoke execute on function public.remove_blocklist_entry(text, text) from public, anon;
-revoke execute on function public.block_files_of_post(uuid, text) from public, anon;
-grant execute on function public.add_blocklist_entry(text, text, text) to authenticated;
-grant execute on function public.remove_blocklist_entry(text, text) to authenticated;
-grant execute on function public.block_files_of_post(uuid, text) to authenticated;
-
--- For the upload route (server only): the first blocked site or address in a piece of text, or null,
--- so a file page with a blocked link is refused with a clear message before anything is stored.
-create or replace function public.blocked_link_check(p_text text)
-returns text
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select private.blocked_link_in(p_text);
-$$;
-revoke execute on function public.blocked_link_check(text) from public, anon, authenticated;
-grant execute on function public.blocked_link_check(text) to service_role;
-
-
--- ============================================================================
 -- Migration 36: Watchers can lift suspensions
 -- ============================================================================
 
@@ -3274,5 +3007,134 @@ begin
     )
   );
   return new;
+end;
+$$;
+
+-- === Migration 65: Live retest fixes for warnings & reports ===
+-- Migration 65: Live retest fixes for warnings & reports (1f4c92b follow-up)
+-- 1. Account reports (target_type = 'user') notify Creator ONLY (exclude Watchers).
+-- 2. Warning bell notifications include href = '/appeal'.
+-- 3. Reaching 5 Red warnings automatically creates an open account_referral and notifies Creator.
+
+create or replace function private.notify_report_filed()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_kind text := private.report_kind(new.target_type);
+  v_status text := case when new.status = 'open' then 'open' else 'done' end;
+  v_status_label text := case when new.status = 'open' then 'Open' else 'Done' end;
+  v_urgent boolean := coalesce(new.urgent, false);
+  v_body text := format(
+    '%s (%s): a %s was reported (%s).',
+    case when v_urgent then 'Urgent report' else 'New report' end,
+    v_status_label,
+    v_kind,
+    new.reason
+  );
+  v_data jsonb := jsonb_build_object(
+    'report_id', new.id,
+    'target_type', new.target_type,
+    'item_kind', v_kind,
+    'reason', new.reason,
+    'urgent', v_urgent,
+    'report_status', v_status,
+    'href', case when new.target_type = 'user' then '/creator' else '/watcher' end
+  );
+begin
+  insert into public.notifications (user_id, body, kind, data)
+  select distinct r.user_id, v_body, 'report-filed', v_data
+    from public.user_roles r
+    join public.profiles p on p.id = r.user_id
+   where p.account_status = 'active'
+     and (
+       r.role = 'creator'
+       or (r.role = 'watcher' and new.target_type <> 'user')
+       or (r.role = 'deacon' and new.target_type in ('experience-post', 'comment', 'profile-picture'))
+     );
+  return new;
+end;
+$$;
+revoke execute on function private.notify_report_filed() from public, anon, authenticated;
+
+create or replace function public.warn_user(p_kind text, p_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+  v_row jsonb;
+  v_reason public.moderation_reasons;
+  v_before integer;
+  v_after integer;
+  v_warning uuid;
+  v_reports uuid[];
+  v_restricted boolean := false;
+  v_body text;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if p_kind not in ('file', 'post', 'comment') then raise exception 'Unknown kind of item.'; end if;
+  if not private.reviewer_can(v_uid, p_kind, 'warn') then raise exception 'You are not allowed to warn about this kind of item.'; end if;
+
+  select * into v_reason from public.moderation_reasons
+   where code = p_reason and active and 'warn' = any (applies_to) and level is not null;
+  if not found then raise exception 'Pick a reason from the list.'; end if;
+
+  select o_author, o_row into v_author, v_row from private.item_snapshot(p_kind, p_id);
+  if v_author = v_uid then raise exception 'This one is yours. Another reviewer will handle it.'; end if;
+
+  select red into v_before from private.warning_counts(v_author);
+
+  insert into public.warnings (user_id, item_kind, item_id, reason_code, level, issued_by, issued_role, snapshot)
+  values (v_author, p_kind, p_id, p_reason, v_reason.level, v_uid, private.top_reviewer_role(v_uid), v_row)
+  returning id into v_warning;
+
+  select red into v_after from private.warning_counts(v_author);
+  v_reports := private.settle_reports(p_kind, p_id);
+  perform private.clear_pins_for_item(p_kind, p_id);
+
+  -- Crossing 3 red starts the one-week restriction, once.
+  if coalesce(v_before, 0) < 3 and v_after >= 3 then
+    insert into public.restrictions (user_id, caused_by_warning, set_by, ends_at)
+    values (v_author, v_warning, v_uid, now() + interval '7 days');
+    v_restricted := true;
+  end if;
+
+  -- Crossing 5 red automatically refers the account to the Creator and alerts Creator.
+  if coalesce(v_before, 0) < 5 and v_after >= 5 then
+    if not exists (select 1 from public.account_referrals where user_id = v_author and status = 'open') then
+      insert into public.account_referrals (user_id, reported_by) values (v_author, v_uid);
+    end if;
+    perform private.notify_creators(
+      'An account reached 5 red warnings. Open the Creator panel → Accounts.',
+      'account-referral',
+      jsonb_build_object('user_id', v_author, 'red_count', v_after, 'href', '/creator')
+    );
+  end if;
+
+  perform private.log_activity(
+    v_uid, 'warn', p_kind, p_id, v_author, p_reason,
+    jsonb_build_object('warning_id', v_warning, 'level', v_reason.level, 'reason_label', v_reason.label,
+                       'resolved_reports', to_jsonb(v_reports), 'snapshot', v_row,
+                       'record_after', private.record_text(v_author), 'restriction_started', v_restricted)
+  );
+
+  v_body := format('You received a %s warning: %s. Your record: %s. Repeated warnings lead to restrictions.',
+                   v_reason.level, v_reason.label, private.record_text(v_author));
+  if v_restricted then
+    v_body := v_body || ' Your account is restricted for one week: you can read and download, but not post, upload or comment.';
+  end if;
+  insert into public.notifications (user_id, body, kind, data)
+  values (
+    v_author,
+    v_body,
+    'warning',
+    jsonb_build_object('level', v_reason.level, 'reason', p_reason, 'restricted', v_restricted, 'href', '/appeal')
+  );
 end;
 $$;

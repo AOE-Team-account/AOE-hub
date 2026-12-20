@@ -28,6 +28,7 @@ export function ReportModal() {
   const [error, setError] = useState<string | null>(null);
 
   const isPicture = target?.targetType === "profile-picture";
+  const isUser = target?.targetType === "user";
 
   function reset() {
     setDetails("");
@@ -70,21 +71,26 @@ export function ReportModal() {
   return (
     <Modal open={Boolean(target)} onClose={closeReport} ariaLabelledBy="report-modal-title">
       <p id="report-modal-title" role="heading" aria-level={2} className="title">
-        {isPicture ? t("report.pictureTitle") : t("report.title")}
+        {isPicture ? t("report.pictureTitle") : isUser ? t("report.userTitle") : t("report.title")}
       </p>
       <p className="muted" style={{ marginBottom: 10 }}>
         {isPicture ? t("report.pictureHelp") : t("report.whatIssue")}
       </p>
       {!isPicture && (
-        <select value={reason} onChange={(e) => setReason(e.target.value as ReportReason)} style={{ marginBottom: 10 }}>
-          {REASONS.map((r) => (
-            <option key={r.value} value={r.value}>
-              {t(r.label)}
-            </option>
-          ))}
-        </select>
+        <>
+          <label className="field-label" htmlFor="report-reason">{t("report.reasonLabel")}</label>
+          <select id="report-reason" value={reason} onChange={(e) => setReason(e.target.value as ReportReason)} style={{ marginBottom: 10 }}>
+            {REASONS.map((r) => (
+              <option key={r.value} value={r.value}>
+                {t(r.label)}
+              </option>
+            ))}
+          </select>
+        </>
       )}
+      <label className="field-label" htmlFor="report-details">{t("report.detailsLabel")}</label>
       <textarea
+        id="report-details"
         placeholder={t("report.detailsPlaceholder")}
         style={{ minHeight: 60 }}
         value={details}
@@ -100,7 +106,7 @@ export function ReportModal() {
         <span>{t("report.urgent")}</span>
       </label>
       {urgent && <p className="tiny" style={{ marginTop: 2 }}>{t("report.urgentNote")}</p>}
-      {error && <p className="tiny" style={{ color: "#b5471f", marginTop: 6 }}>{error}</p>}
+      {error && <p className="tiny" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{error}</p>}
       <div className="row" style={{ gap: 8 }}>
         <button className="btn primary" disabled={busy} onClick={submit}>
           {busy ? t("report.submitting") : t("report.submit")}

@@ -95,7 +95,18 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     if (type === "notice" && item) {
       await run(() => supabase.rpc("set_notice", { p_kind: item.kind, p_id: item.id, p_body: text.trim() || null }), t("staff.done.noticeSaved"));
     } else if (type === "warn" && item) {
-      await run(() => supabase.rpc("warn_user", { p_kind: item.kind, p_id: item.id, p_reason: reason }), t("staff.done.warned"));
+      await run(async () => {
+        const res = await fetch("/api/moderation/warn", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ kind: item.kind, id: item.id, reason }),
+        });
+        if (!res.ok) {
+          const d = (await res.json().catch(() => ({}))) as { error?: string };
+          return { error: { message: d.error || "Could not issue warning." } };
+        }
+        return { error: null };
+      }, t("staff.done.warned"));
     } else if (type === "delete" && item) {
       await run(() => supabase.rpc("soft_delete_item", { p_kind: item.kind, p_id: item.id, p_reason: reason }), t("staff.done.deleted"));
     } else if (type === "dismiss" && report) {
@@ -398,60 +409,3 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
               <>
                 <p className="muted">
                   {t("staff.noticeHelp", { tier: t(isCreator ? "notice.tier.creator" : data.kinds.includes("file") ? "notice.tier.watcher" : "notice.tier.deacon") })}
-                </p>
-                <textarea
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder={t("staff.noticePlaceholder")}
-                  maxLength={500}
-                />
-              </>
-            )}
-            {pending.type === "blockfile" && (
-              <>
-                <p className="muted">{t("staff.help.blockFile")}</p>
-                <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("blocklist.reason")} maxLength={300} />
-              </>
-            )}
-            {pending.type === "lift" && (
-              <>
-                <p className="muted">{t("staff.help.lift", { name: pending.userName || t("staff.thisAccount") })}</p>
-                <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("staff.liftNote")} maxLength={500} />
-              </>
-            )}
-            {pending.type !== "notice" && pending.type !== "blockfile" && pending.type !== "lift" && (
-              <>
-                <p className="muted">
-                  {pending.type === "warn" && t("staff.help.warn")}
-                  {pending.type === "delete" && t("staff.help.delete")}
-                  {pending.type === "dismiss" && t("staff.help.dismiss")}
-                  {pending.type === "suspend" && t("staff.help.suspend", { name: pending.userName || t("staff.thisAccount") })}
-                </p>
-                <select value={reason} onChange={(e) => setReason(e.target.value)}>
-                  <option value="">{t("staff.chooseReason")}</option>
-                  {dialogReasons.map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {reasonText(t, r.code, r.label)}
-                      {pending.type === "warn" && r.level ? ` — ${t(`staff.level.${r.level}` as UiKey)}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            {error && <p className="muted" style={{ color: "#b5471f", marginTop: 8 }}>{error}</p>}
-            <div className="row" style={{ gap: 8 }}>
-              <Button
-                variant={pending.type === "delete" || pending.type === "suspend" || pending.type === "blockfile" ? "danger" : "primary"}
-                disabled={busy || (pending.type === "blockfile" ? text.trim().length < 3 : pending.type !== "notice" && pending.type !== "lift" && !reason)}
-                onClick={confirm}
-              >
-                {busy ? t("staff.working") : t("staff.confirm")}
-              </Button>
-              <Button onClick={close}>{t("common.cancel")}</Button>
-            </div>
-          </>
-        )}
-      </Modal>
-    </>
-  );
-}
