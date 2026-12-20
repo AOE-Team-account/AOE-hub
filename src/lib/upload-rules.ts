@@ -1,9 +1,10 @@
 // Rules for what may be uploaded, shared by the server and the upload page.
 
-/** Programs and scripts are never accepted as downloads here. */
+/** Programs, scripts, and active web documents are never accepted as downloads here. */
 export const BLOCKED_EXTENSIONS = [
-  "exe", "msi", "bat", "cmd", "com", "scr", "pif", "js", "jse", "vbs", "vbe", "wsf", "wsh", "ps1", "psm1",
+  "exe", "msi", "bat", "cmd", "com", "scr", "pif", "js", "jse", "mjs", "cjs", "vbs", "vbe", "wsf", "wsh", "ps1", "psm1",
   "jar", "apk", "app", "dmg", "pkg", "sh", "lnk", "reg", "hta", "cpl", "dll", "sys", "scf", "inf", "msp", "gadget",
+  "svg", "html", "htm", "xhtml",
 ] as const;
 
 const BLOCKED_SET = new Set<string>(BLOCKED_EXTENSIONS);
@@ -15,7 +16,7 @@ export function extensionOf(name: string): string {
 
 /**
  * Rejects files whose final OR intermediate extension segment is a blocked
- * executable/script type (e.g. "virus.exe.txt", "payload.bat.pdf", "run.sh.zip").
+ * executable/script/active-web type (e.g. "virus.exe.txt", "payload.bat.pdf", "run.sh.zip", "icon.svg").
  */
 export function isBlockedFileName(name: string): boolean {
   const base = (name.split(/[\\/]/).pop() ?? name).trim().toLowerCase();

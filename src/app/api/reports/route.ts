@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { refuseCrossSite } from "@/lib/origin-guard";
@@ -35,18 +36,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid report fields." }, { status: 400 });
   }
 
-  const { data: inserted, error } = await supabase
+  // Generate the UUID server-side and insert without selecting/returning the row so public.reports
+  // SELECT RLS remains strictly staff-only (regular users can INSERT but never SELECT).
+  const reportId = randomUUID();
+  const { error } = await supabase
     .from("reports")
     .insert({
+      id: reportId,
       target_type: targetType,
       target_id: targetId,
       reason,
       details,
       reported_by: user.id,
       urgent,
-    })
-    .select("id")
-    .single();
+    });
 
   if (error) {
     const msg = error.message ?? "";
@@ -56,12 +59,13 @@ export async function POST(request: Request) {
     if (/cannot report your own/i.test(msg)) {
       return NextResponse.json({ error: "You cannot report your own content.", code: "self-report" }, { status: 400 });
     }
+    console.error("Report insert failed:", error.code ?? "", msg);
     return NextResponse.json({ error: "Could not submit your report." }, { status: 400 });
   }
 
-  if (urgent && inserted?.id) {
-    await notifyUrgentByEmail(String(inserted.id), targetType, reason, details);
+  if (urgent) {
+    await notifyUrgentByEmail(reportId, targetType, reason, details);
   }
 
-  return NextResponse.json({ ok: true, id: inserted?.id ?? null });
+  return NextResponse.json({ ok: true, id: reportId });
 }

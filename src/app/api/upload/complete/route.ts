@@ -1,7 +1,8 @@
 import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { finishMultipart, deleteStaged, readSealed, sealStaged, abortMultipart, hashSealed, UPLOAD_LINK_MAX_SECONDS } from "@/lib/storage/staging";
+import { finishMultipart, deleteStaged, readSealed, readSealedHead, sealStaged, abortMultipart, hashSealed, UPLOAD_LINK_MAX_SECONDS } from "@/lib/storage/staging";
+import { inspectDangerousMagicBytes } from "@/lib/file-magic";
 import { GameZipError } from "@/lib/games";
 import { checkGameZip } from "@/lib/games-unpack";
 import { runScan } from "@/lib/scanner/run";
@@ -100,6 +101,15 @@ export async function POST(request: Request) {
         .eq("id", asset.id)
         .eq("scan_status", "uploading");
       if (sealError) throw new Error(sealError.message);
+
+      // Inspect leading magic bytes so disguised executables, scripts, or SVG/HTML payloads
+      // cannot slip past extension checks by renaming to .txt/.pdf/.jpg.
+      const head = await readSealedHead(sealed.key, sealed.etag, 512);
+      const magic = inspectDangerousMagicBytes(head);
+      if (!magic.ok) {
+        await fail("blocked-type", magic.reason);
+        continue;
+      }
 
       // The file's fingerprint (SHA-256), checked against the hub's block list of banned files
       // (migration 35). It is saved with the file so a Watcher can block it later from the review panel.

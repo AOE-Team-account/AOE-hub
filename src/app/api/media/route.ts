@@ -8,9 +8,11 @@ import { runPreviewScan } from "@/lib/scanner/run";
 import { isScannerConfigured, isStagingConfigured } from "@/lib/storage/config";
 import { cleanPlacement, MEDIA_LIMITS } from "@/lib/media";
 import { compressPostImage } from "@/lib/media-process";
+import { parseMp4DurationSeconds } from "@/lib/video-duration";
 import { refuseCrossSite } from "@/lib/origin-guard";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 // Optional preview pictures (up to 4, auto-resized to <=1200x1200 px and <=1 MB) and short videos
 // (up to 2 on file posts, <=5 min, <=50 MB) for a post the caller owns (Experience, Buzzora, or File).
@@ -63,6 +65,12 @@ export async function POST(request: Request) {
     if (ownerType !== "file") return NextResponse.json({ error: "A post can have pictures only.", code: "no-video" }, { status: 400 });
     if (buffer.length > MEDIA_LIMITS.videoBytes) return NextResponse.json({ error: "That video is too big.", code: "video-too-big" }, { status: 413 });
     if (videos >= MEDIA_LIMITS.fileVideos) return NextResponse.json({ error: "Too many videos.", code: "too-many" }, { status: 400 });
+    if (video === "mp4") {
+      const seconds = parseMp4DurationSeconds(buffer);
+      if (seconds !== null && seconds > MEDIA_LIMITS.videoSeconds) {
+        return NextResponse.json({ error: "Videos must be 5 minutes or shorter.", code: "video-too-long" }, { status: 400 });
+      }
+    }
   } else {
     if (buffer.length > MEDIA_LIMITS.imageInputBytes) return NextResponse.json({ error: "That picture is too big.", code: "image-too-big" }, { status: 413 });
     const max = ownerType === "file" ? MEDIA_LIMITS.fileImages : MEDIA_LIMITS.experienceImages;

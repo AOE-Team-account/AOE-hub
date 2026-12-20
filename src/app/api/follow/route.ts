@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { refuseCrossSite } from "@/lib/origin-guard";
+import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (await rateLimitedShared(`follow:${user.id}`, 30, 60_000)) {
+    return NextResponse.json({ error: "Too many requests. Please slow down.", code: "rate-limit" }, { status: 429 });
+  }
   const body = (await request.json().catch(() => ({}))) as { userId?: string };
   if (!body.userId || !UUID_RE.test(body.userId)) return NextResponse.json({ error: "Invalid user." }, { status: 400 });
   if (body.userId === user.id) {
@@ -45,6 +49,9 @@ export async function DELETE(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (await rateLimitedShared(`follow:${user.id}`, 30, 60_000)) {
+    return NextResponse.json({ error: "Too many requests. Please slow down.", code: "rate-limit" }, { status: 429 });
+  }
   const body = (await request.json().catch(() => ({}))) as { userId?: string };
   if (!body.userId || !UUID_RE.test(body.userId)) return NextResponse.json({ error: "Invalid user." }, { status: 400 });
   const { error } = await supabase

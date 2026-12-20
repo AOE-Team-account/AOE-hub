@@ -133,6 +133,28 @@ export async function readSealed(key: string, etag: string): Promise<Buffer> {
   return Buffer.from(bytes);
 }
 
+/** Reads only the first maxBytes of a sealed file (memory-safe even for 1 GB uploads). */
+export async function readSealedHead(key: string, etag: string, maxBytes = 512): Promise<Buffer> {
+  try {
+    const res = await client.send(
+      new GetObjectCommand({
+        Bucket,
+        Key: key,
+        IfMatch: `"${etag}"`,
+        Range: `bytes=0-${Math.max(0, maxBytes - 1)}`,
+      })
+    );
+    const bytes = await res.Body!.transformToByteArray();
+    return Buffer.from(bytes);
+  } catch (err) {
+    // 416 InvalidRange happens on 0-byte objects; treat as empty head.
+    if (err && typeof err === "object" && "name" in err && (err as { name?: string }).name === "InvalidRange") {
+      return Buffer.alloc(0);
+    }
+    throw err;
+  }
+}
+
 /**
  * The SHA-256 fingerprint (hex) of a sealed file, read as a stream so big files never sit in memory.
  * Used to refuse files on the hub's block list (migration 35).
