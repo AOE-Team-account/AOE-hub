@@ -6,6 +6,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { uploadToR2, deleteFromR2 } from "@/lib/storage/r2";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { refuseCrossSite } from "@/lib/origin-guard";
+import { scanImageBuffer } from "@/lib/scanner/buffer";
 
 export const runtime = "nodejs";
 
@@ -41,6 +42,14 @@ export async function POST(request: Request) {
   const svc = createServiceRoleClient();
   const { data: profile } = await svc.from("profiles").select("avatar_path, account_status").eq("id", user.id).single();
   if (!profile || profile.account_status !== "active") return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+
+  const scanRes = await scanImageBuffer(out, { name: "avatar.webp", contentType: "image/webp" });
+  if (scanRes.status === "flagged") {
+    return NextResponse.json({ error: "This picture did not pass our safety scan.", code: "scan-flagged" }, { status: 400 });
+  }
+  if (scanRes.status === "error") {
+    return NextResponse.json({ error: "Could not scan the picture right now. Please try again.", code: "scan-error" }, { status: 503 });
+  }
 
   const key = `avatars/${user.id}/${randomUUID()}.webp`;
   await uploadToR2(key, out, "image/webp");

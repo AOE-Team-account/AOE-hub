@@ -5,6 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { uploadFile, deleteFile } from "@/lib/storage/router";
 import { putStaged, deleteStaged } from "@/lib/storage/staging";
 import { runPreviewScan } from "@/lib/scanner/run";
+import { scanImageBuffer } from "@/lib/scanner/buffer";
 import { cleanPlacement, MEDIA_LIMITS } from "@/lib/media";
 import { compressPostImage } from "@/lib/media-process";
 import { refuseCrossSite } from "@/lib/origin-guard";
@@ -90,6 +91,18 @@ export async function POST(request: Request) {
     } catch {
       await refund();
       return NextResponse.json({ error: "That does not look like a picture.", code: "not-image" }, { status: 400 });
+    }
+  }
+
+  if (!isVideo) {
+    const scanRes = await scanImageBuffer(outBuffer, { name: `image.${ext}`, contentType: mime });
+    if (scanRes.status === "flagged") {
+      await refund();
+      return NextResponse.json({ error: "This picture did not pass our safety scan.", code: "scan-flagged" }, { status: 400 });
+    }
+    if (scanRes.status === "error") {
+      await refund();
+      return NextResponse.json({ error: "Could not scan the picture right now. Please try again.", code: "scan-error" }, { status: 503 });
     }
   }
 

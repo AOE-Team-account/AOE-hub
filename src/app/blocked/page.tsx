@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { takeBlockedUnknownReason } from "@/lib/geo/blocked-reason";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { SafeEmailLink } from "@/components/ui/SafeEmailLink";
 
 const linkStyle = {
   color: "var(--accent-link)",
@@ -64,7 +65,7 @@ export default function BlockedPage() {
       </p>
       {CONTACT_EMAIL ? (
         <p className="muted" style={{ marginTop: 40, fontSize: "0.85em" }}>
-          <a href={`mailto:${CONTACT_EMAIL}`} style={linkStyle}>{t("blocked.mistake", { email: CONTACT_EMAIL })}</a>
+          <SafeEmailLink user={CONTACT_EMAIL.split("@")[0]} domain={CONTACT_EMAIL.split("@")[1] ?? ""} style={linkStyle}>{t("blocked.mistake", { email: CONTACT_EMAIL.replace("@", " [at] ") })}</SafeEmailLink>
         </p>
       ) : null}
     </>

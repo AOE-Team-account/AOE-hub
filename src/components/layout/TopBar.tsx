@@ -44,7 +44,7 @@ export function TopBar() {
 
   function onSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter" && search.trim()) {
-      router.push(`/files?q=${encodeURIComponent(search.trim())}`);
+      router.push(`/search?q=${encodeURIComponent(search.trim())}`);
     }
   }
 

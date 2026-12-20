@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useReport } from "@/contexts/ReportContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Avatar } from "@/components/profile/Avatar";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { ReportProfilePicture } from "@/components/profile/ReportProfilePicture";
+import { sameId } from "@/components/ui/ItemMenu";
+import { useSessionUserId } from "@/lib/auth/use-session-user-id";
 
 export function PublicProfileHeader({
   user,
@@ -21,12 +25,19 @@ export function PublicProfileHeader({
     frame: string;
     memberSince: string;
     followers: number;
+    following: number;
   };
   postsCount: number;
   filesCount: number;
 }) {
+  const { user: viewer } = useAuth();
+  const { openReport } = useReport();
   const { t, lang } = useLanguage();
+  const sessionId = useSessionUserId();
   const [followers, setFollowers] = useState(user.followers);
+
+  const isSignedIn = Boolean(viewer?.id || sessionId);
+  const isSelf = sameId(viewer?.id, user.id) || sameId(sessionId, user.id);
 
   function handleFollowChange(nextFollowing: boolean) {
     setFollowers((prev) => Math.max(0, prev + (nextFollowing ? 1 : -1)));
@@ -34,7 +45,7 @@ export function PublicProfileHeader({
 
   return (
     <>
-      <div className="card row between">
+      <div className="card row between wrap" style={{ gap: 12 }}>
         <div className="row" style={{ gap: 14 }}>
           <Avatar userId={user.id} initials={user.initials} avatarV={user.avatarV} ringV={user.avatarRingV} frame={user.frame} size={60} />
           <div>
@@ -51,7 +62,18 @@ export function PublicProfileHeader({
             {(user.avatarV || user.avatarRingV) && <ReportProfilePicture userId={user.id} />}
           </div>
         </div>
-        <FollowButton targetUserId={user.id} onFollowChange={handleFollowChange} />
+        <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
+          <FollowButton targetUserId={user.id} onFollowChange={handleFollowChange} />
+          {isSignedIn && !isSelf && (
+            <button
+              type="button"
+              className="btn danger small report-btn"
+              onClick={() => openReport({ targetType: "user", targetId: user.id })}
+            >
+              {t("report.userButton")}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card row wrap" style={{ gap: 18 }}>
@@ -66,6 +88,10 @@ export function PublicProfileHeader({
         <div>
           <p className="title" style={{ margin: 0, color: "inherit" }}>{followers.toLocaleString()}</p>
           <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.followers")}</p>
+        </div>
+        <div>
+          <p className="title" style={{ margin: 0, color: "inherit" }}>{user.following.toLocaleString()}</p>
+          <p className="tiny" style={{ color: "inherit", opacity: 0.78 }}>{t("profile.following")}</p>
         </div>
       </div>
     </>

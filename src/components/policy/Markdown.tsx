@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { SafeEmailLink } from "@/components/ui/SafeEmailLink";
 
 // A tiny, safe renderer for the policy texts: ## / ### headings, paragraphs,
 // "-" lists, "|" tables, ">" notes, **bold**, *italic*, `code`,
@@ -19,7 +20,8 @@ function linkifyPlain(part: string, keyBase: string, i: number): ReactNode[] {
   while ((m = MAIL_OR_URL.exec(part))) {
     if (m.index > last) out.push(<Fragment key={`${keyBase}-t${i}-${n++}`}>{part.slice(last, m.index)}</Fragment>);
     if (m[1] != null) {
-      out.push(<a key={`${keyBase}-m${i}-${n++}`} href={`mailto:${m[1]}`} style={{ color: "var(--accent-link)" }}>{m[1]}</a>);
+      const [emailUser, emailDomain] = m[1].split("@");
+      out.push(<SafeEmailLink key={`${keyBase}-m${i}-${n++}`} user={emailUser} domain={emailDomain} style={{ color: "var(--accent-link)" }} />);
     } else {
       let url = m[2];
       let trail = "";

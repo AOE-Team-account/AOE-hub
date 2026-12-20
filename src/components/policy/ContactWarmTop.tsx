@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { SafeEmailLink } from "@/components/ui/SafeEmailLink";
 import type { UiKey } from "@/lib/i18n/strings";
 import { shownAccounts, type SocialAccount } from "@/lib/social";
 import { nowrapPhrases } from "@/app/support/nowrapPhrases";
@@ -394,14 +395,19 @@ export function ContactWarmTop() {
 
         <section className="email" aria-labelledby="email-h">
           <h2 id="email-h">{t("contact.emailHeading")}</h2>
-          <a className="cta" href={`mailto:${t("contact.email")}`} aria-label={t("contact.emailAria")}>
-            <MailIcon />
-            {t("contact.emailBtn")}
-          </a>
-          <br />
-          <a className="addr" href={`mailto:${t("contact.email")}`}>
-            <span className="nowrap">{t("contact.email")}</span>
-          </a>
+          {(() => {
+            const [emailUser, emailDomain] = t("contact.email").split("@");
+            return (
+              <>
+                <SafeEmailLink className="cta" user={emailUser} domain={emailDomain} ariaLabel={t("contact.emailAria")}>
+                  <MailIcon />
+                  {t("contact.emailBtn")}
+                </SafeEmailLink>
+                <br />
+                <SafeEmailLink className="addr" user={emailUser} domain={emailDomain} />
+              </>
+            );
+          })()}
         </section>
 
         <section className="find" aria-labelledby="find-h">
@@ -498,5 +504,3 @@ export function ContactWarmTop() {
       )}
     </div>
   );
-}
-

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listExperiencePosts } from "@/lib/data/experience";
+import { listBuzzoraPosts, listExperiencePosts } from "@/lib/data/experience";
 import { listFilePosts } from "@/lib/data/files";
 import { getServerT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
@@ -26,15 +26,21 @@ export default async function SearchPage({
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
 
-  const [allPosts, allFiles] = q
-    ? await Promise.all([listExperiencePosts(), listFilePosts()])
-    : [[], []];
+  const [allPosts, allBuzzora, allFiles] = q
+    ? await Promise.all([listExperiencePosts(), listBuzzoraPosts(), listFilePosts()])
+    : [[], [], []];
 
   const matchingPosts = q
     ? allPosts.filter(
         (p) =>
           !p.isAi &&
           matchesQuery(q, [p.title, p.body, p.category, p.customKind])
+      )
+    : [];
+
+  const matchingBuzzora = q
+    ? allBuzzora.filter((p) =>
+        matchesQuery(q, [p.title, p.body, p.buzzKind, p.country])
       )
     : [];
 
@@ -47,6 +53,7 @@ export default async function SearchPage({
   const authorIds = [
     ...new Set([
       ...matchingPosts.map((p) => p.authorId),
+      ...matchingBuzzora.map((p) => p.authorId),
       ...matchingFiles.map((f) => f.authorId),
     ]),
   ];
@@ -64,7 +71,7 @@ export default async function SearchPage({
     }
   }
 
-  const total = matchingPosts.length + matchingFiles.length;
+  const total = matchingPosts.length + matchingBuzzora.length + matchingFiles.length;
 
   return (
     <>
@@ -88,10 +95,11 @@ export default async function SearchPage({
         </form>
         {q && (
           <p className="tiny" style={{ margin: "10px 0 0" }}>
-            {t("search.summary", {
+            {t("search.summaryAll", {
               q,
               total,
               posts: matchingPosts.length,
+              buzzora: matchingBuzzora.length,
               files: matchingFiles.length,
             })}
           </p>
@@ -150,6 +158,48 @@ export default async function SearchPage({
         </section>
       )}
 
+      {matchingBuzzora.length > 0 && (
+        <section style={{ marginBottom: 22 }}>
+          <div className="row between wrap" style={{ marginBottom: 8, alignItems: "center" }}>
+            <h2 className="label" style={{ fontWeight: 600, margin: 0 }}>
+              {t("search.buzzoraHeading", { n: matchingBuzzora.length })}
+            </h2>
+            <Link href="/buzzora" className="tiny" style={{ color: "var(--accent-link)" }}>
+              {t("search.browseBuzzora")} →
+            </Link>
+          </div>
+          <div className="board-grid">
+            {matchingBuzzora.map((p) => {
+              const pa = p.posterAvatar;
+              const shownName = pa ? pa.name : "AOEhub";
+              return (
+                <div key={p.id} className="card board-card">
+                  <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
+                    {pa ? (
+                      <AuthorAvatar
+                        userId={pa.userId}
+                        name={pa.name}
+                        initials={pa.initials}
+                        avatarV={pa.avatarV}
+                        ringV={pa.avatarRingV}
+                        frame={pa.frame}
+                      />
+                    ) : (
+                      <AuthorAvatar logo name="AOEhub" />
+                    )}
+                    <span style={{ fontWeight: 500, fontSize: 13 }}>{shownName}</span>
+                    <Badge variant="neutral">{t("nav.buzzora")}</Badge>
+                  </div>
+                  <CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={36} />
+                  <p className="tiny card-foot">{t("u.expBoard", { n: p.replyCount })}</p>
+                  <Link href={`/buzzora/${p.id}`} className="card-cover" aria-label={p.title || t("nav.buzzora")} tabIndex={-1} />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {matchingFiles.length > 0 && (
         <section>
           <div className="row between wrap" style={{ marginBottom: 8, alignItems: "center" }}>
@@ -178,7 +228,7 @@ export default async function SearchPage({
                       />
                     )}
                     <span style={{ fontWeight: 500, fontSize: 13 }}>{shownName}</span>
-                    <Badge variant="neutral">{f.section}</Badge>
+                    <Badge>{t(f.authorship === "original" ? "files.badge.original" : f.authorship === "remix" ? "files.badge.remix" : "files.badge.found")}</Badge>
                   </div>
                   <CardPreview type="file" id={f.id} title={f.title} body={f.description} bodyField="description" words={36} />
                   <p className="tiny card-foot">{t("u.fileBoard", { n: f.views.toLocaleString() })}</p>
