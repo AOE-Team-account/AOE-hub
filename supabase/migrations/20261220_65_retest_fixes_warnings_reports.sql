@@ -46,6 +46,13 @@ end;
 $$;
 revoke execute on function private.notify_report_filed() from public, anon, authenticated;
 
+drop trigger if exists reports_urgent_notify on public.reports;
+drop trigger if exists reports_filed_notify on public.reports;
+create trigger reports_filed_notify
+  after insert on public.reports
+  for each row execute function private.notify_report_filed();
+
+
 create or replace function public.warn_user(p_kind text, p_id uuid, p_reason text)
 returns void
 language plpgsql

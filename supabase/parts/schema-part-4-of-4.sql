@@ -3021,7 +3021,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $
 declare
   v_kind text := private.report_kind(new.target_type);
   v_status text := case when new.status = 'open' then 'open' else 'done' end;
@@ -3056,15 +3056,22 @@ begin
      );
   return new;
 end;
-$$;
+$;
 revoke execute on function private.notify_report_filed() from public, anon, authenticated;
+
+drop trigger if exists reports_urgent_notify on public.reports;
+drop trigger if exists reports_filed_notify on public.reports;
+create trigger reports_filed_notify
+  after insert on public.reports
+  for each row execute function private.notify_report_filed();
+
 
 create or replace function public.warn_user(p_kind text, p_id uuid, p_reason text)
 returns void
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $
 declare
   v_uid uuid := auth.uid();
   v_author uuid;
@@ -3137,4 +3144,4 @@ begin
     jsonb_build_object('level', v_reason.level, 'reason', p_reason, 'restricted', v_restricted, 'href', '/appeal')
   );
 end;
-$$;
+$;

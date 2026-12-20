@@ -1717,5 +1717,18 @@
   "search.experienceHeading": "經驗貼文（{n}）",
   "search.filesHeading": "檔案（{n}）",
   "search.browseExperience": "經驗交流區",
-  "search.browseFiles": "檔案區"
+  "search.browseFiles": "檔案區",
+  "file.replace.modeFile": "上傳新檔案",
+  "file.replace.modeLink": "使用外部連結（>50 MB）",
+  "file.replace.selectAsset": "選擇要替換的檔案",
+  "file.replace.success": "檔案替換已提交！安全掃描完成後將會顯示。",
+  "search.summaryAll": "找到 {total} 筆關於「{q}」的結果（{posts} 篇經驗貼、{buzzora} 篇 Buzzora 貼文、{files} 個檔案）。",
+  "search.buzzoraHeading": "Buzzora（{n}）",
+  "search.browseBuzzora": "瀏覽 Buzzora",
+  "report.userButton": "檢舉用戶",
+  "report.userTitle": "檢舉此帳號",
+  "report.reasonLabel": "原因",
+  "report.detailsLabel": "補充說明（可選）",
+  "upload.largeExternalHelp": "將檔案上傳到 Google Drive、Dropbox、GitHub 或 MEGA，並在下方貼上 https:// 連結。",
+  "upload.linkLabel": "連結顯示名稱（可選）"
 }

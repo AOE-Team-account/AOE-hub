@@ -188,11 +188,11 @@ export default async function SearchPage({
                       <AuthorAvatar logo name="AOEhub" />
                     )}
                     <span style={{ fontWeight: 500, fontSize: 13 }}>{shownName}</span>
-                    <Badge variant="neutral">{t("nav.buzzora")}</Badge>
+                    <Badge variant="neutral">{t("tabs.buzzora")}</Badge>
                   </div>
                   <CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={36} />
                   <p className="tiny card-foot">{t("u.expBoard", { n: p.replyCount })}</p>
-                  <Link href={`/buzzora/${p.id}`} className="card-cover" aria-label={p.title || t("nav.buzzora")} tabIndex={-1} />
+                  <Link href={`/buzzora/${p.id}`} className="card-cover" aria-label={p.title || t("tabs.buzzora")} tabIndex={-1} />
                 </div>
               );
             })}

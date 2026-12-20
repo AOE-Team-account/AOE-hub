@@ -1717,5 +1717,18 @@
   "search.experienceHeading": "经验帖（{n}）",
   "search.filesHeading": "文件（{n}）",
   "search.browseExperience": "经验交流区",
-  "search.browseFiles": "文件区"
+  "search.browseFiles": "文件区",
+  "file.replace.modeFile": "上传新文件",
+  "file.replace.modeLink": "使用外部链接（>50 MB）",
+  "file.replace.selectAsset": "选择要替换的文件",
+  "file.replace.success": "文件替换已提交！安全扫描完成后将会显示。",
+  "search.summaryAll": "找到 {total} 条关于“{q}”的结果（{posts} 篇经验帖、{buzzora} 篇 Buzzora 帖子、{files} 个文件）。",
+  "search.buzzoraHeading": "Buzzora（{n}）",
+  "search.browseBuzzora": "浏览 Buzzora",
+  "report.userButton": "举报用户",
+  "report.userTitle": "举报此账号",
+  "report.reasonLabel": "原因",
+  "report.detailsLabel": "补充说明（可选）",
+  "upload.largeExternalHelp": "将文件上传到 Google Drive、Dropbox、GitHub 或 MEGA，并在下方粘贴 https:// 链接。",
+  "upload.linkLabel": "链接显示名称（可选）"
 }

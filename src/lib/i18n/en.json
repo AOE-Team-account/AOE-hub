@@ -1717,5 +1717,18 @@
   "search.experienceHeading": "Experience posts ({n})",
   "search.filesHeading": "Files ({n})",
   "search.browseExperience": "Experience Board",
-  "search.browseFiles": "File Board"
+  "search.browseFiles": "File Board",
+  "file.replace.modeFile": "Upload a new file",
+  "file.replace.modeLink": "Use an external link (>50 MB)",
+  "file.replace.selectAsset": "Choose which file to replace",
+  "file.replace.success": "File replacement submitted! It will appear once scanning finishes.",
+  "search.summaryAll": "Found {total} results for \"{q}\" ({posts} Experience posts, {buzzora} Buzzora posts, {files} files).",
+  "search.buzzoraHeading": "Buzzora ({n})",
+  "search.browseBuzzora": "Browse Buzzora",
+  "report.userButton": "Report user",
+  "report.userTitle": "Report this account",
+  "report.reasonLabel": "Reason",
+  "report.detailsLabel": "Details (optional)",
+  "upload.largeExternalHelp": "Host your file on Google Drive, Dropbox, GitHub, or MEGA and paste the https:// link below.",
+  "upload.linkLabel": "Display name for this link (optional)"
 }
