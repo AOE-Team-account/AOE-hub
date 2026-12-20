@@ -6,6 +6,7 @@ import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { cleanCustomKind, validCustomKind } from "@/lib/posts/custom-kind";
 import { prepareHtmlDetailed } from "@/lib/html/sanitize";
 import { refuseCrossSite } from "@/lib/origin-guard";
+import { invalidateTranslations } from "@/lib/translate/invalidate";
 
 const POST_KINDS = ["question", "starting-out", "milestones", "struggles", "curriculum-reviews", "philosophy", "reflections", "just-sharing", "custom"];
 
@@ -107,5 +108,7 @@ export async function POST(request: Request) {
   }
   // Check the new text again in the next daily automatic check.
   await svc.from("auto_checks").delete().eq("item_type", kind === "file" ? "file" : "experience-post").eq("item_id", id);
+  // Forget saved translations of the old text, so every language is translated again from the new text.
+  await invalidateTranslations(svc, kind === "file" ? "file" : "experience-post", id);
   return NextResponse.json({ ok: true });
 }

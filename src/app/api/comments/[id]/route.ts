@@ -4,6 +4,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { prepareHtml } from "@/lib/html/sanitize";
 import { refuseCrossSite } from "@/lib/origin-guard";
+import { invalidateTranslations } from "@/lib/translate/invalidate";
 
 export const runtime = "nodejs";
 
@@ -70,6 +71,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     console.error("Updating comment formatting failed:", htmlError.message);
   }
   await svc.from("auto_checks").delete().eq("item_type", "comment").eq("item_id", id);
+  // Forget saved translations of the old comment text.
+  await invalidateTranslations(svc, "comment", id);
 
   return NextResponse.json({
     id,

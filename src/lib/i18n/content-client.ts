@@ -19,7 +19,8 @@ export interface ContentRequest {
   field: string;
 }
 
-const STORAGE_KEY = "aoe_tr_cache_v1";
+// v2 (Dec 20, 2026): ignore answers saved by v1, which could hold bad "same" echoes.
+const STORAGE_KEY = "aoe_tr_cache_v2";
 const STORAGE_MAX = 400;
 const CHUNK_SIZE = 12;
 
@@ -61,6 +62,7 @@ function scheduleSaveStorage() {
 const waiting = new Map<string, ((r: ContentResult) => void)[]>();
 let queue: { lang: string; req: ContentRequest; slot: string }[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
+// Per item (slot), not per language: one paused or failed item no longer holds back the others.
 const pausedUntil = new Map<string, number>();
 
 const slotOf = (lang: string, r: ContentRequest, text: string) => `${lang}|${r.type}:${r.id}:${r.field}|${text.length}:${text.slice(0, 24)}`;
@@ -88,7 +90,8 @@ async function fetchChunk(lang: string, chunk: { lang: string; req: ContentReque
   for (const c of chunk) {
     const key = `${c.req.type}:${c.req.id}:${c.req.field}`;
     const r: ContentResult = results[key] ?? { text: null, source: null, status: failed ? "error" : "error" };
-    if (r.status === "paused") pausedUntil.set(lang, Date.now() + 30_000);
+    if (r.status === "paused" || r.status === "error") pausedUntil.set(c.slot, Date.now() + 30_000);
+    else pausedUntil.delete(c.slot);
     // Only settled answers are kept; a pause or error is retried on the next visit.
     if (r.status === "translated" || r.status === "same") {
       answers.set(c.slot, r);
@@ -119,10 +122,10 @@ export function requestTranslation(lang: string, req: ContentRequest, text: stri
   loadStorage();
   const slot = slotOf(lang, req, text);
   const known = answers.get(slot);
-  if (known) return Promise.resolve(known);
-  // The reader pressed "Translate": try again even if translation was paused a moment ago.
-  if (force) pausedUntil.delete(lang);
-  if ((pausedUntil.get(lang) ?? 0) > Date.now()) return Promise.resolve({ text: null, source: null, status: "paused" });
+  // The reader pressed "Translate": ask again even if an earlier answer was remembered.
+  if (known && !force) return Promise.resolve(known);
+  if (force) { pausedUntil.delete(slot); answers.delete(slot); }
+  if ((pausedUntil.get(slot) ?? 0) > Date.now()) return Promise.resolve({ text: null, source: null, status: "paused" });
   return new Promise((resolve) => {
     const list = waiting.get(slot);
     if (list) { list.push(resolve); return; }

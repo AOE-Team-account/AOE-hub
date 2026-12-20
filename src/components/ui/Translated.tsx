@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { LANGUAGE_NAMES, isStaticLanguage } from "@/lib/i18n/strings";
 import { requestTranslation, peek, toggleOriginal, useShowOriginal, type ContentResult } from "@/lib/i18n/content-client";
 import { guessScript, looksEnglish } from "@/lib/translate/detect";
+import { scriptContradictsLanguage } from "@/lib/translate/quality";
 import { RichText, RichHtml } from "@/components/ui/RichText";
 import { useAuth } from "@/contexts/AuthContext";
 import { previewText } from "@/lib/text/preview";
@@ -81,7 +82,9 @@ export function Translated({
   const translated = result?.status === "translated" && result.text ? result.text : null;
   // Not translated yet although it may need to be (the AI failed, or translation is paused): offer "Translate".
   // Before Dec 17, 2026 the original just stayed, with no hint and no way to try again.
-  const canRetry = Boolean(user) && (result?.status === "error" || result?.status === "paused");
+  // A "same" answer whose shown text is clearly not in the reader's language (e.g. English under Chinese) is suspicious: offer "Translate".
+  const suspiciousSame = result?.status === "same" && scriptContradictsLanguage(text, lang);
+  const canRetry = Boolean(user) && (result?.status === "error" || result?.status === "paused" || suspiciousSame);
   async function retry(e: React.MouseEvent) {
     stop(e);
     setTrying(true);
@@ -206,7 +209,10 @@ export function TranslationNotice({
       ? secResult
       : result ?? secResult;
   const translated = active?.status === "translated" && active.text ? active.text : null;
-  const canRetry = Boolean(user) && !translated && (active?.status === "error" || active?.status === "paused");
+  const suspiciousSame =
+    (result?.status === "same" && scriptContradictsLanguage(text, lang)) ||
+    Boolean(secResult?.status === "same" && secondaryText && scriptContradictsLanguage(secondaryText, lang));
+  const canRetry = Boolean(user) && !translated && (active?.status === "error" || active?.status === "paused" || suspiciousSame);
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
   async function retry(e: React.MouseEvent) {

@@ -133,14 +133,19 @@ function isProviderFailure(err: unknown): err is AIProviderError {
 
 export async function hubChat(
   messages: ChatMessage[],
-  opts: { maxTokens?: number; temperature?: number } = {}
+  opts: { maxTokens?: number; temperature?: number; skipProviders?: readonly string[] } = {}
 ): Promise<{ text: string; provider: HubProviderId }> {
   const providers = await hubProviders();
   const states = await loadStates();
   const now = Date.now();
   let lastError: AIProviderError | null = null;
+  // When every provider was already tried, try them all again rather than give up.
+  const skip = opts.skipProviders ?? [];
+  const allSkipped = providers.length > 0 && providers.every((p) => skip.includes(p.id));
 
   for (const p of providers) {
+    // Translation retries can ask for a provider that has not answered this text yet.
+    if (!allSkipped && skip.includes(p.id)) continue;
     const st = states.get(p.id);
     if (st?.rested_until && new Date(st.rested_until).getTime() > now && providers.length > 1) continue;
     try {

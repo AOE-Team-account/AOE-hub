@@ -8,6 +8,7 @@ import { AIProviderError } from "@/lib/ai/server/chat-providers";
 import { contentCap, refundBudget, takeBudget } from "./budget";
 import { guessScript, looksEnglish, primaryLanguage } from "./detect";
 import { englishNameOf } from "./languages";
+import { cachedSameIsTrustworthy, judgeAiAnswer } from "./quality";
 import { KEY_HELP_ID, keyHelpId, keyHelpText, type KeyHelpRow } from "@/lib/ai/key-help-text";
 
 // Translation of what members write (posts, file descriptions, comments,
@@ -153,6 +154,7 @@ interface CacheRow {
   source_hash: string;
   source_lang: string | null;
   translated: string | null;
+  method: string;
 }
 
 async function loadCache(reqs: ItemRequest[], lang: string): Promise<Map<string, CacheRow>> {
@@ -164,7 +166,7 @@ async function loadCache(reqs: ItemRequest[], lang: string): Promise<Map<string,
       if (ids.length === 0) return;
       const { data } = await svc
         .from("content_translations")
-        .select("item_type, item_id, field, source_hash, source_lang, translated")
+        .select("item_type, item_id, field, source_hash, source_lang, translated, method")
         .eq("item_type", type)
         .eq("target_lang", lang)
         .in("item_id", ids);
@@ -207,7 +209,9 @@ function parseJson(text: string): unknown {
 interface AiPiece { key: string; text: string }
 
 /** One AI call for a handful of texts. Returns what it produced, keyed by piece key. */
-async function aiTranslate(pieces: AiPiece[], targetName: string): Promise<Map<string, { source: string | null; text: string }>> {
+interface AiOutcome { answers: Map<string, { source: string | null; text: string }>; provider: string | null }
+
+async function aiTranslate(pieces: AiPiece[], targetName: string, skipProviders: readonly string[] = []): Promise<AiOutcome> {
   const input = pieces.map((p, i) => ({ id: String(i + 1), text: p.text }));
   const total = pieces.reduce((n, p) => n + p.text.length, 0);
   const system = [
@@ -223,8 +227,9 @@ async function aiTranslate(pieces: AiPiece[], targetName: string): Promise<Map<s
       { role: "system", content: system },
       { role: "user", content: JSON.stringify({ items: input }) },
     ],
-    { maxTokens: Math.min(8192, Math.max(800, Math.round(total * 1.3) + 400)), temperature: 0.1 }
+    { maxTokens: Math.min(8192, Math.max(800, Math.round(total * 1.3) + 400)), temperature: 0.1, skipProviders }
   );
+  let provider: string | null = reply.provider;
   let parsed = parseJson(reply.text) as { items?: { id?: unknown; source?: unknown; translation?: unknown }[] } | null;
   if (!parsed || !Array.isArray(parsed.items)) {
     // The AI sometimes answers with broken JSON (on the live site on Dec 16, 2026, four tries in a row gave
@@ -234,8 +239,9 @@ async function aiTranslate(pieces: AiPiece[], targetName: string): Promise<Map<s
         { role: "system", content: system },
         { role: "user", content: JSON.stringify({ items: input }) },
       ],
-      { maxTokens: Math.min(8192, Math.max(800, Math.round(total * 2) + 600)), temperature: 0.1 }
+      { maxTokens: Math.min(8192, Math.max(800, Math.round(total * 2) + 600)), temperature: 0.1, skipProviders }
     );
+    provider = again.provider;
     parsed = parseJson(again.text) as { items?: { id?: unknown; source?: unknown; translation?: unknown }[] } | null;
   }
   const out = new Map<string, { source: string | null; text: string }>();
@@ -247,7 +253,62 @@ async function aiTranslate(pieces: AiPiece[], targetName: string): Promise<Map<s
     if (item.translation.length > piece.text.length * 5 + 300) continue;
     out.set(piece.key, { source: typeof item.source === "string" ? item.source : null, text: item.translation });
   }
-  return out;
+  return { answers: out, provider };
+}
+
+const ITEM_RETRIES = 2;
+
+/**
+ * One text on its own, up to ITEM_RETRIES more tries. Each try skips the providers that
+ * already answered this text badly, so the next AI company in the failover line is used.
+ * Failures are logged with metadata only (never the member's text).
+ */
+async function retryItem(
+  b: { req: ItemRequest; hash: string; text: string },
+  lang: string,
+  targetName: string,
+  firstReason: string,
+  tried: (string | null)[]
+): Promise<{ verdict: ReturnType<typeof judgeAiAnswer>; answer?: { source: string | null; text: string }; reason: string; busy: boolean }> {
+  let reason = firstReason;
+  let busy = false;
+  for (let attempt = 1; attempt <= ITEM_RETRIES; attempt++) {
+    const skip = [...new Set(tried.filter((p): p is string => Boolean(p)))];
+    let provider: string | null = null;
+    try {
+      const got = await aiTranslate([{ key: keyOf(b.req), text: b.text }], targetName, skip);
+      provider = got.provider;
+      const answer = got.answers.get(keyOf(b.req));
+      const verdict = judgeAiAnswer(b.text, answer, lang);
+      if (verdict.kind !== "fail") return { verdict, answer, reason, busy: false };
+      reason = verdict.reason;
+    } catch (err) {
+      reason = "provider-error";
+      busy = err instanceof AIProviderError && (err.status === 429 || err.status === undefined || err.status >= 500);
+    }
+    tried.push(provider);
+    console.warn("Content translation retry failed:", JSON.stringify({ type: b.req.type, field: b.req.field, lang, attempt, reason, provider }));
+  }
+  return { verdict: { kind: "fail", reason: "missing" }, reason, busy };
+}
+
+function acceptFactory(
+  results: Record<string, ItemResult>,
+  toCache: Parameters<typeof saveCache>[0],
+  lang: string
+) {
+  return (b: { req: ItemRequest; hash: string; text: string }, kind: "same" | "translated", r: { source: string | null; text: string }) => {
+    const key = keyOf(b.req);
+    if (kind === "same") {
+      results[key] = { text: null, source: r.source ?? lang, status: "same" };
+      memSet(`${lang}|${key}|${b.hash}`, { source: r.source ?? lang, text: null });
+      toCache.push({ req: b.req, lang, hash: b.hash, source: r.source ?? lang, text: null, method: "same" });
+    } else {
+      results[key] = { text: r.text, source: r.source, status: "translated" };
+      memSet(`${lang}|${key}|${b.hash}`, { source: r.source, text: r.text });
+      toCache.push({ req: b.req, lang, hash: b.hash, source: r.source, text: r.text, method: "ai" });
+    }
+  };
 }
 
 export async function translateItems(viewer: SupabaseClient, rawReqs: ItemRequest[], lang: string, targetName: string, opts: { cacheOnly?: boolean } = {}): Promise<Record<string, ItemResult>> {
@@ -256,6 +317,7 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
   const [sources, cache] = await Promise.all([loadSources(viewer, reqs), loadCache(reqs, lang)]);
 
   const toCache: Parameters<typeof saveCache>[0] = [];
+  const accept = acceptFactory(results, toCache, lang);
   const needAi: { req: ItemRequest; hash: string; text: string }[] = [];
 
   for (const req of reqs) {
@@ -265,14 +327,17 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
     const hash = hashOf(text);
     const memKey = `${lang}|${key}|${hash}`;
     const memHit = memGet(memKey);
-    if (memHit) {
+    if (memHit && (memHit.text || cachedSameIsTrustworthy(memHit.source, lang, text))) {
       results[key] = memHit.text
         ? { text: memHit.text, source: memHit.source, status: "translated" }
         : { text: null, source: memHit.source, status: "same" };
       continue;
     }
     const hit = cache.get(key);
-    if (hit && hit.source_hash === hash) {
+    // A remembered "same" is only trusted when its language really is the reader's language
+    // (bad "same" rows from echoed AI answers used to keep English text for Chinese readers).
+    const sameTrusted = !hit || Boolean(hit.translated) || hit.method !== "same" || cachedSameIsTrustworthy(hit.source_lang, lang, text);
+    if (hit && hit.source_hash === hash && sameTrusted) {
       memSet(memKey, { source: hit.source_lang, text: hit.translated });
       results[key] = hit.translated
         ? { text: hit.translated, source: hit.source_lang, status: "translated" }
@@ -334,28 +399,38 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
           const idx = nextBatch++;
           if (idx >= batches.length) return;
           const batch = batches[idx];
+          const retry: { b: (typeof batch)[number]; reason: string; tried: (string | null)[] }[] = [];
           try {
             const got = await aiTranslate(batch.map((b) => ({ key: keyOf(b.req), text: b.text })), targetName);
             for (const b of batch) {
               const key = keyOf(b.req);
-              const r = got.get(key);
-              if (!r) { results[key] = { text: null, source: null, status: "error" }; failed++; continue; }
-              const same = r.source && primaryLanguage(r.source) === primaryLanguage(lang) && (primaryLanguage(lang) !== "zh" || r.text === b.text);
-              if (same || r.text.trim() === b.text.trim()) {
-                results[key] = { text: null, source: r.source ?? lang, status: "same" };
-                memSet(`${lang}|${key}|${b.hash}`, { source: r.source ?? lang, text: null });
-                toCache.push({ req: b.req, lang, hash: b.hash, source: r.source ?? lang, text: null, method: "same" });
-              } else {
-                results[key] = { text: r.text, source: r.source, status: "translated" };
-                memSet(`${lang}|${key}|${b.hash}`, { source: r.source, text: r.text });
-                toCache.push({ req: b.req, lang, hash: b.hash, source: r.source, text: r.text, method: "ai" });
+              const r = got.answers.get(key);
+              const verdict = judgeAiAnswer(b.text, r, lang);
+              if (verdict.kind === "fail") {
+                console.warn("Content translation failed:", JSON.stringify({ type: b.req.type, field: b.req.field, lang, reason: verdict.reason, provider: got.provider }));
+                retry.push({ b, reason: verdict.reason, tried: [got.provider] });
+                continue;
               }
+              accept(b, verdict.kind, r!);
             }
           } catch (err) {
             const busy = err instanceof AIProviderError && (err.status === 429 || err.status === undefined || err.status >= 500);
-            for (const b of batch) results[keyOf(b.req)] = { text: null, source: null, status: busy ? "paused" : "error" };
-            failed += batch.length;
+            for (const b of batch) {
+              results[keyOf(b.req)] = { text: null, source: null, status: busy ? "paused" : "error" };
+              retry.push({ b, reason: "provider-error", tried: [] });
+            }
             if (!(err instanceof AIProviderError)) console.error("Content translation failed:", err instanceof Error ? err.message : err);
+          }
+          for (const { b, reason, tried } of retry) {
+            const key = keyOf(b.req);
+            const again = await retryItem(b, lang, targetName, reason, tried);
+            if (again.verdict.kind !== "fail" && again.answer) {
+              accept(b, again.verdict.kind, again.answer);
+            } else {
+              // Never remember a failed or echoed answer: the reader gets "error" (or "paused") and can press Translate again.
+              results[key] = { text: null, source: null, status: again.busy ? "paused" : "error" };
+              failed++;
+            }
           }
         }
       };
