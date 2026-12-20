@@ -7,6 +7,7 @@ import { AuthorLink } from "@/components/ui/AuthorLink";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { publicDisplayName } from "@/lib/profile";
 import { ItemMenu } from "@/components/ui/ItemMenu";
+import { Translated } from "@/components/ui/Translated";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -138,7 +139,7 @@ export function ExperienceBoardClient({
               ) : author && (
                 <><AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} /><AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} /></>
               )}
-              {post.isAnnouncement ? <Badge>{t("exp.fromAoehub")}</Badge> : post.category === "custom" && post.customKind ? <Badge>{post.customKind}</Badge> : post.category && <Badge>{t(CATEGORY_LABEL_KEYS[post.category])}</Badge>}
+              {post.isAnnouncement ? <Badge>{t("exp.fromAoehub")}</Badge> : post.category === "custom" && post.customKind ? <Badge><Translated type="experience-post" id={post.id} field="custom_kind" text={post.customKind} as="span" /></Badge> : post.category && <Badge>{t(CATEGORY_LABEL_KEYS[post.category])}</Badge>}
               {isAnswerer(post.authorId) && <Badge variant="neutral">{t("exp.pinned")}</Badge>}
               {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
               <span className="tiny">{timeAgo(post.createdAt, t)}</span>

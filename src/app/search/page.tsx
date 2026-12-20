@@ -7,6 +7,7 @@ import { PUBLIC_PROFILE_COLUMNS, publicDisplayName, userFromProfileRow, type Pro
 import { BackLink } from "@/components/ui/BackLink";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
+import { Translated } from "@/components/ui/Translated";
 import { Badge } from "@/components/ui/Badge";
 import type { User } from "@/lib/types";
 
@@ -146,7 +147,7 @@ export default async function SearchPage({
                       />
                     )}
                     <span style={{ fontWeight: 500, fontSize: 13 }}>{shownName}</span>
-                    {p.customKind ? <Badge variant="neutral">{p.customKind}</Badge> : null}
+                    {p.customKind ? <Badge variant="neutral"><Translated type="experience-post" id={p.id} field="custom_kind" text={p.customKind} as="span" /></Badge> : null}
                   </div>
                   <CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={36} />
                   <p className="tiny card-foot">{t("u.expBoard", { n: p.replyCount })}</p>

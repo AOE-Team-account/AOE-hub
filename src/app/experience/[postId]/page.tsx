@@ -84,10 +84,10 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
           <span className="tiny">
             <LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} />
           </span>
-          {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge>{post.customKind}</Badge>}
+          {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge><Translated type="experience-post" id={post.id} field="custom_kind" text={post.customKind} as="span" /></Badge>}
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
           <div className="detail-header-right">
-            <TranslationNotice type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} />
+            <TranslationNotice type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} secondaryField={post.title ? "title" : undefined} secondaryText={post.title ?? undefined} />
             {!post.isAnnouncement && !post.linkUrl && <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
           </div>
         </div>

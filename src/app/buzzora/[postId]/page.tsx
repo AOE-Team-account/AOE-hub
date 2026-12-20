@@ -63,7 +63,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
           {post.country && <Badge variant="neutral">{post.country}</Badge>}
           <span className="tiny"><LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} /></span>
           <div className="detail-header-right">
-            <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} />
+            <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} secondaryField={post.title ? "title" : undefined} secondaryText={post.title ?? undefined} />
           </div>
         </div>
         {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 6px" }} />}

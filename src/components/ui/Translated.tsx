@@ -162,50 +162,69 @@ export function Translated({
  * Shares the same translation request and Show original state as <Translated>.
  */
 export function TranslationNotice({
-  type, id, field, text,
+  type, id, field, text, secondaryField, secondaryText,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
   field: string;
   text: string;
+  secondaryField?: string;
+  secondaryText?: string;
 }) {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
   const [trying, setTrying] = useState(false);
   const [result, setResult] = useState<ContentResult | undefined>(() => peek(lang, { type, id, field }, text));
+  const [secResult, setSecResult] = useState<ContentResult | undefined>(() =>
+    secondaryField && secondaryText ? peek(lang, { type, id, field: secondaryField }, secondaryText) : undefined
+  );
   const showOriginal = useShowOriginal(`${type}:${id}`);
 
   useEffect(() => {
-    if (lang === "en" && guessScript(text) === "latin" && looksEnglish(text)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setResult({ text: null, source: "en", status: "same" });
-      return;
-    }
-    const known = peek(lang, { type, id, field }, text);
-    if (known) { setResult(known); return; }
-    setResult(undefined);
     let cancelled = false;
-    requestTranslation(lang, { type, id, field }, text).then((r) => { if (!cancelled) setResult(r); });
+    const runOne = (f: string, txt: string, setter: (r: ContentResult | undefined) => void) => {
+      if (!txt.trim()) { setter(undefined); return; }
+      if (lang === "en" && guessScript(txt) === "latin" && looksEnglish(txt)) {
+        setter({ text: null, source: "en", status: "same" });
+        return;
+      }
+      const known = peek(lang, { type, id, field: f }, txt);
+      if (known) { setter(known); return; }
+      setter(undefined);
+      requestTranslation(lang, { type, id, field: f }, txt).then((r) => { if (!cancelled) setter(r); });
+    };
+    runOne(field, text, setResult);
+    if (secondaryField && secondaryText) runOne(secondaryField, secondaryText, setSecResult);
+    else setSecResult(undefined);
     return () => { cancelled = true; };
-  }, [lang, type, id, field, text]);
+  }, [lang, type, id, field, text, secondaryField, secondaryText]);
 
-  const translated = result?.status === "translated" && result.text ? result.text : null;
-  const canRetry = Boolean(user) && (result?.status === "error" || result?.status === "paused");
+  const active = (result?.status === "translated" && result.text)
+    ? result
+    : (secResult?.status === "translated" && secResult.text)
+      ? secResult
+      : result ?? secResult;
+  const translated = active?.status === "translated" && active.text ? active.text : null;
+  const canRetry = Boolean(user) && !translated && (active?.status === "error" || active?.status === "paused");
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
   async function retry(e: React.MouseEvent) {
     stop(e);
     setTrying(true);
-    const r = await requestTranslation(lang, { type, id, field }, text, true);
+    const [r1, r2] = await Promise.all([
+      text.trim() ? requestTranslation(lang, { type, id, field }, text, true) : Promise.resolve(undefined),
+      secondaryField && secondaryText?.trim() ? requestTranslation(lang, { type, id, field: secondaryField }, secondaryText, true) : Promise.resolve(undefined),
+    ]);
     setTrying(false);
-    setResult(r);
+    if (r1) setResult(r1);
+    if (r2) setSecResult(r2);
   }
 
   if (translated) {
     return (
       <div className="tiny translation-notice-top translation-notice-2line">
         <div className="translation-notice-line1">
-          <span>{t("translate.from", { language: result?.source ? languageLabel(result.source, lang) : "…" })}</span>
+          <span>{t("translate.from", { language: active?.source ? languageLabel(active.source, lang) : "…" })}</span>
           <span aria-hidden="true">·</span>
           <button
             type="button"

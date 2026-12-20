@@ -110,7 +110,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             {author && <AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={26} />}
             {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
             <div className="detail-header-right">
-              <TranslationNotice type="file" id={file.id} field={file.description.trim() ? "description" : "title"} text={file.description.trim() ? file.description : file.title} />
+              <TranslationNotice type="file" id={file.id} field={file.description.trim() ? "description" : "title"} text={file.description.trim() ? file.description : file.title} secondaryField={file.description.trim() ? "title" : undefined} secondaryText={file.description.trim() ? file.title : undefined} />
               <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
             </div>
           </div>

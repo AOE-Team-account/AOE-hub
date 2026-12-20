@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from "react";
 
 // Browser side of content translation: collects the "please translate this"
-// requests of everything on screen into a few calls to /api/translate, keeps
-// the answers, and remembers which items the reader switched back to the
-// original for.
+// requests of everything on screen into parallel batched calls to /api/translate,
+// caches settled answers in memory + sessionStorage for instant back-navigation
+// and language switching, and remembers "Show original" toggles per item.
 
 export interface ContentResult {
   text: string | null;
@@ -19,7 +19,45 @@ export interface ContentRequest {
   field: string;
 }
 
+const STORAGE_KEY = "aoe_tr_cache_v1";
+const STORAGE_MAX = 400;
+const CHUNK_SIZE = 12;
+
 const answers = new Map<string, ContentResult>();
+let storageLoaded = false;
+
+function loadStorage() {
+  if (storageLoaded || typeof window === "undefined") return;
+  storageLoaded = true;
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as [string, ContentResult][];
+    if (!Array.isArray(parsed)) return;
+    for (const [k, v] of parsed) {
+      if (typeof k === "string" && v && (v.status === "translated" || v.status === "same")) {
+        answers.set(k, v);
+      }
+    }
+  } catch {
+    // Ignore storage quota/JSON errors
+  }
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleSaveStorage() {
+  if (typeof window === "undefined" || saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      const entries = [...answers.entries()].slice(-STORAGE_MAX);
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    } catch {
+      // Ignore quota errors
+    }
+  }, 300);
+}
+
 const waiting = new Map<string, ((r: ContentResult) => void)[]>();
 let queue: { lang: string; req: ContentRequest; slot: string }[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -28,7 +66,38 @@ const pausedUntil = new Map<string, number>();
 const slotOf = (lang: string, r: ContentRequest, text: string) => `${lang}|${r.type}:${r.id}:${r.field}|${text.length}:${text.slice(0, 24)}`;
 
 export function peek(lang: string, req: ContentRequest, text: string): ContentResult | undefined {
+  loadStorage();
   return answers.get(slotOf(lang, req, text));
+}
+
+async function fetchChunk(lang: string, chunk: { lang: string; req: ContentRequest; slot: string }[]) {
+  let results: Record<string, ContentResult> = {};
+  let failed = false;
+  try {
+    const res = await fetch("/api/translate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lang, items: chunk.map((c) => c.req) }),
+    });
+    if (res.ok) results = (await res.json()).results ?? {};
+    else failed = true;
+  } catch {
+    failed = true;
+  }
+  let storedAny = false;
+  for (const c of chunk) {
+    const key = `${c.req.type}:${c.req.id}:${c.req.field}`;
+    const r: ContentResult = results[key] ?? { text: null, source: null, status: failed ? "error" : "error" };
+    if (r.status === "paused") pausedUntil.set(lang, Date.now() + 30_000);
+    // Only settled answers are kept; a pause or error is retried on the next visit.
+    if (r.status === "translated" || r.status === "same") {
+      answers.set(c.slot, r);
+      storedAny = true;
+    }
+    for (const done of waiting.get(c.slot) ?? []) done(r);
+    waiting.delete(c.slot);
+  }
+  if (storedAny) scheduleSaveStorage();
 }
 
 async function flush() {
@@ -37,36 +106,17 @@ async function flush() {
   queue = [];
   const byLang = new Map<string, typeof batch>();
   for (const q of batch) byLang.set(q.lang, [...(byLang.get(q.lang) ?? []), q]);
+  const tasks: Promise<void>[] = [];
   for (const [lang, items] of byLang) {
-    for (let i = 0; i < items.length; i += 50) {
-      const chunk = items.slice(i, i + 50);
-      let results: Record<string, ContentResult> = {};
-      let failed = false;
-      try {
-        const res = await fetch("/api/translate", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ lang, items: chunk.map((c) => c.req) }),
-        });
-        if (res.ok) results = (await res.json()).results ?? {};
-        else failed = true;
-      } catch {
-        failed = true;
-      }
-      for (const c of chunk) {
-        const key = `${c.req.type}:${c.req.id}:${c.req.field}`;
-        const r: ContentResult = results[key] ?? { text: null, source: null, status: failed ? "error" : "error" };
-        if (r.status === "paused") pausedUntil.set(lang, Date.now() + 5 * 60_000);
-        // Only settled answers are kept; a pause or error is retried on the next visit.
-        if (r.status === "translated" || r.status === "same") answers.set(c.slot, r);
-        for (const done of waiting.get(c.slot) ?? []) done(r);
-        waiting.delete(c.slot);
-      }
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      tasks.push(fetchChunk(lang, items.slice(i, i + CHUNK_SIZE)));
     }
   }
+  await Promise.all(tasks);
 }
 
 export function requestTranslation(lang: string, req: ContentRequest, text: string, force = false): Promise<ContentResult> {
+  loadStorage();
   const slot = slotOf(lang, req, text);
   const known = answers.get(slot);
   if (known) return Promise.resolve(known);
@@ -78,7 +128,7 @@ export function requestTranslation(lang: string, req: ContentRequest, text: stri
     if (list) { list.push(resolve); return; }
     waiting.set(slot, [resolve]);
     queue.push({ lang, req, slot });
-    if (!timer) timer = setTimeout(flush, 40);
+    if (!timer) timer = setTimeout(flush, 25);
   });
 }
 

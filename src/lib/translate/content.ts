@@ -33,7 +33,7 @@ export interface ItemResult {
 }
 
 const FIELDS: Record<ItemType, string[]> = {
-  "experience-post": ["title", "body"],
+  "experience-post": ["title", "body", "custom_kind"],
   file: ["title", "description"],
   comment: ["body"],
   notice: ["body"],
@@ -52,6 +52,24 @@ const toTW = OpenCC.Converter({ from: "cn", to: "twp" });
 const toCN = OpenCC.Converter({ from: "tw", to: "cn" });
 
 const keyOf = (r: ItemRequest) => `${r.type}:${r.id}:${r.field}`;
+
+// Warm-instance in-memory cache of settled DB/AI translations (keyed by lang|type:id:field|hash).
+const MEM_CACHE_MAX = 1000;
+const memCache = new Map<string, { source: string | null; text: string | null }>();
+function memGet(k: string) {
+  const v = memCache.get(k);
+  if (!v) return undefined;
+  memCache.delete(k);
+  memCache.set(k, v);
+  return v;
+}
+function memSet(k: string, v: { source: string | null; text: string | null }) {
+  if (memCache.size >= MEM_CACHE_MAX) {
+    const first = memCache.keys().next().value;
+    if (first !== undefined) memCache.delete(first);
+  }
+  memCache.set(k, v);
+}
 const hashOf = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 16);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -80,9 +98,9 @@ async function loadSources(viewer: SupabaseClient, reqs: ItemRequest[]): Promise
   const idsOf = (type: ItemType) => [...new Set(reqs.filter((r) => r.type === type).map((r) => r.id))];
 
   const simple: [ItemType, string, string][] = [
-    ["experience-post", "experience_posts", "id, title, body"],
+    ["experience-post", "experience_posts", "id, title, body, custom_kind"],
     ["file", "file_posts", "id, title, description"],
-    ["comment", "comments", "id, body"],
+    ["comment", "comments", "id, body, body_html"],
     ["notification", "notifications", "id, body"],
     ["appeal", "appeals", "id, message"],
   ];
@@ -93,7 +111,10 @@ async function loadSources(viewer: SupabaseClient, reqs: ItemRequest[]): Promise
       const { data } = await viewer.from(table).select(cols).in("id", ids);
       for (const row of (data ?? []) as unknown as Record<string, unknown>[]) {
         for (const field of FIELDS[type]) {
-          const v = row[field];
+          let v = row[field];
+          if (type === "comment" && field === "body" && (typeof v !== "string" || !v.trim()) && typeof row.body_html === "string") {
+            v = row.body_html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+          }
           if (typeof v === "string" && v.trim()) texts.set(`${type}:${row.id}:${field}`, v);
         }
       }
@@ -137,17 +158,19 @@ interface CacheRow {
 async function loadCache(reqs: ItemRequest[], lang: string): Promise<Map<string, CacheRow>> {
   const out = new Map<string, CacheRow>();
   const svc = createServiceRoleClient();
-  for (const type of Object.keys(FIELDS) as ItemType[]) {
-    const ids = [...new Set(reqs.filter((r) => r.type === type).map((r) => r.id))];
-    if (ids.length === 0) continue;
-    const { data } = await svc
-      .from("content_translations")
-      .select("item_type, item_id, field, source_hash, source_lang, translated")
-      .eq("item_type", type)
-      .eq("target_lang", lang)
-      .in("item_id", ids);
-    for (const row of (data ?? []) as CacheRow[]) out.set(`${row.item_type}:${row.item_id}:${row.field}`, row);
-  }
+  await Promise.all(
+    (Object.keys(FIELDS) as ItemType[]).map(async (type) => {
+      const ids = [...new Set(reqs.filter((r) => r.type === type).map((r) => r.id))];
+      if (ids.length === 0) return;
+      const { data } = await svc
+        .from("content_translations")
+        .select("item_type, item_id, field, source_hash, source_lang, translated")
+        .eq("item_type", type)
+        .eq("target_lang", lang)
+        .in("item_id", ids);
+      for (const row of (data ?? []) as CacheRow[]) out.set(`${row.item_type}:${row.item_id}:${row.field}`, row);
+    })
+  );
   return out;
 }
 
@@ -230,8 +253,7 @@ async function aiTranslate(pieces: AiPiece[], targetName: string): Promise<Map<s
 export async function translateItems(viewer: SupabaseClient, rawReqs: ItemRequest[], lang: string, targetName: string, opts: { cacheOnly?: boolean } = {}): Promise<Record<string, ItemResult>> {
   const results: Record<string, ItemResult> = {};
   const reqs = rawReqs.slice(0, MAX_ITEMS_PER_REQUEST);
-  const sources = await loadSources(viewer, reqs);
-  const cache = await loadCache(reqs, lang);
+  const [sources, cache] = await Promise.all([loadSources(viewer, reqs), loadCache(reqs, lang)]);
 
   const toCache: Parameters<typeof saveCache>[0] = [];
   const needAi: { req: ItemRequest; hash: string; text: string }[] = [];
@@ -241,8 +263,17 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
     const text = sources.get(key);
     if (!text) { results[key] = { text: null, source: null, status: "error" }; continue; }
     const hash = hashOf(text);
+    const memKey = `${lang}|${key}|${hash}`;
+    const memHit = memGet(memKey);
+    if (memHit) {
+      results[key] = memHit.text
+        ? { text: memHit.text, source: memHit.source, status: "translated" }
+        : { text: null, source: memHit.source, status: "same" };
+      continue;
+    }
     const hit = cache.get(key);
     if (hit && hit.source_hash === hash) {
+      memSet(memKey, { source: hit.source_lang, text: hit.translated });
       results[key] = hit.translated
         ? { text: hit.translated, source: hit.source_lang, status: "translated" }
         : { text: null, source: hit.source_lang, status: "same" };
@@ -296,29 +327,39 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
       if (cur.length) batches.push(cur);
 
       let failed = 0;
-      for (const batch of batches) {
-        try {
-          const got = await aiTranslate(batch.map((b) => ({ key: keyOf(b.req), text: b.text })), targetName);
-          for (const b of batch) {
-            const key = keyOf(b.req);
-            const r = got.get(key);
-            if (!r) { results[key] = { text: null, source: null, status: "error" }; failed++; continue; }
-            const same = r.source && primaryLanguage(r.source) === primaryLanguage(lang) && (primaryLanguage(lang) !== "zh" || r.text === b.text);
-            if (same || r.text.trim() === b.text.trim()) {
-              results[key] = { text: null, source: r.source ?? lang, status: "same" };
-              toCache.push({ req: b.req, lang, hash: b.hash, source: r.source ?? lang, text: null, method: "same" });
-            } else {
-              results[key] = { text: r.text, source: r.source, status: "translated" };
-              toCache.push({ req: b.req, lang, hash: b.hash, source: r.source, text: r.text, method: "ai" });
+      let nextBatch = 0;
+      const CONCURRENCY = Math.min(4, batches.length);
+      const runWorker = async () => {
+        for (;;) {
+          const idx = nextBatch++;
+          if (idx >= batches.length) return;
+          const batch = batches[idx];
+          try {
+            const got = await aiTranslate(batch.map((b) => ({ key: keyOf(b.req), text: b.text })), targetName);
+            for (const b of batch) {
+              const key = keyOf(b.req);
+              const r = got.get(key);
+              if (!r) { results[key] = { text: null, source: null, status: "error" }; failed++; continue; }
+              const same = r.source && primaryLanguage(r.source) === primaryLanguage(lang) && (primaryLanguage(lang) !== "zh" || r.text === b.text);
+              if (same || r.text.trim() === b.text.trim()) {
+                results[key] = { text: null, source: r.source ?? lang, status: "same" };
+                memSet(`${lang}|${key}|${b.hash}`, { source: r.source ?? lang, text: null });
+                toCache.push({ req: b.req, lang, hash: b.hash, source: r.source ?? lang, text: null, method: "same" });
+              } else {
+                results[key] = { text: r.text, source: r.source, status: "translated" };
+                memSet(`${lang}|${key}|${b.hash}`, { source: r.source, text: r.text });
+                toCache.push({ req: b.req, lang, hash: b.hash, source: r.source, text: r.text, method: "ai" });
+              }
             }
+          } catch (err) {
+            const busy = err instanceof AIProviderError && (err.status === 429 || err.status === undefined || err.status >= 500);
+            for (const b of batch) results[keyOf(b.req)] = { text: null, source: null, status: busy ? "paused" : "error" };
+            failed += batch.length;
+            if (!(err instanceof AIProviderError)) console.error("Content translation failed:", err instanceof Error ? err.message : err);
           }
-        } catch (err) {
-          const busy = err instanceof AIProviderError && (err.status === 429 || err.status === undefined || err.status >= 500);
-          for (const b of batch) results[keyOf(b.req)] = { text: null, source: null, status: busy ? "paused" : "error" };
-          failed += batch.length;
-          if (!(err instanceof AIProviderError)) console.error("Content translation failed:", err instanceof Error ? err.message : err);
         }
-      }
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, () => runWorker()));
       // Failed pieces were not translated, so they do not count against today's allowance.
       await refundBudget("content", failed);
     }
