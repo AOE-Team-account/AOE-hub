@@ -56,7 +56,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
               author={user}
               shownName={shownName}
               preview={<CardPreview type="file" id={f.id} title={f.title} body={f.description} bodyField="description" words={40} />}
-              foot={t("u.fileBoard", { n: f.views.toLocaleString() })}
+              foot={`${t("u.fileBoard", { n: f.views.toLocaleString() })} · ${t("like.count", { n: (f.likesCount ?? 0).toLocaleString() })}`}
             />
           ))}
           </div>
@@ -75,7 +75,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
               shownName={shownName}
               logo={p.board === "buzzora" || !!p.linkUrl}
               preview={<CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={40} />}
-              foot={t("u.expBoard", { n: p.replyCount })}
+              foot={`${t("u.expBoard", { n: p.replyCount })} · ${t("like.count", { n: (p.likesCount ?? 0).toLocaleString() })}`}
             />
           ))}
           </div>

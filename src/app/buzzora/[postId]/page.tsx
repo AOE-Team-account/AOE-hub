@@ -10,7 +10,9 @@ import { LocalDate } from "@/components/ui/LocalDate";
 import { Badge } from "@/components/ui/Badge";
 import { Translated, TranslationNotice } from "@/components/ui/Translated";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
-import { ReportButton } from "@/components/ui/ReportButton";
+import { DetailActionBar } from "@/components/ui/DetailActionBar";
+import { LikesCount } from "@/components/ui/LikeButton";
+import { getUserLiked } from "@/lib/data/likes";
 import { MediaFlowContent } from "@/components/ui/MediaGallery";
 import { Discussion } from "@/components/discussion/Discussion";
 import { NoticeBox } from "@/components/review/NoticeBox";
@@ -38,9 +40,10 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
   const authors: Record<string, User | undefined> = Object.fromEntries(
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
-  const [postNotices, commentNotices] = await Promise.all([
+  const [postNotices, commentNotices, liked] = await Promise.all([
     getNotices(supabase, "post", [post.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
+    getUserLiked("experience-post", post.id),
   ]);
   const kindKey = post.buzzKind ? (`buzz.tab.${post.buzzKind}` as const) : null;
 
@@ -58,7 +61,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
           <span style={{ fontWeight: 500 }}>{!post.isAi && post.posterAvatar ? post.posterAvatar.name : "AOEhub"}</span>
           {kindKey && <Badge>{t(kindKey)}</Badge>}
           {post.country && <Badge variant="neutral">{post.country}</Badge>}
-          <span className="tiny"><LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })}</span>
+          <span className="tiny"><LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} /></span>
           <div className="detail-header-right">
             <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} />
           </div>
@@ -71,7 +74,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
         <p className="tiny" style={{ margin: "6px 0 0" }}>{post.isAi ? t("buzz.aiLabel") : t("buzz.staffLabel")}</p>
       </div>
       <BuzzMove postId={post.id} kind={post.buzzKind} country={post.country} />
-      <ReportButton targetType="experience-post" targetId={post.id} />
+      <DetailActionBar targetType="experience-post" targetId={post.id} initialLikesCount={post.likesCount ?? 0} initialLiked={liked} />
       <Discussion
         parentType="experience-post"
         parentId={post.id}

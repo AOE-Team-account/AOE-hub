@@ -61,7 +61,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
           <div className="card-foot">
             {post.sources ? <BuzzSources sources={post.sources} /> : <div className="buzz-sources buzz-sources-empty" aria-hidden="true" />}
             <p className="tiny" style={{ margin: "2px 0" }}>{post.isAi ? t("buzz.aiLabel") : t("buzz.staffLabel")}</p>
-            <p className="tiny">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })}</p>
+            <p className="tiny">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })} · {t("like.count", { n: (post.likesCount ?? 0).toLocaleString() })}</p>
           </div>
         </ClickableCard>
       ))}

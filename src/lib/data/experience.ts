@@ -17,6 +17,7 @@ interface ExperiencePostRow {
   title: string | null;
   body: string;
   views: number;
+  likes_count?: number | null;
   pinned: boolean;
   is_announcement: boolean;
   created_at: string;
@@ -43,6 +44,7 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
     // Cleaned AGAIN here (defense in depth): only allowlisted HTML ever reaches the page.
     bodyHtml: row.body_format === "html" && row.body_html ? cleanHtml(row.body_html) || undefined : undefined,
     views: row.views,
+    likesCount: row.likes_count ?? 0,
     replyCount,
     createdAt: row.created_at,
     pinned: row.pinned,
@@ -61,7 +63,7 @@ function fromRow(row: ExperiencePostRow, replyCount: number): ExperiencePost {
 // Columns visitors and members may read (migration 49 hides posted_by, deleted_by and
 // deleted_reason), so never select("*") here.
 const POST_COLUMNS =
-  "id, author_id, category, title, body, views, pinned, is_announcement, created_at, deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform, custom_kind";
+  "id, author_id, category, title, body, views, likes_count, pinned, is_announcement, created_at, deleted_at, made_with_ai, board, buzz_kind, country, sources, is_ai, link_url, link_platform, custom_kind";
 
 // A single post also reads its editor formatting (migration 55); lists only need the plain text.
 const POST_DETAIL_COLUMNS = POST_COLUMNS + ", body_html, body_format";

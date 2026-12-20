@@ -125,6 +125,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
                 {author && <AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={24} />}
                 {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
                 <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
+                <span>{t("like.count", { n: (file.likesCount ?? 0).toLocaleString() })}</span>
                 <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
               </div>
             </div>

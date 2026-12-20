@@ -10,7 +10,7 @@ import { nestComments, type CommentRow } from "./comments";
 
 // Columns visitors and members may read (migration 50 hides deleted_by and deleted_reason), so never select("*") here.
 const FILE_COLUMNS =
-  "id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, changelog, created_at, updated_at, made_with_ai, deleted_at, licence";
+  "id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, likes_count, changelog, created_at, updated_at, made_with_ai, deleted_at, licence";
 // A single file also reads its editor formatting (migration 55).
 const FILE_DETAIL_COLUMNS = FILE_COLUMNS + ", description_html, description_format";
 const COMMENT_COLUMNS =
@@ -26,6 +26,7 @@ interface FilePostRow {
   authorship: FilePost["authorship"];
   remix_of_post_id: string | null;
   views: number;
+  likes_count?: number | null;
   created_at: string;
   updated_at: string | null;
   made_with_ai: boolean | null;
@@ -60,6 +61,7 @@ function fromRow(row: FilePostRow, assets: FileAsset[]): FilePost {
     remixOfPostId: row.remix_of_post_id ?? undefined,
     authorId: row.author_id,
     views: row.views,
+    likesCount: row.likes_count ?? 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? undefined,
     assets,

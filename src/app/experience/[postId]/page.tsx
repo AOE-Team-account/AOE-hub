@@ -13,7 +13,9 @@ import { AuthorLink } from "@/components/ui/AuthorLink";
 import { Badge } from "@/components/ui/Badge";
 import { Translated, TranslationNotice } from "@/components/ui/Translated";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
-import { ReportButton } from "@/components/ui/ReportButton";
+import { DetailActionBar } from "@/components/ui/DetailActionBar";
+import { LikesCount } from "@/components/ui/LikeButton";
+import { getUserLiked } from "@/lib/data/likes";
 import { MediaFlowContent } from "@/components/ui/MediaGallery";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { VideoLink } from "@/components/video/VideoLink";
@@ -61,9 +63,10 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
 
-  const [postNotices, commentNotices] = await Promise.all([
+  const [postNotices, commentNotices, liked] = await Promise.all([
     getNotices(supabase, "post", [post.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
+    getUserLiked("experience-post", post.id),
   ]);
 
   return (
@@ -79,7 +82,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
             <><AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={28} /><AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} /></>
           )}
           <span className="tiny">
-            <LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })}
+            <LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} />
           </span>
           {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge>{post.customKind}</Badge>}
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
@@ -95,7 +98,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
         {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
       </div>
 
-      <ReportButton targetType="experience-post" targetId={post.id} authorId={post.isAnnouncement || post.linkUrl ? undefined : post.authorId} />
+      <DetailActionBar targetType="experience-post" targetId={post.id} authorId={post.isAnnouncement || post.linkUrl ? undefined : post.authorId} initialLikesCount={post.likesCount ?? 0} initialLiked={liked} />
 
       <Discussion
         parentType="experience-post"

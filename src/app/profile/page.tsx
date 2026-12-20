@@ -60,10 +60,10 @@ export default function ProfilePage() {
     (async () => {
       const supabase = createClient();
       const [{ data: files }, { data: posts }] = await Promise.all([
-        supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, created_at, updated_at").eq("author_id", user.id).eq("upload_status", "ready").order("created_at", { ascending: false }),
+        supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, likes_count, created_at, updated_at").eq("author_id", user.id).eq("upload_status", "ready").order("created_at", { ascending: false }),
         supabase
           .from("experience_posts")
-          .select("id, author_id, category, title, body, views, created_at, pinned, is_announcement, board, link_url")
+          .select("id, author_id, category, title, body, views, likes_count, created_at, pinned, is_announcement, board, link_url")
           .eq("author_id", user.id)
           .eq("is_announcement", false)
           .order("created_at", { ascending: false }),
@@ -80,6 +80,7 @@ export default function ProfilePage() {
           remixOfPostId: f.remix_of_post_id ?? undefined,
           authorId: f.author_id,
           views: f.views,
+          likesCount: f.likes_count ?? 0,
           createdAt: f.created_at,
           updatedAt: f.updated_at ?? undefined,
           assets: [],
@@ -93,6 +94,7 @@ export default function ProfilePage() {
           title: p.title ?? undefined,
           body: p.body,
           views: p.views,
+          likesCount: p.likes_count ?? 0,
           replyCount: 0,
           createdAt: p.created_at,
           pinned: p.pinned,
@@ -358,7 +360,7 @@ export default function ProfilePage() {
           </div>
           <CardPreview type="file" id={f.id} title={f.title} body={f.description} bodyField="description" words={40} />
           <div className="row between card-foot">
-            <p className="tiny" style={{ margin: 0 }}>{t("files.views", { n: f.views.toLocaleString() })}</p>
+            <p className="tiny" style={{ margin: 0 }}>{t("files.views", { n: f.views.toLocaleString() })} · {t("like.count", { n: (f.likesCount ?? 0).toLocaleString() })}</p>
             <div className="row" style={{ gap: 6, position: "relative", zIndex: 2 }}>
               <Button size="small" onClick={() => setEditingItem({ kind: "file", id: f.id })}>{t("profile.update")}</Button>
               <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>{t("common.delete")}</Button>

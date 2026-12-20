@@ -11,7 +11,9 @@ import { BackLink } from "@/components/ui/BackLink";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { Translated, TranslationNotice } from "@/components/ui/Translated";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
-import { ReportButton } from "@/components/ui/ReportButton";
+import { DetailActionBar } from "@/components/ui/DetailActionBar";
+import { LikesCount } from "@/components/ui/LikeButton";
+import { getUserLiked } from "@/lib/data/likes";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { Badge } from "@/components/ui/Badge";
 import { MediaFlowContent } from "@/components/ui/MediaGallery";
@@ -81,10 +83,11 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
 
-  const [fileNotices, commentNotices, updates] = await Promise.all([
+  const [fileNotices, commentNotices, updates, liked] = await Promise.all([
     getNotices(supabase, "file", [file.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
     listFilePostUpdates(file.id),
+    getUserLiked("file", file.id),
   ]);
   const isOwner = Boolean(viewer && viewer.id === file.authorId);
   const isGameOrApp = file.mediaType === "game" || file.mediaType === "app";
@@ -118,6 +121,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <LocalDate iso={file.createdAt} />
             <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
+            <LikesCount targetType="file" targetId={file.id} initialCount={file.likesCount ?? 0} />
             {(() => {
               const lic = file.licence ?? DEFAULT_LICENCE;
               const url = LICENCE_URL[lic];
@@ -208,7 +212,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
         </div>
       )}
 
-      <ReportButton targetType="file" targetId={file.id} authorId={file.authorId} />
+      <DetailActionBar targetType="file" targetId={file.id} authorId={file.authorId} initialLikesCount={file.likesCount ?? 0} initialLiked={liked} />
 
       <Discussion
         parentType="file"

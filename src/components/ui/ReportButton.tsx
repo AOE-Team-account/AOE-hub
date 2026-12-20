@@ -13,10 +13,12 @@ export function ReportButton({
   targetType,
   targetId,
   authorId,
+  inline = false,
 }: {
   targetType: ReportTargetType;
   targetId: string;
   authorId?: string;
+  inline?: boolean;
 }) {
   const { user } = useAuth();
   const { openReport } = useReport();
@@ -26,18 +28,18 @@ export function ReportButton({
 
   if (mine) return null;
 
-  return (
-    <div className="detail-report-bar">
-      <button
-        type="button"
-        className="btn danger small report-btn"
-        onClick={(e) => {
-          e.stopPropagation();
-          openReport({ targetType, targetId });
-        }}
-      >
-        {t("report.button")}
-      </button>
-    </div>
+  const btn = (
+    <button
+      type="button"
+      className="btn danger small report-btn"
+      onClick={(e) => {
+        e.stopPropagation();
+        openReport({ targetType, targetId });
+      }}
+    >
+      {t("report.button")}
+    </button>
   );
+  if (inline) return btn;
+  return <div className="detail-report-bar">{btn}</div>;
 }

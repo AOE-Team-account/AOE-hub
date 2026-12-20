@@ -116,6 +116,7 @@ export interface FilePost {
   remixOfPostId?: string;
   authorId: string;
   views: number;
+  likesCount?: number;
   createdAt: string;
   updatedAt?: string;
   assets: FileAsset[];
@@ -151,6 +152,7 @@ export interface ExperiencePost {
   /** Editor formatting (migration 55), already cleaned on the server; only on single-post reads. */
   bodyHtml?: string;
   views: number;
+  likesCount?: number;
   replyCount: number;
   createdAt: string;
   pinned?: boolean;
