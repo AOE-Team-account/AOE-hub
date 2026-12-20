@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { useTheme, type FontCode } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -41,6 +42,10 @@ export default function ProfilePage() {
   const [myFiles, setMyFiles] = useState<FilePost[]>([]);
   const [myPosts, setMyPosts] = useState<ExperiencePost[]>([]);
   const [editingItem, setEditingItem] = useState<{ kind: EditKind; id: string } | null>(null);
+  const router = useRouter();
+  const [savedNotice, setSavedNotice] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (savedTimer.current) clearTimeout(savedTimer.current); }, []);
 
   useEffect(() => {
     if (user) {
@@ -222,6 +227,9 @@ export default function ProfilePage() {
 
   return (
     <>
+      {savedNotice && (
+        <p role="status" className="ok-msg" style={{ margin: "0 0 10px" }}>{t("edit.saved")}</p>
+      )}
       <div
         className={`card row between wrap${background === "night" ? " profile-header-night" : ""}`}
         style={{ gap: 12, ...lookBackgroundStyle({ background }) }}
@@ -412,6 +420,11 @@ export default function ProfilePage() {
             } else {
               setMyPosts((posts) => posts.map((p) => (p.id === editingItem.id ? { ...p, title, body: text } : p)));
             }
+            setEditingItem(null);
+            router.refresh();
+            setSavedNotice(true);
+            if (savedTimer.current) clearTimeout(savedTimer.current);
+            savedTimer.current = setTimeout(() => setSavedNotice(false), 3000);
           }}
         />
       )}

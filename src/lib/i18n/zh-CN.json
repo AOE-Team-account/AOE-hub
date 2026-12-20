@@ -1733,5 +1733,7 @@
   "upload.linkLabel": "链接显示名称（可选）",
   "like.button": "点赞",
   "like.liked": "已赞",
-  "like.count": "{n} 个赞"
+  "like.count": "{n} 个赞",
+  "edit.saved": "已保存 ✓",
+  "edit.networkError": "无法保存。请检查网络连接后再试一次。"
 }

@@ -138,26 +138,32 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
           html,
           ...(category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : null } : {}),
         };
-    const res = await fetch("/api/my-content/edit", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
+    try {
+      const res = await fetch("/api/my-content/edit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        setError(d.code === "blocked-link" ? t("upload.linkBlocked") : d.error || t("profile.saveError"));
+        return;
+      }
+      if (newImages.length > 0) {
+        await uploadPreviews(ownerType, id, newImages);
+      }
+      onSaved({
+        title: title.trim() || undefined,
+        text: text.trim(),
+        ...(category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : undefined } : {}),
+      });
+      // Always close the popup after a successful save (Profile "Update" and the card menu's Edit).
+      onClose();
+    } catch {
+      setError(t("edit.networkError"));
+    } finally {
       setBusy(false);
-      const d = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-      setError(d.code === "blocked-link" ? t("upload.linkBlocked") : d.error || t("profile.saveError"));
-      return;
     }
-    if (newImages.length > 0) {
-      await uploadPreviews(ownerType, id, newImages);
-    }
-    setBusy(false);
-    onSaved({
-      title: title.trim() || undefined,
-      text: text.trim(),
-      ...(category ? { category, customKind: category === "custom" ? cleanCustomKind(customKind) : undefined } : {}),
-    });
   }
 
   return (

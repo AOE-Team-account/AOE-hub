@@ -1733,5 +1733,7 @@
   "upload.linkLabel": "連結顯示名稱（可選）",
   "like.button": "按讚",
   "like.liked": "已讚",
-  "like.count": "{n} 個讚"
+  "like.count": "{n} 個讚",
+  "edit.saved": "已儲存 ✓",
+  "edit.networkError": "無法儲存。請檢查網路連線後再試一次。"
 }

@@ -1733,5 +1733,7 @@
   "upload.linkLabel": "Display name for this link (optional)",
   "like.button": "Like",
   "like.liked": "Liked",
-  "like.count": "{n} likes"
+  "like.count": "{n} likes",
+  "edit.saved": "Saved ✓",
+  "edit.networkError": "Could not save. Please check your internet connection and try again."
 }
