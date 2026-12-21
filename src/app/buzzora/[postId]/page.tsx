@@ -21,10 +21,11 @@ import { NoticeBox } from "@/components/review/NoticeBox";
 import { BuzzSources } from "@/components/buzzora/BuzzSources";
 import { BuzzMove } from "@/components/buzzora/StaffTools";
 import { getServerT } from "@/lib/i18n/server";
+import { getCachedTranslations } from "@/lib/translate/content";
 import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 
 export default async function BuzzoraPostPage({ params }: { params: Promise<{ postId: string }> }) {
-  const { t } = await getServerT();
+  const { lang, t } = await getServerT();
   const { postId } = await params;
   const post = await getExperiencePostById(postId);
   if (!post || post.board !== "buzzora") notFound();
@@ -42,12 +43,18 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
   const authors: Record<string, User | undefined> = Object.fromEntries(
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
-  const [postNotices, commentNotices, liked, pendingMedia] = await Promise.all([
+  const [postNotices, commentNotices, liked, pendingMedia, cachedTr] = await Promise.all([
     getNotices(supabase, "post", [post.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
     getUserLiked("experience-post", post.id),
     hasPendingMedia("experience", post.id),
+    getCachedTranslations(lang, [
+      ...(post.title ? [{ type: "experience-post" as const, id: post.id, field: "title", text: post.title }] : []),
+      { type: "experience-post" as const, id: post.id, field: "body", text: post.body },
+    ]),
   ]);
+  const trTitle = cachedTr[`experience-post:${post.id}:title`];
+  const trBody = cachedTr[`experience-post:${post.id}:body`];
   const kindKey = post.buzzKind ? (`buzz.tab.${post.buzzKind}` as const) : null;
 
   return (
@@ -66,13 +73,13 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
           {post.country && <Badge variant="neutral">{post.country}</Badge>}
           <span className="tiny"><LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} /></span>
           <div className="detail-header-right">
-            <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} secondaryField={post.title ? "title" : undefined} secondaryText={post.title ?? undefined} />
+            <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} secondaryField={post.title ? "title" : undefined} secondaryText={post.title ?? undefined} initialResult={trBody} secondaryInitialResult={trTitle} initialLang={lang} />
           </div>
         </div>
-        {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 6px" }} />}
+        {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 6px" }} initialResult={trTitle} initialLang={lang} />}
         <ScanWatcher active={pendingMedia} />
         <MediaFlowContent media={post.media?.length ? post.media : post.imageId ? [{ id: post.imageId, kind: "image", placement: "center" }] : []}>
-          <Translated type="experience-post" id={post.id} field="body" text={post.body} html={post.bodyHtml} className="muted" rich />
+          <Translated type="experience-post" id={post.id} field="body" text={post.body} html={post.bodyHtml} className="muted" rich initialResult={trBody} initialLang={lang} />
         </MediaFlowContent>
         {post.sources && <BuzzSources sources={post.sources} />}
         <p className="tiny" style={{ margin: "6px 0 0" }}>{post.isAi ? t("buzz.aiLabel") : t("buzz.staffLabel")}</p>

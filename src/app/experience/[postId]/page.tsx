@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { stripLeadingLinkLabel } from "@/lib/text/preview";
+import { getCachedTranslations } from "@/lib/translate/content";
 import { getExperiencePostById, listExperienceComments } from "@/lib/data/experience";
 import { getUserById } from "@/lib/data/users";
 import { createClient } from "@/lib/supabase/server";
@@ -37,7 +38,7 @@ function collectAuthorIds(comments: Awaited<ReturnType<typeof listExperienceComm
 }
 
 export default async function ExperiencePostPage({ params }: PageProps<"/experience/[postId]">) {
-  const { t } = await getServerT();
+  const { lang, t } = await getServerT();
   const { postId } = await params;
   const post = await getExperiencePostById(postId);
   if (!post) notFound();
@@ -66,12 +67,20 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
 
-  const [postNotices, commentNotices, liked, pendingMedia] = await Promise.all([
+  const [postNotices, commentNotices, liked, pendingMedia, cachedTr] = await Promise.all([
     getNotices(supabase, "post", [post.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
     getUserLiked("experience-post", post.id),
     hasPendingMedia("experience", post.id),
+    getCachedTranslations(lang, [
+      ...(post.title ? [{ type: "experience-post" as const, id: post.id, field: "title", text: post.title }] : []),
+      { type: "experience-post" as const, id: post.id, field: "body", text: post.body },
+      ...(post.customKind ? [{ type: "experience-post" as const, id: post.id, field: "custom_kind", text: post.customKind }] : []),
+    ]),
   ]);
+  const trTitle = cachedTr[`experience-post:${post.id}:title`];
+  const trBody = cachedTr[`experience-post:${post.id}:body`];
+  const trCustomKind = cachedTr[`experience-post:${post.id}:custom_kind`];
 
   return (
     <>
@@ -88,21 +97,21 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
           <span className="tiny">
             <LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} />
           </span>
-          {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge><Translated type="experience-post" id={post.id} field="custom_kind" text={post.customKind} as="span" /></Badge>}
+          {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge><Translated type="experience-post" id={post.id} field="custom_kind" text={post.customKind} as="span" initialResult={trCustomKind} initialLang={lang} /></Badge>}
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}
           <div className="detail-header-right">
-            <TranslationNotice type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} secondaryField={post.title ? "title" : undefined} secondaryText={post.title ?? undefined} />
+            <TranslationNotice type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} secondaryField={post.title ? "title" : undefined} secondaryText={post.title ?? undefined} initialResult={trBody} secondaryInitialResult={trTitle} initialLang={lang} />
             {!post.isAnnouncement && !post.linkUrl && <ItemMenu kind="post" id={post.id} authorId={post.authorId} />}
           </div>
         </div>
-        {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 700 }} />}
+        {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 700 }} initialResult={trTitle} initialLang={lang} />}
         <ScanWatcher active={pendingMedia} />
         {/* The author sees their own just-posted pictures while the virus check runs (local copies only). */}
         {viewer?.id === post.authorId && (
           <JustPostedPreviews postId={post.id} pending={pendingMedia} hasMedia={Boolean(post.media?.length)} />
         )}
         <MediaFlowContent media={post.media?.length ? post.media : post.imageId ? [{ id: post.imageId, kind: "image", placement: "center" }] : []}>
-          <Translated type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} html={post.bodyHtml ? stripLeadingLinkLabel(post.bodyHtml) : post.bodyHtml} className="muted" rich />
+          <Translated type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} html={post.bodyHtml ? stripLeadingLinkLabel(post.bodyHtml) : post.bodyHtml} className="muted" rich initialResult={trBody} initialLang={lang} />
         </MediaFlowContent>
         {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
       </div>

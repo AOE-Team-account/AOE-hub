@@ -31,7 +31,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html, wrapBody,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html, wrapBody, initialResult, initialLang,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -56,18 +56,27 @@ export function Translated({
   noteWhenPaused?: boolean;
   /** Optional wrapper around just the rendered text/HTML (e.g. CommentBody fold), keeping the translation note visible. */
   wrapBody?: (node: React.ReactNode) => React.ReactNode;
+  /** Server-preloaded cached translation result so the first paint has zero language flash. */
+  initialResult?: ContentResult;
+  /** Language that initialResult was preloaded for. */
+  initialLang?: string;
 }) {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
   const req = { type, id, field };
+  const seeded = initialResult && (!initialLang || initialLang === lang) ? initialResult : undefined;
   const [trying, setTrying] = useState(false);
-  const [result, setResult] = useState<ContentResult | undefined>(() => peek(lang, req, text));
+  const [result, setResult] = useState<ContentResult | undefined>(() => seeded ?? peek(lang, req, text));
   const showOriginal = useShowOriginal(`${type}:${id}`);
 
   useEffect(() => {
+    if (seeded) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setResult(seeded);
+      return;
+    }
     // English text read in English needs no call at all.
     if (lang === "en" && guessScript(text) === "latin" && looksEnglish(text)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setResult({ text: null, source: "en", status: "same" });
       return;
     }
@@ -77,7 +86,7 @@ export function Translated({
     let cancelled = false;
     requestTranslation(lang, { type, id, field }, text).then((r) => { if (!cancelled) setResult(r); });
     return () => { cancelled = true; };
-  }, [lang, type, id, field, text]);
+  }, [lang, type, id, field, text, seeded]);
 
   const translated = result?.status === "translated" && result.text ? result.text : null;
   // Not translated yet although it may need to be (the AI failed, or translation is paused): offer "Translate".
@@ -100,12 +109,34 @@ export function Translated({
   const shownHtml = html && hideLabel ? stripLeadingLinkLabel(html) : html;
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
-  const bodyNode = html && !previewWords && !(translated && !showOriginal)
-    ? <RichHtml html={shownHtml!} className={className} style={style} />
-    : rich && !previewWords ? <RichText text={shown} className={className} style={style} />
-      : previewWords
-        ? <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>
-        : <Tag className={className} style={style}>{shown}</Tag>;
+  // When an uncached post is clearly in another script/language (e.g. Chinese opened in English),
+  // show a brief translating state with a "Show original" option instead of flashing foreign text.
+  const pendingForeign = result === undefined && !showOriginal && Boolean(text.trim()) && scriptContradictsLanguage(text, lang);
+
+  const bodyNode = pendingForeign
+    ? (
+      <Tag className={className} style={{ opacity: 0.72, ...style }} aria-live="polite">
+        <span>{t("translate.translating")}</span>
+        {!previewWords && (
+          <>
+            {" "}
+            <button
+              type="button"
+              className="btn small translate-toggle-btn"
+              onClick={(e) => { stop(e); toggleOriginal(`${type}:${id}`); }}
+            >
+              {t("translate.showOriginal")}
+            </button>
+          </>
+        )}
+      </Tag>
+    )
+    : html && !previewWords && !(translated && !showOriginal)
+      ? <RichHtml html={shownHtml!} className={className} style={style} />
+      : rich && !previewWords ? <RichText text={shown} className={className} style={style} />
+        : previewWords
+          ? <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>
+          : <Tag className={className} style={style}>{shown}</Tag>;
 
   return (
     <>
@@ -169,7 +200,7 @@ export function Translated({
  * Shares the same translation request and Show original state as <Translated>.
  */
 export function TranslationNotice({
-  type, id, field, text, secondaryField, secondaryText,
+  type, id, field, text, secondaryField, secondaryText, initialResult, secondaryInitialResult, initialLang,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -177,19 +208,25 @@ export function TranslationNotice({
   text: string;
   secondaryField?: string;
   secondaryText?: string;
+  initialResult?: ContentResult;
+  secondaryInitialResult?: ContentResult;
+  initialLang?: string;
 }) {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
+  const seeded = initialResult && (!initialLang || initialLang === lang) ? initialResult : undefined;
+  const secSeeded = secondaryInitialResult && (!initialLang || initialLang === lang) ? secondaryInitialResult : undefined;
   const [trying, setTrying] = useState(false);
-  const [result, setResult] = useState<ContentResult | undefined>(() => peek(lang, { type, id, field }, text));
+  const [result, setResult] = useState<ContentResult | undefined>(() => seeded ?? peek(lang, { type, id, field }, text));
   const [secResult, setSecResult] = useState<ContentResult | undefined>(() =>
-    secondaryField && secondaryText ? peek(lang, { type, id, field: secondaryField }, secondaryText) : undefined
+    secSeeded ?? (secondaryField && secondaryText ? peek(lang, { type, id, field: secondaryField }, secondaryText) : undefined)
   );
   const showOriginal = useShowOriginal(`${type}:${id}`);
 
   useEffect(() => {
     let cancelled = false;
-    const runOne = (f: string, txt: string, setter: (r: ContentResult | undefined) => void) => {
+    const runOne = (f: string, txt: string, pre: ContentResult | undefined, setter: (r: ContentResult | undefined) => void) => {
+      if (pre) { setter(pre); return; }
       if (!txt.trim()) { setter(undefined); return; }
       if (lang === "en" && guessScript(txt) === "latin" && looksEnglish(txt)) {
         setter({ text: null, source: "en", status: "same" });
@@ -200,12 +237,12 @@ export function TranslationNotice({
       setter(undefined);
       requestTranslation(lang, { type, id, field: f }, txt).then((r) => { if (!cancelled) setter(r); });
     };
-    runOne(field, text, setResult);
-    if (secondaryField && secondaryText) runOne(secondaryField, secondaryText, setSecResult);
+    runOne(field, text, seeded, setResult);
+    if (secondaryField && secondaryText) runOne(secondaryField, secondaryText, secSeeded, setSecResult);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     else setSecResult(undefined);
     return () => { cancelled = true; };
-  }, [lang, type, id, field, text, secondaryField, secondaryText]);
+  }, [lang, type, id, field, text, secondaryField, secondaryText, seeded, secSeeded]);
 
   const active = (result?.status === "translated" && result.text)
     ? result

@@ -451,4 +451,73 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
   return results;
 }
 
+
+export interface CachedTranslationItem {
+  type: ItemType;
+  id: string;
+  field: string;
+  text: string;
+}
+
+/**
+ * Read-only server preload of already-cached translations (plus instant free
+ * OpenCC zh-CN <-> zh-TW and plain-English checks). Never calls AI and never
+ * writes to the DB, so Server Components can render cached translations in
+ * the initial HTML with zero language flash.
+ */
+export async function getCachedTranslations(
+  lang: string,
+  items: CachedTranslationItem[],
+): Promise<Record<string, ItemResult>> {
+  const valid = items.filter((i) => i.text && i.text.trim());
+  if (valid.length === 0) return {};
+  const reqs: ItemRequest[] = valid.map(({ type, id, field }) => ({ type, id, field }));
+  const cache = await loadCache(reqs, lang).catch(() => new Map<string, CacheRow>());
+  const out: Record<string, ItemResult> = {};
+  for (const item of valid) {
+    const req: ItemRequest = { type: item.type, id: item.id, field: item.field };
+    const key = keyOf(req);
+    const text = item.text;
+    const hash = hashOf(text);
+    const memKey = `${lang}|${key}|${hash}`;
+    const stripField = item.field === "body" || item.field === "description";
+
+    const warm = memGet(memKey);
+    if (warm && (Boolean(warm.text) || cachedSameIsTrustworthy(warm.source, lang, text))) {
+      const cleaned = warm.text && stripField ? stripLeadingLinkLabel(warm.text) : warm.text;
+      out[key] = cleaned
+        ? { text: cleaned, source: warm.source, status: "translated" }
+        : { text: null, source: warm.source, status: "same" };
+      continue;
+    }
+
+    const hit = cache.get(key);
+    const sameTrusted = !hit || Boolean(hit.translated) || hit.method !== "same" || cachedSameIsTrustworthy(hit.source_lang, lang, text);
+    if (hit && hit.source_hash === hash && sameTrusted) {
+      memSet(memKey, { source: hit.source_lang, text: hit.translated });
+      const cleaned = hit.translated && stripField ? stripLeadingLinkLabel(hit.translated) : hit.translated;
+      out[key] = cleaned
+        ? { text: cleaned, source: hit.source_lang, status: "translated" }
+        : { text: null, source: hit.source_lang, status: "same" };
+      continue;
+    }
+
+    const script = guessScript(text);
+    if (primaryLanguage(lang) === "zh" && script === "han") {
+      const converted = lang === "zh-TW" ? toTW(text) : toCN(text);
+      if (converted === text) {
+        out[key] = { text: null, source: lang, status: "same" };
+      } else {
+        const cleaned = stripField ? stripLeadingLinkLabel(converted) : converted;
+        out[key] = { text: cleaned, source: lang === "zh-TW" ? "zh-CN" : "zh-TW", status: "translated" };
+      }
+      continue;
+    }
+    if (lang === "en" && script === "latin" && looksEnglish(text)) {
+      out[key] = { text: null, source: "en", status: "same" };
+    }
+  }
+  return out;
+}
+
 export { englishNameOf };

@@ -9,7 +9,7 @@ import { ReportProvider } from "@/contexts/ReportContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { isStaticLanguage, textDirection } from "@/lib/i18n/strings";
-import { getUiStrings } from "@/lib/translate/ui-languages";
+import { getUiStrings, listReadyLanguages } from "@/lib/translate/ui-languages";
 import { isPrivateSite, siteUrl } from "@/lib/site-private";
 
 // SITE_URL and SITE_PRIVATE are read at request time (see connection()) so
@@ -38,12 +38,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The visitor's language is decided on the server (saved choice, else their
   // browser's), so the first page they see is already in it.
   const { lang } = await getRequestLanguage();
-  const initialStrings = isStaticLanguage(lang) ? null : await getUiStrings(lang).catch(() => null);
+  const [initialStrings, readyLanguages] = await Promise.all([
+    isStaticLanguage(lang) ? Promise.resolve(null) : getUiStrings(lang).catch(() => null),
+    listReadyLanguages().catch(() => []),
+  ]);
+  const initialLanguages = readyLanguages.map((l) => ({ ...l, source: "ai" as const }));
   return (
     <html lang={lang} dir={textDirection(lang)} className={allFontVariables}>
       <body>
         <ThemeProvider>
-          <LanguageProvider initialLang={lang} initialStrings={initialStrings}>
+          <LanguageProvider initialLang={lang} initialStrings={initialStrings} initialLanguages={initialLanguages}>
             <AuthProvider>
               <ReportProvider>
                 <AppShell>{children}</AppShell>

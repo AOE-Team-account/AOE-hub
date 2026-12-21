@@ -841,7 +841,9 @@ export function createGardenRenderer(canvas, onTextureReady = () => {}) {
   }
   return {
     render(distance, width, height, { time, zoom, inspection, burst, aperture = 1, passage = 0 }) {
-      const resolution = Math.min(window.devicePixelRatio || 1, width < 620 ? 1.25 : 1.55, Math.sqrt(2600000 / (width * height)));
+      const maxDpr = width < 680 ? 1.0 : 1.35;
+      const maxPixels = width < 680 ? 900000 : 1800000;
+      const resolution = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / Math.max(1, width * height)));
       const pixelWidth = Math.max(1, Math.round(width * resolution));
       const pixelHeight = Math.max(1, Math.round(height * resolution));
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -852,7 +854,7 @@ export function createGardenRenderer(canvas, onTextureReady = () => {}) {
       const focus = inspected ? add(inspected.object, [0, .91, 0]) : entrance;
       const camera = cameraAt(distance, width / Math.max(height, 1), focus, zoom, passage);
       const gate = Math.max(0, Math.min(1, (4.15 - distance) / .93));
-      if (shadows && Math.abs(distance - shadowDistance) > 3.7) {
+      if (shadows && Math.abs(distance - shadowDistance) > 5.0) {
         shadowDistance = distance;
         shadowPoint = place(distance + 9, 0, .2);
         shadows.update(shadowPoint, geometry, () => paintGeometry(distance, 18, 33));

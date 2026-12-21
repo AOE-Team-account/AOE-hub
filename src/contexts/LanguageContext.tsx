@@ -45,15 +45,20 @@ export function LanguageProvider({
   children,
   initialLang,
   initialStrings,
+  initialLanguages,
 }: {
   children: ReactNode;
   initialLang: string;
   /** The strings of an AI-added initial language, loaded on the server so the first paint is already in it. */
   initialStrings?: Record<string, string> | null;
+  /** AI-added ready languages preloaded on the server so every page renders the same full menu immediately. */
+  initialLanguages?: LanguageOption[];
 }) {
   const router = useRouter();
   const [lang, setLangState] = useState<string>(initialLang);
-  const [extra, setExtra] = useState<LanguageOption[]>([]);
+  const [extra, setExtra] = useState<LanguageOption[]>(() =>
+    (initialLanguages ?? []).filter((l) => !isStaticLanguage(l.code))
+  );
   const [aiTables, setAiTables] = useState<Record<string, Partial<Record<UiKey, string>>>>(
     initialStrings && !isStaticLanguage(initialLang) ? { [initialLang]: initialStrings as Partial<Record<UiKey, string>> } : {}
   );

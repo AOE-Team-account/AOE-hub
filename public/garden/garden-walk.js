@@ -60,6 +60,8 @@ let needsDraw = true;
 let enteredWalk = false;
 let rememberWalk = false;
 let lastRendered = -Infinity;
+let lastInteraction = performance.now();
+const IDLE_MS = 4000;
 let lensZoom = 0;
 let burstStart = -Infinity;
 let returnToJournal = false;
@@ -214,7 +216,7 @@ function draw(now) {
     journey.style.setProperty("--world-progress", String(clamp(distance / journeyLength)));
   }
 
-  const ambient = moving && !document.hidden;
+  const activeAmbient = moving && !document.hidden && (now - lastInteraction < IDLE_MS);
   const inspectedGardenObject = dialog.open && openedStop < gardenStops.length;
   const zoomTarget = moving && inspectedGardenObject ? 1 : 0;
   lensZoom = !moving || Math.abs(zoomTarget - lensZoom) < .009 ? zoomTarget : lensZoom + (zoomTarget - lensZoom) * .14;
@@ -227,7 +229,8 @@ function draw(now) {
   frame.style.setProperty("--portal-pass", passage.toFixed(3));
   frame.style.setProperty("--threshold-light", String(wash * wash * .58));
 
-  if (renderer && (needsDraw || Math.abs(drawnDistance - distance) > .006 || (ambient && now - lastRendered > 30))) {
+  const ambientInterval = metrics.width < 680 ? 85 : 50;
+  if (renderer && (needsDraw || Math.abs(drawnDistance - distance) > .006 || (activeAmbient && now - lastRendered > ambientInterval))) {
     const points = renderer.render(distance, metrics.width, metrics.height, {
       time: moving ? (now / 1000) % 1800 : 0,
       zoom: lensZoom,
@@ -239,7 +242,17 @@ function draw(now) {
     lastRendered = now;
     needsDraw = false;
   }
-  if (ambient || archTravel || distance !== target || lensZoom !== zoomTarget) queueDraw();
+  if (activeAmbient || archTravel || distance !== target || lensZoom !== zoomTarget || burst > 0) queueDraw();
+}
+
+function markDirty() {
+  needsDraw = true;
+  queueDraw();
+}
+
+function wakeGarden() {
+  lastInteraction = performance.now();
+  queueDraw();
 }
 
 function queueDraw() {
@@ -309,7 +322,7 @@ function start() {
   const keepAnchor = anchor?.matches(".road-chapter") &&
     Math.abs(anchor.getBoundingClientRect().top - stickyTop()) < innerHeight * .24;
   try {
-    renderer = createGardenRenderer(canvas, invalidate);
+    renderer = createGardenRenderer(canvas, markDirty);
   } catch (error) {
     console.warn("The garden is using its still-image fallback.", error);
     renderer = null;
@@ -354,7 +367,15 @@ for (const button of journalEntries) {
     journal.close();
     if (found.has(index)) showDiscovery(index, true);
     else if (index < gardenStops.length) selectStop(index);
-    else location.hash = chapters[index - gardenStops.length].id;
+    else {
+      const targetChapter = chapters[index - gardenStops.length];
+      if (targetChapter) {
+        const nextHash = "#" + targetChapter.id;
+        if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
+        targetChapter.scrollIntoView({ behavior: isMoving() ? "smooth" : "instant" });
+        wakeGarden();
+      }
+    }
   });
 }
 dialog.addEventListener("close", () => {
@@ -437,7 +458,7 @@ if ("IntersectionObserver" in window) {
     } else {
       dock.hidden = true;
     }
-  }, { rootMargin: "430px 0px" });
+  }, { rootMargin: "120px 0px" });
   visibility.observe(journey);
 } else {
   nearJourney = true;
@@ -474,11 +495,12 @@ if ("ResizeObserver" in window) {
   }
 }
 
-window.addEventListener("scroll", queueDraw, { passive: true });
+window.addEventListener("scroll", wakeGarden, { passive: true });
 for (const input of ["wheel", "touchstart", "pointerdown"]) {
   window.addEventListener(input, () => {
     if (archTravel) carousel.cancelFocus();
     archTravel = undefined;
+    wakeGarden();
   }, { passive: true });
 }
 window.addEventListener("keydown", (event) => {

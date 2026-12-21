@@ -257,9 +257,10 @@ section.settings-block > p.label { font-weight: 500; margin: 0 0 8px; font-size:
 .site-footer a:hover { color: var(--accent-link); text-decoration: underline; }
 
 /* Cookie information notice */
-.cookie-notice { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 30; max-width: 620px; margin: 0 auto; display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); font-size: 13px; line-height: 1.5; }
+.cookie-notice { position: fixed; left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; max-width: 580px; margin: 0 auto; display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); font-size: 12.5px; line-height: 1.4; }
 .cookie-notice .btn { flex: none; }
-@media (max-width: 480px) { .cookie-notice { flex-direction: column; align-items: stretch; } }
+html[data-cookie-notice="open"] .app, .app:has(.cookie-notice) { padding-bottom: calc(var(--cookie-notice-h, 84px) + 20px); }
+@media (max-width: 480px) { .cookie-notice { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 11px; } }
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent-link); cursor: pointer; font: inherit; }
 .link-btn:hover { text-decoration: underline; }
 

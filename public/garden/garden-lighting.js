@@ -19,6 +19,7 @@ function makeTexture(gl, source, placeholder, onReady, anisotropic = false) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   const image = new Image();
+  image.decoding = "async";
   image.onload = () => {
     if (gl.isContextLost()) return;
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -92,7 +93,7 @@ const shadowFragment = `
 `;
 
 export function createGardenShadows(gl, makeProgram, textures, compact) {
-  const size = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), compact ? 1024 : 1536);
+  const size = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), compact ? 512 : 1024);
   const texture = gl.createTexture();
   const depth = gl.createRenderbuffer();
   const buffer = gl.createFramebuffer();

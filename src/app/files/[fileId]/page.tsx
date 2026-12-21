@@ -21,6 +21,7 @@ import { GamePlayer } from "@/components/files/GamePlayer";
 import { Discussion } from "@/components/discussion/Discussion";
 import { NoticeBox } from "@/components/review/NoticeBox";
 import { getServerT } from "@/lib/i18n/server";
+import { getCachedTranslations } from "@/lib/translate/content";
 import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 import { ScanWatcher } from "@/components/files/ScanWatcher";
 import { hasPendingMedia } from "@/lib/data/media";
@@ -51,7 +52,7 @@ function collectAuthorIds(comments: Awaited<ReturnType<typeof listFileComments>>
 }
 
 export default async function FileDetailPage({ params }: PageProps<"/files/[fileId]">) {
-  const { t } = await getServerT();
+  const { lang, t } = await getServerT();
   const { fileId } = await params;
   const found = await getFilePostById(fileId);
   if (!found) notFound();
@@ -84,13 +85,19 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );
 
-  const [fileNotices, commentNotices, updates, liked, pendingMedia] = await Promise.all([
+  const [fileNotices, commentNotices, updates, liked, pendingMedia, cachedTr] = await Promise.all([
     getNotices(supabase, "file", [file.id]),
     getNotices(supabase, "comment", flattenCommentIds(comments)),
     listFilePostUpdates(file.id),
     getUserLiked("file", file.id),
     hasPendingMedia("file", file.id),
+    getCachedTranslations(lang, [
+      { type: "file" as const, id: file.id, field: "title", text: file.title },
+      { type: "file" as const, id: file.id, field: "description", text: file.description },
+    ]),
   ]);
+  const trTitle = cachedTr[`file:${file.id}:title`];
+  const trDesc = cachedTr[`file:${file.id}:description`];
   const isOwner = Boolean(viewer && viewer.id === file.authorId);
   const isGameOrApp = file.mediaType === "game" || file.mediaType === "app";
 
@@ -112,13 +119,13 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             {author && <AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={26} />}
             {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
             <div className="detail-header-right">
-              <TranslationNotice type="file" id={file.id} field={file.description.trim() ? "description" : "title"} text={file.description.trim() ? file.description : file.title} secondaryField={file.description.trim() ? "title" : undefined} secondaryText={file.description.trim() ? file.title : undefined} />
+              <TranslationNotice type="file" id={file.id} field={file.description.trim() ? "description" : "title"} text={file.description.trim() ? file.description : file.title} secondaryField={file.description.trim() ? "title" : undefined} secondaryText={file.description.trim() ? file.title : undefined} initialResult={file.description.trim() ? trDesc : trTitle} secondaryInitialResult={file.description.trim() ? trTitle : undefined} initialLang={lang} />
               <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
             </div>
           </div>
-          <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: "0 0 8px" }} />
+          <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: "0 0 8px" }} initialResult={trTitle} initialLang={lang} />
           <MediaFlowContent media={file.media ?? []}>
-            <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich />
+            <Translated type="file" id={file.id} field="description" text={file.description} html={file.descriptionHtml} className="muted" rich initialResult={trDesc} initialLang={lang} />
           </MediaFlowContent>
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <LocalDate iso={file.createdAt} />
