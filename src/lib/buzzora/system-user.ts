@@ -16,6 +16,12 @@ export async function ensureSystemUser(): Promise<string> {
     if (profile) return saved;
   }
   const email = `aoehub-system-${randomBytes(4).toString("hex")}@noreply.aoe.name`;
+  // Leave a one-time ticket (Migration 71) so the database knows this account is
+  // made by our server. Supabase saves app_metadata and email_confirmed_at only
+  // AFTER the account row is inserted, so the database cannot see them in time.
+  // The ticket works once and expires after 2 minutes. Only the server can do this.
+  const { error: ticketError } = await db.rpc("authorize_system_user_email", { p_email: email });
+  if (ticketError) throw new Error("Could not prepare the AOEhub account: " + ticketError.message);
   const { data, error } = await db.auth.admin.createUser({
     email,
     password: randomBytes(32).toString("base64url"), // never stored or shown anywhere
