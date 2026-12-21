@@ -8,7 +8,7 @@ import { guessScript, looksEnglish } from "@/lib/translate/detect";
 import { scriptContradictsLanguage } from "@/lib/translate/quality";
 import { RichText, RichHtml } from "@/components/ui/RichText";
 import { useAuth } from "@/contexts/AuthContext";
-import { previewText } from "@/lib/text/preview";
+import { previewText, stripLeadingLinkLabel } from "@/lib/text/preview";
 
 type Tag = "p" | "span" | "div";
 
@@ -92,12 +92,16 @@ export function Translated({
     setTrying(false);
     setResult(r);
   }
+  // A leading "[LINK](url)" label (also translated "[链接](url)" …) never shows, in the original
+  // or in a saved/cached translation (Dec 21, 2026). Previews drop it inside previewText.
+  const hideLabel = rich || Boolean(html);
   const full = translated && !showOriginal ? translated : text;
-  const shown = previewWords ? previewText(full, previewWords) : full;
+  const shown = previewWords ? previewText(full, previewWords) : hideLabel ? stripLeadingLinkLabel(full) : full;
+  const shownHtml = html && hideLabel ? stripLeadingLinkLabel(html) : html;
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
 
   const bodyNode = html && !previewWords && !(translated && !showOriginal)
-    ? <RichHtml html={html} className={className} style={style} />
+    ? <RichHtml html={shownHtml!} className={className} style={style} />
     : rich && !previewWords ? <RichText text={shown} className={className} style={style} />
       : previewWords
         ? <Tag className={className} style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", ...style }}>{shown}</Tag>

@@ -10,6 +10,7 @@ import { guessScript, looksEnglish, primaryLanguage } from "./detect";
 import { englishNameOf } from "./languages";
 import { cachedSameIsTrustworthy, judgeAiAnswer } from "./quality";
 import { KEY_HELP_ID, keyHelpId, keyHelpText, type KeyHelpRow } from "@/lib/ai/key-help-text";
+import { stripLeadingLinkLabel } from "@/lib/text/preview";
 
 // Translation of what members write (posts, file descriptions, comments,
 // reviewer notices, notifications). The text is always read from the database
@@ -366,7 +367,8 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
       toCache.push({ req, lang, hash, source: "en", text: null, method: "same" });
       continue;
     }
-    needAi.push({ req, hash, text: text.slice(0, MAX_TEXT) });
+    // The translator never sees the leading "[LINK](url)" label (Dec 21, 2026). The hash stays that of the saved text.
+    needAi.push({ req, hash, text: stripLeadingLinkLabel(text).slice(0, MAX_TEXT) });
   }
 
   // Signed-out visitors get only translations that are already saved (no AI is spent for them).
@@ -440,6 +442,11 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
     }
   }
 
+  // A leading "[LINK](url)" label never goes back to the page, even from a translation saved
+  // before this fix or kept in the warm cache (Dec 21, 2026). Only bodies/descriptions carry it.
+  for (const [key, r] of Object.entries(results)) {
+    if (r.text && /:(?:body|description)$/.test(key)) r.text = stripLeadingLinkLabel(r.text);
+  }
   await saveCache(toCache);
   return results;
 }

@@ -41,25 +41,63 @@ export function splitLeadTitle(body: string): { title: string; body: string } {
 }
 
 /**
+ * Link labels (Dec 21, 2026). Wen Huang's posts start with a "[LINK](https://…)" link whose only
+ * text is the word LINK. The translator keeps it, and it may also come back as a translated word
+ * ("[链接](…)", "[連結](…)", "[LIEN](…)", "[ENLACE](…)", "[リンク](…)" …), as an HTML <a>…</a>, or,
+ * if the markdown marks were lost, as a bare word "LINK". A label counts only when it is one of
+ * these link words, so a normal link such as "[My site](https://…)" or a sentence starting with
+ * "Linked lists…" is never touched.
+ */
+const LINK_WORDS = [
+  "links?", "hyperlinks?", "url",
+  // Chinese / Japanese / Korean
+  "链接", "連結", "连结", "連接", "连接", "鏈接", "鏈結", "超链接", "超連結", "リンク", "링크",
+  // European languages
+  "liens?", "enlaces?", "vínculos?", "vinculos?", "ligações", "ligação", "ligacao", "ligacoes",
+  "collegament[oi]", "koppeling(?:en)?", "verknüpfung(?:en)?", "bağlantı", "baglanti",
+  "ссылк[аи]", "посилання", "odkaz[ay]?", "länk(?:ar)?", "lenke[r]?", "linkki", "linkit", "łącze", "lacze",
+  "hivatkozás", "legătură", "legatura", "σύνδεσμος",
+  // Other scripts
+  "رابط", "الرابط", "קישור", "लिंक", "ลิงก์", "liên\\s*kết", "pautan", "tautan",
+].join("|");
+const LINK_WORD = "(?:" + LINK_WORDS + ")";
+// A markdown link "[label](url)" whose label is a link word (optionally bold/italic).
+const MD_LINK_LABEL = "(?:[*_~]{1,2})?\\s*" + LINK_WORD + "\\s*[*_~]{0,2}\\]\\(\\s*<?[^)\\s]*>?(?:\\s+\"[^\"]*\")?\\s*\\)";
+// An HTML link <a …>label</a> whose text is a link word.
+const HTML_LINK_LABEL = "<a\\b[^>]*>\\s*(?:<(?:strong|b|em|i|u|span)\\b[^>]*>\\s*)*" + LINK_WORD + "\\s*(?:<\\/(?:strong|b|em|i|u|span)>\\s*)*<\\/a\\s*>";
+// A bare link word left when the markdown marks were lost, only when a URL or a "[" / tag follows it.
+const BARE_LINK_LABEL = LINK_WORD + "(?![\\p{L}\\p{N}])\\s*[:：\\-–]?\\s*(?=<?https?:\\/\\/)(?:<?https?:\\/\\/[^\\s<>\\])]+>?\\s*)?";
+const LINK_LABEL_ANY = new RegExp("(?:\\[" + MD_LINK_LABEL + "|" + HTML_LINK_LABEL + ")", "giu");
+const LEADING_LINK_LABEL = new RegExp(
+  "^(\\s*(?:<(?:p|div|span)\\b[^>]*>\\s*)?)(?:\\[" + MD_LINK_LABEL + "|" + HTML_LINK_LABEL + "|" + BARE_LINK_LABEL + ")\\s*",
+  "iu",
+);
+
+/**
  * Links written as "[LINK](https://…)" (Wen Huang's posts put one before the text) are only a
  * link label, so a preview drops them instead of showing the word "LINK" (Dec 18, 2026).
+ * Since Dec 21, 2026 translated labels ("[链接](…)", "[LIEN](…)" …) and <a>…</a> labels are dropped too.
  */
 export function dropLinkLabels(text: string): string {
-  return (text ?? "")
-    .replace(/\[LINK\]\((?:https?:\/\/[^)\s]*)\)/gi, " ")
-    .replace(/<a\b[^>]*>\s*LINK\s*<\/a>/gi, " ");
+  return (text ?? "").replace(LINK_LABEL_ANY, " ");
 }
 
 /**
  * The post detail page (Dec 18, 2026): a "[LINK](https://…)" label at the very START of the body
  * (Wen Huang's posts) is removed, so the page does not begin with the word "LINK". Links later in
- * the body stay as they are.
+ * the body stay as they are. Since Dec 21, 2026 it also removes a translated leading label
+ * ("[链接](…)", "[LIEN](…)" …), an HTML <a>…</a> label, and a bare leading "LINK" before a URL or "[".
  */
 export function stripLeadingLinkLabel(text: string | null | undefined): string {
-  return (text ?? "").replace(
-    /^(\s*(?:<(?:p|div)\b[^>]*>\s*)?)(?:\[LINK\]\((?:https?:\/\/[^)\s]*)\)|<a\b[^>]*>\s*LINK\s*<\/a>)\s*/i,
-    "$1",
-  );
+  return (text ?? "").replace(LEADING_LINK_LABEL, "$1");
+}
+
+/**
+ * Text sent to the translator (Dec 21, 2026): the leading link label is removed first, so the
+ * translator never sees or translates the word "LINK".
+ */
+export function textForTranslation(text: string): string {
+  return stripLeadingLinkLabel(text);
 }
 
 /**
@@ -110,7 +148,8 @@ const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
  * per word). Adds "…" when something was cut.
  */
 export function previewText(text: string, maxWords: number): string {
-  const plain = stripMarks(text);
+  // A bare leading "LINK https://…" (markdown marks lost) is a link label too (Dec 21, 2026).
+  const plain = stripMarks(stripLeadingLinkLabel(text));
   const budget = maxWords * 2;
   let used = 0;
   let out = "";
