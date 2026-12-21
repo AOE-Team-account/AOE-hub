@@ -339,7 +339,7 @@
   "translate.machineShort": "（機器翻譯）",
   "lang.add": "+ 新增其他語言……",
   "lang.addTitle": "新增語言",
-  "lang.addHelp": "輸入語言的名稱，寫法不限。本站的文字將由 AI 翻譯，可能會有錯誤。大約需要一分鐘。",
+  "lang.addHelp": "輸入語言的名稱，寫法不限。本站的文字將由 AI 翻譯，可能會有錯誤。大約需要五分鐘。",
   "lang.addPlaceholder": "例如：Español、日本語、Tagalog",
   "lang.addGo": "新增此語言",
   "lang.working": "正在把本站翻譯成{name}……{pct}%",

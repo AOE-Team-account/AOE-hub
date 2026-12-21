@@ -67,6 +67,12 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
       en[k] = en[k].replace(SUMMARY_OLD.en, SUMMARY_NEW.en);
       cn[k] = cn[k].replace(SUMMARY_OLD["zh-CN"], SUMMARY_NEW["zh-CN"]);
     }
+    // Dec 21, 2026: the middle name was removed ("Carita Huang" -> "Carita Huang"). Carita approved.
+    if (k === "policyUpdate.summary") {
+      assert.ok(en[k].includes("Carita Huang") && cn[k].includes("Carita Huang"));
+      en[k] = en[k].replace("Carita Huang", "Carita Huang");
+      cn[k] = cn[k].replace("Carita Huang", "Carita Huang");
+    }
     assert.equal(J.en[k], en[k], `en ${k}`);
     assert.equal(J["zh-CN"][k], cn[k], `zh-CN ${k}`);
     // Dec 17, 2026: the approved zh-TW age wording uses Taiwan's 網路 where the conversion gives 網絡.

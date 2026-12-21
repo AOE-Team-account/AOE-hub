@@ -339,7 +339,7 @@
   "translate.machineShort": "(machine-translated)",
   "lang.add": "+ Add another language…",
   "lang.addTitle": "Add a language",
-  "lang.addHelp": "Type the name of a language, in any spelling. The hub's text will be translated by AI, which can make mistakes. It takes about a minute.",
+  "lang.addHelp": "Type the name of a language, in any spelling. The hub's text will be translated by AI, which can make mistakes. It takes about five minutes.",
   "lang.addPlaceholder": "e.g. Español, 日本語, Tagalog",
   "lang.addGo": "Add this language",
   "lang.working": "Translating the hub into {name}… {pct}%",
