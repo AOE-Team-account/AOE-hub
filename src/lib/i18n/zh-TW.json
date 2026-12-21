@@ -1746,5 +1746,21 @@
   "upload.missingFile": "至少一個檔案或連結",
   "upload.missingIaConsent": "超過 50 MB 檔案的 Internet Archive 同意勾選",
   "upload.missingNotice": "確認免費分享提示",
-  "report.sent": "舉報已送出，謝謝你！"
+  "report.sent": "舉報已送出，謝謝你！",
+  "staff.removeWarning": "移除警告",
+  "staff.confirmRemoveWarning": "確認移除",
+  "staff.title.removeWarning": "移除警告",
+  "staff.help.removeWarning": "{name} 目前有效的警告。移除後記錄會立即更新；若紅色警告降至 3 次以下，正在生效的限制也會解除。",
+  "staff.noActiveWarnings": "目前沒有有效警告。",
+  "staff.done.warningRemoved": "已移除警告。",
+  "staff.title.removeNotice": "移除此提示",
+  "staff.help.removeNotice": "該條目上方的審核提示將立即移除，此操作會記錄在活動日誌中。",
+  "staff.browse.all": "全部 ({n})",
+  "staff.browse.posts": "貼文 ({n})",
+  "staff.browse.comments": "留言 ({n})",
+  "staff.browse.files": "檔案 ({n})",
+  "staff.browse.searchPh": "按標題、內容或作者搜尋",
+  "staff.browse.search": "搜尋",
+  "staff.browse.clear": "清除",
+  "staff.browse.noMatch": "沒有找到符合的內容。"
 }

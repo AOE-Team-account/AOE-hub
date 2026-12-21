@@ -1746,5 +1746,21 @@
   "upload.missingFile": "at least one file or link",
   "upload.missingIaConsent": "Internet Archive consent for files over 50 MB",
   "upload.missingNotice": "confirm the free-sharing notice",
-  "report.sent": "Report sent — thank you!"
+  "report.sent": "Report sent — thank you!",
+  "staff.removeWarning": "Remove warning",
+  "staff.confirmRemoveWarning": "Confirm remove",
+  "staff.title.removeWarning": "Remove a warning",
+  "staff.help.removeWarning": "Active warnings on {name}. Removing a warning updates their record immediately and lifts any active restriction if red warnings drop below 3.",
+  "staff.noActiveWarnings": "No active warnings.",
+  "staff.done.warningRemoved": "Warning removed.",
+  "staff.title.removeNotice": "Remove this notice",
+  "staff.help.removeNotice": "The reviewer notice above this item will be removed right away. This action is recorded in the activity log.",
+  "staff.browse.all": "All ({n})",
+  "staff.browse.posts": "Posts ({n})",
+  "staff.browse.comments": "Comments ({n})",
+  "staff.browse.files": "Files ({n})",
+  "staff.browse.searchPh": "Search by title, text, or author",
+  "staff.browse.search": "Search",
+  "staff.browse.clear": "Clear",
+  "staff.browse.noMatch": "Nothing matches your search."
 }

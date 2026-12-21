@@ -26,6 +26,7 @@ import { StorageBanner } from "./StorageBanner";
 import { Modal } from "@/components/ui/Modal";
 import { BackLink } from "@/components/ui/BackLink";
 import { ReviewPanel } from "@/components/review/ReviewPanel";
+import { RemoveWarningModal } from "@/components/review/RemoveWarningModal";
 import { RulesButton } from "@/components/review/RulesModal";
 import type { ReviewData } from "@/lib/data/review";
 import { KeyHelpEditor, type KeyHelpRow } from "./KeyHelpEditor";
@@ -120,6 +121,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Person[] | null>(null);
   const [selected, setSelected] = useState<Person | null>(null);
+  const [warnTarget, setWarnTarget] = useState<{ userId: string; userName: string } | null>(null);
   // Watcher/Deacon invitations still waiting for the person to turn on two-step sign-in (migration 44).
   const [invites, setInvites] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<null | { title: string; body: string; danger?: boolean; reasonFor?: string; go: (reason: string) => PromiseLike<{ error: { message: string } | null }>; done: string }>(null);
@@ -264,6 +266,9 @@ export function CreatorClient({ data }: { data: CreatorData }) {
                 </div>
                 <div className="row wrap" style={{ gap: 6 }}>
                   <Button size="small" onClick={() => setSelected(p)}>{t("creator.people.changeRoles")}</Button>
+                  {p.record && p.record !== "no warnings" && (
+                    <Button size="small" onClick={() => setWarnTarget({ userId: p.id, userName: p.name })}>{t("staff.removeWarning")}</Button>
+                  )}
                   <Button size="small" disabled={busy} onClick={async () => {
                     setError(null);
                     const { data: r, error: e } = await supabase.rpc("member_upload_limit", { p_user_id: p.id });
@@ -411,6 +416,9 @@ export function CreatorClient({ data }: { data: CreatorData }) {
               </p>
               <div className="row wrap" style={{ gap: 6 }}>
                 <Button size="small" onClick={() => downloadRecord(a.user_id, a.name)}>{t("creator.acc.downloadRecord")}</Button>
+                {a.record && a.record !== "no warnings" && (
+                  <Button size="small" onClick={() => setWarnTarget({ userId: a.user_id, userName: a.name })}>{t("staff.removeWarning")}</Button>
+                )}
                 {a.account_status === "suspended" && (
                   <>
                     <Button size="small" variant="primary" onClick={() => setConfirm({
@@ -689,6 +697,18 @@ export function CreatorClient({ data }: { data: CreatorData }) {
           </>
         )}
       </Modal>
+      {warnTarget && (
+        <RemoveWarningModal
+          userId={warnTarget.userId}
+          userName={warnTarget.userName}
+          open={true}
+          onClose={() => setWarnTarget(null)}
+          onRemoved={async (msg) => {
+            setFlash(msg);
+            if (query.trim()) await search();
+          }}
+        />
+      )}
     </>
   );
 }

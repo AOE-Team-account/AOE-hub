@@ -75,7 +75,7 @@ export interface ReviewData {
 }
 
 const PER_KIND = 30;
-const cut = (s: string | null | undefined, n = 180) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const cut = (s: string | null | undefined, n = 2000) => (s ?? "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
 
 type Row = Record<string, unknown>;
 

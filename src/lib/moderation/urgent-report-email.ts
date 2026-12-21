@@ -10,6 +10,11 @@ interface StaffEmailTarget {
   top_role: "creator" | "watcher" | "deacon";
 }
 
+export function urgentReportPanelUrl(base: string, role: StaffEmailTarget["top_role"], targetType: string, reportId: string): string {
+  const path = role === "creator" || targetType === "user" ? "/creator" : "/mod";
+  return `${base}${path}?report=${encodeURIComponent(reportId)}`;
+}
+
 /**
  * Send immediate email notification to staff for urgent reports (child safety / danger to life).
  * Creator always receives urgent emails; Watchers receive urgent emails for non-account reports.
@@ -34,21 +39,25 @@ export async function notifyUrgentByEmail(
 
     const base = siteUrl() || "https://aoe.name";
     const subject = `[AOEhub] Urgent report (${targetType} · ${reason})`;
-    const body = [
-      "An URGENT report was just filed on AOEhub.",
-      "",
-      `Report ID: ${reportId}`,
-      `Target type: ${targetType}`,
-      `Reason: ${reason}`,
-      details ? `Details: ${details.slice(0, 400)}` : null,
-      "",
-      `Open the review panel: ${base}/watcher`,
-      `Creator panel: ${base}/creator`,
-    ]
-      .filter((l) => l !== null)
-      .join("\n");
 
-    await Promise.all(recipients.map((r) => sendEmail(r.email, subject, body).catch(() => false)));
+    await Promise.all(
+      recipients.map((r) => {
+        const panelUrl = urgentReportPanelUrl(base, r.top_role, targetType, reportId);
+        const body = [
+          "An URGENT report was just filed on AOEhub.",
+          "",
+          `Report ID: ${reportId}`,
+          `Target type: ${targetType}`,
+          `Reason: ${reason}`,
+          details ? `Details: ${details.slice(0, 400)}` : null,
+          "",
+          `Open the review panel: ${panelUrl}`,
+        ]
+          .filter((l) => l !== null)
+          .join("\n");
+        return sendEmail(r.email, subject, body).catch(() => false);
+      })
+    );
   } catch (err) {
     console.error("Urgent report email failed:", err instanceof Error ? err.message : err);
   }

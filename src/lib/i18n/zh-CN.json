@@ -1746,5 +1746,21 @@
   "upload.missingFile": "至少一个文件或链接",
   "upload.missingIaConsent": "超过 50 MB 文件的 Internet Archive 同意勾选",
   "upload.missingNotice": "确认免费分享提示",
-  "report.sent": "举报已发送，谢谢你！"
+  "report.sent": "举报已发送，谢谢你！",
+  "staff.removeWarning": "移除警告",
+  "staff.confirmRemoveWarning": "确认移除",
+  "staff.title.removeWarning": "移除警告",
+  "staff.help.removeWarning": "{name} 当前有效的警告。移除后记录会立即更新；若红色警告降至 3 次以下，正在生效的限制也会解除。",
+  "staff.noActiveWarnings": "当前没有有效警告。",
+  "staff.done.warningRemoved": "已移除警告。",
+  "staff.title.removeNotice": "移除此提示",
+  "staff.help.removeNotice": "该条目上方的审核提示将立即移除，此操作会记录在活动日志中。",
+  "staff.browse.all": "全部 ({n})",
+  "staff.browse.posts": "帖子 ({n})",
+  "staff.browse.comments": "评论 ({n})",
+  "staff.browse.files": "文件 ({n})",
+  "staff.browse.searchPh": "按标题、内容或作者搜索",
+  "staff.browse.search": "搜索",
+  "staff.browse.clear": "清除",
+  "staff.browse.noMatch": "没有找到匹配的内容。"
 }

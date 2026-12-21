@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -12,12 +12,15 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Translated } from "@/components/ui/Translated";
 import { ChipRow } from "@/components/ui/ChipRow";
+import { CommentBody } from "@/components/discussion/CommentBody";
 import { WarningRulesCard } from "@/components/review/WarningRulesCard";
-import type { ReviewData, ReviewItem, ReviewReport, Summary } from "@/lib/data/review";
+import { RemoveWarningModal } from "@/components/review/RemoveWarningModal";
+import type { ItemKind, ReviewData, ReviewItem, ReviewReport, Summary } from "@/lib/data/review";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 import { creatorLocked } from "@/lib/creator-lock";
 
-type ActionType = "notice" | "warn" | "delete" | "dismiss" | "suspend" | "blockfile" | "lift";
+type ActionType = "notice" | "removeNotice" | "warn" | "delete" | "dismiss" | "suspend" | "blockfile" | "lift";
+type BrowseFilter = "all" | ItemKind;
 
 interface Pending {
   type: ActionType;
@@ -42,6 +45,10 @@ export function recordText(t: (key: UiKey, params?: TParams) => string, s: Summa
   return s.restricted ? `${base} · ${t("staff.record.restricted")}` : base;
 }
 
+function hasActiveWarnings(s: Summary | undefined): boolean {
+  return Boolean(s && s.red + s.yellow + s.green > 0);
+}
+
 // The review list shared by the Watcher/Deacon panel and the Creator's Review
 // tab. It only ever shows what the reviewer's own session may read, and every
 // button calls a database function that checks the role again on the server.
@@ -49,14 +56,32 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
   const router = useRouter();
   const { t, lang } = useLanguage();
   const [tab, setTab] = useState<"reports" | "browse" | "appeals">("reports");
+  const [highlightReportId, setHighlightReportId] = useState<string | null>(null);
+  const [browseFilter, setBrowseFilter] = useState<BrowseFilter>("all");
+  const [browseQueryInput, setBrowseQueryInput] = useState("");
+  const [browseQuery, setBrowseQuery] = useState("");
   const [appealAction, setAppealAction] = useState<{ id: string; decision: "uphold" | "recommend" | "overturn" } | null>(null);
   const [appealNote, setAppealNote] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [warnTarget, setWarnTarget] = useState<{ userId: string; userName: string } | null>(null);
   const [reason, setReason] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rid = new URLSearchParams(window.location.search).get("report");
+    if (!rid) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTab("reports");
+    setHighlightReportId(rid);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`report-${rid}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, []);
 
   const reasonsFor = (action: string) => data.reasons.filter((r) => r.appliesTo.includes(action));
 
@@ -94,6 +119,8 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     const { type, item, report, userId } = pending;
     if (type === "notice" && item) {
       await run(() => supabase.rpc("set_notice", { p_kind: item.kind, p_id: item.id, p_body: text.trim() || null }), t("staff.done.noticeSaved"));
+    } else if (type === "removeNotice" && item) {
+      await run(() => supabase.rpc("remove_notice", { p_kind: item.kind, p_id: item.id }), t("staff.done.noticeRemoved"));
     } else if (type === "warn" && item) {
       await run(async () => {
         const res = await fetch("/api/moderation/warn", {
@@ -145,19 +172,59 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
     if (ok) { setAppealAction(null); setAppealNote(""); }
   }
 
-  async function removeNotice(item: ReviewItem) {
-    const supabase = createClient();
-    await run(() => supabase.rpc("remove_notice", { p_kind: item.kind, p_id: item.id }), t("staff.done.noticeRemoved"));
-  }
-
   async function reportToCreator(userId: string) {
     const supabase = createClient();
     await run(() => supabase.rpc("report_to_creator", { p_user_id: userId }), t("staff.done.reportedToCreator"));
   }
 
+  function applyBrowseSearch() {
+    setBrowseQuery(browseQueryInput.trim());
+  }
+
+  function clearBrowseSearch() {
+    setBrowseQueryInput("");
+    setBrowseQuery("");
+  }
+
+  const browseCounts = useMemo(() => {
+    const counts = { all: data.browse.length, post: 0, comment: 0, file: 0 };
+    for (const item of data.browse) counts[item.kind] += 1;
+    return counts;
+  }, [data.browse]);
+
+  const browseFilterOptions = useMemo(() => {
+    const opts: { value: BrowseFilter; label: string }[] = [
+      { value: "all", label: t("staff.browse.all", { n: browseCounts.all }) },
+    ];
+    if (data.kinds.includes("post")) {
+      opts.push({ value: "post", label: t("staff.browse.posts", { n: browseCounts.post }) });
+    }
+    if (data.kinds.includes("comment")) {
+      opts.push({ value: "comment", label: t("staff.browse.comments", { n: browseCounts.comment }) });
+    }
+    if (data.kinds.includes("file")) {
+      opts.push({ value: "file", label: t("staff.browse.files", { n: browseCounts.file }) });
+    }
+    return opts;
+  }, [data.kinds, browseCounts, t]);
+
+  const filteredBrowse = useMemo(() => {
+    const q = browseQuery.toLowerCase();
+    return data.browse.filter((item) => {
+      if (browseFilter !== "all" && item.kind !== browseFilter) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.excerpt.toLowerCase().includes(q) ||
+        item.authorName.toLowerCase().includes(q)
+      );
+    });
+  }, [data.browse, browseFilter, browseQuery]);
+
   function ItemBody({ item }: { item: ReviewItem }) {
     const summary = data.summaries[item.authorId];
     const locked = item.notice?.tier === "creator" && !isCreator;
+    const canRemoveNoticeHere = Boolean(item.notice && !locked && (!item.mine || isCreator));
     return (
       <>
         <p style={{ fontWeight: 500, margin: "0 0 2px" }}>{item.title || t(TITLE_KEY[item.titleKind])}</p>
@@ -168,7 +235,8 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
             field={item.kind === "file" ? "description" : "body"}
             text={item.excerpt}
             className="muted"
-            style={{ margin: "0 0 6px" }}
+            style={{ margin: "0 0 6px", whiteSpace: "pre-wrap" }}
+            wrapBody={(node) => <CommentBody>{node}</CommentBody>}
             note
           />
         )}
@@ -184,16 +252,28 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
           </p>
         )}
         {item.mine ? (
-          <p className="tiny" style={{ marginTop: 6 }}>{t("staff.yours")}</p>
+          <>
+            <p className="tiny" style={{ marginTop: 6 }}>{t("staff.yours")}</p>
+            {canRemoveNoticeHere && (
+              <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+                <Button size="small" disabled={busy} onClick={() => open({ type: "removeNotice", item })}>{t("staff.removeNotice")}</Button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
             <Button size="small" disabled={locked} onClick={() => open({ type: "notice", item })}>
               {item.notice ? t("staff.editNotice") : t("staff.addNotice")}
             </Button>
-            {item.notice && (
-              <Button size="small" disabled={locked || busy} onClick={() => removeNotice(item)}>{t("staff.removeNotice")}</Button>
+            {canRemoveNoticeHere && (
+              <Button size="small" disabled={busy} onClick={() => open({ type: "removeNotice", item })}>{t("staff.removeNotice")}</Button>
             )}
             <Button size="small" onClick={() => open({ type: "warn", item })}>{t("staff.warn")}</Button>
+            {isCreator && hasActiveWarnings(summary) && (
+              <Button size="small" onClick={() => setWarnTarget({ userId: item.authorId, userName: item.authorName || t("staff.member") })}>
+                {t("staff.removeWarning")}
+              </Button>
+            )}
             <Button size="small" variant="danger" onClick={() => open({ type: "delete", item })}>{t("common.delete")}</Button>
             {canSuspend && item.kind === "file" && (
               <Button size="small" variant="danger" onClick={() => { open({ type: "blockfile", item }); setText(""); }}>{t("staff.blockFile")}</Button>
@@ -221,6 +301,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
   const dialogReasons = pending ? reasonsFor(pending.type) : [];
   const title: Record<ActionType, string> = {
     notice: t("staff.title.notice"),
+    removeNotice: t("staff.title.removeNotice"),
     warn: t("staff.title.warn"),
     delete: t("staff.title.delete"),
     dismiss: t("staff.title.dismiss"),
@@ -255,79 +336,97 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
       {tab === "reports" && (
         <>
           {list.length === 0 && <p className="muted">{t("staff.noReports")}</p>}
-          {list.map((r) => (
-            <div className="card" key={r.id}>
-              <div className="row between wrap" style={{ gap: 8, marginBottom: 6 }}>
-                <span className="row" style={{ gap: 6 }}>
-                  {r.urgent && <Badge variant="warn">{t("staff.urgent")}</Badge>}
-                  {r.takedown && <Badge variant="warn">{t("staff.takedownBadge")}</Badge>}
-                  <Badge variant="neutral">{t(KIND_KEY[r.item?.kind ?? (r.targetType === "profile-picture" ? "picture" : "user")])}</Badge>
-                  <Badge variant="warn">{reasonText(t, r.reason)}</Badge>
-                </span>
-                <span className="tiny">{new Date(r.createdAt).toLocaleString(lang)}</span>
-              </div>
-              {r.takedown && (
-                <div className="banner-box" style={{ display: "block", margin: "0 0 8px" }}>
-                  <p style={{ margin: "0 0 4px", fontWeight: 500 }}>{t("staff.takedownTitle")}</p>
-                  <p className="tiny" style={{ margin: 0 }}>{t("staff.takedownFrom", { name: r.takedown.name, email: r.takedown.email })}</p>
-                  {r.takedown.rightsHolder && <p className="tiny" style={{ margin: 0 }}>{t("staff.takedownOwner", { owner: r.takedown.rightsHolder })}</p>}
-                  {r.takedown.address && <p className="tiny" style={{ margin: 0 }}>{r.takedown.address}</p>}
-                  <p className="tiny" style={{ margin: "4px 0 0" }}>{t("staff.takedownOriginal")} {r.takedown.original}</p>
-                  <p className="tiny" style={{ margin: "4px 0 0" }}>{t("staff.takedownSigned", { name: r.takedown.signature })}</p>
+          {list.map((r) => {
+            const isOwnTarget =
+              Boolean(r.item?.mine) ||
+              ((r.targetType === "user" || r.targetType === "profile-picture") && r.targetId === data.viewerId);
+            const canDismiss = isCreator || !isOwnTarget;
+            const accountSummary = r.targetType === "user" ? data.summaries[r.targetId] : undefined;
+            const highlighted = highlightReportId === r.id;
+            return (
+              <div
+                className="card"
+                key={r.id}
+                id={`report-${r.id}`}
+                style={highlighted ? { outline: "2px solid var(--accent)" } : undefined}
+              >
+                <div className="row between wrap" style={{ gap: 8, marginBottom: 6 }}>
+                  <span className="row" style={{ gap: 6 }}>
+                    {r.urgent && <Badge variant="warn">{t("staff.urgent")}</Badge>}
+                    {r.takedown && <Badge variant="warn">{t("staff.takedownBadge")}</Badge>}
+                    <Badge variant="neutral">{t(KIND_KEY[r.item?.kind ?? (r.targetType === "profile-picture" ? "picture" : "user")])}</Badge>
+                    <Badge variant="warn">{reasonText(t, r.reason)}</Badge>
+                  </span>
+                  <span className="tiny">{new Date(r.createdAt).toLocaleString(lang)}</span>
                 </div>
-              )}
-              {r.details && !r.takedown && <p className="muted" style={{ marginBottom: 8 }}>“{r.details}”</p>}
-              {r.item ? (
-                <ItemBody item={r.item} />
-              ) : r.targetType === "profile-picture" ? (
-                <div>
-                  <p className="muted">{t("staff.pictureReport", { name: r.userName || t("staff.member") })}</p>
-                  <div className="row" style={{ gap: 10, margin: "6px 0" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/avatar/${r.targetId}?t=${r.id.slice(0, 6)}`} alt="" width={96} height={96} style={{ borderRadius: 10, objectFit: "cover", border: "1px solid var(--border)", background: "var(--bg)" }}
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                {r.takedown && (
+                  <div className="banner-box" style={{ display: "block", margin: "0 0 8px" }}>
+                    <p style={{ margin: "0 0 4px", fontWeight: 500 }}>{t("staff.takedownTitle")}</p>
+                    <p className="tiny" style={{ margin: 0 }}>{t("staff.takedownFrom", { name: r.takedown.name, email: r.takedown.email })}</p>
+                    {r.takedown.rightsHolder && <p className="tiny" style={{ margin: 0 }}>{t("staff.takedownOwner", { owner: r.takedown.rightsHolder })}</p>}
+                    {r.takedown.address && <p className="tiny" style={{ margin: 0 }}>{r.takedown.address}</p>}
+                    <p className="tiny" style={{ margin: "4px 0 0" }}>{t("staff.takedownOriginal")} {r.takedown.original}</p>
+                    <p className="tiny" style={{ margin: "4px 0 0" }}>{t("staff.takedownSigned", { name: r.takedown.signature })}</p>
                   </div>
-                  <p className="tiny">{t("staff.removePictureHelp")}</p>
+                )}
+                {r.details && !r.takedown && <p className="muted" style={{ marginBottom: 8 }}>“{r.details}”</p>}
+                {r.item ? (
+                  <ItemBody item={r.item} />
+                ) : r.targetType === "profile-picture" ? (
+                  <div>
+                    <p className="muted">{t("staff.pictureReport", { name: r.userName || t("staff.member") })}</p>
+                    <div className="row" style={{ gap: 10, margin: "6px 0" }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/api/avatar/${r.targetId}?t=${r.id.slice(0, 6)}`} alt="" width={96} height={96} style={{ borderRadius: 10, objectFit: "cover", border: "1px solid var(--border)", background: "var(--bg)" }}
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                    </div>
+                    <p className="tiny">{t("staff.removePictureHelp")}</p>
+                  </div>
+                ) : r.targetType === "user" ? (
+                  <>
+                    <p className="muted">{t("staff.reportAboutAccount", { name: r.userName || t("staff.member") })}</p>
+                    <p className="tiny" style={{ margin: "0 0 6px" }}>
+                      <strong>{recordText(t, accountSummary)}</strong>
+                      {accountSummary && accountSummary.status !== "active"
+                        ? ` · ${STATUS_KEY[accountSummary.status] ? t(STATUS_KEY[accountSummary.status]) : accountSummary.status}`
+                        : ""}
+                    </p>
+                  </>
+                ) : (
+                  <p className="muted">{t("staff.itemGone")}</p>
+                )}
+                <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
+                  {r.item && (
+                    <Link href={r.item.href} className="btn small">{t("staff.viewOriginal")}</Link>
+                  )}
+                  {r.targetType === "user" && (
+                    <Link href={`/u/${r.targetId}`} className="btn small">{t("staff.viewProfile")}</Link>
+                  )}
+                  {r.targetType === "user" && isCreator && hasActiveWarnings(accountSummary) && (
+                    <Button size="small" onClick={() => setWarnTarget({ userId: r.targetId, userName: r.userName || t("staff.member") })}>
+                      {t("staff.removeWarning")}
+                    </Button>
+                  )}
+                  {r.targetType === "user" && canSuspend && r.targetId !== data.viewerId && accountSummary?.status === "suspended" && (
+                    <Button size="small" onClick={() => { open({ type: "lift", userId: r.targetId, userName: r.userName }); setText(""); }}>
+                      {t("staff.liftSuspension")}
+                    </Button>
+                  )}
+                  {r.targetType === "user" && canSuspend && r.targetId !== data.viewerId && accountSummary?.status === "active" && (
+                    <Button size="small" variant="danger" onClick={() => open({ type: "suspend", userId: r.targetId, userName: r.userName })}>
+                      {t("staff.suspendAccount")}
+                    </Button>
+                  )}
+                  {r.targetType === "profile-picture" && r.targetId !== data.viewerId && (
+                    <Button size="small" variant="danger" disabled={busy} onClick={() => removePicture(r)}>{t("staff.removePicture")}</Button>
+                  )}
+                  {canDismiss && (
+                    <Button size="small" onClick={() => open({ type: "dismiss", report: r })}>{t("staff.dismissReport")}</Button>
+                  )}
                 </div>
-              ) : r.targetType === "user" ? (
-                <>
-                  <p className="muted">{t("staff.reportAboutAccount", { name: r.userName || t("staff.member") })}</p>
-                  <p className="tiny" style={{ margin: "0 0 6px" }}>
-                    <strong>{recordText(t, data.summaries[r.targetId])}</strong>
-                    {data.summaries[r.targetId] && data.summaries[r.targetId].status !== "active"
-                      ? ` · ${STATUS_KEY[data.summaries[r.targetId].status] ? t(STATUS_KEY[data.summaries[r.targetId].status]) : data.summaries[r.targetId].status}`
-                      : ""}
-                  </p>
-                </>
-              ) : (
-                <p className="muted">{t("staff.itemGone")}</p>
-              )}
-              <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
-                {r.item && (
-                  <Link href={r.item.href} className="btn small">{t("staff.viewOriginal")}</Link>
-                )}
-                {r.targetType === "user" && (
-                  <Link href={`/u/${r.targetId}`} className="btn small">{t("staff.viewProfile")}</Link>
-                )}
-                {r.targetType === "user" && canSuspend && r.targetId !== data.viewerId && data.summaries[r.targetId]?.status === "suspended" && (
-                  <Button size="small" onClick={() => { open({ type: "lift", userId: r.targetId, userName: r.userName }); setText(""); }}>
-                    {t("staff.liftSuspension")}
-                  </Button>
-                )}
-                {r.targetType === "user" && canSuspend && r.targetId !== data.viewerId && data.summaries[r.targetId]?.status === "active" && (
-                  <Button size="small" variant="danger" onClick={() => open({ type: "suspend", userId: r.targetId, userName: r.userName })}>
-                    {t("staff.suspendAccount")}
-                  </Button>
-                )}
-                {r.targetType === "profile-picture" && r.targetId !== data.viewerId && (
-                  <Button size="small" variant="danger" disabled={busy} onClick={() => removePicture(r)}>{t("staff.removePicture")}</Button>
-                )}
-                {!(r.item?.mine) && !(r.targetType === "profile-picture" && r.targetId === data.viewerId) && (
-                  <Button size="small" onClick={() => open({ type: "dismiss", report: r })}>{t("staff.dismissReport")}</Button>
-                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </>
       )}
 
@@ -385,8 +484,31 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
           <p className="tiny" style={{ marginBottom: 10 }}>
             {t("staff.browseHelp")}
           </p>
-          {data.browse.length === 0 && <p className="muted">{t("staff.nothingYet")}</p>}
-          {data.browse.map((item) => (
+          <ChipRow
+            options={browseFilterOptions}
+            value={browseFilter}
+            onChange={setBrowseFilter}
+          />
+          <div className="row" style={{ gap: 8, marginBottom: 12 }}>
+            <input
+              value={browseQueryInput}
+              onChange={(e) => setBrowseQueryInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && applyBrowseSearch()}
+              placeholder={t("staff.browse.searchPh")}
+              aria-label={t("staff.browse.searchPh")}
+              autoComplete="off"
+            />
+            <Button onClick={applyBrowseSearch}>{t("staff.browse.search")}</Button>
+            {(browseQuery || browseQueryInput) && (
+              <Button onClick={clearBrowseSearch}>{t("staff.browse.clear")}</Button>
+            )}
+          </div>
+          {data.browse.length === 0 ? (
+            <p className="muted">{t("staff.nothingYet")}</p>
+          ) : filteredBrowse.length === 0 ? (
+            <p className="muted">{t("staff.browse.noMatch")}</p>
+          ) : null}
+          {filteredBrowse.map((item) => (
             <div className="card" key={`${item.kind}:${item.id}`}>
               <div className="row between wrap" style={{ gap: 8, marginBottom: 6 }}>
                 <Badge variant="neutral">{t(KIND_KEY[item.kind])}</Badge>
@@ -418,6 +540,9 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
                 />
               </>
             )}
+            {pending.type === "removeNotice" && (
+              <p className="muted">{t("staff.help.removeNotice")}</p>
+            )}
             {pending.type === "blockfile" && (
               <>
                 <p className="muted">{t("staff.help.blockFile")}</p>
@@ -430,7 +555,7 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
                 <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("staff.liftNote")} maxLength={500} />
               </>
             )}
-            {pending.type !== "notice" && pending.type !== "blockfile" && pending.type !== "lift" && (
+            {pending.type !== "notice" && pending.type !== "removeNotice" && pending.type !== "blockfile" && pending.type !== "lift" && (
               <>
                 <p className="muted">
                   {pending.type === "warn" && t("staff.help.warn")}
@@ -450,19 +575,38 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
               </>
             )}
             {error && <p className="muted" style={{ color: "#b5471f", marginTop: 8 }}>{error}</p>}
-            <div className="row" style={{ gap: 8 }}>
+            <div className="row wrap" style={{ gap: 8 }}>
               <Button
-                variant={pending.type === "delete" || pending.type === "suspend" || pending.type === "blockfile" ? "danger" : "primary"}
-                disabled={busy || (pending.type === "blockfile" ? text.trim().length < 3 : pending.type !== "notice" && pending.type !== "lift" && !reason)}
+                variant={pending.type === "delete" || pending.type === "suspend" || pending.type === "blockfile" || pending.type === "removeNotice" ? "danger" : "primary"}
+                disabled={busy || (pending.type === "blockfile" ? text.trim().length < 3 : pending.type !== "notice" && pending.type !== "removeNotice" && pending.type !== "lift" && !reason)}
                 onClick={confirm}
               >
                 {busy ? t("staff.working") : t("staff.confirm")}
               </Button>
+              {pending.type === "notice" && pending.item?.notice && (
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => open({ type: "removeNotice", item: pending.item })}
+                >
+                  {t("staff.removeNotice")}
+                </Button>
+              )}
               <Button onClick={close}>{t("common.cancel")}</Button>
             </div>
           </>
         )}
       </Modal>
+
+      {isCreator && warnTarget && (
+        <RemoveWarningModal
+          userId={warnTarget.userId}
+          userName={warnTarget.userName}
+          open={true}
+          onClose={() => setWarnTarget(null)}
+          onRemoved={(msg) => setFlash(msg)}
+        />
+      )}
     </>
   );
 }
