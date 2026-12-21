@@ -673,3 +673,8 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
     min-height: 40px;
   }
 }
+
+/* "Report sent" confirmation banner (outside the report modal, Dec 21, 2026). */
+.report-sent-live { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 80; display: flex; justify-content: center; pointer-events: none; }
+.report-sent-toast { pointer-events: auto; display: flex; gap: 12px; align-items: center; max-width: 520px; background: var(--card); color: var(--text, inherit); border: 1px solid var(--accent, var(--border)); border-radius: 12px; padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); font-size: 14px; line-height: 1.5; }
+.report-sent-toast .btn { flex: none; }

@@ -32,7 +32,7 @@ type Props = {
   onChange: (html: string, text: string) => void;
   placeholder?: string;
   minHeight?: number;
-  /** Plain-text limit, shown as a counter when close. */
+  /** Plain-text limit, shown as an always-visible live counter under the box. */
   maxChars?: number;
   /** Show only text formatting (no headings, lists or alignment), for short boxes. */
   compact?: boolean;
@@ -140,9 +140,10 @@ export function HtmlEditor({ id, value, onChange, placeholder, minHeight = 160, 
         {empty && placeholder && <div className="wysi-placeholder" aria-hidden="true">{placeholder}</div>}
         <EditorContent editor={editor} style={{ minHeight }} className="wysi-box" />
       </div>
-      {maxChars && chars > maxChars * 0.8 && (
-        <p className="tiny" aria-live="polite" style={{ margin: "4px 0 0", color: chars > maxChars ? "#b5471f" : undefined }}>{chars} / {maxChars}</p>
-      )}
+      {/* Always visible (Dec 21, 2026): before, the counter only appeared after 80% of the limit. */}
+      {maxChars ? (
+        <p className="tiny muted wysi-count" aria-live="polite" style={{ margin: "4px 0 0", textAlign: "right", ...(chars > maxChars ? { color: "#b5471f" } : {}) }}>{chars} / {maxChars}</p>
+      ) : null}
     </div>
   );
 }

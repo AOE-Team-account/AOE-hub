@@ -1745,5 +1745,6 @@
   "upload.missingDescription": "簡介",
   "upload.missingFile": "至少一個檔案或連結",
   "upload.missingIaConsent": "超過 50 MB 檔案的 Internet Archive 同意勾選",
-  "upload.missingNotice": "確認免費分享提示"
+  "upload.missingNotice": "確認免費分享提示",
+  "report.sent": "舉報已送出，謝謝你！"
 }

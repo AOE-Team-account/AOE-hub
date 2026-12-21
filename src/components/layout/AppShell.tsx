@@ -7,6 +7,7 @@ import { TopBar } from "./TopBar";
 import { PrimaryTabs } from "./PrimaryTabs";
 import { SignInModal } from "./SignInModal";
 import { ReportModal } from "./ReportModal";
+import { ReportSentToast } from "./ReportSentToast";
 import { RoleMessageModal } from "./RoleMessageModal";
 import { LanguageSync } from "./LanguageSync";
 import { UiLanguageFill } from "./UiLanguageFill";
@@ -37,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <AiFab />
       <SignInModal />
       <ReportModal />
+      <ReportSentToast />
       <RoleMessageModal />
       <CookieNotice />
       <PolicyGate />

@@ -18,7 +18,7 @@ const REASONS: { value: ReportReason; label: UiKey }[] = [
 ];
 
 export function ReportModal() {
-  const { target, closeReport } = useReport();
+  const { target, closeReport, noteReportSent } = useReport();
   const { user } = useAuth();
   const { t } = useLanguage();
   const [reason, setReason] = useState<ReportReason>("scam");
@@ -66,6 +66,7 @@ export function ReportModal() {
     }
     reset();
     closeReport();
+    noteReportSent();
   }
 
   return (

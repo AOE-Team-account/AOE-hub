@@ -10,6 +10,7 @@ import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
 import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
 import { uploadPreviews } from "@/lib/media-client";
+import { rememberJustPostedPreviews } from "@/lib/media-handoff";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
@@ -73,6 +74,9 @@ export default function NewExperiencePostPage() {
       if (previewImages.length > 0) {
         const failed = await uploadPreviews("experience", created.id, previewImages);
         if (failed > 0) window.alert(t("previews.failedSome", { n: failed }));
+        // Keep small local copies so the author sees the pictures at once on the new post page,
+        // while the virus check is still running (only checked pictures come from the server).
+        if (failed === 0) await rememberJustPostedPreviews(created.id, previewImages);
       }
       // Answerers and Verified members can pin the new post to the top of the board.
       if (canPin && pinIt && !(await pinAfterPost("post", created.id as string))) window.alert(t("pins.notPinned"));

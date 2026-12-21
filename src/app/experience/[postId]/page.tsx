@@ -17,6 +17,7 @@ import { DetailActionBar } from "@/components/ui/DetailActionBar";
 import { LikesCount } from "@/components/ui/LikeButton";
 import { getUserLiked } from "@/lib/data/likes";
 import { MediaFlowContent } from "@/components/ui/MediaGallery";
+import { JustPostedPreviews } from "@/components/ui/JustPostedPreviews";
 import { ScanWatcher } from "@/components/files/ScanWatcher";
 import { hasPendingMedia } from "@/lib/data/media";
 import { ItemMenu } from "@/components/ui/ItemMenu";
@@ -96,6 +97,10 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
         </div>
         {post.title && <Translated type="experience-post" id={post.id} field="title" text={post.title} className="title" style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 700 }} />}
         <ScanWatcher active={pendingMedia} />
+        {/* The author sees their own just-posted pictures while the virus check runs (local copies only). */}
+        {viewer?.id === post.authorId && (
+          <JustPostedPreviews postId={post.id} pending={pendingMedia} hasMedia={Boolean(post.media?.length)} />
+        )}
         <MediaFlowContent media={post.media?.length ? post.media : post.imageId ? [{ id: post.imageId, kind: "image", placement: "center" }] : []}>
           <Translated type="experience-post" id={post.id} field="body" text={stripLeadingLinkLabel(post.body)} html={post.bodyHtml ? stripLeadingLinkLabel(post.bodyHtml) : post.bodyHtml} className="muted" rich />
         </MediaFlowContent>

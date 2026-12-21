@@ -1745,5 +1745,6 @@
   "upload.missingDescription": "简介",
   "upload.missingFile": "至少一个文件或链接",
   "upload.missingIaConsent": "超过 50 MB 文件的 Internet Archive 同意勾选",
-  "upload.missingNotice": "确认免费分享提示"
+  "upload.missingNotice": "确认免费分享提示",
+  "report.sent": "举报已发送，谢谢你！"
 }

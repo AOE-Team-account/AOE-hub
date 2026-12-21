@@ -1745,5 +1745,6 @@
   "upload.missingDescription": "a description",
   "upload.missingFile": "at least one file or link",
   "upload.missingIaConsent": "Internet Archive consent for files over 50 MB",
-  "upload.missingNotice": "confirm the free-sharing notice"
+  "upload.missingNotice": "confirm the free-sharing notice",
+  "report.sent": "Report sent — thank you!"
 }

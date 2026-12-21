@@ -13,6 +13,9 @@ interface ReportContextValue {
   target: ReportTarget | null;
   openReport: (target: ReportTarget) => void;
   closeReport: () => void;
+  /** Bumped each time a report is sent, so the confirmation banner (outside the modal) shows. */
+  sentNotice: number;
+  noteReportSent: () => void;
 }
 
 const ReportContext = createContext<ReportContextValue | null>(null);
@@ -20,6 +23,7 @@ const ReportContext = createContext<ReportContextValue | null>(null);
 export function ReportProvider({ children }: { children: ReactNode }) {
   const { requireAuth } = useAuth();
   const [target, setTarget] = useState<ReportTarget | null>(null);
+  const [sentNotice, setSentNotice] = useState(0);
 
   const value = useMemo(
     () => ({
@@ -28,11 +32,13 @@ export function ReportProvider({ children }: { children: ReactNode }) {
         if (requireAuth()) setTarget(t);
       },
       closeReport: () => setTarget(null),
+      sentNotice,
+      noteReportSent: () => setSentNotice((n) => n + 1),
     }),
     // requireAuth must be the CURRENT one: with only [target] here, the menu kept the
     // first version (made before the session had loaded), so a signed-in member was
     // still asked to sign in when they tapped "⋯".
-    [target, requireAuth]
+    [target, sentNotice, requireAuth]
   );
 
   return <ReportContext.Provider value={value}>{children}</ReportContext.Provider>;
