@@ -37,6 +37,8 @@ export interface PipiDeps {
   moderate: (items: { title: string; summary: string }[]) => Promise<boolean[]>;
   /** Saves one post as AOEhub. Returns an error message or null. */
   insertPost: (row: Record<string, unknown>) => Promise<string | null>;
+  /** Makes or finds the AOEhub account (ensureSystemUser by default). */
+  systemUser?: () => Promise<string>;
   now?: () => number;
 }
 
@@ -53,6 +55,16 @@ export interface PipiResult {
   counts: PipiCounts;
   posted: { title: string; country: string; kind: string; source: string; body?: string }[];
   log: string[];
+  /** Save problems, short and safe (no secrets), so a failure is never silent (Dec 21, 2026). */
+  errors: string[];
+  /** True when the AOEhub account itself could not be made: the usual search could not save either. */
+  systemUserFailed: boolean;
+}
+
+/** Short error text without anything secret-looking. */
+export function safeErrorText(e: unknown): string {
+  const m = e instanceof Error ? e.message : typeof e === "string" ? e : "unknown error";
+  return m.replace(/(xox[abpr]-\S+|Bearer\s+\S+|eyJ[\w.-]+|sb_[\w-]+)/gi, "[hidden]").slice(0, 200);
 }
 
 /** Reads the channel's messages from the last 26 hours (all pages). Throws on a Slack error. */
@@ -142,7 +154,7 @@ export function realDeps(): PipiDeps {
 
 export async function collectFromPipi(opts: { dry: boolean; limit: number }, deps: PipiDeps = realDeps()): Promise<PipiResult> {
   const counts: PipiCounts = { read: 0, fromPipi: 0, matched: 0, posted: 0, skipped: {} };
-  const result: PipiResult = { used: false, counts, posted: [], log: [] };
+  const result: PipiResult = { used: false, counts, posted: [], log: [], errors: [], systemUserFailed: false };
   const skip = (why: string, n = 1) => { counts.skipped[why] = (counts.skipped[why] ?? 0) + n; };
   const done = () => {
     // Counts only: no token, no message text, no user data.
@@ -219,7 +231,14 @@ export async function collectFromPipi(opts: { dry: boolean; limit: number }, dep
 
   let systemId = "dry-run";
   if (!opts.dry) {
-    try { systemId = await ensureSystemUser(); } catch { skip("save-failed", valid.length); return done(); }
+    try { systemId = await (deps.systemUser ?? ensureSystemUser)(); } catch (e) {
+      const msg = "Could not make the AOEhub account: " + safeErrorText(e);
+      console.error("buzzora pipi: " + msg);
+      result.errors.push(msg);
+      result.systemUserFailed = true;
+      skip("save-failed", valid.length);
+      return done();
+    }
   }
   for (const it of valid) {
     if (counts.posted >= opts.limit) { skip("daily-limit"); continue; }
@@ -229,10 +248,24 @@ export async function collectFromPipi(opts: { dry: boolean; limit: number }, dep
     const sources = [{ title: it.title, url: it.link, publisher, ...(it.date ? { published: it.date } : {}) }];
     if (!opts.dry) {
       const err = await deps.insertPost({ author_id: systemId, board: "buzzora", buzz_kind: it.kind, country: it.country, sources, is_ai: true, title: it.title, body });
-      if (err) { skip(/block/i.test(err) ? "blocked-link" : "save-failed"); continue; }
+      if (err) {
+        if (!/block/i.test(err)) {
+          const msg = "Could not save a Pipi post: " + safeErrorText(err);
+          console.error("buzzora pipi: " + msg);
+          result.errors.push(msg);
+        }
+        skip(/block/i.test(err) ? "blocked-link" : "save-failed");
+        continue;
+      }
     }
     counts.posted++;
     result.posted.push({ title: it.title, country: it.country, kind: it.kind, source: it.link, ...(opts.dry ? { body } : {}) });
+  }
+  // Nothing from Pipi could be saved (for example the database refused every insert): let the usual
+  // GDELT + Bing search try instead, and keep the error visible in the report.
+  if (!opts.dry && counts.posted === 0 && result.errors.length > 0) {
+    result.used = false;
+    result.log.push("Pipi items could not be saved; falling back to the usual search.");
   }
   return done();
 }

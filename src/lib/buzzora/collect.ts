@@ -8,7 +8,7 @@ import { ensureSystemUser } from "./system-user";
 import { getSetting } from "./settings";
 import { canonicalUrl, cleanText, parseJson, sha1 } from "./text";
 import type { BuzzKind } from "@/lib/types";
-import { collectFromPipi } from "./pipi-slack";
+import { collectFromPipi, safeErrorText } from "./pipi-slack";
 
 // The daily Buzzora job: find candidate news, keep only the big legal and
 // policy developments from trusted sites, read each article, write a short
@@ -37,6 +37,8 @@ export interface RunReport {
   /** Dry runs only: what the AI decided about each headline. */
   headlines?: { title: string; site: string; keep: boolean }[];
   log: string[];
+  /** Save or AOEhub-account problems (Dec 21, 2026). Present only when something failed. */
+  errors?: string[];
 }
 
 interface Written { title: string; kind: BuzzKind; country: string; summary: string; limits: string; published: string }
@@ -88,6 +90,13 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
   const pipi = await collectFromPipi({ dry, limit: report.remainingToday });
   report.log.push(...pipi.log);
   report.posted.push(...pipi.posted);
+  const addError = (msg: string) => { (report.errors ??= []).push(msg); report.log.push(msg); };
+  for (const e of pipi.errors ?? []) (report.errors ??= []).push(e);
+  if (pipi.systemUserFailed) {
+    // The AOEhub account could not be made, so the usual search could not save posts either.
+    report.log.push("The AOEhub account could not be made; nothing was posted.");
+    return report;
+  }
   if (pipi.used) { report.log.push("Used the items from Pipi; the usual search was not needed."); return report; }
 
   // 1. find candidates
@@ -150,7 +159,17 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
   report.kept = chosen.length;
 
   // 4. read each article, write the brief, post it
-  const systemId = dry ? "dry-run" : await ensureSystemUser();
+  let systemId = "dry-run";
+  if (!dry) {
+    try {
+      systemId = await ensureSystemUser();
+    } catch (e) {
+      const msg = "Could not make the AOEhub account: " + safeErrorText(e);
+      console.error("buzzora: " + msg);
+      addError(msg);
+      return report;
+    }
+  }
   const settled: { hash: string; url: string; verdict: string }[] = [];
   for (const idx of chosen) {
     if (report.posted.length >= report.remainingToday) break;
@@ -201,7 +220,7 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
       const { error } = await db.from("experience_posts").insert({
         author_id: systemId, board: "buzzora", buzz_kind: written.kind, country: written.country, sources, is_ai: true, title: written.title, body,
       });
-      if (error) { report.log.push(`Could not save a post: ${error.message}`); break; }
+      if (error) { const msg = `Could not save a post: ${safeErrorText(error.message)}`; console.error("buzzora: " + msg); addError(msg); break; }
     }
     report.posted.push({ title: written.title, country: written.country, kind: written.kind, source: url, ...(dry ? { body } : {}) });
     mark("posted");

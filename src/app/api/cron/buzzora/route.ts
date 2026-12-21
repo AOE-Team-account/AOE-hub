@@ -14,6 +14,11 @@ export async function POST(request: Request) {
   const q = new URL(request.url).searchParams;
   try {
     const report = await runBuzzora({ dry: q.get("dry") === "1", maxPosts: q.get("max") ? Number(q.get("max")) : undefined, gdeltQueries: q.get("gdelt") ? Number(q.get("gdelt")) : undefined, days: q.get("days") ? Number(q.get("days")) : undefined });
+    // A save or AOEhub-account failure is never silent: answer 500 with the report and its errors.
+    if (report.errors?.length && report.posted.length === 0) {
+      console.error("buzzora job: nothing posted because of errors: " + report.errors.join(" | "));
+      return NextResponse.json({ ...report, ok: false }, { status: 500 });
+    }
     return NextResponse.json(report);
   } catch (err) {
     console.error("buzzora job failed:", err instanceof Error ? err.message : err);
