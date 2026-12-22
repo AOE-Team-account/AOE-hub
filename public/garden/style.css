@@ -1461,11 +1461,31 @@ html:not(:lang(en)) .section-title { font-size: clamp(2rem, 4.25vw, 3.42rem); li
 }
 
 .journey[data-world="live"] .journey-world {
-  background-color: #c3cda2;
-  background-image: linear-gradient(180deg, #dae3bd18 18%, #dbdfac12 47%, #9fae7899 93%),
+  isolation: isolate;
+  background-color: #72827d;
+}
+.journey[data-world="live"] .journey-world::before,
+.journey[data-world="live"] .journey-world::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  z-index: -2;
+  transform: translate3d(var(--backdrop-x, 0%), var(--backdrop-y, 0%), 0) scale(var(--backdrop-scale, 1.24));
+  background-size: cover;
+  background-position: center 57%;
+}
+.journey[data-world="live"] .journey-world::before {
+  background-image:
+    linear-gradient(rgb(164 86 38 / calc(var(--garden-autumn, 0) * .74)), transparent 95%),
     url("assets/woodland-depth.webp");
-  background-size: cover, cover;
-  background-position: center, calc(42% + var(--world-progress, 0) * 16%) 58%;
+  background-blend-mode: color, normal;
+}
+.journey[data-world="live"] .journey-world::after {
+  opacity: var(--garden-winter, 0);
+  background-image: linear-gradient(#22354630, #6e849426 72%, #637c8b55), url("assets/woodland-winter.webp");
+}
+.journey .journey-world .journey-light {
+  opacity: calc((.25 + var(--world-progress, 0) * .34) * (1 - var(--garden-winter, 0) * .72));
 }
 .site-header { position: sticky; top: 0; }
 .header-controls { display: flex; justify-content: flex-end; align-items: center; gap: 13px; white-space: nowrap; }
@@ -1510,10 +1530,9 @@ html:not(:lang(en)) .section-title { font-size: clamp(2rem, 4.25vw, 3.42rem); li
 .marketing-chapter#signup .chapter-discovery { display: flex; margin-inline: auto; }
 [data-motion="on"] .journey[data-world="live"] .road-chapter.marketing-chapter .chapter-camera { margin-inline: 0; }
 .geo-credit { font-size: .8rem; color: var(--muted); }
-.cookie-notice { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); z-index: 5; width: min(500px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid #bfcdb8; border-radius: 14px; color: var(--deep); background: var(--paper); box-shadow: 0 8px 24px #1f362d38; font-size: .78rem; line-height: 1.45; }
-.cookie-notice .button { flex: none; min-height: 38px; padding-inline: 13px; font-size: .82rem; }
-body:has(.cookie-notice:not([hidden])) .journey-dock { bottom: 124px; }
-body:has(.cookie-notice:not([hidden])) .site-footer { padding-bottom: 112px; }
+.cookie-notice { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); z-index: 5; width: min(520px, calc(100% - 28px)); display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid #bfcdb8; border-radius: 18px; color: var(--deep); background: var(--paper); box-shadow: 0 10px 30px #1f362d45; font-size: .8rem; }
+.cookie-notice .button { flex: none; min-height: 44px; padding-inline: 14px; font-size: .84rem; }
+body:has(.cookie-notice:not([hidden])) .journey-dock { bottom: 140px; }
 
 @media (max-width: 960px) {
   .header-inner { grid-template-columns: auto 1fr; gap: 0 15px; padding-block: 8px 3px; min-height: 0; }
@@ -1590,4 +1609,204 @@ body:has(.cookie-notice:not([hidden])) .site-footer { padding-bottom: 112px; }
   .site-header .header-controls { gap: 6px; }
   .site-header .language-picker select { width: 91px; }
   .site-header .main-nav { display: flex; }
+}
+
+.walk-actions > .garden-climate {
+  position: relative;
+  z-index: 6;
+  padding: 0;
+}
+.garden-climate summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+.garden-climate summary::-webkit-details-marker { display: none; }
+.garden-climate summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  rotate: 45deg;
+  margin-block-end: 3px;
+}
+.garden-climate[open] summary::after { rotate: 225deg; margin-block-end: -3px; }
+.garden-climate-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  translate: var(--climate-menu-shift, 0px) 0;
+  width: min(245px, calc(100vw - 38px));
+  display: grid;
+  gap: 10px;
+  padding: 13px;
+  color: #fff9e8;
+  background: #20392d;
+  border: 1px solid #dce4ca99;
+  border-radius: 15px;
+  box-shadow: 0 12px 32px #14251c80;
+  white-space: normal;
+  text-align: start;
+}
+.garden-climate.opens-up .garden-climate-panel {
+  inset-block: auto calc(100% + 8px);
+}
+.garden-climate-panel label { display: grid; gap: 5px; }
+.garden-climate-panel select {
+  min-height: 36px;
+  width: 100%;
+  padding: 5px 8px;
+  color: #193124;
+  background: #f7f7e9;
+  border: 1px solid #c4d0bc;
+  border-radius: 8px;
+  font: inherit;
+}
+.garden-climate-panel p { color: #e2e9da; font-size: .76rem; font-weight: 450; line-height: 1.4; }
+.garden-weather-credits { display: flex; flex-wrap: wrap; gap: 8px; font-size: .72rem; }
+.garden-weather-credits a { color: inherit; text-underline-offset: 2px; }
+.garden-climate :focus-visible { outline: 2px solid #d7ee93; outline-offset: 2px; }
+.garden-climate summary:focus-visible { outline: 0; box-shadow: 0 0 0 2px #21352a, 0 0 0 4px #e8efbb; }
+@media (max-width: 680px) {
+  .garden-climate-panel { width: min(220px, calc(100vw - 38px)); }
+}
+@media (max-width: 430px) {
+  .walk-actions > .garden-climate { order: 4; }
+}
+
+.carousel-paper { position: relative; }
+.journey[data-world="fallback"] .walk-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--garden-winter, 0);
+  background: linear-gradient(165deg, #31475336, transparent 46%, #324b5577),
+    url("assets/woodland-winter.webp") center / cover;
+}
+
+/* Precipitation lands on the same upper edge as each garden surface. */
+.garden-weather-edge {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+:where(.journey) :is(.walk-stop, .walk-open, .walk-actions > *, .chapter-discovery) { position: relative; }
+:where(.journey) .chapter-camera { position: relative; }
+.walk-actions > .garden-climate { position: relative; }
+:where(.journey) :is(.walk-actions > *, .walk-tray),
+.journey-dock {
+  background-color: color-mix(in srgb, var(--garden-ink, #274338) 45%, #192c24);
+  border-color: color-mix(in srgb, var(--garden-paper, #e3ecd9) 55%, #6d8072);
+}
+:where(.journey) .walk-stop[aria-current="step"],
+:where(.journey) .walk-open,
+.journey-dock .journey-next {
+  background-color: var(--garden-paper, #edf0d9);
+  color: var(--garden-ink, #274338);
+}
+:where(.journey) .walk-marker,
+.journey-world .landmark-note {
+  background-color: var(--garden-paper, #edf0d9);
+  color: var(--garden-ink, #274338);
+}
+:where(.journey) :is(.chapter-camera, .carousel-paper, .walk-dialog) {
+  --weather-paper: var(--garden-paper, #f5f3e5);
+  background-image: linear-gradient(147deg, #fffcef, var(--weather-paper));
+}
+[data-motion="on"] .journey[data-world="live"] .road-chapter .chapter-camera {
+  background-image: linear-gradient(147deg, #fffcef, var(--garden-paper, #f2f3e7));
+}
+.garden-weather-edge::before,
+.walk-actions > :is(button, a, details)::before,
+.walk-stop::before,
+.walk-marker::before,
+.journey-world .landmark-note::before,
+.walk-open::before,
+.journey-dock::before {
+  position: absolute;
+  inset: -5px 3px auto;
+  z-index: 1;
+  height: calc(5px + 10px * var(--garden-snow, 0));
+  pointer-events: none;
+  content: "";
+  opacity: var(--garden-snow, 0);
+  border-radius: inherit;
+  mask-image:
+    radial-gradient(ellipse closest-side, #000 70%, transparent 100%),
+    radial-gradient(ellipse closest-side, #000 82%, transparent 100%),
+    radial-gradient(ellipse closest-side, #000 81%, transparent 100%),
+    radial-gradient(ellipse closest-side, #000 83%, transparent 100%),
+    radial-gradient(ellipse closest-side, #000 71%, transparent 100%);
+  mask-size: 24% 59%, 34% 99%, 47% 76%, 31% 98%, 25% 59%;
+  mask-position: 0 77%, 17% 74%, 47% 72%, 77% 35%, 100% 77%;
+  mask-repeat: no-repeat;
+  background:
+    radial-gradient(circle at 2px 3px, #fff9 0 .6px, transparent 1px) 0 0 / 7px 8px,
+    radial-gradient(circle at 5px 3px, #7f9da444 0 .55px, transparent .98px) 0 0 / 11px 9px,
+    linear-gradient(#fff 10%, #f3f8fa 39%, #c9dce8 82%, #93acbe 100%);
+}
+.garden-weather-edge::before { inset: -5px 6px auto; }
+.chapter-camera .garden-weather-edge::before { inset: 0 2px auto; }
+.chapter-discovery .garden-weather-edge::before { inset: -3px 3px auto; height: calc(3px + 6px * var(--garden-snow,0)); }
+.walk-stop::before, .walk-open::before, .walk-marker::before, .journey-world .landmark-note::before {
+  height: calc(4px + 7px * var(--garden-snow, 0));
+}
+.walk-actions > :nth-child(2n)::before, .walk-stop:nth-child(2n)::before { scale: -1 1; }
+:is(.chapter-camera,.carousel-card):nth-child(even) .garden-weather-edge::before {
+  mask-position: 0 77%, 27% 52%, 48% 89%, 77% 46%, 100% 68%;
+}
+.walk-stop[aria-current="step"]::before, .walk-stop:hover::before { filter: brightness(1.07); }
+.garden-weather-edge::after,
+.walk-actions > :is(button, a, details)::after,
+.walk-stop::after,
+.walk-marker::after,
+.journey-world .landmark-note::after,
+.walk-open::after,
+.journey-dock::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+  opacity: var(--garden-rain, 0);
+  background: linear-gradient(180deg, #d3eff550, #a2c8d819 32%, #243f4a19 96%);
+  box-shadow: inset 0 1px 2px #d7eef366, inset 0 -2px 5px #24485530;
+}
+.garden-rain-splash {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+.garden-rain-splash--dialog {
+  position: absolute;
+  border-radius: inherit;
+}
+.walk-route { touch-action: pan-y pinch-zoom; }
+.journey :is(.walk-stop,.walk-open,.walk-marker,.chapter-discovery,.carousel-controls button,.walk-actions button,summary),
+.journey-dock :is(button,a) {
+  -webkit-tap-highlight-color: transparent;
+}
+[data-motion="on"] :is(.walk-stop,.walk-open,.walk-marker,.chapter-discovery,.carousel-controls button,.walk-actions button, .garden-climate summary),
+[data-motion="on"] .journey-dock :is(button,a) {
+  transition: scale .19s cubic-bezier(.22,.61,.36,1), background-color .23s ease, border-color .23s ease;
+}
+[data-motion="on"] :is(.walk-stop,.walk-open,.walk-marker,.chapter-discovery,.carousel-controls button,.walk-actions button,.garden-climate summary):not(:disabled):active,
+[data-motion="on"] .journey-dock :is(button,a):active { scale: .97; }
+.walk-route :focus-visible, .carousel-controls :focus-visible, .journey-dock :focus-visible {
+  outline: 2px solid #fff5cb;
+  outline-offset: 3px;
 }

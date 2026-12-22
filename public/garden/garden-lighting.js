@@ -10,7 +10,7 @@ export const shadowProjection = `
   }
 `;
 
-function makeTexture(gl, source, placeholder, onReady, anisotropic = false) {
+export function makeTexture(gl, source, placeholder, onReady, anisotropic = false) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(placeholder));
@@ -19,7 +19,6 @@ function makeTexture(gl, source, placeholder, onReady, anisotropic = false) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   const image = new Image();
-  image.decoding = "async";
   image.onload = () => {
     if (gl.isContextLost()) return;
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -36,21 +35,59 @@ function makeTexture(gl, source, placeholder, onReady, anisotropic = false) {
     }
     onReady();
   };
-  image.src = source;
+  image.src = new URL(source, import.meta.url).href;
   return texture;
 }
 
 export function loadGardenTextures(gl, onReady) {
   return {
-    materials: makeTexture(gl, "/garden/assets/garden-material.webp", [145, 139, 121, 255], onReady),
-    foliage: makeTexture(gl, "/garden/assets/garden-foliage.webp", [0, 0, 0, 0], onReady),
-    path: makeTexture(gl, "/garden/assets/garden-gravel.webp", [120, 111, 93, 255], onReady, true),
-    plants: makeTexture(gl, "/garden/assets/woodland-plants.webp", [0, 0, 0, 0], onReady),
-    natural: makeTexture(gl, "/garden/assets/woodland-natural.webp", [0, 0, 0, 0], onReady),
-    stops: makeTexture(gl, "/garden/assets/woodland-stops.webp", [0, 0, 0, 0], onReady),
-    features: makeTexture(gl, "/garden/assets/woodland-features.webp", [0, 0, 0, 0], onReady)
+    materials: makeTexture(gl, "assets/garden-material.webp", [145, 139, 121, 255], onReady),
+    foliage: makeTexture(gl, "assets/garden-botanical-atlas.webp", [0, 0, 0, 0], onReady),
+    path: makeTexture(gl, "assets/garden-trail-atlas.webp", [120, 111, 93, 255], onReady, true),
+    plants: makeTexture(gl, "assets/woodland-plants.webp", [0, 0, 0, 0], onReady),
+    natural: makeTexture(gl, "assets/woodland-natural.webp", [0, 0, 0, 0], onReady),
+    stops: makeTexture(gl, "assets/woodland-stops.webp", [0, 0, 0, 0], onReady),
+    features: makeTexture(gl, "assets/woodland-features.webp", [0, 0, 0, 0], onReady)
   };
 }
+
+export const seasonCover = `
+  float seasonHash(vec3 cell) {
+    return fract(sin(dot(cell, vec3(23.73, 41.36, 17.12))) * 257.97);
+  }
+  float seasonalCoverage(float kind, vec4 season) {
+    if (kind == 11.0 || kind == 12.0)
+      return clamp(season.x * .94 + season.y + season.z * .94, 0.0, 1.0);
+    if (kind == 5.0 || kind == 6.0 || kind == 18.0)
+      return 1.0 - season.w;
+    if (kind == 13.0) return clamp(season.x + season.y + season.z * .22, 0.0, 1.0);
+    if (kind == 14.0) return 1.0 - season.w;
+    if (kind == 15.0 || kind == 16.0 || kind == 21.0 || kind == 22.0 || kind == 23.0 || kind == 25.0) return season.w;
+    if (kind == 17.0 || kind == 19.0 || kind == 27.0 || kind == 30.0 || kind == 31.0) return season.x;
+    if (kind == 20.0) return season.z;
+    if (kind == 24.0) return season.y;
+    if (kind == 32.0) return season.y;
+    if (kind == 33.0) return season.x;
+    if (kind == 34.0) return clamp(season.x+season.y+season.z*.12,0.0,1.0);
+    return 1.0;
+  }
+  bool seasonalCut(float kind, vec4 season, vec3 p) {
+    float cover = seasonalCoverage(kind, season);
+    if ((kind == 5.0 || kind == 6.0) && season.y > .003) {
+      float distance = 4.0 - p.z;
+      float trailX = 1.65 * sin(distance*.24) - .8 * sin(distance*.47);
+      float side = abs(p.x-trailX);
+      float verge = smoothstep(1.30,1.61,side)*(1.0-smoothstep(3.0,4.44,side));
+      float lowCanopy = 1.0-smoothstep(.61,1.22,p.y);
+      float meadow = .71+.29*sin(distance*.55);
+      cover *= 1.0-season.y*verge*lowCanopy*meadow*.89;
+    }
+    return cover < .999 && (cover <= .001 || seasonHash(floor(p * 43.0)) > cover);
+  }
+  vec2 botanicUV(vec2 coordinate, bool flower) {
+    return vec2(coordinate.x*.498 + (flower ? .501 : .001), coordinate.y);
+  }
+`;
 
 const shadowVertex = `
   attribute vec3 position;
@@ -58,10 +95,12 @@ const shadowVertex = `
   attribute vec2 texCoord;
   varying mediump float surfaceKind;
   varying mediump vec2 atlasUV;
+  varying mediump vec3 originalPosition;
   ${shadowProjection}
   void main() {
     surfaceKind = material;
     atlasUV = texCoord;
+    originalPosition = position;
     gl_Position = vec4(toShadow(position), 1.0);
   }
 `;
@@ -79,13 +118,18 @@ const shadowFragment = `
   uniform sampler2D featuresTexture;
   varying mediump float surfaceKind;
   varying mediump vec2 atlasUV;
+  varying mediump vec3 originalPosition;
+  uniform vec4 seasons;
+  ${seasonCover}
   void main() {
+    float kind = floor(surfaceKind + .5);
+    if (kind == 17.0 || kind == 27.0 || seasonalCut(kind, seasons, originalPosition)) discard;
     float coverage = 1.0;
-    if (surfaceKind > 8.5) coverage = texture2D(featuresTexture, atlasUV).a;
-    else if (surfaceKind > 7.5) coverage = texture2D(stopsTexture, atlasUV).a;
-    else if (surfaceKind > 6.5) coverage = texture2D(naturalTexture, atlasUV).a;
-    else if (surfaceKind > 5.5) coverage = texture2D(plantsTexture, atlasUV).a;
-    else if (surfaceKind > 4.5) coverage = texture2D(foliageTexture, atlasUV).a;
+    if (kind == 9.0) coverage = texture2D(featuresTexture, atlasUV).a;
+    else if (kind == 8.0) coverage = texture2D(stopsTexture, atlasUV).a;
+    else if (kind == 7.0 || kind == 18.0) coverage = texture2D(naturalTexture, atlasUV).a;
+    else if (kind == 6.0) coverage = texture2D(plantsTexture, atlasUV).a;
+    else if (kind == 5.0 || kind == 12.0 || kind >= 32.0) coverage = texture2D(foliageTexture, botanicUV(atlasUV, kind >= 32.0)).a;
     if (coverage < .49) discard;
     float depth = gl_FragCoord.z * 255.0;
     gl_FragColor = vec4(floor(depth) / 255.0, fract(depth), 0.0, 1.0);
@@ -93,7 +137,7 @@ const shadowFragment = `
 `;
 
 export function createGardenShadows(gl, makeProgram, textures, compact) {
-  const size = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), compact ? 512 : 1024);
+  const size = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), compact ? 1024 : 1536);
   const texture = gl.createTexture();
   const depth = gl.createRenderbuffer();
   const buffer = gl.createFramebuffer();
@@ -120,6 +164,7 @@ export function createGardenShadows(gl, makeProgram, textures, compact) {
 
   const program = makeProgram(gl, shadowVertex, shadowFragment);
   const center = gl.getUniformLocation(program, "shadowCenter");
+  const season = gl.getUniformLocation(program, "seasons");
   const cutouts = ["foliage", "plants", "natural", "stops", "features"].map((name) => ({
     texture: textures[name],
     uniform: gl.getUniformLocation(program, name + "Texture")
@@ -131,7 +176,7 @@ export function createGardenShadows(gl, makeProgram, textures, compact) {
   ];
   return {
     texture, size,
-    update(point, geometry, drawGeometry) {
+    update(point, geometry, drawGeometry, seasons) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
       gl.viewport(0, 0, size, size);
       gl.clearColor(1, 0, 0, 1);
@@ -148,6 +193,7 @@ export function createGardenShadows(gl, makeProgram, textures, compact) {
         gl.uniform1i(uniform, index);
       }
       gl.uniform3fv(center, point);
+      gl.uniform4fv(season, seasons);
       drawGeometry();
       for (const { location } of attributes) gl.disableVertexAttribArray(location);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);

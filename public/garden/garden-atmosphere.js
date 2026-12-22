@@ -44,16 +44,18 @@ const dustVertex = `
   uniform float aperture;
   uniform float burst;
   uniform float pixelRatio;
+  uniform vec4 seasons;
+  uniform vec4 weather;
   varying float light;
   varying float warm;
   varying vec2 leafAngle;
-  varying float isLeaf;
+  varying float effect;
   void main() {
     float a = speck.x * 6.28318;
     float b = speck.y;
     float c = speck.z;
     vec3 world;
-    isLeaf = 0.0;
+    effect = 0.0;
     leafAngle = vec2(1.0, 0.0);
     if (speck.w < .5) {
       float spin = a + time * (.22 + b * .29);
@@ -67,7 +69,7 @@ const dustVertex = `
       float depth = b * 110.0 - 3.0;
       float path = 1.65 * sin(depth * .24) - .8 * sin(depth * .47);
       world = vec3(path + side * (1.35 + c * 5.0) + .18 * cos(phase), .28 + c * 2.2 + .24 * sin(phase), 4.0 - depth + .35 * sin(phase));
-      light = .22 + .31 * sin(phase + b * 33.0) * sin(phase + b * 33.0);
+      light = (.22 + .31 * sin(phase + b * 33.0) * sin(phase + b * 33.0)) * (1.0 - .85 * seasons.w);
       warm = .54 + .46 * c;
     } else if (speck.w < 2.5) {
       float grow = .3 + (1.0 - burst) * 1.1;
@@ -75,20 +77,26 @@ const dustVertex = `
       light = burst * .9;
       warm = .7 + c * .3;
     } else {
-      float phase = a + time * (.52 + c * .32);
-      float depth = b * 103.0 - 1.0;
+      effect = speck.w - 2.0;
+      float phase = a + time * (.65 + c * .46);
+      float depth = b * 107.0 - 2.0;
       float path = 1.65 * sin(depth * .24) - .8 * sin(depth * .47);
-      float fall = fract(c + time * (.025 + speck.x * .02));
-      world = vec3(path + 2.28 * sin(phase), 2.78 - 2.45 * fall + .12 * cos(phase), 4.0 - depth + .62 * sin(phase));
-      light = .73 * smoothstep(0.0, .13, fall) * (1.0 - smoothstep(.83, 1.0, fall));
+      float speed = effect < 2.5 ? .10 : effect < 3.5 ? .16 : 2.3;
+      float fall = fract(c + time * speed * (.67 + speck.x * .63));
+      float spread = effect < 2.5 ? 4.6 : 7.2;
+      float flutter = effect < 3.5 ? .46 * sin(phase) + .21 * sin(2.7 * phase) : fall * .86;
+      float ceiling = effect > 3.5 ? 6.0 : 4.4;
+      world = vec3(path + (speck.x - .5) * spread + flutter, ceiling * (1.0 - fall), 4.0 - depth + .25 * cos(phase));
+      float intensity = effect < 1.5 ? seasons.z : effect < 2.5 ? seasons.y + .35 * seasons.x : effect < 3.5 ? weather.z : weather.y;
+      light = intensity * smoothstep(0.0, .12, fall) * (1.0 - smoothstep(.89, 1.0, fall));
       warm = c;
       leafAngle = vec2(cos(phase), sin(phase));
-      isLeaf = 1.0;
     }
     vec4 eye = view * vec4(world, 1.0);
     float depth = -eye.z;
     light *= smoothstep(.3, 1.2, depth) * (1.0 - smoothstep(9.0, 21.0, depth));
-    gl_PointSize = clamp((3.3 + c * 7.5 + isLeaf * 9.0) / max(.7, depth * .23), 1.25, 19.0) * pixelRatio;
+    float size = effect < .5 ? 3.5 + c * 6.0 : effect < 1.5 ? 13.0 + c * 4.0 : effect < 2.5 ? 7.0 + c * 3.0 : effect < 3.5 ? 3.2 + c * 5.0 : 17.0 + c * 17.0;
+    gl_PointSize = clamp(size / max(.65, depth * .35), 1.0, 35.0) * pixelRatio;
     gl_Position = projection * eye;
   }
 `;
@@ -98,7 +106,7 @@ const dustFragment = `
   varying float light;
   varying float warm;
   varying vec2 leafAngle;
-  varying float isLeaf;
+  varying float effect;
   void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
     float radius = length(p);
@@ -106,12 +114,27 @@ const dustFragment = `
     float glow = (1.0 - smoothstep(.12, .95, radius)) * .26;
     vec3 tint = mix(vec3(.87, .96, .67), vec3(1.0, .88, .57), warm);
     float alpha = core + glow;
-    if (isLeaf > .5) {
+    if (effect > .5 && effect < 2.5) {
       vec2 q = vec2(dot(p, leafAngle), dot(p, vec2(-leafAngle.y, leafAngle.x)));
-      float shape = abs(q.x) + abs(q.y) * 1.6;
-      alpha = 1.0 - smoothstep(.71, .95, shape);
-      tint = mix(vec3(.57, .68, .32), vec3(.92, .69, .36), warm);
-      tint += vec3(.20, .17, .09) * (1.0 - smoothstep(.00, .11, abs(q.y)));
+      if (effect < 1.5) {
+        float taper = pow(max(.001, 1.0 - abs(q.x)), .61);
+        float serration = .94 + .06 * cos(q.x * 38.0);
+        float silhouette = abs(q.y) / max(.02, (.46 + .08 * sin(q.x * 2.0)) * taper * serration);
+        alpha = (1.0 - smoothstep(.77, 1.0, silhouette)) * (1.0 - smoothstep(.81, .97, abs(q.x))) * .95;
+        tint = mix(vec3(.62, .13, .053), vec3(.98, .73, .23), warm);
+        tint += vec3(.17, .12, .07) * (1.0 - smoothstep(.0, .075, abs(q.y - .025 * sin(q.x * 4.0))));
+      } else {
+        alpha = (1.0 - smoothstep(.46, .94, length(q * vec2(1.1, 1.75)))) * .84;
+        tint = mix(vec3(.95, .44, .58), vec3(1.0, .96, .89), warm);
+      }
+    } else if (effect > 2.5 && effect < 3.5) {
+      tint = vec3(.88, .94, 1.0);
+      alpha = .90 * (1.0 - smoothstep(.16, .88, radius));
+    } else if (effect > 3.5) {
+      tint = mix(vec3(.67, .77, .83),vec3(.87,.94,.97),warm);
+      float streak = abs(p.x + p.y * (.15 + warm*.12));
+      float taper = smoothstep(-1.0,-.58,p.y)*(1.0-smoothstep(.05,1.0,p.y));
+      alpha = (1.0 - smoothstep(.012, .068, streak)) * taper * (.50 + warm*.34);
     }
     gl_FragColor = vec4(tint, light * alpha);
   }
@@ -166,19 +189,19 @@ export function createAtmosphere(gl, makeProgram, arch) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
     const attribute = gl.getAttribLocation(program, variable);
-    const names = ["view", "projection", "arch", "focus", "time", "gate", "aperture", "burst", "pixelRatio"];
+    const names = ["view", "projection", "arch", "focus", "time", "gate", "aperture", "burst", "pixelRatio", "seasons", "weather"];
     const uniforms = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
     return { program, buffer, attribute, components, uniforms, count: values.length / components };
   }
 
   const portal = createPass(quadVertex, quadFragment, "corner", [-1,-1, 1,-1, -1,1, 1,1], 2);
   const specks = [];
-  let seed = 88;
+  let seed = (Math.random() * 4294967296) >>> 0;
   function sample() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
-  for (const [group, count] of [92, 250, 52, 94].entries()) {
+  for (const [group, count] of [92, 250, 52, 375, 265, 1120, 4150].entries()) {
     for (let i = 0; i < count; i++) specks.push(sample(), sample(), sample(), group);
   }
   const dust = createPass(dustVertex, dustFragment, "speck", specks, 4);
@@ -211,6 +234,8 @@ export function createAtmosphere(gl, makeProgram, arch) {
         gl.uniform1f(uniforms.aperture, style.aperture);
         gl.uniform1f(uniforms.burst, style.burst);
         gl.uniform1f(uniforms.pixelRatio, style.resolution);
+        gl.uniform4fv(uniforms.seasons, style.seasons);
+        gl.uniform4fv(uniforms.weather, style.weather);
         gl.drawArrays(primitive, 0, pass.count);
         gl.disableVertexAttribArray(pass.attribute);
       }

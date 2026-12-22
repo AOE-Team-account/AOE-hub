@@ -1,10 +1,27 @@
-import { createGardenRenderer, gardenStops, chapterStops, journeyLength, walkLength } from "./garden-renderer.js?v=garden-gravel";
+import { createGardenPrecipitation } from "./garden-rain.js?v=garden-finish";
+import { createGardenRenderer, gardenStops, chapterStops, journeyLength, walkLength } from "./garden-renderer.js?v=garden-finish";
 import { carouselStart, createSectionCarousel } from "./garden-carousel.js?v=woodland-light";
+import { createGardenClimate } from "./garden-seasons.js?v=garden-finish";
 
 const root = document.documentElement;
 const journey = document.querySelector(".journey");
 const world = journey.querySelector(".journey-world");
 const walk = journey.querySelector(".garden-walk");
+const climateMenu = walk.querySelector(".garden-climate");
+const climate = createGardenClimate(climateMenu, invalidate);
+const climatePalette = [
+  [239, 244, 218, 62, 92, 63],
+  [225, 240, 205, 38, 85, 65],
+  [251, 227, 190, 101, 57, 35],
+  [226, 239, 241, 43, 70, 78]
+];
+const weatherPanels = journey.querySelectorAll(".chapter-camera, .chapter-discovery, .carousel-paper, .carousel-controls, .walk-dialog, .walk-tray");
+for (const panel of [...weatherPanels, ...document.querySelectorAll(".journal-dialog")]) {
+  const weatherEdge = document.createElement("span");
+  weatherEdge.className = "garden-weather-edge";
+  weatherEdge.setAttribute("aria-hidden", "true");
+  panel.append(weatherEdge);
+}
 const frame = walk.querySelector(".walk-frame");
 const carousel = createSectionCarousel(frame, routeTo);
 const canvas = world.querySelector(".walk-canvas");
@@ -19,6 +36,7 @@ const openButton = walk.querySelector(".walk-open");
 const walkMotion = walk.querySelector(".walk-motion");
 const siteMotion = document.querySelector(".motion-toggle");
 const dialog = walk.querySelector(".walk-dialog");
+const drawPrecipitation = createGardenPrecipitation(journey, dialog);
 const dialogTitle = dialog.querySelector("h3");
 const panels = [...dialog.querySelectorAll(".walk-discovery")];
 const chapters = [...journey.querySelectorAll(".road-chapter")];
@@ -60,8 +78,6 @@ let needsDraw = true;
 let enteredWalk = false;
 let rememberWalk = false;
 let lastRendered = -Infinity;
-let lastInteraction = performance.now();
-const IDLE_MS = 4000;
 let lensZoom = 0;
 let burstStart = -Infinity;
 let returnToJournal = false;
@@ -191,7 +207,24 @@ function draw(now) {
   const beforeFooter = page + innerHeight < bottom + metrics.top - 18;
   setChapter(index, visible && !inGarden && beforeFooter);
   world.classList.toggle("is-past-garden", !moving && !inGarden);
-  if (!visible) return;
+  if (!visible) {
+    drawPrecipitation(now, 0, 0, false, false);
+    return;
+  }
+  const climateFrame = climate.sample(now, moving);
+  const winter = climateFrame.seasons[3];
+  const snow = climateFrame.weather[2];
+  const rain = climateFrame.weather[1];
+  drawPrecipitation(now, rain, snow, moving, visible);
+  const paint = climatePalette[0].map((_, channel) =>
+    Math.round(climatePalette.reduce((value, color, season) => value + color[channel] * climateFrame.seasons[season], 0)));
+  const climateStyle = root.style;
+  climateStyle.setProperty("--garden-snow", Math.max(winter * .46 * (1 - rain * .84), snow).toFixed(3));
+  climateStyle.setProperty("--garden-winter", winter.toFixed(3));
+  climateStyle.setProperty("--garden-autumn", climateFrame.seasons[2].toFixed(3));
+  climateStyle.setProperty("--garden-rain", rain.toFixed(3));
+  climateStyle.setProperty("--garden-paper", `rgb(${paint.slice(0, 3).join(" ")})`);
+  climateStyle.setProperty("--garden-ink", `rgb(${paint.slice(3).join(" ")})`);
   if (!moving && !inGarden && !dialog.open) return;
 
   const target = moving ? distanceAt(page) : gardenStops[selectedStop].camera;
@@ -216,7 +249,7 @@ function draw(now) {
     journey.style.setProperty("--world-progress", String(clamp(distance / journeyLength)));
   }
 
-  const activeAmbient = moving && !document.hidden && (now - lastInteraction < IDLE_MS);
+  const ambient = moving && !document.hidden;
   const inspectedGardenObject = dialog.open && openedStop < gardenStops.length;
   const zoomTarget = moving && inspectedGardenObject ? 1 : 0;
   lensZoom = !moving || Math.abs(zoomTarget - lensZoom) < .009 ? zoomTarget : lensZoom + (zoomTarget - lensZoom) * .14;
@@ -229,30 +262,25 @@ function draw(now) {
   frame.style.setProperty("--portal-pass", passage.toFixed(3));
   frame.style.setProperty("--threshold-light", String(wash * wash * .58));
 
-  const ambientInterval = metrics.width < 680 ? 85 : 50;
-  if (renderer && (needsDraw || Math.abs(drawnDistance - distance) > .006 || (activeAmbient && now - lastRendered > ambientInterval))) {
+  if (renderer && (needsDraw || Math.abs(drawnDistance - distance) > .006 || ((ambient || climateFrame.changing) && now - lastRendered > 30))) {
     const points = renderer.render(distance, metrics.width, metrics.height, {
       time: moving ? (now / 1000) % 1800 : 0,
       zoom: lensZoom,
       inspection: inspectedGardenObject || lensZoom > 0 || burst > 0 ? openedStop : -1,
-      burst, aperture, passage
+      burst, aperture, passage,
+      seasons: climateFrame.seasons,
+      weather: climateFrame.weather
     });
+    const backdrop = points.backdrop;
+    world.style.setProperty("--backdrop-x", `${backdrop.x.toFixed(2)}%`);
+    world.style.setProperty("--backdrop-y", `${backdrop.y.toFixed(2)}%`);
+    world.style.setProperty("--backdrop-scale", backdrop.scale.toFixed(3));
     updateMarkers(points, inGarden);
     drawnDistance = distance;
     lastRendered = now;
     needsDraw = false;
   }
-  if (activeAmbient || archTravel || distance !== target || lensZoom !== zoomTarget || burst > 0) queueDraw();
-}
-
-function markDirty() {
-  needsDraw = true;
-  queueDraw();
-}
-
-function wakeGarden() {
-  lastInteraction = performance.now();
-  queueDraw();
+  if (ambient || climateFrame.changing || archTravel || distance !== target || lensZoom !== zoomTarget) queueDraw();
 }
 
 function queueDraw() {
@@ -318,11 +346,12 @@ function showDiscovery(index, fromJournal = false) {
 function start() {
   if (started) return;
   started = true;
+  climate.refresh();
   const anchor = document.getElementById(location.hash.slice(1));
   const keepAnchor = anchor?.matches(".road-chapter") &&
     Math.abs(anchor.getBoundingClientRect().top - stickyTop()) < innerHeight * .24;
   try {
-    renderer = createGardenRenderer(canvas, markDirty);
+    renderer = createGardenRenderer(canvas, invalidate);
   } catch (error) {
     console.warn("The garden is using its still-image fallback.", error);
     renderer = null;
@@ -335,6 +364,28 @@ function start() {
   if (keepAnchor) window.scrollTo({ top: pageTop(anchor) - stickyTop(), behavior: "instant" });
   invalidate();
 }
+
+document.addEventListener("pointerdown", (event) => {
+  if (climateMenu.open && !climateMenu.contains(event.target)) climateMenu.open = false;
+});
+function positionClimateMenu() {
+  if (!climateMenu.open) return;
+  const panel = climateMenu.querySelector(".garden-climate-panel");
+  const trigger = climateMenu.getBoundingClientRect();
+  const spaceBelow = innerHeight - trigger.bottom;
+  const panelLeft = trigger.right - panel.offsetWidth;
+  const visibleLeft = Math.max(12, Math.min(panelLeft, innerWidth - panel.offsetWidth - 12));
+  climateMenu.classList.toggle("opens-up", spaceBelow < panel.offsetHeight + 12 && trigger.top > spaceBelow);
+  panel.style.setProperty("--climate-menu-shift", `${visibleLeft - panelLeft}px`);
+}
+climateMenu.addEventListener("toggle", positionClimateMenu);
+window.addEventListener("resize", positionClimateMenu);
+window.addEventListener("scroll", positionClimateMenu, { passive: true });
+climateMenu.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !climateMenu.open || event.target.matches("select")) return;
+  climateMenu.open = false;
+  climateMenu.querySelector("summary").focus();
+});
 
 stops.forEach((button, index) => button.addEventListener("click", () => selectStop(index)));
 markers.forEach((button, index) => button.addEventListener("click", () => showDiscovery(index)));
@@ -367,19 +418,14 @@ for (const button of journalEntries) {
     journal.close();
     if (found.has(index)) showDiscovery(index, true);
     else if (index < gardenStops.length) selectStop(index);
-    else {
-      const targetChapter = chapters[index - gardenStops.length];
-      if (targetChapter) {
-        const nextHash = "#" + targetChapter.id;
-        if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
-        targetChapter.scrollIntoView({ behavior: isMoving() ? "smooth" : "instant" });
-        wakeGarden();
-      }
-    }
+    else location.hash = chapters[index - gardenStops.length].id;
   });
 }
 dialog.addEventListener("close", () => {
-  if (returnToJournal) journal.showModal();
+  if (returnToJournal) {
+    journal.showModal();
+    journalEntries[openedStop]?.focus({ preventScroll:true });
+  }
   returnToJournal = false;
   queueDraw();
 });
@@ -395,30 +441,38 @@ walkMotion.addEventListener("click", () => {
 });
 updateJournal();
 
-function moveBetweenStops(direction) {
-  const index = (Math.max(0, activeStop) + direction + stops.length) % stops.length;
+function focusStop(index) {
   stops[index].focus({ preventScroll: true });
   selectStop(index);
 }
 
 stopRoute.addEventListener("keydown", (event) => {
-  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const from = Math.max(0, stops.indexOf(document.activeElement));
+  const target = {
+    Home: 0,
+    End: stops.length-1,
+    ArrowLeft: (from-1+stops.length)%stops.length,
+    ArrowRight: (from+1)%stops.length
+  }[event.key];
+  if (target === undefined) return;
   event.preventDefault();
-  moveBetweenStops(event.key === "ArrowRight" ? 1 : -1);
+  focusStop(target);
 });
 stopRoute.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "touch") swipeStart = { x: event.clientX, y: event.clientY };
+  if (event.pointerType === "touch" && event.isPrimary) swipeStart = { x:event.clientX,y:event.clientY,id:event.pointerId };
 });
-stopRoute.addEventListener("pointerup", (event) => {
-  if (!swipeStart || event.pointerType !== "touch") return;
+window.addEventListener("pointerup", (event) => {
+  if (!swipeStart || swipeStart.id !== event.pointerId) return;
   const x = event.clientX - swipeStart.x, y = event.clientY - swipeStart.y;
   swipeStart = undefined;
   if (Math.abs(x) > 34 && Math.abs(x) > Math.abs(y) * 1.3) {
     ignoreTapUntil = performance.now() + 320;
-    moveBetweenStops(x < 0 ? 1 : -1);
+    focusStop((Math.max(0,activeStop)+(x<0?1:-1)+stops.length)%stops.length);
   }
 });
-stopRoute.addEventListener("pointercancel", () => { swipeStart = undefined; });
+window.addEventListener("pointercancel", (event) => {
+  if (swipeStart?.id === event.pointerId) swipeStart = undefined;
+});
 stopRoute.addEventListener("click", (event) => {
   if (event.detail && performance.now() < ignoreTapUntil) event.stopPropagation();
 }, true);
@@ -456,9 +510,10 @@ if ("IntersectionObserver" in window) {
       start();
       syncPreferences();
     } else {
+      drawPrecipitation(performance.now(), 0, 0, false, false);
       dock.hidden = true;
     }
-  }, { rootMargin: "120px 0px" });
+  }, { rootMargin: "430px 0px" });
   visibility.observe(journey);
 } else {
   nearJourney = true;
@@ -478,16 +533,23 @@ const boardPanels = chapters.map((chapter) => {
   function sync() {
     const overflow = getComputedStyle(scroller).overflowY === "auto"
       && scroller.scrollHeight - scroller.clientHeight > 2;
-    if (overflow) scroller.tabIndex = 0;
-    else scroller.removeAttribute("tabindex");
-    hint.hidden = !overflow || scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 3;
+    if (overflow && !scroller.hasAttribute("tabindex")) scroller.tabIndex = 0;
+    else if (!overflow && scroller.hasAttribute("tabindex")) scroller.removeAttribute("tabindex");
+    const hidden = !overflow || scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 3;
+    if (hint.hidden !== hidden) hint.hidden = hidden;
   }
   scroller.addEventListener("scroll", sync, { passive: true });
   return { scroller, content, sync };
 });
 if ("ResizeObserver" in window) {
+  let queued = false;
   const boardLayout = new ResizeObserver(() => {
-    for (const panel of boardPanels) panel.sync();
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      for (const panel of boardPanels) panel.sync();
+    });
   });
   for (const { scroller, content } of boardPanels) {
     boardLayout.observe(scroller);
@@ -495,12 +557,11 @@ if ("ResizeObserver" in window) {
   }
 }
 
-window.addEventListener("scroll", wakeGarden, { passive: true });
+window.addEventListener("scroll", queueDraw, { passive: true });
 for (const input of ["wheel", "touchstart", "pointerdown"]) {
   window.addEventListener(input, () => {
     if (archTravel) carousel.cancelFocus();
     archTravel = undefined;
-    wakeGarden();
   }, { passive: true });
 }
 window.addEventListener("keydown", (event) => {

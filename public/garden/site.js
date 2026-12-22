@@ -5,7 +5,21 @@ const supplementalEnglish = {
   signupDetail: "Sign-up is not connected yet. Membership is for people aged 13 and over (older where the country's law sets a higher age).",
   foundState: "Found",
   unfoundState: "To discover",
-  gardenPrompt: "Tap a glowing dot above to explore — then walk the garden for the book, lantern, and seedling.",
+  gardenClimate: "Season & weather",
+  gardenSeason: "Season",
+  gardenWeather: "Weather",
+  gardenAuto: "Automatic",
+  gardenSpring: "Spring",
+  gardenSummer: "Summer",
+  gardenAutumn: "Autumn",
+  gardenWinter: "Winter",
+  gardenClear: "Clear",
+  gardenClouds: "Cloudy",
+  gardenRain: "Rain",
+  gardenSnow: "Snow",
+  gardenFog: "Fog",
+  gardenAutoNote: "Automatic uses your approximate IP location.",
+  gardenPrompt: "Tap the lantern, sunstone, or book to explore.",
   seeNote: "See a new way. Every family looks at learning a little differently.",
   walkNote: "Walk a new way. Start with one small change that feels right for your family.",
   findNote: "Find a new way. Follow a question and see where it takes you.",
@@ -99,9 +113,23 @@ const translations = {
     walkSeedBody: "这周试一个小改变。散步十分钟、翻开一本速写本，或者做个厨房小实验，都可以是一个开始。",
     walkResources: "探索学习资源",
     seeObject: "探索灯笼",
-    walkObject: "探索发光石",
+    walkObject: "探索太阳石",
     findObject: "探索小书",
-    gardenPrompt: "点一点图上的光点即可探索，也可以走进下方花园看看小书、灯笼和小苗。",
+    gardenClimate: "季节与天气",
+    gardenSeason: "季节",
+    gardenWeather: "天气",
+    gardenAuto: "自动",
+    gardenSpring: "春季",
+    gardenSummer: "夏季",
+    gardenAutumn: "秋季",
+    gardenWinter: "冬季",
+    gardenClear: "晴朗",
+    gardenClouds: "多云",
+    gardenRain: "雨",
+    gardenSnow: "雪",
+    gardenFog: "雾",
+    gardenAutoNote: "自动模式会使用 IP 地址估算位置。",
+    gardenPrompt: "点一点灯笼、太阳石或小书，看看里面有什么。",
     seeNote: "看见一条新路。每个家庭看待学习的方式都有一点不同。",
     walkNote: "走上一条新路。从一个适合自己家庭的小改变开始。",
     findNote: "找到一条新路。从一个好奇的问题出发，看看它会带你去哪儿。",
@@ -206,9 +234,23 @@ const translations = {
     walkSeedBody: "這週試一個小改變。散步十分鐘、翻開一本速寫本，或做個廚房小實驗，都可以是一個開始。",
     walkResources: "探索學習資源",
     seeObject: "探索燈籠",
-    walkObject: "探索發光石",
+    walkObject: "探索太陽石",
     findObject: "探索小書",
-    gardenPrompt: "點一點圖上的光點即可探索，也可以走進下方花園看看小書、燈籠和小苗。",
+    gardenClimate: "季節與天氣",
+    gardenSeason: "季節",
+    gardenWeather: "天氣",
+    gardenAuto: "自動",
+    gardenSpring: "春季",
+    gardenSummer: "夏季",
+    gardenAutumn: "秋季",
+    gardenWinter: "冬季",
+    gardenClear: "晴朗",
+    gardenClouds: "多雲",
+    gardenRain: "雨",
+    gardenSnow: "雪",
+    gardenFog: "霧",
+    gardenAutoNote: "自動模式會使用 IP 位址估算位置。",
+    gardenPrompt: "點一點燈籠、太陽石或小書，看看裡面有什麼。",
     seeNote: "看見一條新路。每個家庭看待學習的方式都有一點不同。",
     walkNote: "走上一條新路。從一個適合自己家庭的小改變開始。",
     findNote: "找到一條新路。從一個好奇的問題出發，看看它會帶你去哪裡。",
@@ -418,11 +460,19 @@ gardenCaption.hidden = gardenImage.hidden;
 
 const progressBar = document.querySelector(".scroll-progress");
 const header = document.querySelector(".site-header");
+let headerHeightFrame = 0;
 function updateHeaderHeight() {
-  document.documentElement.style.setProperty("--header-height", `${header.offsetHeight}px`);
+  headerHeightFrame = 0;
+  const value = `${header.offsetHeight}px`;
+  const styles = document.documentElement.style;
+  if (styles.getPropertyValue("--header-height") !== value) styles.setProperty("--header-height", value);
 }
 updateHeaderHeight();
-if ("ResizeObserver" in window) new ResizeObserver(updateHeaderHeight).observe(header);
+if ("ResizeObserver" in window) {
+  new ResizeObserver(() => {
+    if (!headerHeightFrame) headerHeightFrame = requestAnimationFrame(updateHeaderHeight);
+  }).observe(header);
+}
 const hero = document.querySelector(".hero");
 let scrollFrame = 0;
 const clamp01 = (value) => Math.min(Math.max(value, 0), 1);
@@ -461,9 +511,8 @@ queueScrollFrame();
 
 const cookieNotice = document.querySelector(".cookie-notice");
 const cookieKey = "aoehub.cookieNoticeDismissed";
-const appCookieKey = "aoehub.cookieNotice";
 try {
-  cookieNotice.hidden = localStorage.getItem(cookieKey) === "true" || localStorage.getItem(appCookieKey) === "1";
+  cookieNotice.hidden = localStorage.getItem(cookieKey) === "true";
 } catch {
   cookieNotice.hidden = false;
 }
@@ -471,7 +520,6 @@ cookieNotice.querySelector("button").addEventListener("click", () => {
   cookieNotice.hidden = true;
   try {
     localStorage.setItem(cookieKey, "true");
-    localStorage.setItem(appCookieKey, "1");
   } catch {
     // Dismissal still applies for this visit.
   }

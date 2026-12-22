@@ -11,9 +11,9 @@
   <meta property="og:description" content="A free educational community for sharing knowledge, experiences, ideas, and resources.">
   <meta name="twitter:card" content="summary">
   <title>AOEhub · 始終教育</title>
-  <link rel="stylesheet" href="/garden/style.css?v=garden-board-panels">
-  <script defer src="/garden/site.js?v=mobile-boards"></script>
-  <script type="module" src="/garden/garden-walk.js?v=mobile-boards"></script>
+  <link rel="stylesheet" href="/garden/style.css?v=garden-finish">
+  <script defer src="/garden/site.js?v=garden-finish"></script>
+  <script type="module" src="/garden/garden-walk.js?v=garden-finish"></script>
 </head>
 <body id="top">
   <div class="scroll-progress" aria-hidden="true"></div>
@@ -64,7 +64,7 @@
               <div class="woodland-view">
                 <img class="garden-image" src="/garden/assets/woodland-hero.webp" alt="" width="1440" height="1153" fetchpriority="high">
                 <button class="woodland-marker marker-lantern" type="button" data-garden="seeNote" aria-label="Explore the lantern" data-label="seeObject" hidden></button>
-                <button class="woodland-marker marker-stone" type="button" data-garden="walkNote" aria-label="Explore the glowing stone" data-label="walkObject" hidden></button>
+                <button class="woodland-marker marker-stone" type="button" data-garden="walkNote" aria-label="Explore the sunstone" data-label="walkObject" hidden></button>
                 <button class="woodland-marker marker-book" type="button" data-garden="findNote" aria-label="Explore the book" data-label="findObject" hidden></button>
               </div>
             </div>
@@ -98,6 +98,36 @@
           <div class="walk-actions">
             <button class="journal-open" type="button" hidden><span data-copy="journal">Trail journal</span><span class="journal-count" aria-hidden="true">0/9</span></button>
             <button class="walk-motion" type="button" hidden></button>
+            <details class="garden-climate">
+              <summary data-copy="gardenClimate">Season &amp; weather</summary>
+              <div class="garden-climate-panel">
+                <label><span data-copy="gardenSeason">Season</span>
+                  <select data-season>
+                    <option value="auto" data-copy="gardenAuto">Automatic</option>
+                    <option value="spring" data-copy="gardenSpring">Spring</option>
+                    <option value="summer" data-copy="gardenSummer">Summer</option>
+                    <option value="autumn" data-copy="gardenAutumn">Autumn</option>
+                    <option value="winter" data-copy="gardenWinter">Winter</option>
+                  </select>
+                </label>
+                <label><span data-copy="gardenWeather">Weather</span>
+                  <select data-weather>
+                    <option value="auto" data-copy="gardenAuto">Automatic</option>
+                    <option value="clear" data-copy="gardenClear">Clear</option>
+                    <option value="clouds" data-copy="gardenClouds">Cloudy</option>
+                    <option value="rain" data-copy="gardenRain">Rain</option>
+                    <option value="snow" data-copy="gardenSnow">Snow</option>
+                    <option value="fog" data-copy="gardenFog">Fog</option>
+                  </select>
+                </label>
+                <p data-copy="gardenAutoNote">Automatic uses your approximate IP location.</p>
+                <div class="garden-weather-credits">
+                  <a href="https://www.geojs.io/">GeoJS</a>
+                  <a href="https://open-meteo.com/">Open-Meteo</a>
+                  <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+                </div>
+              </div>
+            </details>
             <a href="#experience" data-copy="walkSkip">Skip garden walk</a>
           </div>
         </div>
@@ -289,7 +319,7 @@
     <div class="wrap">
       <div class="footer-main">
         <a class="brand" href="#top" aria-label="AOEhub, Alpha Omega Education">
-          <img class="brand-mark" src="/garden/assets/aoe-logo.png" alt="" width="501" height="404" loading="lazy" decoding="async">
+          <img class="brand-mark" src="/garden/assets/aoe-logo.png" alt="" width="501" height="404">
           <span>AOE<span class="brand-hub">hub</span><small class="brand-subtitle" lang="en">Alpha Omega Education</small></span>
         </a>
         <span class="geo-credit">IP Geolocation by DB-IP</span>
