@@ -77,6 +77,8 @@ for (const [role, email, pages] of ROLES) {
     // header menus opened on the board page, so their items count too
     const openMenus = {};
     if (p === "/experience" || p === "/mod" || p === "/creator") {
+      const got = page.locator('.cookie-notice button').filter({ hasText: /got it/i }).first();
+      if (await got.isVisible().catch(() => false)) { await got.click().catch(() => {}); await page.waitForTimeout(200); }
       for (const [name, sel] of [["appearance", ".appearance-btn"], ["plus", ".plus-btn"], ["bell", '.topbar button[aria-label*="otification"]'], ["account", ".avatar-btn"]]) {
         const b = page.locator(sel).first();
         if (!(await b.count()) || !(await b.isVisible())) continue;
@@ -91,6 +93,8 @@ for (const [role, email, pages] of ROLES) {
     // same open states the baseline recorded: AI chat, and reviewer Browse / Creator tabs
     const openStates = {};
     if (p === "/experience") {
+      const got2 = page.locator('.cookie-notice button').filter({ hasText: /got it/i }).first();
+      if (await got2.isVisible().catch(() => false)) { await got2.click().catch(() => {}); await page.waitForTimeout(200); }
       const fab = page.locator("#ai-fab-btn");
       if (await fab.isVisible().catch(() => false)) {
         await fab.click().catch(() => {});

@@ -771,3 +771,39 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 @media (max-width: 360px) {
   .brand-word { display: none; }
 }
+
+/* -------------------------------------------------------------------- */
+/* Stage 3: board lists (title area, filters, sort, pinned boxes, cards) */
+/* -------------------------------------------------------------------- */
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 0 14px; }
+.board-title { font-size: clamp(24px, 3vw, 32px); font-weight: 650; letter-spacing: -0.02em; margin: 0; line-height: 1.2; }
+.page-body .chip-row { gap: 6px; padding-block: 4px 14px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.page-body .chip { min-height: 36px; padding: 5px 11px; border-color: transparent; border-radius: 7px; }
+.page-body .chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.page-body .chip.active { background: color-mix(in srgb, var(--accent) 15%, var(--card)); border-color: transparent; }
+/* Pinned boxes: the design's featured-card look, keeping the pinned colours. */
+.page-body .pin, .page-body > .card[style*="--pin-bg"] { border-radius: 13px; padding: clamp(15px, 2.4vw, 22px); }
+.pinned-row .pinned-title, .pin .card-title { font-weight: 650; }
+.page-body select { border-radius: 9px; min-height: 38px; }
+.board-grid { gap: 10px; }
+.board-grid > .board-card { padding: clamp(15px, 2.2vw, 22px); border-radius: 13px; }
+.board-card .card-title, .board-card .title { font-size: 17px; line-height: 1.4; }
+.board-card .card-meta { font-size: 13px; }
+.board-card .card-foot { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); margin-top: auto; padding-top: 8px; }
+.start-here { padding: 16px 18px; }
+@media (max-width: 600px) {
+  .page-body .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 11px; }
+  .page-body .chip { flex: none; }
+  .board-grid > .board-card { padding: 15px; }
+}
+/* File cards: when a translation note sits in the title row, keep the title readable and put the note on its own line. */
+.board-card .card-title-row { flex-wrap: wrap; }
+.board-card .card-title-row > .card-title { flex: 1 1 12rem; min-width: min(100%, 12rem); }
+.board-card .card-title-row > p.tiny { flex: 1 1 100%; order: 3; }
+
+/* Narrow phones: all three board tabs fit on screen at 320 and 360 px (English and Chinese). */
+@media (max-width: 380px) {
+  .topbar .primary-tabs { gap: 10px; }
+  .topbar .primary-tabs { margin-inline: -4px; }
+  .topbar .primary-tabs a { font-size: 12.5px; }
+}

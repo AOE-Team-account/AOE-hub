@@ -96,7 +96,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
 
       <div className="row between" style={{ marginBottom: 12 }}>
         <p role="heading" aria-level={2} className="title" style={{ margin: 0 }}>{query ? t("files.resultsFor", { query }) : t("files.recommended")}</p>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "relevant" | "newest" | "discussed")} aria-label={t("files.recommended")}>
+        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "relevant" | "newest" | "discussed")} aria-label={t("sort.label")}>
           <option value="relevant">{t("files.sort.relevant")}</option>
           <option value="newest">{t("files.sort.newest")}</option>
           <option value="discussed">{t("files.sort.discussed")}</option>

@@ -4,6 +4,7 @@ import { getUserById } from "@/lib/data/users";
 import type { User } from "@/lib/types";
 import { ExperienceBoardClient } from "./ExperienceBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
+import { getServerT } from "@/lib/i18n/server";
 
 export default async function ExperienceBoardPage() {
   const posts = await listExperiencePosts();
@@ -12,8 +13,12 @@ export default async function ExperienceBoardPage() {
   const authorEntries = await Promise.all(authorIds.map(async (id) => [id, await getUserById(id)] as const));
   const authors: Record<string, User | undefined> = Object.fromEntries(authorEntries);
 
+  const { t } = await getServerT();
   return (
     <>
+      <div className="board-head">
+        <h1 className="board-title">{t("tabs.experience")}</h1>
+      </div>
       <VerifiedVoices board="post" />
       <ExperienceBoardClient posts={posts} authors={authors} />
     </>

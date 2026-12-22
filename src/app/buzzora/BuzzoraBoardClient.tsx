@@ -28,7 +28,9 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
 
   return (
     <>
-      <p role="heading" aria-level={1} className="title" style={{ marginBottom: 4 }}>{t("tabs.buzzora")}</p>
+      <div className="board-head">
+        <h1 className="board-title">{t("tabs.buzzora")}</h1>
+      </div>
       <p className="muted" style={{ marginTop: 0 }}>{t("buzz.intro")}</p>
       <BuzzComposer />
       <ChipRow options={tabOptions} value={tab} onChange={setTab} />
