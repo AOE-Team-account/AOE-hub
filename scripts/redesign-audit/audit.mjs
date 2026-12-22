@@ -146,6 +146,9 @@ async function auditRole(browser, role, email, pages) {
   for (const p of pages) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE_URL}${p.path}`, { waitUntil: "load" });
+    if (p.path.endsWith("/new")) {
+      await page.waitForSelector(".ProseMirror", { timeout: 4000 }).catch(() => {});
+    }
     await page.waitForTimeout(350);
 
     const baseControls = await collectControls(page);
@@ -386,25 +389,15 @@ async function runRealInteractions(browser) {
     const isActive = await chip.evaluate((el) => el.classList.contains("active"));
     record("Experience category chip filter", "logged-out", isActive, `clicked "${chipText}"`);
 
-    // Language switch
-    const langBtn = page.locator('header button').filter({ hasText: /English|EN|简体|繁體/i }).first();
-    if (await langBtn.count()) {
-      await langBtn.click();
-      await page.waitForTimeout(150);
-      const zhBtn = page.locator('.dropdown.open button, [role="menu"] button').filter({ hasText: /简体/ }).first();
-      if (await zhBtn.count()) {
-        await zhBtn.click();
-        await page.waitForTimeout(300);
-        const bodyText = await page.evaluate(() => document.body.innerText.slice(0, 300));
-        record("Language switch (EN -> 简体中文)", "logged-out", /[\u4e00-\u9fff]/.test(bodyText), "Chinese UI rendered");
-        // Switch back to English
-        await langBtn.click({ timeout: 2000 }).catch(() => {});
-        const enBtn = page.locator('.dropdown.open button, [role="menu"] button').filter({ hasText: /English/ }).first();
-        if (await enBtn.count()) await enBtn.click();
-        await page.waitForTimeout(200);
-      } else {
-        record("Language switch", "logged-out", false, "简体 option not found");
-      }
+    // Language switch (header <select>)
+    const langSel = page.locator('header select').first();
+    if (await langSel.count()) {
+      await langSel.selectOption("zh-CN");
+      await page.waitForTimeout(300);
+      const bodyText = await page.evaluate(() => document.body.innerText.slice(0, 400));
+      record("Language switch (EN -> 简体中文)", "logged-out", /[\u4e00-\u9fff]/.test(bodyText), "Chinese UI rendered");
+      await langSel.selectOption("en");
+      await page.waitForTimeout(200);
     }
 
     // Header search
@@ -418,7 +411,7 @@ async function runRealInteractions(browser) {
 
     // File board sort + type filter
     await page.goto(`${BASE_URL}/files`, { waitUntil: "load" });
-    const sortSel = page.locator("select").first();
+    const sortSel = page.locator("main select").first();
     if (await sortSel.count()) {
       const opts = await sortSel.locator("option").evaluateAll((os) => os.map((o) => o.value));
       if (opts.length > 1) {
@@ -472,7 +465,7 @@ async function runRealInteractions(browser) {
     }
 
     // Comment submit
-    const commentEditor = page.locator('.ProseMirror, textarea').first();
+    const commentEditor = page.locator('main .ProseMirror, main textarea').first();
     if (await commentEditor.count()) {
       await commentEditor.click();
       await page.keyboard.type("Test comment from Stage 1 audit");
@@ -521,27 +514,28 @@ async function runRealInteractions(browser) {
 
     // New experience post form
     await page.goto(`${BASE_URL}/experience/new`, { waitUntil: "load" });
-    const titleInput = page.locator('input[type="text"], input:not([type])').first();
-    const editor = page.locator('.ProseMirror, textarea').first();
+    const titleInput = page.locator('main input[type="text"], main input:not([type])').first();
+    const editor = page.locator('main .ProseMirror, main textarea').first();
     if (await titleInput.count() && await editor.count()) {
       await titleInput.fill("Stage 1 Audit Test Post");
       await editor.click();
       await page.keyboard.type("Testing that the experience post form submits cleanly with the new styling.");
-      const submitPost = page.locator('button[type="submit"]').first();
-      await submitPost.click();
+      const submitPost = page.locator('main button.btn.primary, main button[type="submit"]').last();
+      await submitPost.click({ timeout: 4000 });
       await page.waitForTimeout(600);
       record("New experience post form", "signed-in", true, `url=${page.url()}`);
     }
 
     // Settings: theme swatch, dark toggle, font, text size
     await page.goto(`${BASE_URL}/settings`, { waitUntil: "load" });
-    const darkToggle = page.locator("button.toggle").first();
-    if (await darkToggle.count()) {
-      await darkToggle.click();
+    const darkBtn = page.locator(".seg button").filter({ hasText: /^dark$/i }).first();
+    const lightBtn = page.locator(".seg button").filter({ hasText: /^light$/i }).first();
+    if (await darkBtn.count()) {
+      await darkBtn.click();
       await page.waitForTimeout(200);
       const isDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
       record("Settings dark mode toggle", "signed-in", isDark, `dark=${isDark}`);
-      await darkToggle.click();
+      if (await lightBtn.count()) await lightBtn.click();
     }
     const swatch = page.locator("button.swatch").nth(2);
     if (await swatch.count()) {
