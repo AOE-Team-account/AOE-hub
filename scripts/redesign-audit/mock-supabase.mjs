@@ -285,6 +285,7 @@ function initialDb() {
         updated_at: null,
         made_with_ai: false,
         deleted_at: null,
+        upload_status: "ready",
         licence: "CC-BY-4.0",
       },
       {
@@ -305,6 +306,7 @@ function initialDb() {
         updated_at: null,
         made_with_ai: false,
         deleted_at: null,
+        upload_status: "ready",
         licence: "CC0-1.0",
       },
     ],
@@ -578,7 +580,7 @@ function handleRpc(fnName, body, user) {
     case "my_two_step_status":
       return { required_for_staff: false, aal2: true, has_totp: true };
     case "creator_status":
-      return { unlocked: Boolean(user && user.roles.includes("creator")), keys_left: 5 };
+      return { is_creator: Boolean(user && user.roles.includes("creator")), unlocked: Boolean(user && user.roles.includes("creator")), keys_left: 5 };
     case "pending_terms":
       return [];
     case "get_hub_settings":
@@ -647,6 +649,10 @@ function handleRpc(fnName, body, user) {
       return { has_key: false, provider: null };
     case "blocked_link_check":
       return { blocked: false };
+    case "my_can_participate":
+      return Boolean(user);
+    case "take_rate_limit":
+      return true;
     default:
       return [];
   }
