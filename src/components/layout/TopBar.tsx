@@ -7,10 +7,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { NotificationRow } from "@/components/layout/NotificationItem";
+import { AppearanceMenu } from "@/components/layout/AppearanceMenu";
+import { PrimaryTabs } from "@/components/layout/PrimaryTabs";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem } from "@/lib/types";
 
-type DropdownId = "plus" | "notif" | "avatar" | null;
+type DropdownId = "plus" | "notif" | "avatar" | "appearance" | null;
 
 export function TopBar() {
   const { status, user, signOut } = useAuth();
@@ -37,6 +39,43 @@ export function TopBar() {
     document.addEventListener("click", onDocClick);
     return () => document.removeEventListener("click", onDocClick);
   }, []);
+
+  // Keyboard support for the header menus: Escape closes and gives focus back
+  // to the button that opened the menu; ArrowDown/ArrowUp move between items.
+  useEffect(() => {
+    if (!openDropdown || openDropdown === "appearance") return;
+    function onKey(e: KeyboardEvent) {
+      const root = containerRef.current;
+      if (!root) return;
+      if (e.key === "Escape") {
+        const trigger = root.querySelector<HTMLElement>('[data-menu="' + openDropdown + '"]');
+        setOpenDropdown(null);
+        trigger?.focus();
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const menu = root.querySelector<HTMLElement>('[data-menu-panel="' + openDropdown + '"]');
+      if (!menu) return;
+      const items = [...menu.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];
+      if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === "ArrowDown" ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+      items[next]?.focus();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [openDropdown]);
+
+  function onTriggerKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, id: DropdownId) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpenDropdown(id);
+      requestAnimationFrame(() => {
+        containerRef.current?.querySelector<HTMLElement>('[data-menu-panel="' + id + '"] a[href], [data-menu-panel="' + id + '"] button')?.focus();
+      });
+    }
+  }
 
   function toggleDropdown(id: DropdownId) {
     setOpenDropdown((cur) => (cur === id ? null : id));
@@ -107,10 +146,18 @@ export function TopBar() {
       <div className="topbar-inner">
         {/* Guests: "/" is the 3D garden (a plain page, so a plain <a>). Members go to their boards. */}
         {status === "authed" ? (
-          <Link href="/experience" className="brand">AOEhub</Link>
+          <Link href="/experience" className="brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/aoe-logo.png" alt="" width="41" height="34" /><span className="brand-word">AOE<span className="brand-hub">hub</span></span>
+          </Link>
         ) : (
-          <a href="/" className="brand">AOEhub</a>
+          <a href="/" className="brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/aoe-logo.png" alt="" width="41" height="34" /><span className="brand-word">AOE<span className="brand-hub">hub</span></span>
+          </a>
         )}
+
+        <PrimaryTabs />
 
         <div className="search-wrap">
           <label htmlFor="site-search" className="sr-only">{t("nav.searchPlaceholder")}</label>
@@ -149,11 +196,16 @@ export function TopBar() {
           {status === "authed" ? (
             <>
               <LanguageSelect style={{ width: "auto", padding: "8px 10px", fontSize: 13 }} />
+              <AppearanceMenu open={openDropdown === "appearance"} onOpenChange={(o) => setOpenDropdown(o ? "appearance" : null)} />
               {!inPanel && (
               <div className="plus-wrap">
                 <button
                   className="plus-btn"
                   aria-label={t("nav.create")}
+                  aria-haspopup="menu"
+                  aria-expanded={openDropdown === "plus"}
+                  data-menu="plus"
+                  onKeyDown={(e) => onTriggerKeyDown(e, "plus")}
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleDropdown("plus");
@@ -163,7 +215,7 @@ export function TopBar() {
                     <path d="M12 5v14M5 12h14" />
                   </svg>
                 </button>
-                <div className={`dropdown${openDropdown === "plus" ? " open" : ""}`}>
+                <div className={`dropdown${openDropdown === "plus" ? " open" : ""}`} data-menu-panel="plus">
                   <Link href="/files/new" onClick={() => setOpenDropdown(null)}>
                     {t("nav.uploadFile")}
                   </Link>
@@ -183,6 +235,10 @@ export function TopBar() {
               <div className="avatar-wrap">
                 <button
                   className="icon-btn"
+                  aria-haspopup="true"
+                  aria-expanded={openDropdown === "notif"}
+                  data-menu="notif"
+                  onKeyDown={(e) => onTriggerKeyDown(e, "notif")}
                   aria-label={unreadCount > 0 ? t("nav.notificationsUnread", { n: unreadCount }) : t("nav.notifications")}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -201,7 +257,7 @@ export function TopBar() {
                     </span>
                   )}
                 </button>
-                <div className={`dropdown${openDropdown === "notif" ? " open" : ""}`}>
+                <div className={`dropdown${openDropdown === "notif" ? " open" : ""}`} data-menu-panel="notif">
                   {notifications.length === 0 && <div className="notif-item">{t("nav.noNotifications")}</div>}
                   {notifications.map((n, i) => (
                     <div key={n.id}>
@@ -215,6 +271,11 @@ export function TopBar() {
               <div className="avatar-wrap">
                 <button
                   className="avatar-btn"
+                  aria-label={t("nav.account")}
+                  aria-haspopup="menu"
+                  aria-expanded={openDropdown === "avatar"}
+                  data-menu="avatar"
+                  onKeyDown={(e) => onTriggerKeyDown(e, "avatar")}
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleDropdown("avatar");
@@ -222,7 +283,7 @@ export function TopBar() {
                 >
                   {user?.initials}
                 </button>
-                <div className={`dropdown${openDropdown === "avatar" ? " open" : ""}`}>
+                <div className={`dropdown${openDropdown === "avatar" ? " open" : ""}`} data-menu-panel="avatar">
                   <Link href="/profile" onClick={() => setOpenDropdown(null)}>
                     {t("nav.profile")}
                   </Link>
@@ -237,6 +298,7 @@ export function TopBar() {
           ) : (
             <div className="loggedout-actions">
               <LanguageSelect style={{ width: "auto", padding: "8px 10px", fontSize: 13 }} />
+              <AppearanceMenu open={openDropdown === "appearance"} onOpenChange={(o) => setOpenDropdown(o ? "appearance" : null)} />
               <button className="btn" onClick={() => router.push("/login")}>
                 {t("common.logIn")}
               </button>

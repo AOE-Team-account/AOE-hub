@@ -24,12 +24,12 @@ export function PrimaryTabs() {
   const tabs = TABS.filter((t) => status === "authed" || !t.hideWhenLoggedOut);
 
   return (
-    <div className="primary-tabs">
+    <nav className="primary-tabs" aria-label={tr("nav.boards")}>
       {tabs.map((tab) => (
-        <Link key={tab.href} href={tab.href} className={pathname.startsWith(tab.href) ? "active" : ""}>
+        <Link key={tab.href} href={tab.href} className={pathname.startsWith(tab.href) ? "active" : ""} aria-current={pathname.startsWith(tab.href) ? "page" : undefined}>
           {tr(tab.label)}
         </Link>
       ))}
-    </div>
+    </nav>
   );
 }

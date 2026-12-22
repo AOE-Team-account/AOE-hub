@@ -1762,5 +1762,8 @@
   "staff.browse.searchPh": "按标题、内容或作者搜索",
   "staff.browse.search": "搜索",
   "staff.browse.clear": "清除",
-  "staff.browse.noMatch": "没有找到匹配的内容。"
+  "staff.browse.noMatch": "没有找到匹配的内容。",
+  "nav.account": "账户菜单",
+  "sort.label": "排序方式",
+  "nav.boards": "板块"
 }

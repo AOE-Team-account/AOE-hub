@@ -697,3 +697,77 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
   .loggedout-actions .btn { padding: 6px 10px; font-size: 12.5px; }
   .seg { flex-wrap: wrap; max-width: 100%; }
 }
+
+/* -------------------------------------------------------------------- */
+/* Stage 2: header, logo, board tabs and Appearance menu (design look)  */
+/* -------------------------------------------------------------------- */
+/* The header makes its own stacking layer above page content, so a later
+   weather layer (planned below the header) can never cover it or its menus. */
+.topbar { position: relative; z-index: 40; background: var(--card); border-bottom: 1px solid var(--border); }
+.topbar-inner { flex-wrap: nowrap; gap: 10px clamp(10px, 2vw, 25px); min-height: 63px; padding-block: 8px; }
+.topbar .header-actions, .topbar .loggedout-actions { flex-wrap: nowrap; }
+.brand { gap: 6px; font-size: 18.5px; font-weight: 780; letter-spacing: -0.04em; }
+.brand img { width: 41px; height: 34px; object-fit: contain; }
+/* "hub" uses the readable link colour of each theme, mixed a little toward the text colour. */
+.brand-hub { color: color-mix(in srgb, var(--accent-link) 80%, var(--text)); }
+.topbar .primary-tabs { flex: 0 0 auto; gap: clamp(12px, 2.2vw, 28px); padding: 0; margin: 0; max-width: none; min-width: 0; }
+.topbar .primary-tabs a { position: relative; display: inline-flex; align-items: center; min-height: 42px; padding: 0; border-bottom: 0; font-size: 14px; color: var(--text-secondary); }
+.topbar .primary-tabs a:hover, .topbar .primary-tabs a.active { color: var(--accent-link); }
+.topbar .primary-tabs a.active { font-weight: 680; }
+.topbar .primary-tabs a.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 2px; border-radius: 2px; background: var(--accent); }
+.topbar .search-wrap { flex: 1 1 120px; min-width: 110px; max-width: 330px; margin-left: auto; }
+@media (min-width: 1101px) { .topbar .header-actions select, .topbar .loggedout-actions select { max-width: 150px; } }
+.topbar .search-wrap input { background: var(--card); border-radius: 9px; min-height: 40px; }
+.topbar .header-actions { margin-left: 0; }
+.topbar .header-actions select { border-radius: 9px; min-height: 38px; }
+.plus-btn, .avatar-btn { width: 34px; height: 34px; }
+.avatar-btn { background: color-mix(in srgb, var(--accent) 18%, var(--card)); color: var(--text); border: 1px solid var(--border); }
+.icon-btn { padding: 7px; border-radius: 9px; }
+.icon-btn:hover, .plus-btn:hover { background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+.dropdown { z-index: 45; background: var(--card); }
+
+.appearance-wrap { position: relative; flex: none; }
+.appearance-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--card); color: color-mix(in srgb, var(--accent-link) 70%, var(--text)); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.appearance-btn:hover { background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+.appearance-caret { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; rotate: 45deg; margin-top: -3px; }
+.appearance-btn[aria-expanded="true"] .appearance-caret { rotate: 225deg; margin-top: 3px; }
+.appearance-panel { position: absolute; right: 0; top: calc(100% + 9px); z-index: 46; width: min(270px, calc(100vw - 24px)); padding: 15px; display: grid; gap: 12px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 13px; box-shadow: 0 10px 25px rgba(23, 34, 28, 0.14); }
+.appearance-field { display: grid; gap: 5px; }
+.appearance-field-label { font-size: 13px; font-weight: 600; }
+.appearance-field .seg { flex-wrap: wrap; }
+.appearance-field select { width: 100%; }
+.appearance-settings-link { font-size: 13px; color: var(--accent-link); }
+
+/* Under 1100px the tabs drop to their own row under the header, like the design. */
+@media (max-width: 1100px) {
+  .topbar-inner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding-top: 8px; }
+  .brand { grid-row: 1; grid-column: 1; }
+  .topbar .search-wrap { grid-row: 1; grid-column: 2; margin-left: 0; max-width: none; }
+  .topbar .header-actions { grid-row: 1; grid-column: 3; }
+  .topbar .primary-tabs { grid-row: 2; grid-column: 1 / -1; overflow-x: auto; gap: 20px; }
+}
+@media (max-width: 640px) {
+  .appearance-label, .appearance-caret { display: none; }
+  .appearance-btn { padding: 4px 9px; }
+}
+@media (max-width: 760px) {
+  /* Phones: row 1 logo + actions, row 2 search, row 3 board tabs. */
+  .topbar-inner { grid-template-columns: auto minmax(0, 1fr); }
+  .topbar .header-actions { grid-row: 1; grid-column: 2; justify-content: flex-end; min-width: 0; }
+  .topbar .search-wrap { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+  .topbar .primary-tabs { grid-row: 3; }
+  .topbar .header-actions select { max-width: 118px; }
+}
+@media (max-width: 480px) {
+  .topbar-inner { grid-template-columns: auto minmax(0, 1fr); }
+  .brand img { width: 30px; height: 25px; }
+  .brand { font-size: 16px; }
+  .topbar .search-wrap { flex: none; min-width: 40px; }
+  .topbar .header-actions { gap: 5px; }
+  .loggedout-actions { gap: 5px; }
+  .loggedout-actions .btn { white-space: nowrap; padding-inline: 9px; }
+  .topbar .header-actions select { max-width: 104px; }
+}
+@media (max-width: 360px) {
+  .brand-word { display: none; }
+}

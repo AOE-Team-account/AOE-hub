@@ -17,7 +17,14 @@ const PAGES = [
   { name: "experience (signed in)", url: "/experience", signIn: true },
   { name: "files (logged out)", url: "/files", signIn: false },
   { name: "post detail (signed in)", url: "/experience/10000000-0000-4000-8000-000000000002", signIn: true },
+  // Header menus open (stages 2-3): checked only with --menus
+  { name: "Appearance menu open (signed in)", url: "/experience", signIn: true, menu: ".appearance-btn", panel: "#appearance-panel" },
+  { name: "Appearance menu open (logged out, phone 390)", url: "/experience", signIn: false, menu: ".appearance-btn", panel: "#appearance-panel", width: 390 },
+  { name: "Account menu open (signed in)", url: "/experience", signIn: true, menu: ".avatar-btn", panel: '[data-menu-panel="avatar"].open' },
+  { name: "Create menu open (signed in)", url: "/experience", signIn: true, menu: ".plus-btn", panel: '[data-menu-panel="plus"].open' },
+  { name: "Notifications open (signed in)", url: "/experience", signIn: true, menu: '.topbar button[aria-label*="otification"]', panel: '[data-menu-panel="notif"].open' },
 ];
+const WITH_MENUS = args.includes("--menus");
 
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
 const out = { label: LABEL, timestamp: new Date().toISOString(), combos: {} };
@@ -33,8 +40,8 @@ async function signIn(page) {
   await page.waitForTimeout(800);
 }
 
-for (const pg of PAGES) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+for (const pg of PAGES.filter((p) => WITH_MENUS || !p.menu)) {
+  const ctx = await browser.newContext({ viewport: { width: pg.width || 1280, height: 800 } });
   const page = await ctx.newPage();
   if (pg.signIn) await signIn(page);
   await page.goto(BASE_URL + pg.url, { waitUntil: "load" });
@@ -46,6 +53,22 @@ for (const pg of PAGES) {
       }, { themeKey, dark });
       await page.reload({ waitUntil: "load" });
       await page.waitForTimeout(1000); // let colour transitions finish
+      if (pg.menu) {
+        const ck = `${themeKey} ${dark ? "dark" : "light"}`;
+        const btn = page.locator(pg.menu).first();
+        let problem = null;
+        if (!(await btn.count()) || !(await btn.isVisible())) problem = "MENU BUTTON MISSING";
+        else {
+          await btn.click();
+          await page.waitForTimeout(300);
+          if (!(await page.locator(pg.panel).first().isVisible().catch(() => false))) problem = "MENU DID NOT OPEN";
+        }
+        if (problem) {
+          out.combos[ck] ??= { pages: {}, total: 0, minRatio: null };
+          out.combos[ck].pages[pg.name] = [{ target: pg.menu, ratio: null, fg: null, bg: null, text: problem }];
+          continue;
+        }
+      }
       await page.addScriptTag({ path: AXE_PATH });
       const nodes = await page.evaluate(async () => {
         const res = await window.axe.run(document, { runOnly: { type: "rule", values: ["color-contrast"] } });

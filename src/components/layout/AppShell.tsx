@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { TopBar } from "./TopBar";
-import { PrimaryTabs } from "./PrimaryTabs";
 import { SignInModal } from "./SignInModal";
 import { ReportModal } from "./ReportModal";
 import { ReportSentToast } from "./ReportSentToast";
@@ -29,7 +28,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main-content" className="skip-link">{t("a11y.skip")}</a>
       <div style={{ zoom: textZoom }}>
         <TopBar />
-        <PrimaryTabs />
         <StandingBanner />
         <main id="main-content" className="shell page-body" tabIndex={-1}>{children}</main>
         <div className="shell"><Footer /></div>

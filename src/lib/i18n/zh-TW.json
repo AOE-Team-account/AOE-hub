@@ -1762,5 +1762,8 @@
   "staff.browse.searchPh": "按標題、內容或作者搜尋",
   "staff.browse.search": "搜尋",
   "staff.browse.clear": "清除",
-  "staff.browse.noMatch": "沒有找到符合的內容。"
+  "staff.browse.noMatch": "沒有找到符合的內容。",
+  "nav.account": "帳戶選單",
+  "sort.label": "排序方式",
+  "nav.boards": "板塊"
 }

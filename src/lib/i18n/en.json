@@ -1762,5 +1762,8 @@
   "staff.browse.searchPh": "Search by title, text, or author",
   "staff.browse.search": "Search",
   "staff.browse.clear": "Clear",
-  "staff.browse.noMatch": "Nothing matches your search."
+  "staff.browse.noMatch": "Nothing matches your search.",
+  "nav.account": "Account menu",
+  "sort.label": "Sort by",
+  "nav.boards": "Boards"
 }
