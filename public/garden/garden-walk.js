@@ -78,6 +78,8 @@ let needsDraw = true;
 let enteredWalk = false;
 let rememberWalk = false;
 let lastRendered = -Infinity;
+let lastInteraction = performance.now();
+const IDLE_MS = 4000;
 let lensZoom = 0;
 let burstStart = -Infinity;
 let returnToJournal = false;
@@ -249,7 +251,7 @@ function draw(now) {
     journey.style.setProperty("--world-progress", String(clamp(distance / journeyLength)));
   }
 
-  const ambient = moving && !document.hidden;
+  const activeAmbient = moving && !document.hidden && (now - lastInteraction < IDLE_MS);
   const inspectedGardenObject = dialog.open && openedStop < gardenStops.length;
   const zoomTarget = moving && inspectedGardenObject ? 1 : 0;
   lensZoom = !moving || Math.abs(zoomTarget - lensZoom) < .009 ? zoomTarget : lensZoom + (zoomTarget - lensZoom) * .14;
@@ -262,7 +264,11 @@ function draw(now) {
   frame.style.setProperty("--portal-pass", passage.toFixed(3));
   frame.style.setProperty("--threshold-light", String(wash * wash * .58));
 
-  if (renderer && (needsDraw || Math.abs(drawnDistance - distance) > .006 || ((ambient || climateFrame.changing) && now - lastRendered > 30))) {
+  // Paused or reduced motion: draw a still picture only when something changed, never animate.
+  const stillScene = !moving && !needsDraw && Math.abs(drawnDistance - distance) <= .006;
+  const frameGap = qualityLevel > 0 ? 66 : 30;
+  if (renderer && !stillScene && (needsDraw || Math.abs(drawnDistance - distance) > .006 || ((activeAmbient || (moving && climateFrame.changing)) && now - lastRendered > frameGap))) {
+    const renderStart = performance.now();
     const points = renderer.render(distance, metrics.width, metrics.height, {
       time: moving ? (now / 1000) % 1800 : 0,
       zoom: lensZoom,
@@ -279,8 +285,129 @@ function draw(now) {
     drawnDistance = distance;
     lastRendered = now;
     needsDraw = false;
+    noteRenderCost(performance.now() - renderStart);
   }
-  if (ambient || climateFrame.changing || archTravel || distance !== target || lensZoom !== zoomTarget) queueDraw();
+  if (moving && (activeAmbient || climateFrame.changing || archTravel || distance !== target || lensZoom !== zoomTarget)) queueDraw();
+}
+
+// ---- Performance safeguard -------------------------------------------------
+// Watches real frame times. On a machine that draws slowly it first lowers the
+// 3D resolution and frame rate, then switches to the still garden picture so
+// menus and buttons always respond. Fast machines keep the full look.
+let qualityLevel = 0;
+let slowStrikes = 0;
+let paintedFrames = 0;
+let watchStart = 0;
+let watchFrames = 0;
+let watchSlow = 0;
+let watchLast = 0;
+let watching = false;
+
+function watchPerformance() {
+  if (watching || qualityLevel >= 2 || !renderer) return;
+  watching = true;
+  watchStart = performance.now();
+  watchFrames = 0;
+  watchSlow = 0;
+  watchLast = 0;
+  watchFramesSeen = 0;
+  requestAnimationFrame(sampleFrame);
+  // Frames can stall for many seconds on a slow machine; a timer still notices.
+  clearTimeout(watchTimer);
+  watchTimer = setTimeout(() => {
+    if (!watching || document.hidden) return;
+    const sinceLastFrame = performance.now() - (watchLast || watchStart);
+    if (watchFramesSeen < 4 || sinceLastFrame > 700) { watching = false; judge(true); }
+  }, 2600);
+}
+let watchTimer = 0;
+let watchFramesSeen = 0;
+
+function sampleFrame(now) {
+  if (!renderer || qualityLevel >= 2) { watching = false; return; }
+  if (watchLast) {
+    const gap = now - watchLast;
+    watchFrames++;
+    if (gap > 50) watchSlow++;
+  }
+  watchLast = now;
+  watchFramesSeen = watchFrames;
+  if (now - watchStart < 1600) {
+    requestAnimationFrame(sampleFrame);
+    return;
+  }
+  watching = false;
+  clearTimeout(watchTimer);
+  // Ignore samples taken while the tab was in the background.
+  if (document.hidden) return;
+  // Very slow machines may deliver only one or two frames in this window.
+  if (watchFrames < 4) { judge(true); return; }
+  judge(watchSlow / watchFrames > .5);
+}
+
+function noteRenderCost(ms) {
+  paintedFrames++;
+  if (qualityLevel >= 2) return;
+  if (ms > 220 && paintedFrames > 1) judge(true);
+}
+
+function judge(slow) {
+  if (!slow) { slowStrikes = 0; return; }
+  slowStrikes++;
+  if (qualityLevel === 0) {
+    qualityLevel = 1;
+    renderer?.setQuality?.(.6);
+    journey.dataset.gardenQuality = "low";
+    needsDraw = true;
+    queueDraw();
+  } else if (slowStrikes >= 2) {
+    useStillGarden();
+    return;
+  }
+  // Check again during use.
+  setTimeout(watchPerformance, 1200);
+}
+
+function useStillGarden() {
+  qualityLevel = 2;
+  const old = renderer;
+  renderer = null;
+  selectedStop = Math.max(0, activeStop);
+  carousel.update(0, false);
+  walk.dataset.walk = "fallback";
+  journey.dataset.world = "fallback";
+  journey.dataset.gardenQuality = "still";
+  markerGroup.hidden = true;
+  landmarkNote.hidden = true;
+  walkMotion.hidden = true;
+  drawPrecipitation(performance.now(), 0, 0, false, false);
+  metrics = undefined;
+  if (enteredWalk) routeTo(0, "instant");
+}
+// ---------------------------------------------------------------------------
+
+// Ongoing check during use: if animation frames stop arriving for a long time,
+// the machine is struggling, so step down even when earlier checks looked fine.
+let lastFrameSeen = performance.now();
+function heartbeat(now) {
+  lastFrameSeen = now;
+  if (qualityLevel < 2 && renderer) requestAnimationFrame(heartbeat);
+}
+requestAnimationFrame(heartbeat);
+setInterval(() => {
+  if (document.hidden || qualityLevel >= 2 || !renderer || watching) return;
+  if (performance.now() - lastFrameSeen > 1000) judge(true);
+}, 1000);
+
+
+function markDirty() {
+  needsDraw = true;
+  queueDraw();
+}
+
+function wakeGarden() {
+  lastInteraction = performance.now();
+  queueDraw();
 }
 
 function queueDraw() {
@@ -343,15 +470,46 @@ function showDiscovery(index, fromJournal = false) {
   queueDraw();
 }
 
+
+// Before any 3D work: machines that draw WebGL in software (no graphics chip,
+// remote desktops, some virtual machines) get the still garden picture straight
+// away, so the heavy first 3D draw never starts and menus stay responsive.
+function usesSoftwareGraphics() {
+  try {
+    const probe = document.createElement("canvas");
+    const gl = probe.getContext("webgl") || probe.getContext("experimental-webgl");
+    if (!gl) return false;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String((info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || "");
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  } catch {
+    return false;
+  }
+}
+
 function start() {
   if (started) return;
   started = true;
-  climate.refresh();
   const anchor = document.getElementById(location.hash.slice(1));
   const keepAnchor = anchor?.matches(".road-chapter") &&
     Math.abs(anchor.getBoundingClientRect().top - stickyTop()) < innerHeight * .24;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const software = usesSoftwareGraphics();
+  const fewCores = (navigator.hardwareConcurrency || 8) <= 2;
+  if (software || (reduced && fewCores)) {
+    // Still picture from the start; the WebGL renderer is never created.
+    walk.dataset.walk = "fallback";
+    journey.dataset.world = "fallback";
+    journey.dataset.gardenQuality = "still";
+    markerGroup.hidden = true;
+    tray.hidden = false;
+    chooseStop(0);
+    if (keepAnchor) window.scrollTo({ top: pageTop(anchor) - stickyTop(), behavior: "instant" });
+    return;
+  }
   try {
-    renderer = createGardenRenderer(canvas, invalidate);
+    renderer = createGardenRenderer(canvas, markDirty);
   } catch (error) {
     console.warn("The garden is using its still-image fallback.", error);
     renderer = null;
@@ -359,6 +517,8 @@ function start() {
   walk.dataset.walk = renderer ? "live" : "fallback";
   journey.dataset.world = renderer ? "live" : "fallback";
   markerGroup.hidden = !renderer;
+  if (renderer) watchPerformance();
+  if (renderer) climate.refresh();
   tray.hidden = false;
   chooseStop(0);
   if (keepAnchor) window.scrollTo({ top: pageTop(anchor) - stickyTop(), behavior: "instant" });
@@ -418,7 +578,14 @@ for (const button of journalEntries) {
     journal.close();
     if (found.has(index)) showDiscovery(index, true);
     else if (index < gardenStops.length) selectStop(index);
-    else location.hash = chapters[index - gardenStops.length].id;
+    else {
+      const targetChapter = chapters[index - gardenStops.length];
+      if (targetChapter) {
+        const nextHash = "#" + targetChapter.id;
+        if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
+        targetChapter.scrollIntoView({ behavior: isMoving() ? "smooth" : "instant" });
+      }
+    }
   });
 }
 dialog.addEventListener("close", () => {
@@ -513,7 +680,7 @@ if ("IntersectionObserver" in window) {
       drawPrecipitation(performance.now(), 0, 0, false, false);
       dock.hidden = true;
     }
-  }, { rootMargin: "430px 0px" });
+  }, { rootMargin: "120px 0px" });
   visibility.observe(journey);
 } else {
   nearJourney = true;
@@ -557,11 +724,12 @@ if ("ResizeObserver" in window) {
   }
 }
 
-window.addEventListener("scroll", queueDraw, { passive: true });
+window.addEventListener("scroll", wakeGarden, { passive: true });
 for (const input of ["wheel", "touchstart", "pointerdown"]) {
   window.addEventListener(input, () => {
     if (archTravel) carousel.cancelFocus();
     archTravel = undefined;
+    wakeGarden();
   }, { passive: true });
 }
 window.addEventListener("keydown", (event) => {

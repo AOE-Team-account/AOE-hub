@@ -1530,9 +1530,10 @@ html:not(:lang(en)) .section-title { font-size: clamp(2rem, 4.25vw, 3.42rem); li
 .marketing-chapter#signup .chapter-discovery { display: flex; margin-inline: auto; }
 [data-motion="on"] .journey[data-world="live"] .road-chapter.marketing-chapter .chapter-camera { margin-inline: 0; }
 .geo-credit { font-size: .8rem; color: var(--muted); }
-.cookie-notice { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); z-index: 5; width: min(520px, calc(100% - 28px)); display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid #bfcdb8; border-radius: 18px; color: var(--deep); background: var(--paper); box-shadow: 0 10px 30px #1f362d45; font-size: .8rem; }
-.cookie-notice .button { flex: none; min-height: 44px; padding-inline: 14px; font-size: .84rem; }
-body:has(.cookie-notice:not([hidden])) .journey-dock { bottom: 140px; }
+.cookie-notice { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); z-index: 5; width: min(500px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid #bfcdb8; border-radius: 14px; color: var(--deep); background: var(--paper); box-shadow: 0 8px 24px #1f362d38; font-size: .78rem; line-height: 1.45; }
+.cookie-notice .button { flex: none; min-height: 38px; padding-inline: 13px; font-size: .82rem; }
+body:has(.cookie-notice:not([hidden])) .journey-dock { bottom: 124px; }
+body:has(.cookie-notice:not([hidden])) .site-footer { padding-bottom: 112px; }
 
 @media (max-width: 960px) {
   .header-inner { grid-template-columns: auto 1fr; gap: 0 15px; padding-block: 8px 3px; min-height: 0; }

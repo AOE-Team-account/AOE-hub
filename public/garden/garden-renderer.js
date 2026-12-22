@@ -1467,6 +1467,7 @@ export function createGardenRenderer(canvas, onTextureReady = () => {}) {
   const atmosphere = createAtmosphere(gl, makeProgram, entrance);
   const backdrop = createGardenBackdrop(gl, makeProgram, onTextureReady);
   const wildlife = createGardenWildlife(gl, makeProgram, { climbSurface, nests, birdStations, hummingbirdFlowers, beeFlowers }, onTextureReady);
+  let quality = 1;
   function paintGeometry(distance, behind, ahead) {
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     for (const { key, first, count } of ranges) {
@@ -1476,8 +1477,14 @@ export function createGardenRenderer(canvas, onTextureReady = () => {}) {
     }
   }
   return {
+    // Performance safeguard: 1 = full resolution, smaller = fewer pixels on slow machines.
+    setQuality(value) {
+      quality = Math.max(.3, Math.min(1, value));
+    },
     render(distance, width, height, { time, zoom, inspection, burst, seasons, weather, aperture = 1, passage = 0 }) {
-      const resolution = Math.min(window.devicePixelRatio || 1, width < 620 ? 1.25 : 1.55, Math.sqrt(2600000 / (width * height)));
+      const maxDpr = width < 680 ? 1.0 : 1.35;
+      const maxPixels = width < 680 ? 900000 : 1800000;
+      const resolution = quality * Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / Math.max(1, width * height)));
       const pixelWidth = Math.max(1, Math.round(width * resolution));
       const pixelHeight = Math.max(1, Math.round(height * resolution));
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -1489,7 +1496,7 @@ export function createGardenRenderer(canvas, onTextureReady = () => {}) {
       const camera = cameraAt(distance, width / Math.max(height, 1), focus, zoom, passage);
       const gate = Math.max(0, Math.min(1, (4.15 - distance) / .93));
       const seasonKey = seasons.map((value) => Math.round(value * 4)).join("");
-      if (shadows && (Math.abs(distance - shadowDistance) > 3.7 || shadowSeason !== seasonKey)) {
+      if (shadows && (Math.abs(distance - shadowDistance) > 5.0 || shadowSeason !== seasonKey)) {
         shadowDistance = distance;
         shadowSeason = seasonKey;
         shadowPoint = place(distance + 9, 0, .2);
