@@ -823,3 +823,20 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
   .topbar-inner { max-width: 1320px; column-gap: 18px; }
   .topbar .search-wrap { flex: 1 1 280px; min-width: 110px; max-width: 420px; }
 }
+
+/* -------------------------------------------------------------------- */
+/* Stage 4: post pages, comments, forms, profile, settings, search, panels */
+/* Same paper/green cards, fields, buttons and chips as the board lists.  */
+/* -------------------------------------------------------------------- */
+.page-body .card { border-radius: 13px; }
+.page-body .reply { border-radius: 10px; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); padding: 10px 12px; }
+.page-body .compose-inline { border-radius: 10px; border: 1px solid var(--border); background: var(--card); }
+.page-body .wysi { border-radius: 9px; }
+.page-body .seg { border-radius: 9px; }
+.page-body .detail-actions-bar .btn, .page-body .detail-report-bar .btn { border-radius: 9px; }
+/* Settings: each group sits in its own card, like the board cards. */
+section.settings-block { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 16px 18px; margin-bottom: 12px; }
+section.settings-block > p.label { font-weight: 650; }
+@media (max-width: 600px) {
+  section.settings-block { padding: 14px; }
+}
