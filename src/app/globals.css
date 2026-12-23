@@ -256,6 +256,8 @@ section.settings-block > p.label { font-weight: 500; margin: 0 0 8px; font-size:
 .policy-p { margin: 0 0 10px; line-height: 1.65; }
 .policy-list { list-style: disc; margin: 0 0 12px; padding-left: 1.3rem; line-height: 1.65; }
 .policy-list li { margin-bottom: 4px; }
+/* Long web addresses in policy text (for example Creative Commons licence links) wrap on phones instead of widening the page. */
+.policy-p, .policy-list li, .policy-note, .policy-h2, .policy-h3 { overflow-wrap: anywhere; }
 .policy-note { margin: 0 0 14px; padding: 8px 12px; border-left: 3px solid var(--pin-border); background: var(--pin-bg); border-radius: 6px; font-size: 13px; }
 .policy-todo { background: #f6e7a8; color: #3d3200; border-radius: 4px; padding: 0 4px; }
 .app.dark .policy-todo { background: #5c4d12; color: #ffefb0; }
