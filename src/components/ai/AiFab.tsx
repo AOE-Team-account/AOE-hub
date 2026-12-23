@@ -81,7 +81,7 @@ export function AiFab() {
   const panelRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [species, setSpecies] = useState<AssistantSpecies>("squirrel");
+  const [species, setSpecies] = useState<AssistantSpecies>("classic");
   const [size, setSize] = useState<number>(100);
   const [viewportWidth, setViewportWidth] = useState<number>(0);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -429,7 +429,7 @@ export function AiFab() {
   }
 
   function onResetCompanion() {
-    setSpecies("squirrel");
+    setSpecies("classic");
     setSize(100);
     posRatioRef.current = null;
     setPos(null);
