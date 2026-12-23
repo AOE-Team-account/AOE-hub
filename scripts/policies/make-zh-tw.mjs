@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Makes content/policies/{terms,privacy,copyright,contact}.zh-TW.md from the final zh-CN files:
-// OpenCC "s2tw" (opencc-js from "cn" to "tw": characters only, no Taiwan phrase rewording),
-// then fixSlips (采用, 天后 after a number …), then 周 meaning an age ("周岁") or a week ("每周", "一周", "周内", "N周") becomes 週.
+// OpenCC "s2tw" (opencc-js from "cn" to "tw": characters only),
+// then fixSlips (采用, 天后 after a number …), then 周 meaning an age ("周岁") or a week ("每周", "一周", "周内", "N周") becomes 週,
+// then taiwanizePolicy, so a rerun keeps Taiwan wording (伺服器, 資料庫, 資訊) instead of overwriting it.
 // Every other 周 (周到, 四周, 周期 …) is left as it is. Contains no policy text.
+// toZhTW itself stays character-only, for UI strings.
 //
 // Usage: node scripts/policies/make-zh-tw.mjs          writes the three zh-TW files
 //        node scripts/policies/make-zh-tw.mjs --check  checks them against zh-CN (exit 1 on a problem)
@@ -48,7 +50,106 @@ const SHARED_KEYS = ["upload.freeNotice", "signup.agreeTerms"]; // signup.agreeT
 /** Fixed phrases with approved zh-TW wording, for UI strings only, not the policy md files (the CC sentence in policyUpdate.summary uses the upload-notice words 均依…分享). */
 const PHRASES = [["均按 CC BY-NC 4.0 共享", "均依 CC BY-NC 4.0 分享"]];
 
+/**
+ * Taiwan wording for the policy files (Carita, 23 Dec 2026). Applied after the character-only conversion.
+ * Official mainland statute titles such as 《個人信息保護法》 stay as they are.
+ * UI strings keep using toZhTW / toZhTWUi, which do not apply this.
+ */
+export function taiwanizePolicy(s) {
+  const kept = [];
+  const park = (text) => {
+    kept.push(text);
+    return `\uE100${kept.length - 1}\uE101`;
+  };
+  let out = s
+    .replace(/《個人信息保護法》/g, (m) => park(m))
+    .replace(/課程、文件、書籍/g, (m) => park(m))
+    .replace(/通過掃描/g, (m) => park(m))
+    .replace(/《通用數據保護條例》/g, "《一般資料保護規範》")
+    .replace(/《數字服務法》/g, "《數位服務法》")
+    .replace(/數字存儲/g, "數位儲存")
+    .replace(/元數據/g, "詮釋資料")
+    .replace(/數據庫/g, "資料庫")
+    .replace(/數據/g, "資料")
+    .replace(/信息/g, "資訊")
+    .replace(/服務器/g, "伺服器")
+    .replace(/軟件/g, "軟體")
+    .replace(/聯繫郵箱/g, "聯絡電子郵件")
+    .replace(/電子郵箱/g, "電子郵件")
+    .replace(/郵箱地址/g, "電子郵件地址")
+    .replace(/郵箱/g, "電子郵件")
+    .replace(/登錄/g, "登入")
+    .replace(/賬號/g, "帳號")
+    .replace(/網絡/g, "網路")
+    .replace(/設置/g, "設定")
+    .replace(/默認/g, "預設")
+    .replace(/鏈接/g, "連結")
+    .replace(/視頻/g, "影片")
+    .replace(/文件板/g, "資源板")
+    .replace(/文件/g, "檔案")
+    .replace(/存儲/g, "儲存")
+    .replace(/日誌/g, "紀錄")
+    .replace(/界面/g, "介面")
+    .replace(/置頂帖/g, "置頂貼文")
+    .replace(/發帖/g, "發文")
+    .replace(/帖子/g, "貼文")
+    .replace(/社區/g, "社群")
+    .replace(/哈希/g, "雜湊")
+    .replace(/訪問/g, "存取")
+    .replace(/域名/g, "網域")
+    .replace(/源代碼/g, "原始碼")
+    .replace(/代碼/g, "程式碼")
+    .replace(/密鑰/g, "金鑰")
+    .replace(/文本/g, "文字")
+    .replace(/坐標/g, "座標")
+    .replace(/運營/g, "營運")
+    .replace(/營銷/g, "行銷")
+    .replace(/畫像/g, "側寫")
+    .replace(/數字同意/g, "數位同意")
+    .replace(/聯繫/g, "聯絡")
+    .replace(/示例/g, "範例")
+    .replace(/創建/g, "建立")
+    .replace(/添加/g, "新增")
+    .replace(/獲取/g, "取得")
+    .replace(/顯示名(?!稱)/g, "顯示名稱")
+    .replace(/設備/g, "裝置")
+    .replace(/信號/g, "訊號")
+    .replace(/互聯網/g, "網際網路")
+    .replace(/運行/g, "運作")
+    .replace(/字號/g, "文字大小")
+    .replace(/支付/g, "付款")
+    .replace(/身份/g, "身分")
+    .replace(/合同/g, "契約")
+    .replace(/查看/g, "檢視")
+    .replace(/發郵件至/g, "寄送電子郵件至")
+    .replace(/用戶/g, "使用者")
+    .replace(/質量/g, "品質")
+    .replace(/搜索/g, "搜尋")
+    .replace(/發私信/g, "傳私訊")
+    .replace(/消息/g, "訊息")
+    .replace(/通信地址/g, "通訊地址")
+    .replace(/打開/g, "開啟")
+    .replace(/通過/g, "透過")
+    .replace(/髮布/g, "發布")
+    .replace(/髮送/g, "發送")
+    .replace(/複制/g, "複製")
+    .replace(/復制/g, "複製")
+    .replace(/併發布/g, "並發布")
+    .replace(/併發出/g, "並發出")
+    .replace(/併力求/g, "並力求")
+    .replace(/"([^"\n]+)"/g, "「$1」")
+    .replace(/“([^”\n]+)”/g, "「$1」");
+  out = out.replace(/\uE100(\d+)\uE101/g, (_, i) => kept[Number(i)]);
+  return out;
+}
+
+/** Policy-file conversion: character conversion plus Taiwan wording. */
+export function toZhTWPolicy(zhCnText, root) {
+  return taiwanizePolicy(toZhTW(zhCnText, root));
+}
+
 /** [zh-CN sentence, approved zh-TW sentence] pairs. */
+
 export function overrides(root = ROOT, withPhrases = false) {
   const load = (l) => JSON.parse(fs.readFileSync(path.join(root, "src", "lib", "i18n", `${l}.json`), "utf8"));
   const cn = load("zh-CN"), t = load("zh-TW");
@@ -82,15 +183,13 @@ export function checkZhTw(root) {
     for (const k of ["version", "updated", "effective", "status"]) {
       if (a.meta[k] !== b.meta[k]) problems.push(`${slug}.zh-TW: ${k} is ${JSON.stringify(b.meta[k])}, zh-CN has ${JSON.stringify(a.meta[k])}`);
     }
-    if (b.meta.title !== toZhTW(a.meta.title, root)) problems.push(`${slug}.zh-TW: title is not the converted zh-CN title`);
+    if (b.meta.title !== toZhTWPolicy(a.meta.title, root)) problems.push(`${slug}.zh-TW: title is not the converted zh-CN title`);
     const ba = blocksFromMd(a.body), bb = blocksFromMd(b.body);
     if (ba.length !== bb.length) problems.push(`${slug}.zh-TW: ${bb.length} blocks, zh-CN has ${ba.length}`);
     else ba.forEach((x, i) => {
       if (x.kind !== bb[i].kind || x.bold.length !== bb[i].bold.length) problems.push(`${slug}.zh-TW: block ${i + 1} has a different shape from zh-CN`);
     });
-    const mask = (text, side) => overrides(root).reduce((acc, pair) => acc.split(pair[side]).join(""), text);
-    if (mask(t, 1).length !== mask(cn, 0).length) problems.push(`${slug}.zh-TW: ${mask(t, 1).length} characters, zh-CN has ${mask(cn, 0).length} (a character-only conversion keeps the length)`);
-    if (t !== toZhTW(cn, root)) problems.push(`${slug}.zh-TW is not exactly the s2tw conversion of zh-CN (plus the 週 rule)`);
+    if (t !== toZhTWPolicy(cn, root)) problems.push(`${slug}.zh-TW is not exactly the Taiwan-wording conversion of zh-CN`);
   }
   return problems;
 }
@@ -101,10 +200,10 @@ if (isMain) {
   if (process.argv.includes("--check")) {
     const problems = checkZhTw(root);
     if (problems.length) { problems.forEach((p) => console.error(p)); process.exitCode = 1; }
-    else console.log("ok: each zh-TW policy is the character-only conversion of its zh-CN file, with the same blocks, version and date");
+    else console.log("ok: each zh-TW policy is the Taiwan-wording conversion of its zh-CN file, with the same blocks, version and date");
   } else {
     for (const slug of SLUGS) {
-      fs.writeFileSync(path.join(root, rel(slug, "zh-TW")), toZhTW(fs.readFileSync(path.join(root, rel(slug, "zh-CN")), "utf8")));
+      fs.writeFileSync(path.join(root, rel(slug, "zh-TW")), toZhTWPolicy(fs.readFileSync(path.join(root, rel(slug, "zh-CN")), "utf8")));
       console.log(`wrote ${rel(slug, "zh-TW")}`);
     }
   }

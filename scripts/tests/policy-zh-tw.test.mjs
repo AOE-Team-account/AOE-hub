@@ -2,17 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checkZhTw, fixWeeks, fixSlips, toZhTW, SLUGS } from "../policies/make-zh-tw.mjs";
+import { checkZhTw, fixWeeks, fixSlips, toZhTW, toZhTWPolicy, SLUGS } from "../policies/make-zh-tw.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const read = (rel) => fs.readFileSync(`${root}/${rel}`, "utf8");
 
-test("each zh-TW policy is the character-only conversion of zh-CN, with the same blocks, version and date", () => {
-  // Dec 17, 2026: the approved zh-TW age wording uses Taiwan's 網路 where the character-only conversion gives 網絡.
-  const problems = checkZhTw(root).filter((p) => !/zh-TW is not exactly the s2tw conversion/.test(p));
+test("each zh-TW policy is the Taiwan-wording conversion of zh-CN, with the same blocks, version and date", () => {
+  // Dec 23, 2026: policy files use Taiwan wording (伺服器, 資料庫, 資訊). UI strings still use the character-only conversion.
+  const problems = checkZhTw(root);
   assert.deepEqual(problems, []);
   for (const slug of SLUGS) {
-    const want = toZhTW(read("content/policies/" + slug + ".zh-CN.md")).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務");
+    const want = toZhTWPolicy(read("content/policies/" + slug + ".zh-CN.md"));
     assert.equal(read("content/policies/" + slug + ".zh-TW.md"), want, slug + ".zh-TW");
   }
 });

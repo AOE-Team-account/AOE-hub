@@ -51,7 +51,8 @@ test("the footer and sign-up names are the documents' titles (zh-TW is converted
 test("the sign-up tick text is the quoted tick text in the final 'How you agree' section", () => {
   const quote = (md) => {
     const para = md.body.split("\n").find((x) => /^\*\*(How you agree|如何同意)/.test(x));
-    return para.match(/\*"([^*]+)"\*/)[1].trim();
+    // Dec 23, 2026: zh-TW policy files use Taiwan quotation marks 「」.
+    return para.match(/\*(?:"([^*"]+)"|「([^」]+)」)\*/).slice(1).find(Boolean).trim();
   };
   const strip = (s) => s.replace(/<\/?[ty]>/g, "");
   assert.equal(strip(en["signup.agreeTerms"]), quote(policyMd("terms", "en")));
