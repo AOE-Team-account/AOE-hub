@@ -261,6 +261,13 @@ section.settings-block > p.label { font-weight: 500; margin: 0 0 8px; font-size:
 .app.dark .policy-todo { background: #5c4d12; color: #ffefb0; }
 .policy-table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 0 0 14px; }
 .policy-table th, .policy-table td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+.policy-table-wrap { overflow-x: auto; }
+/* Phones: policy tables fit the screen and wrap their text instead of scrolling sideways. */
+@media (max-width: 600px) {
+  .policy-table-wrap { overflow-x: visible; }
+  .policy-table { table-layout: fixed; }
+  .policy-table th, .policy-table td { padding: 6px 7px; overflow-wrap: anywhere; word-break: break-word; }
+}
 .site-footer { border-top: 1px solid var(--border); margin-top: 24px; padding: 16px 0 28px; font-size: 12.5px; color: var(--text-muted); }
 .site-footer a { color: var(--text-muted); text-decoration: none; margin-right: 14px; display: inline-block; margin-bottom: 4px; }
 .site-footer a:hover { color: var(--accent-link); text-decoration: underline; }
