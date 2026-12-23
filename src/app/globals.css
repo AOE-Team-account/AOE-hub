@@ -840,3 +840,205 @@ section.settings-block > p.label { font-weight: 650; }
 @media (max-width: 600px) {
   section.settings-block { padding: 14px; }
 }
+
+/* -------------------------------------------------------------------- */
+/* Stage 5: AI assistant animal companion look (wired to real AI chat)  */
+/* -------------------------------------------------------------------- */
+.ai-fab-fixed {
+  --assistant-scale: 1;
+  position: fixed;
+  z-index: 25;
+  touch-action: none;
+  width: calc(101px * var(--assistant-scale));
+  height: calc(72px * var(--assistant-scale) + 25px);
+}
+.ai-fab-fixed.is-open { z-index: 35; }
+.ai-fab-fixed.ai-fab-default {
+  top: auto;
+  bottom: 18px;
+  right: 14px;
+}
+.ai-fab-fixed button#ai-fab-btn.assistant-toggle {
+  display: grid;
+  grid-template-rows: calc(72px * var(--assistant-scale)) auto;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px 4px;
+  text-align: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  touch-action: none;
+  cursor: grab;
+}
+.ai-fab-fixed button#ai-fab-btn.assistant-toggle:active,
+.ai-fab-fixed[data-dragging] button#ai-fab-btn.assistant-toggle {
+  cursor: grabbing;
+}
+#companion-art {
+  display: block;
+  width: calc(91px * var(--assistant-scale));
+  height: calc(73px * var(--assistant-scale));
+  pointer-events: none;
+}
+#companion-art[hidden],
+.assistant-classic[hidden] {
+  display: none;
+}
+.assistant-classic {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  width: calc(45px * var(--assistant-scale));
+  height: calc(45px * var(--assistant-scale));
+  border-radius: 50%;
+  margin-bottom: 6px;
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 3px 12px rgba(20, 31, 41, 0.22);
+  transition: background-color 0.28s, color 0.28s, transform 0.2s ease;
+}
+.assistant-classic svg {
+  width: calc(20px * var(--assistant-scale));
+  height: calc(20px * var(--assistant-scale));
+}
+.assistant-name {
+  display: inline-block;
+  padding: 2px 7px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ai-fab-fixed[data-species="classic"][data-animation="react"] .assistant-classic {
+  animation: assistant-tap 0.55s ease both;
+}
+.ai-fab-fixed[data-species="classic"][data-animation="drag"] .assistant-classic {
+  transform: scale(1.1) rotate(-7deg);
+}
+@keyframes assistant-tap {
+  35% { transform: translateY(-4px) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-fab-fixed[data-species="classic"][data-animation="react"] .assistant-classic,
+  .ai-fab-fixed[data-species="classic"][data-animation="drag"] .assistant-classic {
+    animation: none;
+    transform: none;
+  }
+}
+
+.ai-fab-fixed .chat-panel {
+  width: min(320px, calc(100vw - 20px));
+  max-height: calc(100dvh - 24px);
+}
+.ai-fab-fixed .chat-header {
+  font-weight: 650;
+  color: var(--text);
+}
+.ai-fab-fixed .chat-header button {
+  color: var(--text-secondary);
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ai-fab-fixed .chat-header button:hover {
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+}
+.assistant-companion-bar {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 50%, var(--card));
+  display: grid;
+  gap: 8px;
+}
+.assistant-companion-row {
+  display: grid;
+  gap: 4px;
+}
+.assistant-companion-row label,
+.assistant-size-control label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.assistant-companion-row select {
+  padding: 6px 10px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.assistant-size-control {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+}
+.assistant-size-control output {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.assistant-size-control input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+}
+.assistant-tip {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.ai-fab-fixed .chat-messages {
+  max-height: 220px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Phones & narrow screens: compact capped animal tucked in the bottom-right
+   corner, lifted cleanly above the cookie notice when it is open. */
+@media (max-width: 600px) {
+  .ai-fab-fixed {
+    height: calc(64px * var(--assistant-scale) + 20px);
+  }
+  .ai-fab-fixed button#ai-fab-btn.assistant-toggle {
+    grid-template-rows: calc(64px * var(--assistant-scale)) auto;
+  }
+  #companion-art {
+    height: calc(64px * var(--assistant-scale));
+  }
+  .ai-fab-fixed.ai-fab-default {
+    top: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    right: 8px;
+  }
+  html[data-cookie-notice="open"] .ai-fab-fixed.ai-fab-default {
+    bottom: calc(var(--cookie-notice-h, 110px) + 18px + env(safe-area-inset-bottom, 0px));
+  }
+  .ai-fab-fixed button#ai-fab-btn.assistant-toggle {
+    width: 100%;
+    height: 100%;
+  }
+  .assistant-name {
+    font-size: 10.5px;
+    padding: 1px 5px;
+  }
+  main.page-body {
+    padding-bottom: 92px;
+  }
+}

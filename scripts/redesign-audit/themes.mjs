@@ -23,6 +23,8 @@ const PAGES = [
   { name: "Account menu open (signed in)", url: "/experience", signIn: true, menu: ".avatar-btn", panel: '[data-menu-panel="avatar"].open' },
   { name: "Create menu open (signed in)", url: "/experience", signIn: true, menu: ".plus-btn", panel: '[data-menu-panel="plus"].open' },
   { name: "Notifications open (signed in)", url: "/experience", signIn: true, menu: '.topbar button[aria-label*="otification"]', panel: '[data-menu-panel="notif"].open' },
+  { name: "AI assistant open (signed in)", url: "/experience", signIn: true, menu: "#ai-fab-btn", panel: "#ai-chat-panel.open" },
+  { name: "AI assistant open (logged out, phone 390)", url: "/experience", signIn: false, menu: "#ai-fab-btn", panel: "#ai-chat-panel.open", width: 390 },
 ];
 const WITH_MENUS = args.includes("--menus");
 
