@@ -29,6 +29,7 @@ Members (people who have an account under the Terms of Use); visitors reading pu
 | Account | email, name and optional display name, password (stored hashed by our sign-in provider), age-check results (whether you meet the minimum age; whether you are under the age your country sets for agreeing to an online service on your own; and the date of the check — **not your birth date**), versions of the Terms you agreed to and when | you |
 | Weekly email settings | whether the weekly email is on or off, and the countries you choose for its news, new laws and regulations (countries only, not your precise location; not the IP country used at sign-up) | you |
 | Sign-up country check | the country your IP address points to, used only to block sign-up from the EU/EEA/UK/Switzerland/Guernsey/Jersey/Isle of Man/Gibraltar (if the country cannot be told, sign-up is refused); not stored with your account | automatic |
+| Automatic season and weather | when Automatic is on under Appearance, our server reads your IP address against a local DB-IP City Lite database on our own server to estimate a rough ~25 km area and fetch local weather; not stored in our database or logs, and your IP address is never sent to the weather provider | automatic |
 | Preferences | interface language; your own answer on whether you use AOEhub from mainland China; optional onboarding answers (e.g. homeschool / unschool, how you found us) | you |
 | Profile and content | profile picture, posts, comments, questions and answers, files, titles, descriptions, authorship labels, remix links, edit and deletion records | you |
 | Community activity | items you view or download (counted at most once a day), follows, notifications; your own history is not public | automatic |
@@ -82,7 +83,7 @@ Each provider gets only what it needs for its job, under its terms and the law.
 | Groq (USA) | backup for the same AI features when Gemini is unavailable | the same text |
 | Qwen by Alibaba Cloud (Singapore, or mainland China for its China service) | later backup for the same AI features | the same text |
 
-We do not use advertising networks or analytics trackers, and the site search AI, site translation and the automatic check use outside AI providers, listed above (see section 7). Buzzora summaries are generated with third-party AI services from public news only; members' personal information is not sent to those services, so they are not listed above as recipients of personal information. If we add or change providers in a way that materially affects your information, we will update this Policy and give notice.
+We do not use advertising networks or analytics trackers, and the site search AI, site translation and the automatic check use outside AI providers, listed above (see section 7). Buzzora summaries are generated with third-party AI services from public news only; members' personal information is not sent to those services, so they are not listed above as recipients of personal information. For Automatic season and weather, our server requests weather data from Open-Meteo (Switzerland) using only coordinates rounded to a rough ~25 km grid; your IP address, account and other personal information are never sent to Open-Meteo. If we add or change providers in a way that materially affects your information, we will update this Policy and give notice.
 
 ## 7. AI services
 
@@ -98,7 +99,7 @@ We do not send passwords to any AI service, and we do not collect payment detail
 
 ## 8. Cookies
 
-We use only cookies and browser storage that are strictly necessary: sign-in cookies (members), the language cookie aoehub.lang, and browser storage for settings such as theme and text size. No advertising, analytics or cross-site tracking cookies. Public pages viewed without an account use only the necessary items above. If we ever want non-essential cookies, we will ask for consent first.
+We use only cookies and browser storage that are strictly necessary: sign-in cookies (members), the language cookie aoehub.lang, and browser storage for settings such as theme, text size, and your Automatic or Manual season and weather choice (aoehub.gardenClimate). No advertising, analytics or cross-site tracking cookies. Public pages viewed without an account use only the necessary items above. If we ever want non-essential cookies, we will ask for consent first.
 
 ## 9. Children and age
 
