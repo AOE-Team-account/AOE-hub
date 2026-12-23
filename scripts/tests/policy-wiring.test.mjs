@@ -63,7 +63,9 @@ test("the sign-up tick text is the quoted tick text in the final 'How you agree'
 
 test("zh-TW is converted one character at a time (tw), never with phrase rewording (twp)", () => {
   const src = read("src/lib/policies/load.ts");
-  assert.match(src, /to: "tw"/);
+  // Dec 23, 2026 (Carita approved): the missing-file fallback uses the Taiwan-wording conversion (toZhTWPolicy).
+  assert.match(src, /toZhTWPolicy/);
+  assert.doesNotMatch(src, /to: "tw"/);
   assert.doesNotMatch(src, /to: "twp"/);
   assert.equal(toTW("软件和信息"), "軟件和信息"); // twp would give 軟體和資訊
 });
