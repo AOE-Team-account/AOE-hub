@@ -84,19 +84,24 @@ curl -fsSL --retry 3 -m 180 -o "$WORK/$CITY_DB_NAME.gz" "$CITY_DB_URL" || fail "
 gzip -dc "$WORK/$CITY_DB_NAME.gz" > "$CITY_LOCAL" || fail "Could not decompress the DB-IP City Lite file."
 echo "$CITY_DB_SHA256  $CITY_LOCAL" | sha256sum -c - || fail "The DB-IP City Lite file did not match the expected checksum."
 CITY_SIZE="$(wc -c < "$CITY_LOCAL" | tr -d ' ')"
-REMOTE_CITY_SIZE="$(awk -v n="$CITY_DB_NAME" '$NF == n { print $5 }' "$LONG" | head -1)"
-if [ -n "$REMOTE_CITY_SIZE" ] && [ "$REMOTE_CITY_SIZE" = "$CITY_SIZE" ]; then
-  echo "City database already on the host with the same size; leaving it."
+city_on_host_matches() {
+  rm -f "$WORK/city-check.mmdb"
+  RUN <<EOF || return 1
+get $(q "$CITY_DB_NAME") -o $(q "$WORK/city-check.mmdb")
+EOF
+  [ -f "$WORK/city-check.mmdb" ] || return 1
+  echo "$CITY_DB_SHA256  $WORK/city-check.mmdb" | sha256sum -c - >/dev/null 2>&1
+}
+if has "$CITY_DB_NAME" && city_on_host_matches; then
+  echo "City database already on the host and matches; leaving it."
 else
   echo "Uploading $CITY_DB_NAME beside server.js..."
-  RUN <<EOF || fail "Could not upload $CITY_DB_NAME."
-put $(q "$CITY_LOCAL") -o $(q "$CITY_DB_NAME.uploading")
-mv $(q "$CITY_DB_NAME.uploading") $(q "$CITY_DB_NAME")
-cls -l -a > $(q "$WORK/city-list.txt")
+  RUN <<EOF || { show_err; fail "Could not upload $CITY_DB_NAME."; }
+set xfer:use-temp-file yes
+put $(q "$CITY_LOCAL") -o $(q "$CITY_DB_NAME")
 EOF
-  GOT_SIZE="$(awk -v n="$CITY_DB_NAME" '$NF == n { print $5 }' "$WORK/city-list.txt" | head -1)"
-  [ "$GOT_SIZE" = "$CITY_SIZE" ] || fail "The city database on the host is not the expected size."
-  echo "City database uploaded beside server.js ($CITY_SIZE bytes)."
+  city_on_host_matches || { show_err; fail "The city database on the host does not match the downloaded file."; }
+  echo "City database uploaded beside server.js and checked ($CITY_SIZE bytes)."
 fi
 
 # 2) node_modules: a real folder (or missing) gets changed files only; a symlink is skipped.
