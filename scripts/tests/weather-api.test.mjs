@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = process.cwd();
+const ROUTE_PATH = path.join(ROOT, "src/app/api/weather/route.ts");
+const MMDB_PATH = "/workspace/aoe-hub-data/dbip-city-lite.mmdb";
+
+test("weather route ignores query parameters and never echoes IP, coordinates, or city", () => {
+  const src = fs.readFileSync(ROUTE_PATH, "utf8");
+  assert.doesNotMatch(src, /searchParams|new URL\(request\.url\)/, "must not read query parameters from request.url");
+  assert.doesNotMatch(src, /navigator\.geolocation/, "must never use browser geolocation");
+  assert.doesNotMatch(src, /console\.(log|info|debug|warn|error)/, "must never log visitor IP or location");
+  assert.match(src, /visitorIpForAuth\(request\.headers\)/, "must read visitor IP only from trusted proxy helper");
+  assert.match(src, /CACHE_TTL_MS\s*=\s*30\s*\*\s*60\s*\*\s*1000/, "must cache rounded cells for 30 minutes");
+  // Verify all jsonNoStore responses only return allowed minimal keys
+  const allowed = new Set(["ok", "available", "reason", "season", "weather"]);
+  const blocks = [...src.matchAll(/jsonNoStore\(\{([\s\S]*?)\}\)/g)];
+  assert.ok(blocks.length >= 4, "expected jsonNoStore response blocks");
+  for (const b of blocks) {
+    const keys = [...b[1].matchAll(/^\s*([a-zA-Z0-9_]+)\s*[: ,]/gm)].map((m) => m[1]);
+    for (const k of keys) {
+      assert.ok(allowed.has(k), `unexpected key "${k}" in /api/weather response`);
+    }
+  }
+});
+
+test("pure-TS MMDB reader resolves coarse 0.25-deg coordinates from local DB-IP City Lite when present", async () => {
+  if (!fs.existsSync(MMDB_PATH)) return;
+  // Dynamic transpile-free check via ts/node or direct binary parse through compiled route check:
+  // Use TypeScript strip-types (Node 24 supports .ts natively!).
+  const mod = await import(path.join(ROOT, "src/lib/weather/mmdb.ts"));
+  const climate = await import(path.join(ROOT, "src/lib/weather/climate.ts"));
+  const reader = mod.getLocalMmdbReader(MMDB_PATH);
+  assert.ok(reader, "DB-IP City Lite reader should load");
+  const geo = reader.lookup("8.8.8.8");
+  assert.ok(geo, "public test IP should resolve to coarse coordinates");
+  assert.ok(Number.isFinite(geo.latitude) && geo.latitude >= -90 && geo.latitude <= 90);
+  assert.ok(Number.isFinite(geo.longitude) && geo.longitude >= -180 && geo.longitude <= 180);
+  const rLat = climate.roundCoord(geo.latitude);
+  const rLon = climate.roundCoord(geo.longitude);
+  assert.equal(Math.abs((rLat * 4) % 1), 0, "latitude must round to 0.25 deg grid");
+  assert.equal(Math.abs((rLon * 4) % 1), 0, "longitude must round to 0.25 deg grid");
+  // Private/loopback IP must not resolve to a location
+  assert.equal(reader.lookup("127.0.0.1"), null);
+});

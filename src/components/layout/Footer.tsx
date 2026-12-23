@@ -17,7 +17,8 @@ export function Footer() {
       {machineTranslated && <p style={{ margin: "6px 0 0" }}>{t("lang.aiMark")} {t("common.machineTranslated")}</p>}
       <p style={{ margin: "6px 0 0" }}>{t("footer.line")}</p>
       <p style={{ margin: "6px 0 0" }}>
-        <a href="https://db-ip.com">{t("footer.geoCredit")}</a>
+        <a href="https://db-ip.com">{t("footer.geoCredit")}</a> ·{" "}
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">{t("footer.weatherCredit")}</a>{" "}(<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)
       </p>
     </footer>
   );

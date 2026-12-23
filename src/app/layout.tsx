@@ -4,6 +4,7 @@ import "./globals.css";
 import { allFontVariables } from "@/lib/fonts";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { ClimateProvider } from "@/contexts/ClimateContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ReportProvider } from "@/contexts/ReportContext";
 import { AppShell } from "@/components/layout/AppShell";
@@ -47,6 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={lang} dir={textDirection(lang)} className={allFontVariables}>
       <body>
         <ThemeProvider>
+          <ClimateProvider>
           <LanguageProvider initialLang={lang} initialStrings={initialStrings} initialLanguages={initialLanguages}>
             <AuthProvider>
               <ReportProvider>
@@ -54,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </ReportProvider>
             </AuthProvider>
           </LanguageProvider>
+          </ClimateProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useTheme, type FontCode } from "@/contexts/ThemeContext";
+import { useClimate } from "@/contexts/ClimateContext";
+import { SEASONS, WEATHERS, isSeasonName, isWeatherName } from "@/lib/weather/climate";
 import { FONT_CODES } from "@/lib/profile-look";
 import { THEME_SWATCH_ORDER, TEXT_ZOOM_OPTIONS, type TextZoom } from "@/lib/theme-presets";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -17,6 +19,7 @@ const ZOOM_PERCENT: Record<TextZoom, string> = { 0.9: "90%", 1: "100%", 1.15: "1
 // change here shows in Settings, and the other way round, and survives reloads.
 export function AppearanceMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { themeKey, setThemeKey, dark, setDark, textZoom, setTextZoom, fontChoice, setFontChoice } = useTheme();
+  const { mode, manualSeason, manualWeather, setMode, setManualSeason, setManualWeather } = useClimate();
   const { t } = useLanguage();
   const { user } = useAuth();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -137,6 +140,45 @@ export function AppearanceMenu({ open, onOpenChange }: { open: boolean; onOpenCh
                 </button>
               ))}
             </div>
+          </div>
+          <div className="appearance-field appearance-climate">
+            <span className="appearance-field-label" id="appearance-climate-label">{t("climate.title")}</span>
+            <div className="seg" role="group" aria-labelledby="appearance-climate-label">
+              <button type="button" className={mode === "auto" ? "active" : ""} aria-pressed={mode === "auto"} onClick={() => setMode("auto")}>{t("climate.auto")}</button>
+              <button type="button" className={mode === "manual" ? "active" : ""} aria-pressed={mode === "manual"} onClick={() => setMode("manual")}>{t("climate.manual")}</button>
+              <button type="button" className={mode === "off" ? "active" : ""} aria-pressed={mode === "off"} onClick={() => setMode("off")}>{t("climate.off")}</button>
+            </div>
+            {mode === "auto" && (
+              <p className="appearance-climate-note">{t("climate.autoNote")}</p>
+            )}
+            {mode === "manual" && (
+              <div className="appearance-climate-selects">
+                <div className="appearance-climate-row">
+                  <label className="appearance-field-label" htmlFor="appearance-season">{t("climate.season")}</label>
+                  <select
+                    id="appearance-season"
+                    value={manualSeason}
+                    onChange={(e) => { if (isSeasonName(e.target.value)) setManualSeason(e.target.value); }}
+                  >
+                    {SEASONS.map((s) => (
+                      <option key={s} value={s}>{t(`climate.season.${s}` as UiKey)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="appearance-climate-row">
+                  <label className="appearance-field-label" htmlFor="appearance-weather">{t("climate.weather")}</label>
+                  <select
+                    id="appearance-weather"
+                    value={manualWeather}
+                    onChange={(e) => { if (isWeatherName(e.target.value)) setManualWeather(e.target.value); }}
+                  >
+                    {WEATHERS.map((w) => (
+                      <option key={w} value={w}>{t(`climate.weather.${w}` as UiKey)}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
           <a className="appearance-settings-link" href="/settings" onClick={() => onOpenChange(false)}>{t("nav.settings")}</a>
         </div>

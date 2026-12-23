@@ -1061,3 +1061,36 @@ section.settings-block > p.label { font-weight: 650; }
     padding-bottom: 92px;
   }
 }
+
+/* ══ Stage 6: Season & weather layer + Appearance controls ═════════════
+   #weather-layer sits strictly behind header (40), dropdowns (45),
+   Appearance panel (46), AI assistant (25/35), cookie notice (30), and
+   modals (50), and never intercepts pointer events. */
+.weather-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 15;
+  pointer-events: none;
+}
+.appearance-climate {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.appearance-climate-note {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.appearance-climate-selects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+.appearance-climate-row {
+  display: grid;
+  gap: 4px;
+}

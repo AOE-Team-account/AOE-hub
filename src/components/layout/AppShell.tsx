@@ -16,6 +16,7 @@ import { CookieNotice } from "./CookieNotice";
 import { PolicyGate } from "./PolicyGate";
 import { A11yFixes } from "./A11yFixes";
 import { AiFab } from "@/components/ai/AiFab";
+import { WeatherLayer } from "./WeatherLayer";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { textZoom } = useTheme();
@@ -26,7 +27,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Text-size scaling is scoped to this wrapper only — see the note in
           globals.css on why it must not reach the AI FAB / modals below. */}
       <a href="#main-content" className="skip-link">{t("a11y.skip")}</a>
-      <div style={{ zoom: textZoom }}>
+      <WeatherLayer />
+      <div style={textZoom !== 1 ? { zoom: textZoom } : undefined}>
         <TopBar />
         <StandingBanner />
         <main id="main-content" className="shell page-body" tabIndex={-1}>{children}</main>

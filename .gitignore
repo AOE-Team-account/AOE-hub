@@ -56,3 +56,7 @@ next-env.d.ts
 *.sql.gz
 *.age
 /digest-preview-out/
+
+# local geolocation databases never belong in git
+*.mmdb
+*.mmdb.gz
