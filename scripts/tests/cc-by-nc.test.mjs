@@ -18,7 +18,7 @@ test("upload.freeNotice is the Dec 17 licence-picker wording (Carita approved), 
   const NOTICE = {
     en: "I own this file or have the rights to share it under the licence I have chosen (or under CC BY-NC 4.0 if I have not chosen one). I also give AOEhub the licence in section 5.4 to operate the Site.",
     "zh-CN": "我拥有此文件，或有权按我选择的许可（如未选择，则按 CC BY-NC 4.0）分享它。我也授予 AOEhub 第 5.4 条所述的许可，用于运营本网站。",
-    "zh-TW": "我擁有此檔案，或有權按我選擇的許可（如未選擇，則按 CC BY-NC 4.0）分享它。我也授予 AOEhub 第 5.4 條所述的許可，用於運營本網站。",
+    "zh-TW": "我擁有此檔案，或有權按我選擇的許可（如未選擇，則按 CC BY-NC 4.0）分享它。我也授予 AOEhub 第 5.4 條所述的許可，用於營運本網站。",
   };
   assert.equal(i18n.en["upload.freeNotice"], NOTICE.en);
   assert.equal(i18n["zh-CN"]["upload.freeNotice"], NOTICE["zh-CN"]);

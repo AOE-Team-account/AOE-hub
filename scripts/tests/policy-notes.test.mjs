@@ -16,7 +16,7 @@ test("policy.englishOfficial says English is the official version, the Chinese v
   assert.match(zhCN["policy.englishOfficial"], /英文版为正式文本/);
   assert.match(zhCN["policy.englishOfficial"], /仅供参考/);
   assert.match(zhCN["policy.englishOfficial"], /以英文版为准/);
-  assert.match(zhTW["policy.englishOfficial"], /英文版為正式文本/);
+  assert.match(zhTW["policy.englishOfficial"], /英文版為正式文字/);
   assert.match(zhTW["policy.englishOfficial"], /僅供參考/);
   assert.match(zhTW["policy.englishOfficial"], /以英文版為準/);
 });

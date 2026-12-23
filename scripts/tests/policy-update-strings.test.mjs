@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { toZhTWUi as toZhTW } from "../policies/make-zh-tw.mjs";
+import { toZhTWUi as toZhTW, taiwanizePolicy } from "../policies/make-zh-tw.mjs";
+
+// Dec 23, 2026: the zh-TW interface now uses Taiwan wording. Carita approved.
+const uiTaiwan = (s) => taiwanizePolicy(s)
+  .replace(/發佈/g, "發布")
+  .replace(/退出登入/g, "登出")
+  .replace(/點擊/g, "點選");
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const load = (l) => JSON.parse(fs.readFileSync(`${root}/src/lib/i18n/${l}.json`, "utf8"));
@@ -74,7 +80,7 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
     assert.equal(J.en[k], en[k], `en ${k}`);
     assert.equal(J["zh-CN"][k], cn[k], `zh-CN ${k}`);
     // Dec 17, 2026: the approved zh-TW age wording uses Taiwan's 網路 where the conversion gives 網絡.
-    assert.equal(J["zh-TW"][k], toZhTW(cn[k]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務"), `zh-TW ${k}`);
+    assert.equal(J["zh-TW"][k], uiTaiwan(toZhTW(cn[k]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務")), `zh-TW ${k}`);
   }
 });
 
@@ -82,5 +88,5 @@ test("the zh-TW summary says members choose a licence for each upload, default C
   const s = J["zh-TW"]["policyUpdate.summary"];
   assert.ok(s.includes("從現在起，會員為每次上傳選擇一種許可；如未選擇，則適用 CC BY-NC 4.0。"));
   assert.ok(!s.includes("均按") && !s.includes("共享"));
-  assert.equal(toZhTW(J["zh-CN"]["policyUpdate.summary"]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務"), s);
+  assert.equal(uiTaiwan(toZhTW(J["zh-CN"]["policyUpdate.summary"]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務")), s);
 });
