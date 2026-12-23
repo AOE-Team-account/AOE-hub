@@ -107,7 +107,7 @@ export function Markdown({ text }: { text: string }) {
         <div key={key} className="policy-table-wrap">
           <table className="policy-table">
             <thead><tr>{head.map((c, j) => <th key={j}>{inline(c, `${key}h${j}`)}</th>)}</tr></thead>
-            <tbody>{body.map((r, j) => <tr key={j}>{r.map((c, l) => <td key={l}>{inline(c, `${key}-${j}-${l}`)}</td>)}</tr>)}</tbody>
+            <tbody>{body.map((r, j) => <tr key={j}>{r.map((c, l) => <td key={l} data-label={head?.[l]?.replace(/[*`]/g, "").trim() || undefined}>{inline(c, `${key}-${j}-${l}`)}</td>)}</tr>)}</tbody>
           </table>
         </div>
       );
