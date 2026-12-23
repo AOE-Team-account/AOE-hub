@@ -66,3 +66,35 @@ test("per-visitor weather limit: keyed hash with process salt, short window, bou
   assert.ok(miss > 0 && limit > miss && fetchAt > limit, "limit checked on cache miss before the Open-Meteo call");
   assert.match(route, /reason: "rate_limited"/);
 });
+
+test("weather city file: explicit setting wins, otherwise beside server.js, outside public/", async () => {
+  const os = await import("node:os");
+  const mod = await import(path.join(ROOT, "src/lib/weather/mmdb.ts"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aoe-citydb-"));
+  try {
+    const appDir = path.join(tmp, "app");
+    fs.mkdirSync(path.join(appDir, "public"), { recursive: true });
+    const beside = path.join(appDir, "dbip-city-lite.mmdb");
+    const local = path.join(tmp, "local-city.mmdb");
+    const entry = path.join(appDir, "server.js");
+
+    assert.equal(mod.resolveCityDbPath("/explicit/city.mmdb", appDir, entry, local), "/explicit/city.mmdb");
+    assert.equal(mod.resolveCityDbPath("", appDir, entry, local), beside, "missing file still points beside server.js");
+
+    fs.writeFileSync(path.join(appDir, "public", "dbip-city-lite.mmdb"), "x");
+    assert.equal(mod.resolveCityDbPath("", appDir, entry, local), beside, "a copy in public/ is not used");
+
+    fs.writeFileSync(local, "x");
+    assert.equal(mod.resolveCityDbPath("  ", appDir, entry, local), local, "local development copy when nothing is beside server.js");
+
+    fs.writeFileSync(beside, "x");
+    assert.equal(mod.resolveCityDbPath("", appDir, entry, local), beside, "beside server.js wins over the local copy");
+    assert.equal(mod.resolveCityDbPath(undefined, tmp, entry, local), beside, "server.js directory is used when cwd differs");
+    assert.equal(mod.resolveCityDbPath("/explicit/city.mmdb", appDir, entry, local), "/explicit/city.mmdb");
+
+    const route = fs.readFileSync(ROUTE_PATH, "utf8");
+    assert.match(route, /const mmdbPath = resolveCityDbPath\(\);/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

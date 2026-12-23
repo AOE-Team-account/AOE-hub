@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { visitorIpForAuth } from "@/lib/client-ip";
-import { getLocalMmdbReader } from "@/lib/weather/mmdb";
+import { getLocalMmdbReader, resolveCityDbPath } from "@/lib/weather/mmdb";
 import { weatherLookupLimited } from "@/lib/weather/visitor-limit";
 import {
   forecastWeather,
@@ -15,7 +15,6 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEFAULT_MMDB_PATH = "/workspace/aoe-hub-data/dbip-city-lite.mmdb";
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes per rounded 0.25-deg cell
 const MAX_CACHE_CELLS = 2000;
 const FETCH_TIMEOUT_MS = 4500;
@@ -104,7 +103,7 @@ export async function GET(request: Request) {
   }
 
   const fallbackSeason: SeasonName = seasonForMonth(new Date().getUTCMonth(), 0);
-  const mmdbPath = (process.env.DBIP_CITY_MMDB_PATH ?? "").trim() || DEFAULT_MMDB_PATH;
+  const mmdbPath = resolveCityDbPath();
   const reader = getLocalMmdbReader(mmdbPath);
   if (!reader) {
     return jsonNoStore({

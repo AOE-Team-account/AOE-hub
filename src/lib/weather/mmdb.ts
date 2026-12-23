@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { isIP } from "node:net";
+import path from "node:path";
 
 /**
  * Minimal pure-TypeScript MaxMind DB (.mmdb) reader for DB-IP City Lite.
@@ -267,4 +268,46 @@ export function getLocalMmdbReader(filePath: string): MmdbReader | null {
   } catch {
     return null;
   }
+}
+
+/** File name of the DB-IP City Lite database kept beside the standalone server.js. */
+export const CITY_DB_FILENAME = "dbip-city-lite.mmdb";
+/** Local development copy on the build computer. Not present on the host. */
+export const LOCAL_CITY_DB_PATH = "/workspace/aoe-hub-data/dbip-city-lite.mmdb";
+
+function isExistingFile(filePath: string): boolean {
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where /api/weather looks for the DB-IP City Lite file.
+ * An explicit DBIP_CITY_MMDB_PATH always wins. When it is empty, the file
+ * beside the standalone server.js is used (the app root, outside public/),
+ * then the local development copy. The Next standalone server.js changes
+ * into its own directory, so process.cwd() is that directory on the host.
+ */
+export function resolveCityDbPath(
+  configured: string | undefined = process.env.DBIP_CITY_MMDB_PATH,
+  cwd: string = process.cwd(),
+  entry: string | undefined = process.argv[1],
+  localFallback: string = LOCAL_CITY_DB_PATH,
+): string {
+  const explicit = (configured ?? "").trim();
+  if (explicit) return explicit;
+
+  const dirs = [cwd];
+  if (entry && path.basename(entry) === "server.js") {
+    const entryDir = path.dirname(path.resolve(entry));
+    if (!dirs.includes(entryDir)) dirs.push(entryDir);
+  }
+  const besideServer = dirs.map((dir) => path.join(dir, CITY_DB_FILENAME));
+  for (const candidate of besideServer) {
+    if (isExistingFile(candidate)) return candidate;
+  }
+  if (isExistingFile(localFallback)) return localFallback;
+  return besideServer[0]!;
 }
