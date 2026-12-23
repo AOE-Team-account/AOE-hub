@@ -45,3 +45,24 @@ test("pure-TS MMDB reader resolves coarse 0.25-deg coordinates from local DB-IP 
   // Private/loopback IP must not resolve to a location
   assert.equal(reader.lookup("127.0.0.1"), null);
 });
+
+test("per-visitor weather limit: keyed hash with process salt, short window, bounded, and wired before Open-Meteo", async () => {
+  const lim = await import(path.join(ROOT, "src/lib/weather/visitor-limit.ts"));
+  const t0 = 1_000_000;
+  for (let i = 0; i < lim.WEATHER_LIMIT_PER_WINDOW; i++) {
+    assert.equal(lim.weatherLookupLimited("203.0.113.7", t0 + i), false, "within limit");
+  }
+  assert.equal(lim.weatherLookupLimited("203.0.113.7", t0 + 10), true, "over limit");
+  assert.equal(lim.weatherLookupLimited("203.0.113.8", t0 + 10), false, "other visitor not affected");
+  assert.equal(lim.weatherLookupLimited("203.0.113.7", t0 + lim.WEATHER_LIMIT_WINDOW_MS + 20), false, "window resets");
+  const src = fs.readFileSync(path.join(ROOT, "src/lib/weather/visitor-limit.ts"), "utf8");
+  assert.match(src, /randomBytes\(32\)/, "random per-process salt");
+  assert.match(src, /createHmac/, "stores only a keyed hash");
+  assert.doesNotMatch(src, /console\./, "never logs");
+  const route = fs.readFileSync(ROUTE_PATH, "utf8");
+  const miss = route.indexOf("if (!weather) {\n    // Only uncached");
+  const limit = route.indexOf("weatherLookupLimited(ip");
+  const fetchAt = route.indexOf("await fetchOpenMeteo(");
+  assert.ok(miss > 0 && limit > miss && fetchAt > limit, "limit checked on cache miss before the Open-Meteo call");
+  assert.match(route, /reason: "rate_limited"/);
+});

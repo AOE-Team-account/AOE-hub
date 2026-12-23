@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { visitorIpForAuth } from "@/lib/client-ip";
 import { getLocalMmdbReader } from "@/lib/weather/mmdb";
+import { weatherLookupLimited } from "@/lib/weather/visitor-limit";
 import {
   forecastWeather,
   isSeasonName,
@@ -146,6 +147,16 @@ export async function GET(request: Request) {
 
   let weather = readCachedCell(cellKey, now);
   if (!weather) {
+    // Only uncached cells can reach Open-Meteo, so only those count toward the limit.
+    if (weatherLookupLimited(ip, now)) {
+      return jsonNoStore({
+        ok: true,
+        available: false,
+        reason: "rate_limited",
+        season,
+        weather: "clear" as WeatherName,
+      });
+    }
     weather = await fetchOpenMeteo(lat, lon);
     if (!weather) {
       return jsonNoStore({
