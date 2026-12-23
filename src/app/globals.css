@@ -1121,3 +1121,5 @@ section.settings-block > p.label { font-weight: 650; }
   display: grid;
   gap: 4px;
 }
+/* Settings page: the section title already names Season & weather. */
+.settings-climate .appearance-climate { padding-top: 0; border-top: 0; }

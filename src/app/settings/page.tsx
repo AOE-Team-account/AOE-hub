@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { DigestSettingsCard } from "@/components/ui/DigestSettingsCard";
 import { friendlyError } from "@/lib/i18n/friendly-error";
+import { SeasonWeatherControls } from "@/components/layout/SeasonWeatherControls";
 
 const ZOOM_FONT_SIZE: Record<TextZoom, number> = { 0.9: 12, 1: 15, 1.15: 18, 1.3: 21 };
 
@@ -79,6 +80,11 @@ export default function SettingsPage() {
           }}
         />
         <p className="tiny" style={{ marginTop: 6 }}>{t("settings.fontHint")}</p>
+      </section>
+
+      <section className="settings-block settings-climate">
+        <p className="label">{t("climate.title")}</p>
+        <SeasonWeatherControls idPrefix="settings" showTitle={false} />
       </section>
 
       <section className="settings-block">
