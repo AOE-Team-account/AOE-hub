@@ -38,7 +38,8 @@ test("the loader serves a committed zh-TW file (no converted note) and converts 
   assert.match(committed, /read\(slug, "zh-TW"\)/);
   assert.match(committed, /converted: false/);
   assert.match(src, /const converted = lang === "zh-TW" && written === "zh-CN";/);
-  assert.match(src, /OpenCC\.Converter\(\{ from: "cn", to: "tw" \}\)/);
+  // Dec 23, 2026: the live fallback uses the same Taiwan wording as make-zh-tw.mjs.
+  assert.match(src, /toZhTWPolicy\(s\)/);
   assert.match(read("src/components/policy/PolicyView.tsx"), /doc\.converted && /);
 });
 

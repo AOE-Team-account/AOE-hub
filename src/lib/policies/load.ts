@@ -1,14 +1,15 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import * as OpenCC from "opencc-js";
+// The same Taiwan-wording conversion that writes the saved zh-TW policy files (scripts/policies/make-zh-tw.mjs).
+import { toZhTWPolicy } from "../../../scripts/policies/make-zh-tw.mjs";
 import { isPolicySlug, type PolicySlug } from "./slugs";
 
 // Reads the policy texts written by the team. English and Simplified Chinese
 // are the official versions. Traditional Chinese is served from the committed
 // {slug}.zh-TW.md when that file exists (no "converted automatically" note then);
-// only when it is missing is the Simplified text converted live, one character at a
-// time (OpenCC "tw": characters only, never rewording the text).
+// only when it is missing is the Simplified text converted live with the same
+// Taiwan wording as the saved zh-TW files (toZhTWPolicy).
 // Every other language is shown the English text
 // with a button that machine-translates it, labelled unofficial.
 
@@ -30,7 +31,6 @@ export interface PolicyDoc {
 }
 
 const DIR = path.join(process.cwd(), "content", "policies");
-const toTW = OpenCC.Converter({ from: "cn", to: "tw" });
 
 function parse(raw: string) {
   const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -71,7 +71,7 @@ export function loadPolicy(slugIn: string, lang: string): PolicyDoc | null {
   const doc = read(slug, written) ?? read(slug, "en");
   if (!doc) return null;
   const converted = lang === "zh-TW" && written === "zh-CN";
-  const text = (s: string) => (converted ? toTW(s) : s);
+  const text = (s: string) => (converted ? toZhTWPolicy(s) : s);
   const enOrig = written !== "en" ? read(slug, "en") : null;
   return {
     slug,
