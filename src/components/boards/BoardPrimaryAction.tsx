@@ -25,15 +25,12 @@ export function BoardPrimaryAction({ board }: { board: "experience" | "files" | 
         type="button"
         className="btn primary board-primary-action"
         onClick={() => {
-          const opener = document.querySelector<HTMLButtonElement>("[data-buzz-open]");
-          if (opener) {
-            opener.click();
-            requestAnimationFrame(() => {
-              document.querySelector<HTMLElement>("[data-buzz-form] input, [data-buzz-form] select")?.focus();
-            });
-          } else {
-            document.querySelector<HTMLElement>("[data-buzz-form]")?.scrollIntoView({ block: "start" });
-          }
+          window.dispatchEvent(new CustomEvent("aoehub:open-buzz-composer"));
+          requestAnimationFrame(() => {
+            const form = document.querySelector<HTMLElement>("[data-buzz-form]");
+            form?.scrollIntoView({ block: "nearest" });
+            form?.querySelector<HTMLElement>("input, select")?.focus();
+          });
         }}
       >
         {t("board.postBuzzora")}

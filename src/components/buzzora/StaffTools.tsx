@@ -32,6 +32,14 @@ export function BuzzComposer() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
+    const onOpen = () => {
+      setOpen(true);
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>("[data-buzz-form] input, [data-buzz-form] select")?.focus();
+      });
+    };
+    window.addEventListener("aoehub:open-buzz-composer", onOpen);
+    return () => window.removeEventListener("aoehub:open-buzz-composer", onOpen);
   }, []);
   const [f, setF] = useState({ kind: "news" as BuzzKind, country: "", title: "", summary: "", summaryHtml: "", limits: "", limitsHtml: "", sourcePublisher: "", sourceTitle: "", sourceUrl: "" });
   const [previewImages, setPreviewImages] = useState<SelectedImage[]>([]);
@@ -58,7 +66,7 @@ export function BuzzComposer() {
     router.refresh();
   }
 
-  if (!open) return <div style={{ marginBottom: 10 }}><Button data-buzz-open="" onClick={() => setOpen(true)}>{t("buzz.new.open")}</Button></div>;
+  if (!open) return null;
   return (
     <form className="card" data-buzz-form="" onSubmit={submit}>
       <p role="heading" aria-level={2} className="title">{t("buzz.new.title")}</p>
