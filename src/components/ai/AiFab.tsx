@@ -44,6 +44,25 @@ const POSITION_KEY = "aoehub.assistantPosition";
 
 const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
 
+// Safe area for a dragged companion: fully on screen, below the header (which sits
+// above it), and above the cookie notice while that is open, so it always stays clickable.
+function safeBounds(el: HTMLElement) {
+  const edge = 6;
+  const header = document.querySelector<HTMLElement>(".topbar");
+  const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+  let bottomLimit = window.innerHeight - edge;
+  const cookie = document.querySelector<HTMLElement>(".cookie-notice");
+  if (cookie) {
+    const c = cookie.getBoundingClientRect();
+    if (c.height > 0 && c.top < window.innerHeight) bottomLimit = Math.min(bottomLimit, c.top - edge);
+  }
+  const minLeft = edge;
+  const maxLeft = Math.max(edge, window.innerWidth - el.offsetWidth - edge);
+  const minTop = Math.max(edge, Math.ceil(headerBottom) + edge);
+  const maxTop = Math.max(minTop, Math.floor(bottomLimit - el.offsetHeight));
+  return { minLeft, maxLeft, minTop, maxTop };
+}
+
 function effectiveScaleFor(sizePercent: number, viewportWidth: number): number {
   const raw = clamp(sizePercent, 60, 160) / 100;
   // Keep the companion compact and capped on phones and narrow screens so it
@@ -134,18 +153,27 @@ export function AiFab() {
     const ratio = posRatioRef.current;
     const el = fabRef.current;
     if (!ratio || !el) return;
+    // Saved ratios use the plain on-screen range; clamp the result into the safe area
+    // so an older saved position under the header or cookie notice is pulled back out.
     const maxLeft = Math.max(6, window.innerWidth - el.offsetWidth - 6);
     const maxTop = Math.max(6, window.innerHeight - el.offsetHeight - 6);
+    const safe = safeBounds(el);
     setPos({
-      left: clamp(ratio.x * maxLeft, 6, maxLeft),
-      top: clamp(ratio.y * maxTop, 6, maxTop),
+      left: clamp(ratio.x * maxLeft, safe.minLeft, safe.maxLeft),
+      top: clamp(ratio.y * maxTop, safe.minTop, safe.maxTop),
     });
   }, []);
 
   useEffect(() => {
     syncSavedPosition();
     window.addEventListener("resize", syncSavedPosition);
-    return () => window.removeEventListener("resize", syncSavedPosition);
+    // Re-clamp when the cookie notice opens or closes or the header changes height.
+    const observer = new MutationObserver(() => syncSavedPosition());
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-cookie-notice"], childList: false });
+    return () => {
+      window.removeEventListener("resize", syncSavedPosition);
+      observer.disconnect();
+    };
   }, [syncSavedPosition, size, species]);
 
   const computePanelPos = useCallback(() => {
@@ -344,10 +372,9 @@ export function AiFab() {
       setDraggingUi(true);
     }
     if (Math.abs(dx) > 2) state.direction = dx < 0 ? -1 : 1;
-    const maxLeft = Math.max(6, window.innerWidth - fabRef.current.offsetWidth - 6);
-    const maxTop = Math.max(6, window.innerHeight - fabRef.current.offsetHeight - 6);
-    const newLeft = clamp(state.startLeft + dx, 6, maxLeft);
-    const newTop = clamp(state.startTop + dy, 6, maxTop);
+    const safe = safeBounds(fabRef.current);
+    const newLeft = clamp(state.startLeft + dx, safe.minLeft, safe.maxLeft);
+    const newTop = clamp(state.startTop + dy, safe.minTop, safe.maxTop);
     setPos({ left: newLeft, top: newTop });
   }
 
@@ -362,7 +389,7 @@ export function AiFab() {
       const rect = fabRef.current.getBoundingClientRect();
       const maxLeft = Math.max(6, window.innerWidth - fabRef.current.offsetWidth - 6);
       const maxTop = Math.max(6, window.innerHeight - fabRef.current.offsetHeight - 6);
-      const ratio = { x: clamp(rect.left / maxLeft, 0, 1), y: clamp(rect.top / maxTop, 0, 1) };
+      const ratio = { x: clamp(rect.left / maxLeft, 0, 1), y: clamp((rect.top - 6) / Math.max(1, maxTop - 6), 0, 1) };
       posRatioRef.current = ratio;
       try {
         window.localStorage.setItem(POSITION_KEY, JSON.stringify(ratio));
