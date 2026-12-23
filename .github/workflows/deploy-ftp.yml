@@ -7,6 +7,7 @@ name: Deploy by FTP
 # Secrets (Settings > Secrets and variables > Actions > Secrets): FTP_SERVER,
 # FTP_USERNAME, FTP_PASSWORD. Variables are the same three as the Release zip.
 # Nothing on the host is ever deleted (see scripts/ci/ftp-deploy.sh).
+# The same upload also places DB-IP City Lite beside server.js as dbip-city-lite.mmdb.
 # A Release zip is still made, as a backup you can upload by hand.
 
 on:

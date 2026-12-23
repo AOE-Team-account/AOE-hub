@@ -5,7 +5,7 @@
 #  - NOTHING on the host is ever deleted. No "mirror --delete", no rm. Old copies are
 #    renamed into _old-<time> and left for a person to remove.
 #  - Only these top-level items are touched: node_modules, package.json, server.js,
-#    .next, public, content, tmp/restart.txt, plus the new _staging-<time> and
+#    .next, public, content, dbip-city-lite.mmdb, tmp/restart.txt, plus the new _staging-<time> and
 #    _old-<time> folders. Never .env*, .htaccess, or anything else the host owns.
 #  - No "set -x" and the password is never printed (it is fed to lftp on stdin only).
 #
@@ -71,6 +71,33 @@ esac
 RUN() { run_lftp "$MODE"; }
 
 has() { local n="${1//./\\.}"; grep -Eq "^(\./)?$n/?[@*]?$" "$NAMES"; }
+
+# 1b) DB-IP City Lite. The city database is too large for git, so the runner
+# downloads it from DB-IP and uploads it beside server.js in aoe-hub-app.
+# It is never placed in public/. An existing copy of the same size is left alone.
+CITY_DB_NAME="dbip-city-lite.mmdb"
+CITY_DB_URL="https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz"
+CITY_DB_SHA256="dc396b232a99182db699de768ac8348556b8c6a4c7c5b2bd50620c521560a9dd"
+CITY_LOCAL="$WORK/$CITY_DB_NAME"
+echo "Downloading DB-IP City Lite..."
+curl -fsSL --retry 3 -m 180 -o "$WORK/$CITY_DB_NAME.gz" "$CITY_DB_URL" || fail "Could not download the DB-IP City Lite file."
+gzip -dc "$WORK/$CITY_DB_NAME.gz" > "$CITY_LOCAL" || fail "Could not decompress the DB-IP City Lite file."
+echo "$CITY_DB_SHA256  $CITY_LOCAL" | sha256sum -c - || fail "The DB-IP City Lite file did not match the expected checksum."
+CITY_SIZE="$(wc -c < "$CITY_LOCAL" | tr -d ' ')"
+REMOTE_CITY_SIZE="$(awk -v n="$CITY_DB_NAME" '$NF == n { print $5 }' "$LONG" | head -1)"
+if [ -n "$REMOTE_CITY_SIZE" ] && [ "$REMOTE_CITY_SIZE" = "$CITY_SIZE" ]; then
+  echo "City database already on the host with the same size; leaving it."
+else
+  echo "Uploading $CITY_DB_NAME beside server.js..."
+  RUN <<EOF || fail "Could not upload $CITY_DB_NAME."
+put $(q "$CITY_LOCAL") -o $(q "$CITY_DB_NAME.uploading")
+mv $(q "$CITY_DB_NAME.uploading") $(q "$CITY_DB_NAME")
+cls -l -a > $(q "$WORK/city-list.txt")
+EOF
+  GOT_SIZE="$(awk -v n="$CITY_DB_NAME" '$NF == n { print $5 }' "$WORK/city-list.txt" | head -1)"
+  [ "$GOT_SIZE" = "$CITY_SIZE" ] || fail "The city database on the host is not the expected size."
+  echo "City database uploaded beside server.js ($CITY_SIZE bytes)."
+fi
 
 # 2) node_modules: a real folder (or missing) gets changed files only; a symlink is skipped.
 NM_LINK=false
