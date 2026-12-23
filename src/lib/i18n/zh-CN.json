@@ -1213,6 +1213,8 @@
   "ai.companion": "小伙伴",
   "ai.size": "助手大小",
   "ai.dragTip": "拖动小伙伴可以移动位置。",
+  "ai.settings": "伙伴设置",
+  "ai.resetDefault": "恢复默认",
   "ai.animal.classic": "原版 AOEhub 图标",
   "ai.animal.squirrel": "松鼠",
   "ai.animal.blueJay": "冠蓝鸦",

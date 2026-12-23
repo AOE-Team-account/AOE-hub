@@ -1213,6 +1213,8 @@
   "ai.companion": "小夥伴",
   "ai.size": "助手大小",
   "ai.dragTip": "拖動小夥伴可以移動位置。",
+  "ai.settings": "夥伴設定",
+  "ai.resetDefault": "恢復預設",
   "ai.animal.classic": "原版 AOEhub 圖示",
   "ai.animal.squirrel": "松鼠",
   "ai.animal.blueJay": "冠藍鴉",

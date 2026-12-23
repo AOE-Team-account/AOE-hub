@@ -956,6 +956,25 @@ section.settings-block > p.label { font-weight: 650; }
 .ai-fab-fixed .chat-header button:hover {
   background: color-mix(in srgb, var(--accent) 10%, var(--card));
 }
+.chat-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ai-fab-fixed .chat-header button.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, var(--card));
+  color: var(--text);
+}
+.assistant-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.assistant-settings-footer .assistant-tip {
+  flex: 1 1 130px;
+}
 .assistant-companion-bar {
   padding: 10px 12px 8px;
   border-bottom: 1px solid var(--border);

@@ -78,6 +78,7 @@ export function AiFab() {
     right: "0",
   });
   const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [draggingUi, setDraggingUi] = useState(false);
   const [animState, setAnimState] = useState<"idle" | "react" | "drag">("idle");
   const [atlasTick, setAtlasTick] = useState(0);
@@ -173,7 +174,10 @@ export function AiFab() {
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setSettingsOpen(false);
+      return;
+    }
     computePanelPos();
     const onResize = () => computePanelPos();
     const onPointerDownDoc = (e: PointerEvent) => {
@@ -397,6 +401,22 @@ export function AiFab() {
     }
   }
 
+  function onResetCompanion() {
+    setSpecies("squirrel");
+    setSize(100);
+    posRatioRef.current = null;
+    setPos(null);
+    reactionAtRef.current = performance.now();
+    try {
+      window.localStorage.removeItem(SPECIES_KEY);
+      window.localStorage.removeItem(SIZE_KEY);
+      window.localStorage.removeItem(POSITION_KEY);
+    } catch {
+      /* ignore */
+    }
+    requestAnimationFrame(() => computePanelPos());
+  }
+
   async function sendChat() {
     const text = input.trim();
     if (!user || !text || thinking) return;
@@ -519,46 +539,75 @@ export function AiFab() {
       >
         <div className="chat-header">
           <span>{t("ai.title")}</span>
-          <button type="button" aria-label={t("ai.close")} onClick={() => { setOpen(false); btnRef.current?.focus(); }}>
-            ×
-          </button>
+          <div className="chat-header-actions">
+            <button
+              id="assistant-settings-btn"
+              type="button"
+              className={settingsOpen ? "is-active" : undefined}
+              aria-label={t("ai.settings")}
+              aria-expanded={settingsOpen}
+              aria-controls="assistant-settings-drawer"
+              title={t("ai.settings")}
+              onClick={() => setSettingsOpen((v) => !v)}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+            <button type="button" aria-label={t("ai.close")} onClick={() => { setOpen(false); btnRef.current?.focus(); }}>
+              ×
+            </button>
+          </div>
         </div>
 
-        <div className="assistant-companion-bar">
-          <div className="assistant-companion-row">
-            <label htmlFor="assistant-species">{t("ai.companion")}</label>
-            <select
-              id="assistant-species"
-              value={species}
-              onChange={(e) => {
-                if (isAssistantSpecies(e.target.value)) onSpeciesChange(e.target.value);
-              }}
-            >
-              {SPECIES_LIST.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {t(s.labelKey)}
-                </option>
-              ))}
-            </select>
+        {settingsOpen && (
+          <div id="assistant-settings-drawer" className="assistant-companion-bar">
+            <div className="assistant-companion-row">
+              <label htmlFor="assistant-species">{t("ai.companion")}</label>
+              <select
+                id="assistant-species"
+                value={species}
+                onChange={(e) => {
+                  if (isAssistantSpecies(e.target.value)) onSpeciesChange(e.target.value);
+                }}
+              >
+                {SPECIES_LIST.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {t(s.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="assistant-size-control">
+              <label htmlFor="assistant-size">{t("ai.size")}</label>
+              <output id="assistant-size-value" htmlFor="assistant-size" aria-hidden="true">
+                {size}%
+              </output>
+              <input
+                id="assistant-size"
+                type="range"
+                min={60}
+                max={160}
+                step={10}
+                value={size}
+                aria-valuetext={`${size}%`}
+                onChange={(e) => onSizeChange(Number(e.target.value))}
+              />
+            </div>
+            <div className="assistant-settings-footer">
+              <p className="assistant-tip">{t("ai.dragTip")}</p>
+              <button
+                id="assistant-reset"
+                type="button"
+                className="btn small"
+                onClick={onResetCompanion}
+              >
+                {t("ai.resetDefault")}
+              </button>
+            </div>
           </div>
-          <div className="assistant-size-control">
-            <label htmlFor="assistant-size">{t("ai.size")}</label>
-            <output id="assistant-size-value" htmlFor="assistant-size" aria-hidden="true">
-              {size}%
-            </output>
-            <input
-              id="assistant-size"
-              type="range"
-              min={60}
-              max={160}
-              step={10}
-              value={size}
-              aria-valuetext={`${size}%`}
-              onChange={(e) => onSizeChange(Number(e.target.value))}
-            />
-          </div>
-          <p className="assistant-tip">{t("ai.dragTip")}</p>
-        </div>
+        )}
 
         {!hydrated ? (
           <div className="chat-messages" />

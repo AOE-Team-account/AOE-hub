@@ -1213,6 +1213,8 @@
   "ai.companion": "Companion",
   "ai.size": "Assistant size",
   "ai.dragTip": "Drag your companion to move it.",
+  "ai.settings": "Companion settings",
+  "ai.resetDefault": "Reset to default",
   "ai.animal.classic": "Original AOEhub icon",
   "ai.animal.squirrel": "Squirrel",
   "ai.animal.blueJay": "Blue Jay",
