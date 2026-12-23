@@ -58,9 +58,9 @@ export function BuzzComposer() {
     router.refresh();
   }
 
-  if (!open) return <div style={{ marginBottom: 10 }}><Button onClick={() => setOpen(true)}>{t("buzz.new.open")}</Button></div>;
+  if (!open) return <div style={{ marginBottom: 10 }}><Button data-buzz-open="" onClick={() => setOpen(true)}>{t("buzz.new.open")}</Button></div>;
   return (
-    <form className="card" onSubmit={submit}>
+    <form className="card" data-buzz-form="" onSubmit={submit}>
       <p role="heading" aria-level={2} className="title">{t("buzz.new.title")}</p>
       <label className="field-label">{t("buzz.new.kind")}</label>
       <select value={f.kind} onChange={set("kind")}>{KINDS.map((k) => <option key={k} value={k}>{t(`buzz.tab.${k}` as const)}</option>)}</select>

@@ -23,6 +23,8 @@
   "nav.create": "新建",
   "nav.notifications": "通知",
   "nav.noNotifications": "还没有通知。",
+  "board.createPost": "发布帖子",
+  "board.postBuzzora": "发布到 Buzzora",
   "nav.uploadFile": "上传文件",
   "nav.shareExperience": "分享经验",
   "nav.searchPlaceholder": "搜索文件和经验…",

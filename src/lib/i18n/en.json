@@ -23,6 +23,8 @@
   "nav.create": "Create",
   "nav.notifications": "Notifications",
   "nav.noNotifications": "No notifications yet.",
+  "board.createPost": "Create a post",
+  "board.postBuzzora": "Post to Buzzora",
   "nav.uploadFile": "Upload a file",
   "nav.shareExperience": "Share an experience",
   "nav.searchPlaceholder": "Search files and experiences...",

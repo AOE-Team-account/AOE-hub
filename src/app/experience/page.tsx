@@ -5,6 +5,7 @@ import type { User } from "@/lib/types";
 import { ExperienceBoardClient } from "./ExperienceBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
+import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
 
 export default async function ExperienceBoardPage() {
   const posts = await listExperiencePosts();
@@ -18,6 +19,7 @@ export default async function ExperienceBoardPage() {
     <>
       <div className="board-head">
         <h1 className="board-title">{t("tabs.experience")}</h1>
+        <BoardPrimaryAction board="experience" />
       </div>
       <VerifiedVoices board="post" />
       <ExperienceBoardClient posts={posts} authors={authors} />

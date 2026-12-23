@@ -5,6 +5,7 @@ import type { User } from "@/lib/types";
 import { FileBoardClient } from "./FileBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
+import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
 
 export default async function FileBoardPage() {
   const files = await listFilePosts();
@@ -18,6 +19,7 @@ export default async function FileBoardPage() {
     <>
       <div className="board-head">
         <h1 className="board-title">{t("tabs.files")}</h1>
+        <BoardPrimaryAction board="files" />
       </div>
       <VerifiedVoices board="file" />
       <FileBoardClient files={files} authors={authors} />

@@ -8,6 +8,7 @@ import { ClickableCard } from "@/components/ui/ClickableCard";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { BuzzSources } from "@/components/buzzora/BuzzSources";
 import { BuzzComposer } from "@/components/buzzora/StaffTools";
+import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UiKey } from "@/lib/i18n/strings";
 import type { BuzzKind, ExperiencePost } from "@/lib/types";
@@ -30,6 +31,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
     <>
       <div className="board-head">
         <h1 className="board-title">{t("tabs.buzzora")}</h1>
+        <BoardPrimaryAction board="buzzora" />
       </div>
       <p className="muted" style={{ marginTop: 0 }}>{t("buzz.intro")}</p>
       <BuzzComposer />

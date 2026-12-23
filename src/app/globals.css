@@ -716,7 +716,7 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 .topbar .primary-tabs a.active { font-weight: 680; }
 .topbar .primary-tabs a.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 2px; border-radius: 2px; background: var(--accent); }
 .topbar .search-wrap { flex: 1 1 120px; min-width: 110px; max-width: 330px; margin-left: auto; }
-@media (min-width: 1101px) { .topbar .header-actions select, .topbar .loggedout-actions select { max-width: 150px; } }
+@media (min-width: 1280px) { .topbar .header-actions select, .topbar .loggedout-actions select { max-width: 150px; } }
 .topbar .search-wrap input { background: var(--card); border-radius: 9px; min-height: 40px; }
 .topbar .header-actions { margin-left: 0; }
 .topbar .header-actions select { border-radius: 9px; min-height: 38px; }
@@ -739,7 +739,7 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 .appearance-settings-link { font-size: 13px; color: var(--accent-link); }
 
 /* Under 1100px the tabs drop to their own row under the header, like the design. */
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .topbar-inner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding-top: 8px; }
   .brand { grid-row: 1; grid-column: 1; }
   .topbar .search-wrap { grid-row: 1; grid-column: 2; margin-left: 0; max-width: none; }
@@ -806,4 +806,20 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
   .topbar .primary-tabs { gap: 10px; }
   .topbar .primary-tabs { margin-inline: -4px; }
   .topbar .primary-tabs a { font-size: 12.5px; }
+}
+
+/* -------------------------------------------------------------------- */
+/* Board and header fixes: primary action beside the board title, wider desktop search */
+/* -------------------------------------------------------------------- */
+.board-head { flex-wrap: wrap; }
+.board-head .board-title { min-width: 0; }
+.board-primary-action { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 8px 18px; border-radius: 9px; font-weight: 650; white-space: nowrap; text-decoration: none; }
+@media (max-width: 480px) {
+  .board-primary-action { min-height: 38px; padding: 6px 14px; }
+}
+/* Computers: let the search box grow so its full placeholder shows. */
+@media (min-width: 1280px) {
+  /* Wider header row on computers so the search box can show its full placeholder. */
+  .topbar-inner { max-width: 1320px; column-gap: 18px; }
+  .topbar .search-wrap { flex: 1 1 280px; min-width: 110px; max-width: 420px; }
 }
