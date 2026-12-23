@@ -56,7 +56,9 @@ test("the final Terms already carry CC BY-NC 4.0 and the old remix bullet is gon
 test("the upload confirmation quoted in the Terms equals upload.freeNotice in en, zh-CN and zh-TW", () => {
   const quote = (file, start) => {
     const line = read(`content/policies/${file}`).split("\n").find((l) => l.startsWith(start));
-    return line.match(/\*"([^"]+)"/)[1];
+    // zh-TW uses Taiwan quote marks 「」 (Leo's Taiwan wording); en and zh-CN keep "...".
+    const m = line.match(/\*"([^"]+)"/) ?? line.match(/\*「([^」]+)」/);
+    return m[1];
   };
   assert.equal(quote("terms.en.md", "Before each upload you confirm"), i18n.en["upload.freeNotice"]);
   assert.equal(quote("terms.zh-CN.md", "每次上传前"), i18n["zh-CN"]["upload.freeNotice"]);
@@ -79,7 +81,7 @@ test("the 5.4 sentence follows the upload confirmation quote in all three langua
   for (const [l, s] of Object.entries(want)) {
     const line = read(`content/policies/terms.${l}.md`).split("\n").find((x) => /^(Before each upload you confirm|每次上传前|每次上傳前)/.test(x));
     // The italic ends right after the closing quote, so the 5.4 sentence is plain text.
-    assert.ok(line.includes(`"* ${s}`) || line.includes(`"*${s}`), l);
+    assert.ok(line.includes(`"* ${s}`) || line.includes(`"*${s}`) || line.includes(`」* ${s}`) || line.includes(`」*${s}`), l);
     assert.ok(!line.endsWith("*"), l);
   }
 });
