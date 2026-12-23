@@ -13,32 +13,12 @@ export function seasonForMonth(month, latitude = 0) {
   return seasons[Math.floor(((month + 10 + (latitude < 0 ? 6 : 0)) % 12) / 3)];
 }
 
-function monthIn(timezone) {
-  if (!timezone) return new Date().getMonth();
-  try {
-    return Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: timezone }).format()) - 1;
-  } catch {
-    return new Date().getMonth();
-  }
-}
-
-function forecastWeather(code) {
-  if (!Number.isInteger(code)) return null;
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
-  if ([45, 48].includes(code)) return "fog";
-  if (code >= 51) return "rain";
-  return code > 1 ? "clouds" : "clear";
-}
-
-function approximate(value) {
-  return Math.round(value * 4) / 4;
-}
-
 async function request(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5100);
   try {
-    const response = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: controller.signal });
+    // Same-origin only: the hub's own /api/weather. The visitor's IP never goes to an outside site.
+    const response = await fetch(url, { credentials: "same-origin", signal: controller.signal });
     if (!response.ok) throw new Error("Weather unavailable");
     return await response.json();
   } finally {
@@ -57,7 +37,7 @@ export function createGardenClimate(panel, invalidate) {
     // The controls also work when storage is disabled.
   }
 
-  let local;
+  let localSeason;
   let localWeather;
   let pending = false;
   let refreshAt = 0;
@@ -67,7 +47,8 @@ export function createGardenClimate(panel, invalidate) {
   let started = 0;
 
   function desired() {
-    const automaticSeason = seasonForMonth(monthIn(local?.timezone), local?.latitude);
+    // Automatic values come from the hub's own /api/weather (local city database, returns only season and weather).
+    const automaticSeason = localSeason || seasonForMonth(new Date().getMonth());
     const name = season.value === "auto" ? automaticSeason : season.value;
     const conditions = weather.value === "auto"
       ? localWeather || seasonWeather[name]
@@ -97,23 +78,18 @@ export function createGardenClimate(panel, invalidate) {
     if (pending || weather.value !== "auto" && season.value !== "auto" || Date.now() < refreshAt) return;
     pending = true;
     try {
-      if (!local) {
-        const location = await request("https://get.geojs.io/v1/ip/geo.json");
-        const latitude = Number.parseFloat(location.latitude);
-        const longitude = Number.parseFloat(location.longitude);
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-            Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw new Error("Location unavailable");
-        local = { latitude: approximate(latitude), longitude: approximate(longitude), timezone: location.timezone };
-        retarget();
+      const data = await request("/api/weather");
+      if (data && data.ok && data.available && seasons.includes(data.season) && Object.hasOwn(climates, data.weather)) {
+        localSeason = data.season;
+        localWeather = data.weather;
+      } else {
+        // Not available: fall back to this device's calendar season and that season's usual weather.
+        localSeason = undefined;
+        localWeather = undefined;
       }
-      if (weather.value === "auto") {
-        const query = new URLSearchParams({ latitude: local.latitude, longitude: local.longitude, current: "weather_code" });
-        const forecast = await request("https://api.open-meteo.com/v1/forecast?" + query);
-        localWeather = forecastWeather(forecast.current?.weather_code);
-        retarget();
-      }
+      retarget();
     } catch {
-      // The local calendar and manual presets remain available offline.
+      // The local calendar and manual choices remain available offline.
     } finally {
       pending = false;
       refreshAt = Date.now() + 15 * 60 * 1000;
@@ -129,7 +105,7 @@ export function createGardenClimate(panel, invalidate) {
       // Keep the selection in the current session.
     }
     retarget();
-    if (weather.value === "auto" && !localWeather || season.value === "auto" && !local) {
+    if ((weather.value === "auto" || season.value === "auto") && !localSeason) {
       refreshAt = 0;
       refresh();
     }

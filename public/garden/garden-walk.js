@@ -1,7 +1,7 @@
-import { createGardenPrecipitation } from "./garden-rain.js?v=garden-finish";
-import { createGardenRenderer, gardenStops, chapterStops, journeyLength, walkLength } from "./garden-renderer.js?v=garden-finish";
+import { createGardenPrecipitation } from "./garden-rain.js?v=garden-finish-weather";
+import { createGardenRenderer, gardenStops, chapterStops, journeyLength, walkLength } from "./garden-renderer.js?v=garden-finish-weather";
 import { carouselStart, createSectionCarousel } from "./garden-carousel.js?v=woodland-light";
-import { createGardenClimate } from "./garden-seasons.js?v=garden-finish";
+import { createGardenClimate } from "./garden-seasons.js?v=garden-finish-weather";
 
 const root = document.documentElement;
 const journey = document.querySelector(".journey");
@@ -506,6 +506,8 @@ function start() {
     tray.hidden = false;
     chooseStop(0);
     if (keepAnchor) window.scrollTo({ top: pageTop(anchor) - stickyTop(), behavior: "instant" });
+    // Still picture: still load Automatic season & weather from the hub's own /api/weather.
+    climate.refresh();
     return;
   }
   try {
@@ -518,7 +520,7 @@ function start() {
   journey.dataset.world = renderer ? "live" : "fallback";
   markerGroup.hidden = !renderer;
   if (renderer) watchPerformance();
-  if (renderer) climate.refresh();
+  climate.refresh();
   tray.hidden = false;
   chooseStop(0);
   if (keepAnchor) window.scrollTo({ top: pageTop(anchor) - stickyTop(), behavior: "instant" });

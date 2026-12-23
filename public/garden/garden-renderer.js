@@ -1,7 +1,7 @@
-import { createAtmosphere } from "./garden-atmosphere.js?v=garden-finish";
-import { createGardenWildlife } from "./garden-wildlife.js?v=garden-finish";
-import { createGardenBackdrop } from "./garden-backdrop.js?v=garden-finish";
-import { createGardenShadows, loadGardenTextures, seasonCover, shadowProjection, sunlight, vertexStride } from "./garden-lighting.js?v=garden-finish";
+import { createAtmosphere } from "./garden-atmosphere.js?v=garden-finish-weather";
+import { createGardenWildlife } from "./garden-wildlife.js?v=garden-finish-weather";
+import { createGardenBackdrop } from "./garden-backdrop.js?v=garden-finish-weather";
+import { createGardenShadows, loadGardenTextures, seasonCover, shadowProjection, sunlight, vertexStride } from "./garden-lighting.js?v=garden-finish-weather";
 
 const travel = 33;
 const pathX = (distance) => 1.65 * Math.sin(distance * .24) - .8 * Math.sin(distance * .47);

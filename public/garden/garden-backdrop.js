@@ -1,4 +1,4 @@
-import { makeTexture } from "./garden-lighting.js?v=garden-finish";
+import { makeTexture } from "./garden-lighting.js?v=garden-finish-weather";
 
 const vertex = `
   attribute vec2 corner;
