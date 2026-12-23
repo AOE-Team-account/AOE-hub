@@ -737,6 +737,12 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 .appearance-field .seg { flex-wrap: wrap; }
 .appearance-field select { width: 100%; }
 .appearance-settings-link { font-size: 13px; color: var(--accent-link); }
+/* Phones: the Appearance button is not at the right edge, so anchor the panel to the
+   header instead and keep the whole panel on screen (320, 360, 390 px; guest and member). */
+@media (max-width: 760px) {
+  .appearance-wrap { position: static; }
+  .appearance-panel { left: 12px; right: 12px; top: calc(100% + 4px); width: auto; max-height: calc(100dvh - 150px); overflow-y: auto; }
+}
 
 /* Under 1100px the tabs drop to their own row under the header, like the design. */
 @media (max-width: 1279px) {
