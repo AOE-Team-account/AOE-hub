@@ -1074,6 +1074,11 @@ section.settings-block > p.label { font-weight: 650; }
     padding-bottom: 92px;
   }
 }
+/* Phones: leave room under the footer credits so the bottom-right companion sits
+   below the DB-IP and Open-Meteo credit lines instead of overlapping them. */
+@media (max-width: 600px) {
+  .site-footer { padding-bottom: 84px; }
+}
 
 /* ══ Stage 6: Season & weather layer + Appearance controls ═════════════
    #weather-layer sits strictly behind header (40), dropdowns (45),
