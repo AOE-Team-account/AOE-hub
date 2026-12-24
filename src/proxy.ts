@@ -4,12 +4,23 @@ import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
 import { isPrivateSite, siteUrl } from "@/lib/site-private";
 import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
 import { forwardedForOptions } from "@/lib/client-ip";
+import { isOriginLockAllowed } from "@/lib/origin-lock";
 
 // Runs on every request (see matcher below) to refresh the Supabase auth
 // session before it expires. Named `proxy` rather than `middleware` — the
 // Next.js 16 convention (this project's node_modules/next has a breaking
 // rename here; see the AGENTS.md note at the repo root).
 export async function proxy(request: NextRequest) {
+  // Cloudflare origin lock: refuse requests that did not come through
+  // Cloudflare (checked before the play. address, CSP and Supabase). Off
+  // until ORIGIN_LOCK_SECRET is set, so deploying this locks nobody out.
+  if (!isOriginLockAllowed(request.headers)) {
+    return new NextResponse("Forbidden", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
   const host = (request.headers.get("host") ?? "").toLowerCase();
   const privateSite = isPrivateSite();
   // The game address never handles sign-in; nothing there may touch a session.
