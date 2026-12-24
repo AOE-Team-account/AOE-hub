@@ -392,8 +392,19 @@ let lastFrameSeen = performance.now();
 function heartbeat(now) {
   lastFrameSeen = now;
   if (qualityLevel < 2 && renderer) requestAnimationFrame(heartbeat);
+  else heartbeatActive = false;
 }
-requestAnimationFrame(heartbeat);
+
+// Start the heartbeat only once the 3D renderer exists. Starting it at page load
+// let it stop straight away (no renderer yet), so lastFrameSeen froze and the
+// first check after the garden turned on wrongly switched to the still picture.
+let heartbeatActive = false;
+function startHeartbeat() {
+  if (heartbeatActive || qualityLevel >= 2 || !renderer) return;
+  heartbeatActive = true;
+  lastFrameSeen = performance.now();
+  requestAnimationFrame(heartbeat);
+}
 setInterval(() => {
   if (document.hidden || qualityLevel >= 2 || !renderer || watching) return;
   if (performance.now() - lastFrameSeen > 1000) judge(true);
@@ -519,7 +530,10 @@ function start() {
   walk.dataset.walk = renderer ? "live" : "fallback";
   journey.dataset.world = renderer ? "live" : "fallback";
   markerGroup.hidden = !renderer;
-  if (renderer) watchPerformance();
+  if (renderer) {
+    startHeartbeat();
+    watchPerformance();
+  }
   climate.refresh();
   tray.hidden = false;
   chooseStop(0);
@@ -741,7 +755,14 @@ window.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("resize", invalidate);
-document.addEventListener("visibilitychange", queueDraw);
+document.addEventListener("visibilitychange", () => {
+  // Background tabs pause animation frames; don't count that pause as a freeze.
+  if (!document.hidden && renderer && qualityLevel < 2) {
+    lastFrameSeen = performance.now();
+    startHeartbeat();
+  }
+  queueDraw();
+});
 document.querySelector("main").addEventListener("toggle", invalidate, true);
 canvas.addEventListener("webglcontextlost", (event) => {
   event.preventDefault();
