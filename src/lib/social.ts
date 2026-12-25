@@ -13,8 +13,8 @@ export interface SocialAccount {
 
 export const SOCIAL_ACCOUNTS: SocialAccount[] = [
   { id: "wechat", name: "WeChat", qr: "/social/wechat-qr-WX63309749.png" },
-  { id: "instagram", name: "Instagram", url: "https://www.instagram.com/ivanaoe.ai", qr: "/social/instagram-qr-ivanaoe.ai.png" },
-  { id: "facebook", name: "Facebook", url: "https://www.facebook.com/people/Ivan-Huang/pfbid02Fk1YTcCEoGKRub2bqCVxD7J5TV1iK6phEwyx36qUtLK566RVhR4ABgVJET3wzgbdl/" },
+  { id: "instagram", name: "Instagram", url: "https://www.instagram.com/aoecarita/", qr: "/social/instagram-qr-aoecarita.png" },
+  { id: "facebook", name: "Facebook", url: "https://www.facebook.com/profile.php?id=61594904184655" },
   { id: "youtube", name: "YouTube", url: "https://www.youtube.com/@AOE-team" },
   { id: "x", name: "X", url: "https://x.com/A_O_E_Team" },
   { id: "bilibili", name: "Bilibili", url: "https://space.bilibili.com/620694089" },
