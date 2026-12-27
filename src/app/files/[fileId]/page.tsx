@@ -1,6 +1,7 @@
 import { DEFAULT_LICENCE, LICENCE_KEY, LICENCE_URL } from "@/lib/files/licences";
 import { notFound } from "next/navigation";
-import { getFilePostById, listFileComments, listFilePostUpdates } from "@/lib/data/files";
+import { listFileComments, listFilePostUpdates } from "@/lib/data/files";
+import { loadFilePost, filePostMetadata } from "@/lib/seo/page-metadata-server";
 import { getUserById } from "@/lib/data/users";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
@@ -51,10 +52,15 @@ function collectAuthorIds(comments: Awaited<ReturnType<typeof listFileComments>>
   return ids;
 }
 
+export async function generateMetadata({ params }: PageProps<"/files/[fileId]">) {
+  const { fileId } = await params;
+  return filePostMetadata(fileId);
+}
+
 export default async function FileDetailPage({ params }: PageProps<"/files/[fileId]">) {
   const { lang, t } = await getServerT();
   const { fileId } = await params;
-  const found = await getFilePostById(fileId);
+  const found = await loadFilePost(fileId);
   if (!found) notFound();
   const file = { ...found, assets: found.assets ?? [], title: found.title ?? "", description: found.description ?? "", views: found.views ?? 0 };
 

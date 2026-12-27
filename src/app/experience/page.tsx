@@ -1,3 +1,4 @@
+import { boardMetadata } from "@/lib/seo/page-metadata-server";
 export const dynamic = "force-dynamic";
 import { listExperiencePosts } from "@/lib/data/experience";
 import { getUserById } from "@/lib/data/users";
@@ -6,6 +7,10 @@ import { ExperienceBoardClient } from "./ExperienceBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
 import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
+
+export function generateMetadata() {
+  return boardMetadata("tabs.experience");
+}
 
 export default async function ExperienceBoardPage() {
   const posts = await listExperiencePosts();

@@ -107,7 +107,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
       {filtered.map((file) => {
         const author = authors[file.authorId];
         return (
-          <ClickableCard key={file.id} href={`/files/${file.id}`} className="file-card board-card">
+          <ClickableCard key={file.id} href={`/files/${file.id}`} label={file.title || undefined} className="file-card board-card">
             <div className="preview-img" style={{ overflow: "hidden" }}>
               <FileThumb file={file} />
             </div>

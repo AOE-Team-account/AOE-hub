@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { stripLeadingLinkLabel } from "@/lib/text/preview";
 import { getCachedTranslations } from "@/lib/translate/content";
-import { getExperiencePostById, listExperienceComments } from "@/lib/data/experience";
+import { listExperienceComments } from "@/lib/data/experience";
+import { loadExperiencePost, experiencePostMetadata } from "@/lib/seo/page-metadata-server";
 import { getUserById } from "@/lib/data/users";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
@@ -37,10 +38,15 @@ function collectAuthorIds(comments: Awaited<ReturnType<typeof listExperienceComm
   return ids;
 }
 
+export async function generateMetadata({ params }: PageProps<"/experience/[postId]">) {
+  const { postId } = await params;
+  return experiencePostMetadata(postId, "experience");
+}
+
 export default async function ExperiencePostPage({ params }: PageProps<"/experience/[postId]">) {
   const { lang, t } = await getServerT();
   const { postId } = await params;
-  const post = await getExperiencePostById(postId);
+  const post = await loadExperiencePost(postId);
   if (!post) notFound();
   if (post.board === "buzzora") redirect(`/buzzora/${post.id}`);
 

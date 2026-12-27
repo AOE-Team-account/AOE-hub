@@ -1,3 +1,4 @@
+import { boardMetadata } from "@/lib/seo/page-metadata-server";
 export const dynamic = "force-dynamic";
 import { listFilePosts } from "@/lib/data/files";
 import { getUserById } from "@/lib/data/users";
@@ -6,6 +7,10 @@ import { FileBoardClient } from "./FileBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
 import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
+
+export function generateMetadata() {
+  return boardMetadata("tabs.files");
+}
 
 export default async function FileBoardPage() {
   const files = await listFilePosts();

@@ -1,26 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** A `.card` that navigates on click, without wrapping it in an <a> —
- *  needed because cards contain their own interactive children (author
- *  links, report buttons) that call stopPropagation() on click; nesting
- *  those inside a real <Link> would mean nested <a> tags. */
-export function ClickableCard({ href, className = "", style, children }: { href: string; className?: string; style?: React.CSSProperties; children: ReactNode }) {
-  const router = useRouter();
+/** A `.card` that opens its post when clicked. A real <a> (class "card-cover")
+ *  is stretched over the whole card, so search engines and "open in new tab"
+ *  see a normal link. It is a sibling of the content, never a wrapper, so the
+ *  card's own links and buttons (author links, menus, source links) are not
+ *  nested inside it; CSS lifts them above the cover so they still work.
+ *  The cover link is the card's only keyboard stop for opening the post. */
+export function ClickableCard({ href, label, className = "", style, children }: { href: string; label?: string; className?: string; style?: React.CSSProperties; children: ReactNode }) {
   return (
-    <div
-      className={`card ${className}`.trim()}
-      style={{ cursor: "pointer", ...style }}
-      onClick={() => router.push(href)}
-      role="link"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") router.push(href);
-      }}
-    >
+    <div className={`card clickable-card ${className}`.trim()} style={{ cursor: "pointer", ...style }}>
       {children}
+      <Link href={href} className="card-cover" aria-label={label || undefined} />
     </div>
   );
 }

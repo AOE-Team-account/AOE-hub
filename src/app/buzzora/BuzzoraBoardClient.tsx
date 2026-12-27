@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { CardPreview } from "@/components/ui/CardPreview";
+import { cardParts, previewText } from "@/lib/text/preview";
 import { Badge } from "@/components/ui/Badge";
 import { ClickableCard } from "@/components/ui/ClickableCard";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
@@ -49,7 +50,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
 
       <div className="board-grid">
       {shown.map((post) => (
-        <ClickableCard key={post.id} href={`/buzzora/${post.id}`} className="board-card">
+        <ClickableCard key={post.id} href={`/buzzora/${post.id}`} label={cardParts(post.title, post.body).title || previewText(post.body, 8) || undefined} className="board-card">
           <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
             {!post.isAi && post.posterAvatar ? (
               <AuthorAvatar userId={post.posterAvatar.userId} name={post.posterAvatar.name} initials={post.posterAvatar.initials} avatarV={post.posterAvatar.avatarV} ringV={post.posterAvatar.avatarRingV} frame={post.posterAvatar.frame} />

@@ -382,6 +382,15 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 .profile-card .card-actions, .profile-card a:not(.card-cover), .profile-card button { position: relative; z-index: 1; }
 .author-avatar { vertical-align: middle; }
 
+/* Board cards (Experience, Files, Buzzora): a real link covers the card so the whole card opens
+   the post and search engines can follow it; the card's own links and buttons stay above it. */
+.clickable-card { position: relative; }
+.clickable-card .card-cover { position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+.clickable-card a:not(.card-cover), .clickable-card button, .clickable-card [role="button"], .clickable-card input, .clickable-card select { position: relative; z-index: 1; }
+/* File cards clip anything drawn outside them, so draw the keyboard focus ring just inside. */
+.clickable-card .card-cover:focus-visible { outline-offset: -3px; }
+
+
 /* Pinned lists: the title on its own line, bolder; the body under it, smaller and normal weight. */
 .pinned-row .pinned-title, .pin .card-title {
   display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2 !important; overflow: hidden;

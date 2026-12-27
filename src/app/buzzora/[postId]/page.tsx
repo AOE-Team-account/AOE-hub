@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getExperiencePostById, listExperienceComments } from "@/lib/data/experience";
+import { listExperienceComments } from "@/lib/data/experience";
+import { loadExperiencePost, experiencePostMetadata } from "@/lib/seo/page-metadata-server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { userFromProfileRow, type ProfileRow, PUBLIC_PROFILE_COLUMNS } from "@/lib/profile";
@@ -24,10 +25,15 @@ import { getServerT } from "@/lib/i18n/server";
 import { getCachedTranslations } from "@/lib/translate/content";
 import { getNotices, flattenCommentIds } from "@/lib/data/notices";
 
+export async function generateMetadata({ params }: { params: Promise<{ postId: string }> }) {
+  const { postId } = await params;
+  return experiencePostMetadata(postId, "buzzora");
+}
+
 export default async function BuzzoraPostPage({ params }: { params: Promise<{ postId: string }> }) {
   const { lang, t } = await getServerT();
   const { postId } = await params;
-  const post = await getExperiencePostById(postId);
+  const post = await loadExperiencePost(postId);
   if (!post || post.board !== "buzzora") notFound();
   const comments = await listExperienceComments(post.id);
 

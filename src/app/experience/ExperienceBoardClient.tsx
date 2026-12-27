@@ -9,6 +9,7 @@ import { publicDisplayName } from "@/lib/profile";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { Translated } from "@/components/ui/Translated";
 import { CardPreview } from "@/components/ui/CardPreview";
+import { cardParts, previewText } from "@/lib/text/preview";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { ClickableCard } from "@/components/ui/ClickableCard";
@@ -132,7 +133,7 @@ export function ExperienceBoardClient({
       {feed.map((post) => {
         const author = authors[post.authorId];
         return (
-          <ClickableCard key={post.id} href={`/experience/${post.id}`} className="board-card">
+          <ClickableCard key={post.id} href={`/experience/${post.id}`} label={cardParts(post.title, post.body).title || previewText(post.body, 8) || undefined} className="board-card">
             <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
               {post.isAnnouncement || post.linkUrl ? (
                 <><AuthorAvatar logo name="AOEhub" /><span style={{ fontWeight: 500, fontSize: 13 }}>AOEhub</span></>
