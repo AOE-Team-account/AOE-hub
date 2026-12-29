@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { pluralKey } from "@/lib/i18n/plural";
 import { stripLeadingLinkLabel } from "@/lib/text/preview";
 import { getCachedTranslations } from "@/lib/translate/content";
@@ -62,7 +63,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
   } = await supabase.auth.getUser();
   if (viewer) {
     // Server-only function: the viewer id comes from the verified session above.
-    await createServiceRoleClient().rpc("record_view", { p_target_type: "experience-post", p_target_id: post.id, p_viewer_id: viewer.id });
+    after(() => createServiceRoleClient().rpc("record_view", { p_target_type: "experience-post", p_target_id: post.id, p_viewer_id: viewer.id }));
   }
 
   const commentAuthorIds = [...new Set(collectAuthorIds(comments))];

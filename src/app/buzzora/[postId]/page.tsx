@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { pluralKey } from "@/lib/i18n/plural";
 import { listExperienceComments } from "@/lib/data/experience";
 import { loadExperiencePost, experiencePostMetadata } from "@/lib/seo/page-metadata-server";
@@ -40,7 +41,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
 
   const supabase = await createClient();
   const { data: { user: viewer } } = await supabase.auth.getUser();
-  if (viewer) await createServiceRoleClient().rpc("record_view", { p_target_type: "experience-post", p_target_id: post.id, p_viewer_id: viewer.id });
+  if (viewer) after(() => createServiceRoleClient().rpc("record_view", { p_target_type: "experience-post", p_target_id: post.id, p_viewer_id: viewer.id }));
 
   const ids: string[] = [];
   for (const c of comments) { ids.push(c.authorId); for (const r of c.replies ?? []) ids.push(r.authorId); }

@@ -1,4 +1,5 @@
 import { DEFAULT_LICENCE, LICENCE_KEY, LICENCE_URL } from "@/lib/files/licences";
+import { after } from "next/server";
 import { pluralKey } from "@/lib/i18n/plural";
 import { notFound } from "next/navigation";
 import { listFileComments, listFilePostUpdates } from "@/lib/data/files";
@@ -80,7 +81,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   if (viewer) {
     // Server-only function: the viewer id comes from the verified session above.
     try {
-      await createServiceRoleClient().rpc("record_view", { p_target_type: "file", p_target_id: file.id, p_viewer_id: viewer.id });
+      after(() => createServiceRoleClient().rpc("record_view", { p_target_type: "file", p_target_id: file.id, p_viewer_id: viewer.id }));
     } catch (err) {
       console.error("record_view failed:", err instanceof Error ? err.message : err);
     }

@@ -55,23 +55,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function loadProfile(userId: string) {
     // Your own full profile (with the private fields) comes from my_profile(): the
     // profiles table only shows everyone's public columns (AOE-SEC-03).
-    const { data: rows, error } = await supabase.rpc("my_profile");
+    // These three reads don't depend on each other, so ask for them together
+    // instead of one after another (signed-in pages wait for this on every load).
+    const [{ data: rows, error }, { data: roleRows }, { data: restriction }] = await Promise.all([
+      supabase.rpc("my_profile"),
+      supabase.from("user_roles").select("role").eq("user_id", userId),
+      // A one-week restriction in force (own rows only — see the restrictions policy).
+      supabase
+        .from("restrictions")
+        .select("ends_at")
+        .eq("user_id", userId)
+        .is("lifted_at", null)
+        .gt("ends_at", new Date().toISOString())
+        .order("ends_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
     const data = Array.isArray(rows) ? rows.find((r: { id?: string }) => r.id === userId) : null;
     if (error || !data) {
       setUser(null);
       return;
     }
-    const { data: roleRows } = await supabase.from("user_roles").select("role").eq("user_id", userId);
-    // A one-week restriction in force (own rows only — see the restrictions policy).
-    const { data: restriction } = await supabase
-      .from("restrictions")
-      .select("ends_at")
-      .eq("user_id", userId)
-      .is("lifted_at", null)
-      .gt("ends_at", new Date().toISOString())
-      .order("ends_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
     const loaded = userFromProfileRow(
       data as ProfileRow,
       (roleRows ?? []).map((r) => r.role as string),
@@ -112,6 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: subscription } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (cancelled) return;
+      // The first session is already read by getSession() above; don't load the profile twice.
+      if (event === "INITIAL_SESSION") return;
       if (session?.user) {
         setStatus("authed");
         try {
