@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { FilePost } from "@/lib/types";
 import { isLinksOnlyPost, isYouTubeOnlyPost } from "@/lib/files/link-posts";
+import { assetTypeName } from "@/lib/files/asset-display";
 
 // The picture at the top of a file card or file page. A real preview picture is shown;
 // if there is none (or it cannot load), a document icon is shown instead, with the file's
@@ -32,7 +33,7 @@ export function FileThumb({ file, large = false }: { file: Pick<FilePost, "media
     ? undefined
     : (file.assets ?? [])
         .filter((a) => !a.isLink)
-        .map((a) => /\.([a-z0-9]{1,5})$/i.exec(a.label ?? "")?.[1]?.toUpperCase())
+        .map((a) => assetTypeName(a.label ?? "", a.mimeType))
         .find(Boolean);
   return (
     <>
