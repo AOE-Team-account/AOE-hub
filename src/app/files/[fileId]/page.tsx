@@ -67,7 +67,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   const { fileId } = await params;
   const found = await loadFilePost(fileId);
   if (!found) notFound();
-  const file = { ...found, assets: sortAssetsForDisplay(found.assets ?? []), title: found.title ?? "", description: found.description ?? "", views: found.views ?? 0 };
+  const file = { ...found, assets: found.assets ?? [], title: found.title ?? "", description: found.description ?? "", views: found.views ?? 0 };
 
   const [author, comments] = await Promise.all([
     getUserById(file.authorId),
@@ -111,6 +111,8 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   const trDesc = cachedTr[`file:${file.id}:description`];
   const isOwner = Boolean(viewer && viewer.id === file.authorId);
   const isGameOrApp = isLinkOnly(file.mediaType, file.section);
+  // Show the files in a sensible order (1, 2, 3 ...), whatever order the database returned.
+  file.assets = sortAssetsForDisplay(file.assets);
 
   return (
     <>
