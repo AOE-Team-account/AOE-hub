@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { pluralKey } from "@/lib/i18n/plural";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
@@ -387,7 +388,7 @@ export default function ProfilePage() {
           </div>
           <CardPreview type="file" id={f.id} title={f.title} body={f.description} bodyField="description" words={40} />
           <div className="row between card-foot">
-            <p className="tiny" style={{ margin: 0 }}>{t("files.views", { n: f.views.toLocaleString() })} · {t("like.count", { n: (f.likesCount ?? 0).toLocaleString() })}</p>
+            <p className="tiny" style={{ margin: 0 }}>{t(pluralKey(f.views, "files.viewsOne", "files.views"), { n: f.views.toLocaleString() })} · {t("like.count", { n: (f.likesCount ?? 0).toLocaleString() })}</p>
             <div className="row" style={{ gap: 6, position: "relative", zIndex: 2 }}>
               <Button size="small" onClick={() => setEditingItem({ kind: "file", id: f.id })}>{t("profile.update")}</Button>
               <Button size="small" variant="danger" onClick={() => deleteFile(f.id)}>{t("common.delete")}</Button>

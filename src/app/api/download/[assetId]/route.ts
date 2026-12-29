@@ -34,11 +34,17 @@ export async function GET(request: Request, { params }: RouteContext<"/api/downl
   const { data: post } = await createServiceRoleClient().from("file_posts").select("aoe_curriculum").eq("id", asset.file_post_id).maybeSingle();
   const url = await getDownloadUrl(asset.storage_backend as string, asset.storage_path, asset.original_name || asset.label, { aoeCurriculum: post?.aoe_curriculum === true });
 
-  // Fire-and-forget: counts the download (see record_download() in schema.sql).
-  // Not blocking the redirect on this, so a slow count never slows a download.
-  createServiceRoleClient().rpc("record_download", { p_asset_id: assetId, p_downloader_id: user.id }).then(({ error }) => {
-    if (error) console.error("record_download failed:", error);
-  });
+  // Count the download before sending the redirect (see record_download() in schema.sql),
+  // so the number is saved by the time the file page looks again. A slow count is given
+  // at most 3 seconds, so it can never hold a download back for long.
+  try {
+    const counted = Promise.resolve(createServiceRoleClient().rpc("record_download", { p_asset_id: assetId, p_downloader_id: user.id })).then(({ error }) => {
+      if (error) console.error("record_download failed:", error);
+    });
+    await Promise.race([counted, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  } catch (err) {
+    console.error("record_download failed:", err instanceof Error ? err.message : err);
+  }
 
   const res = NextResponse.redirect(url);
   res.headers.set("Cache-Control", "private, no-store");

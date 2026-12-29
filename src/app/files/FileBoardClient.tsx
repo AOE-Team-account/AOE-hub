@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
+import { pluralKey } from "@/lib/i18n/plural";
 import { useSearchParams } from "next/navigation";
 import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
@@ -125,7 +126,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
               <div className="row tiny wrap card-foot" style={{ gap: 8 }}>
                 {author && <AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={24} />}
                 {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
-                <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
+                <span>{t(pluralKey(file.views, "files.viewsOne", "files.views"), { n: file.views.toLocaleString() })}</span>
                 <span>{t("like.count", { n: (file.likesCount ?? 0).toLocaleString() })}</span>
                 <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
               </div>

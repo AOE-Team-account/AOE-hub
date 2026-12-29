@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { pluralKey } from "@/lib/i18n/plural";
 import { getUserById } from "@/lib/data/users";
 import { listFilePosts } from "@/lib/data/files";
 import { listExperiencePosts } from "@/lib/data/experience";
@@ -56,7 +57,7 @@ export default async function PublicProfilePage({ params }: PageProps<"/u/[userI
               author={user}
               shownName={shownName}
               preview={<CardPreview type="file" id={f.id} title={f.title} body={f.description} bodyField="description" words={40} />}
-              foot={`${t("u.fileBoard", { n: f.views.toLocaleString() })} · ${t("like.count", { n: (f.likesCount ?? 0).toLocaleString() })}`}
+              foot={`${t(pluralKey(f.views, "u.fileBoardOne", "u.fileBoard"), { n: f.views.toLocaleString() })} · ${t("like.count", { n: (f.likesCount ?? 0).toLocaleString() })}`}
             />
           ))}
           </div>

@@ -1,4 +1,5 @@
 import { DEFAULT_LICENCE, LICENCE_KEY, LICENCE_URL } from "@/lib/files/licences";
+import { pluralKey } from "@/lib/i18n/plural";
 import { notFound } from "next/navigation";
 import { listFileComments, listFilePostUpdates } from "@/lib/data/files";
 import { loadFilePost, filePostMetadata } from "@/lib/seo/page-metadata-server";
@@ -137,7 +138,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
           </MediaFlowContent>
           <div className="row tiny wrap" style={{ gap: 16, marginBottom: 6 }}>
             <LocalDate iso={file.createdAt} />
-            <span>{t("files.views", { n: file.views.toLocaleString() })}</span>
+            <span>{t(pluralKey(file.views, "files.viewsOne", "files.views"), { n: file.views.toLocaleString() })}</span>
             <LikesCount targetType="file" targetId={file.id} initialCount={file.likesCount ?? 0} />
             {(() => {
               const lic = file.licence ?? DEFAULT_LICENCE;
@@ -194,7 +195,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
               <div>
                 <p style={{ fontWeight: 500, fontSize: 14, margin: 0 }}>{asset.label}</p>
                 <p className="tiny">
-                  {t("file.downloads", { n: asset.downloads })}
+                  {t(pluralKey(asset.downloads, "file.downloadsOne", "file.downloads"), { n: asset.downloads })}
                   {asset.scanStatus === "uploading" && t("file.uploadingNote")}
                   {asset.scanStatus === "pending" && t("file.pendingNote")}
                   {asset.scanStatus === "flagged" && t("file.flaggedNote")}

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { pluralKey } from "@/lib/i18n/plural";
 import { listExperienceComments } from "@/lib/data/experience";
 import { loadExperiencePost, experiencePostMetadata } from "@/lib/seo/page-metadata-server";
 import { createClient } from "@/lib/supabase/server";
@@ -77,7 +78,7 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
           <span style={{ fontWeight: 500 }}>{!post.isAi && post.posterAvatar ? post.posterAvatar.name : "AOEhub"}</span>
           {kindKey && <Badge>{t(kindKey)}</Badge>}
           {post.country && <Badge variant="neutral">{post.country}</Badge>}
-          <span className="tiny"><LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} /></span>
+          <span className="tiny"><LocalDate iso={post.createdAt} /> · {t(pluralKey(post.views, "files.viewsOne", "files.views"), { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} /></span>
           <div className="detail-header-right">
             <TranslationNotice type="experience-post" id={post.id} field="body" text={post.body} secondaryField={post.title ? "title" : undefined} secondaryText={post.title ?? undefined} initialResult={trBody} secondaryInitialResult={trTitle} initialLang={lang} />
           </div>

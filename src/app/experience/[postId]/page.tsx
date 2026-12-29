@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { pluralKey } from "@/lib/i18n/plural";
 import { stripLeadingLinkLabel } from "@/lib/text/preview";
 import { getCachedTranslations } from "@/lib/translate/content";
 import { listExperienceComments } from "@/lib/data/experience";
@@ -101,7 +102,7 @@ export default async function ExperiencePostPage({ params }: PageProps<"/experie
             <><AuthorAvatar userId={author.id} name={publicDisplayName(author)} initials={author.initials} avatarV={author.avatarV} ringV={author.avatarRingV} frame={author.frame} size={28} /><AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} /></>
           )}
           <span className="tiny">
-            <LocalDate iso={post.createdAt} /> · {t("files.views", { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} />
+            <LocalDate iso={post.createdAt} /> · {t(pluralKey(post.views, "files.viewsOne", "files.views"), { n: post.views })} · <LikesCount targetType="experience-post" targetId={post.id} initialCount={post.likesCount ?? 0} />
           </span>
           {!post.isAnnouncement && post.category === "custom" && post.customKind && <Badge><Translated type="experience-post" id={post.id} field="custom_kind" text={post.customKind} as="span" initialResult={trCustomKind} initialLang={lang} /></Badge>}
           {post.madeWithAi && <Badge variant="neutral">{t("badge.madeWithAi")}</Badge>}

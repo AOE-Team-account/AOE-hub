@@ -1849,5 +1849,8 @@
   "notif.scanArchive": "抱歉呀，「{name}」里面看起来是压缩包，我们没法收下。可以改成分享链接吗？",
   "file.youtubePreview": "YouTube 视频的预览图",
   "file.scanPassed": "完成啦！病毒扫描已通过，你的文件可以分享了。",
-  "file.scanDoneProblem": "病毒扫描已完成，请看看下面的说明。"
+  "file.scanDoneProblem": "病毒扫描已完成，请看看下面的说明。",
+  "files.viewsOne": "{n} 次浏览",
+  "file.downloadsOne": "{n} 次下载",
+  "u.fileBoardOne": "资源板 · {n} 次浏览"
 }

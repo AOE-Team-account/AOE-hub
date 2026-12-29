@@ -1849,5 +1849,8 @@
   "notif.scanArchive": "Sorry! \"{name}\" looks like a packed-up archive inside, so we couldn't keep it. Could you share a link to it instead?",
   "file.youtubePreview": "Preview picture of the YouTube video",
   "file.scanPassed": "All done! The virus scan passed, and your file is ready to share.",
-  "file.scanDoneProblem": "The virus scan has finished. Please see the note below."
+  "file.scanDoneProblem": "The virus scan has finished. Please see the note below.",
+  "files.viewsOne": "{n} view",
+  "file.downloadsOne": "{n} download",
+  "u.fileBoardOne": "File board · {n} view"
 }
