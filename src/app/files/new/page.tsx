@@ -1,7 +1,7 @@
 "use client";
 
 import { LicencePicker } from "@/components/files/LicencePicker";
-import { DEFAULT_LICENCE, type Licence } from "@/lib/files/licences";
+import { DEFAULT_LICENCE, LICENCE_URL, type Licence } from "@/lib/files/licences";
 import { HtmlEditor } from "@/components/ui/HtmlEditorLazy";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -133,6 +133,7 @@ export default function UploadFilePage() {
   // Link wording when the post will hold only links (no uploaded file picked).
   const linksOnlyPost = !rows.some((r) => r.kind === "file" && r.file) && (linkOnly || rows.some((r) => r.kind === "link"));
   const previewLinks = rows.filter((r) => r.kind === "link" && youtubeVideoId(r.url.trim())).map((r) => r.url.trim());
+  const licenceUrl = LICENCE_URL[licence];
   const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable);
 
   function chooseKind(nextMedia: MediaType, nextSection: FileSection) {
@@ -441,9 +442,12 @@ export default function UploadFilePage() {
         <p className="muted" style={{ marginBottom: 10 }}>
           {t(linksOnlyPost ? "upload.freeNoticeLink" : "upload.freeNotice")}
         </p>
-        <p className="tiny" style={{ marginBottom: 10 }}>
-          <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>https://creativecommons.org/licenses/by-nc/4.0/</a>
-        </p>
+        {/* The licence link follows the licence chosen above; "All rights reserved" has no licence page. */}
+        {licenceUrl && (
+          <p className="tiny" style={{ marginBottom: 10 }}>
+            <a href={licenceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>{licenceUrl}</a>
+          </p>
+        )}
         <Button onClick={() => setAcknowledged(true)} disabled={acknowledged}>
           {acknowledged ? t("upload.acknowledged") : t("upload.aware")}
         </Button>
