@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { getViewerId } from "@/lib/auth/viewer";
 import { pluralKey } from "@/lib/i18n/plural";
 import { listExperienceComments } from "@/lib/data/experience";
 import { loadExperiencePost, experiencePostMetadata } from "@/lib/seo/page-metadata-server";
@@ -40,7 +41,9 @@ export default async function BuzzoraPostPage({ params }: { params: Promise<{ po
   const comments = await listExperienceComments(post.id);
 
   const supabase = await createClient();
-  const { data: { user: viewer } } = await supabase.auth.getUser();
+  // Reads the id from the signed session token on this server (no extra trip to the sign-in service).
+  const viewerId = await getViewerId(supabase);
+  const viewer = viewerId ? { id: viewerId } : null;
   if (viewer) after(() => createServiceRoleClient().rpc("record_view", { p_target_type: "experience-post", p_target_id: post.id, p_viewer_id: viewer.id }));
 
   const ids: string[] = [];

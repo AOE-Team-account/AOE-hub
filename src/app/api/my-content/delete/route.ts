@@ -62,11 +62,12 @@ export async function POST(request: Request) {
   try {
     if (body.kind === "file") {
       const { data: assets } = await svc.from("file_assets").select("storage_backend, storage_path, staging_key, game_prefix").eq("file_post_id", body.id);
-      for (const a of (assets ?? []) as { storage_backend: StorageBackend | null; storage_path: string | null; staging_key: string | null; game_prefix: string | null }[]) {
+      // Remove the stored copies side by side instead of one after another.
+      await Promise.all(((assets ?? []) as { storage_backend: StorageBackend | null; storage_path: string | null; staging_key: string | null; game_prefix: string | null }[]).map(async (a) => {
         if (a.storage_backend && a.storage_path) await deleteFile(a.storage_backend, a.storage_path);
         if (a.staging_key) await deleteStaged(a.staging_key);
         if (a.game_prefix) await deleteFromR2Prefix(a.game_prefix);
-      }
+      }));
     }
     const { data: media } = await svc.from("post_media").select("storage_backend, storage_path, staging_key").eq("owner_type", body.kind === "file" ? "file" : "experience").eq("owner_id", body.id);
     for (const m of (media ?? []) as { storage_backend: StorageBackend; storage_path: string | null; staging_key: string | null }[]) {

@@ -103,7 +103,11 @@ export async function POST(request: Request) {
 
       // Inspect leading magic bytes so disguised executables, scripts, or SVG/HTML payloads
       // cannot slip past extension checks by renaming to .txt/.pdf/.jpg.
-      const head = await readSealedHead(sealed.key, sealed.etag, 512);
+      // Read the first bytes and the fingerprint together: both only read the same sealed copy.
+      const [head, sha256] = await Promise.all([
+        readSealedHead(sealed.key, sealed.etag, 512),
+        hashSealed(sealed.key, sealed.etag),
+      ]);
       const magic = inspectDangerousMagicBytes(head);
       if (!magic.ok) {
         await fail("blocked-type", magic.reason);
@@ -115,9 +119,8 @@ export async function POST(request: Request) {
         continue;
       }
 
-      // The file's fingerprint (SHA-256), checked against the hub's block list of banned files
+      // The file's fingerprint (SHA-256) is checked against the hub's block list of banned files
       // (migration 35). It is saved with the file so a Watcher can block it later from the review panel.
-      const sha256 = await hashSealed(sealed.key, sealed.etag);
       const { data: banned, error: banError } = await svc.from("blocked_file_hashes").select("sha256").eq("sha256", sha256).maybeSingle();
       if (banError) console.error("Could not check the file block list:", banError.message);
       if (banned) {
