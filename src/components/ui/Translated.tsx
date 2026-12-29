@@ -142,7 +142,7 @@ export function Translated({
     <>
       {wrapBody ? wrapBody(bodyNode) : bodyNode}
       {marker && !note && translated && !showOriginal && (
-        <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4 }}>{t("translate.machineShort")}</span>
+        <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4 }}>{" "}{t("translate.machineShort")}</span>
       )}
       {note && translated && (
         <div className="tiny translation-notice-2line" style={{ margin: "4px 0 8px" }}>

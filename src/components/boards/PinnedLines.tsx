@@ -44,7 +44,7 @@ export function PinnedLines({ type, id, title, body, isFile }: { type: Kind; id:
       {shown.title && (
         <span className="pinned-title" style={{ ...clamp, fontWeight: 700 }}>
           {previewText(shown.title, 25)}
-          {translated && !showOriginal && <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4, fontWeight: 400 }}>{t("translate.machineShort")}</span>}
+          {translated && !showOriginal && <span className="tiny" title={t("translate.machine")} style={{ marginInlineStart: 4, fontWeight: 400 }}>{" "}{t("translate.machineShort")}</span>}
         </span>
       )}
       {shown.preview && (
