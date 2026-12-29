@@ -43,6 +43,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const DEFAULT_RETURN = DEFAULT_RETURN_PATH;
+export const AFTER_SIGN_IN_KEY = "aoehub.afterSignIn";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<"guest" | "authed">("guest");
@@ -53,6 +54,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const supabase = useRef(createClient()).current;
   const { setFontChoice, resetTheme } = useTheme();
+
+  // Right after signing in on /login, the login form leaves a note here with the
+  // page the member was heading to. Once their profile is loaded, a member who
+  // has not done the first-time questions yet is sent there, unless they have
+  // already gone somewhere else themselves.
+  function sendToOnboardingIfNew(profile: ProfileRow, userId: string) {
+    let target: string | null = null;
+    try {
+      target = window.sessionStorage.getItem(AFTER_SIGN_IN_KEY);
+      if (target !== null) window.sessionStorage.removeItem(AFTER_SIGN_IN_KEY);
+    } catch { return; }
+    if (target === null) return;
+    const onboarded = (profile as ProfileRow & { onboarded_at?: string | null }).onboarded_at;
+    if (profile.id !== userId || onboarded) return;
+    const here = window.location.pathname + window.location.search;
+    if (here !== target || window.location.pathname.startsWith("/onboarding")) return;
+    window.location.replace(`/onboarding?next=${encodeURIComponent(target)}`);
+  }
 
   async function loadProfile(userId: string) {
     // Your own full profile (with the private fields) comes from my_profile(): the
@@ -84,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (restriction?.ends_at as string | undefined) ?? undefined
     );
     setUser(loaded);
+    sendToOnboardingIfNew(data as ProfileRow, userId);
     // Apply the viewer's saved profile font if they haven't already picked a font in this browser.
     try {
       const stored = JSON.parse(window.localStorage.getItem("aoehub.theme") || "{}") as { fontChoice?: string };
@@ -122,11 +142,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "INITIAL_SESSION") return;
       if (session?.user) {
         setStatus("authed");
-        try {
-          await loadProfile(session.user.id);
-        } catch {
+        // Don't hold up the sign-in itself: the sign-in call waits for this
+        // listener to finish, so the profile loads in the background.
+        void loadProfile(session.user.id).catch(() => {
           // ignore transient profile fetch error
-        }
+        });
       } else {
         setStatus("guest");
         setUser(null);

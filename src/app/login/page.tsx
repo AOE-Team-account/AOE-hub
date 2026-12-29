@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { accountHint } from "@/lib/auth/account-hint";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, AFTER_SIGN_IN_KEY } from "@/contexts/AuthContext";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { friendlyError } from "@/lib/i18n/friendly-error";
@@ -33,6 +33,20 @@ function LoginForm() {
   const [resendBusy, setResendBusy] = useState(false);
   const [resendNote, setResendNote] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  // True once the member clicks a link on this page while signing in (e.g. Profile
+  // in the header, which already shows them signed in). Their choice wins.
+  const leftByLink = useRef(false);
+  const signingIn = useRef(false);
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (!signingIn.current) return;
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]");
+      const href = a?.getAttribute("href") ?? "";
+      if (href.startsWith("/") && !href.startsWith("/login")) leftByLink.current = true;
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -77,11 +91,12 @@ function LoginForm() {
     setNeedsConfirm(false);
     setResendNote(null);
     setLoading(true);
+    signingIn.current = true;
+    leftByLink.current = false;
     const supabase = createClient();
-    let signInData: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>["data"];
     let signInError: { message: string; status?: number } | null;
     try {
-      ({ data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password }));
+      ({ error: signInError } = await supabase.auth.signInWithPassword({ email, password }));
     } catch {
       // Network trouble: say so instead of leaving the button stuck on "Logging in".
       setLoading(false);
@@ -107,19 +122,19 @@ function LoginForm() {
     const target = nextParam !== null && nextParam !== ""
       ? safeReturnPath(nextParam)
       : safeReturnPath(consumePendingReturn());
-    // First-time questions: a member who has not finished them (no onboarded_at yet: both Continue and Skip on
-    // /onboarding save it; older accounts that answered the old region question count as done, migration 42) is sent there once, right after sign-in, and carried on to where they were going.
-    // The check never blocks sign-in: if it fails, the member just goes to the page they asked for.
-    let unfinished = false;
-    try {
-      const { data: rows } = await supabase.rpc("my_profile");
-      const me = Array.isArray(rows) ? rows.find((r: { id?: string }) => r.id === signInData.user?.id) : null;
-      unfinished = !!me && !me.onboarded_at;
-    } catch { /* go on to the page they asked for */ }
-    const dest = unfinished && !target.startsWith("/onboarding") ? `/onboarding?next=${encodeURIComponent(target)}` : target;
+    // Leave the login form as soon as the session exists. The first-time questions
+    // check (a member who has not finished them, no onboarded_at yet, is sent to
+    // /onboarding once) happens on the next page, after the profile loads there,
+    // so it no longer keeps the member waiting on "Logging in…".
+    if (leftByLink.current || window.location.pathname !== "/login") {
+      // The member already chose another page; don't pull them away from it.
+      signingIn.current = false;
+      return;
+    }
+    try { window.sessionStorage.setItem(AFTER_SIGN_IN_KEY, target); } catch { /* onboarding check is skipped */ }
     // A full page load, so the next page is drawn with the new session. A client
     // navigation could keep showing the filled-in login form.
-    window.location.assign(dest);
+    window.location.assign(target);
   }
 
   return (
