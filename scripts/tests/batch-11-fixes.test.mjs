@@ -127,7 +127,7 @@ test("Item 9: Buzzora trusted fallback includes msn.com and board pages are forc
   }
 });
 
-test("Item 10 & 11: File replacement API & modal + >50MB Choices 1 & 2 ONLY (no Backblaze B2)", () => {
+test("Item 10 & 11: File replacement API & modal + files go through the shared storage router (Backblaze B2)", () => {
   const replaceApi = read("src/app/api/upload/replace/route.ts");
   const initApi = read("src/app/api/upload/init/route.ts");
   const filesNew = read("src/app/files/new/page.tsx");
@@ -142,8 +142,8 @@ test("Item 10 & 11: File replacement API & modal + >50MB Choices 1 & 2 ONLY (no 
   assert.match(scannerRun, /replaces_asset_id/);
   assert.match(fileDetail, /ReplaceFileButton/);
   assert.match(fileDetail, /file\.updates\.title/);
-  assert.match(initApi, /ia-consent-required/);
-  assert.match(filesNew, /upload\.largeArchiveConsent/);
-  assert.match(filesNew, /upload\.largeChoice2Switch/);
-  assert.doesNotMatch(filesNew, /backblaze|b2/i);
+  assert.match(initApi, /routeFile/);
+  assert.match(replaceApi, /routeFile/);
+  assert.match(filesNew, /upload\.useLinkInstead/);
+  assert.doesNotMatch(initApi + filesNew, /ia-consent-required|largeArchive/);
 });

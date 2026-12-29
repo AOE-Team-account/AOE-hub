@@ -34,9 +34,7 @@ Needs Wrangler 4.69 or newer.
 5. Check: opening `https://files.aoe.name/` with no pass must answer 403. To prove the front door is
    not cached, download a file through AOEhub, then open the same address without `?...`. It must be 403.
    A second download of the same file should show `cf-cache-status: HIT`.
-6. If B2 files never show HIT, add a Cache Rule for the zone (Caching > Cache Rules) set to
-   "Eligible for cache" and look again.
-7. On the website set `CDN_DOWNLOAD_BASE_URL=https://files.aoe.name` and `CDN_PASS_SECRET`, then restart.
+6. On the website set `CDN_DOWNLOAD_BASE_URL=https://files.aoe.name` and `CDN_PASS_SECRET`, then restart.
    Put the same `CDN_DOWNLOAD_BASE_URL` in the scanner's settings and redeploy the scanner
    (without `SKIP_SETUP=1`) so re-checks use the CDN.
 
@@ -52,6 +50,7 @@ Needs Wrangler 4.69 or newer.
   signed links as before. Removing one of them is the quick way back.
 - Every upload gets a fresh storage key, so a replaced file is never mixed up with an old cached one.
 - A deleted file cannot be reached any more once the last pass runs out, even if a cached copy lingers.
+- The re-check scanner and the text preview read files from a server. Make sure no bot-blocking rule on the zone stops `files.aoe.name`.
 - Workers requests count toward Cloudflare's limits; R2 downloads count twice (front door + cached reader).
 
 ## Tests

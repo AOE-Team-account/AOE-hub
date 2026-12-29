@@ -1845,5 +1845,6 @@
   "notif.b2Full": "Heads up, friend: the file storage (Backblaze B2) is full at {gb} GB of 100 GB. New uploads are paused until there's room again. Links still work.",
   "notif.newSites": "New member websites today ({n}): {list}. Take a peek in the Creator panel whenever you like.",
   "notif.linkPassed": "Good news! Your link to {host} passed its safety check and is up now.",
-  "notif.linkHidden": "Sorry! We tucked away your link to {host} because it didn't pass a safety check."
+  "notif.linkHidden": "Sorry! We tucked away your link to {host} because it didn't pass a safety check.",
+  "notif.scanArchive": "Sorry! \"{name}\" looks like a packed-up archive inside, so we couldn't keep it. Could you share a link to it instead?"
 }

@@ -103,15 +103,17 @@ export async function runScan(assetId: string, attempt = 0): Promise<void> {
   };
 
   if (outcome.status === "flagged") {
+    // A refused archive is not a virus, so it reads as a failed upload and the note below says why.
+    const isArchive = (outcome.signature ?? "").startsWith("AOEhub.Policy.Archive");
     await db
       .from("file_assets")
-      .update({ scan_status: "flagged", storage_path: null, storage_backend: null, scan_signature: outcome.signature ?? null, scan_finished_at: new Date().toISOString(), is_game: false, game_prefix: null })
+      .update({ scan_status: isArchive ? "error" : "flagged", storage_path: null, storage_backend: null, scan_signature: outcome.signature ?? null, scan_finished_at: new Date().toISOString(), is_game: false, game_prefix: null })
       .eq("id", asset.id);
     await cleanUp();
-    if (authorId && (outcome.signature ?? "").startsWith("AOEhub.Policy.Archive")) {
+    if (authorId && isArchive) {
       await tell(
         authorId,
-        "scan-flagged",
+        "scan-failed",
         `Sorry! "${asset.label}" looks like a packed-up archive inside, so we couldn't keep it. Could you share a link to it instead?`,
         { post_id: asset.file_post_id, asset_id: asset.id }
       );

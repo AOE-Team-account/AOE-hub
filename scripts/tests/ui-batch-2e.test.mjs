@@ -147,7 +147,7 @@ test("Item 5: Link safety (https:// only, shorteners blocked, daily URLHaus/Open
   assert.match(mig59, /on conflict \(pattern\) do nothing/);
 
   const syncRoute = rd("src/app/api/cron/sync-link-blocklist/route.ts");
-  assert.match(syncRoute, /urlhaus\.abuse\.ch/);
+  assert.match(syncRoute, /urlhaus-api\.abuse\.ch/);
   assert.match(syncRoute, /openphish\.com/);
   assert.match(syncRoute, /AbortSignal\.timeout/);
   assert.match(syncRoute, /sync_blocked_links_feed/);

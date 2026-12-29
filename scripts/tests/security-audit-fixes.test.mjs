@@ -113,7 +113,8 @@ test("ReplaceFileModal wires Choose file button to inputRef.current.click() and 
   const src = read("src/components/files/ReplaceFileModal.tsx");
   assert.match(src, /useId\(\)/);
   assert.match(src, /onClick=\{\(\) => inputRef\.current\?\.click\(\)\}/);
-  assert.match(src, /isBlockedFileName\(picked\.name\)/);
+  assert.match(src, /pickedFileProblem\(picked/);
+  assert.match(read("src/lib/files/upload-messages.ts"), /isBlockedFileName\(file\.name\)/);
 });
 
 // 9. Delete route & clients handle 404 / double-click / post-delete verification cleanly
@@ -136,6 +137,7 @@ test("new experience and file forms include missing-field hints and immediate bl
   assert.match(expSrc, /xnew\.missingPrefix/);
   assert.match(expSrc, /finally\s*\{\s*setSubmitting\(false\)/);
   const fileSrc = read("src/app/files/new/page.tsx");
-  assert.match(fileSrc, /isBlockedFileName\(picked\.name\)/);
+  assert.match(fileSrc, /pickedFileProblem\(picked/);
+  assert.match(read("src/lib/files/upload-messages.ts"), /isBlockedFileName\(file\.name\)/);
   assert.match(fileSrc, /upload\.missingPrefix/);
 });

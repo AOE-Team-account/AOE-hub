@@ -159,6 +159,8 @@ export function notificationText(t: T, n: NotificationLike): string | null {
       if (m) return t("notif.rescanStored", { name: m[1], signature: m[2] });
       break;
     case "scan-failed":
+      m = /^Sorry! "([\s\S]*)" looks like a packed-up archive inside/.exec(b);
+      if (m) return t("notif.scanArchive", { name: m[1] });
       m = /^Your file "([\s\S]*)" failed to upload\. Please upload it again now or after a few minutes\. If you have any questions or problems, contact us at (\S+)\.$/.exec(b);
       if (m) return t("notif.scanFailed", { name: m[1], contact: m[2] });
       break;

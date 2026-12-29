@@ -155,10 +155,10 @@ describe("Profile, Avatar, and QA fixes (Items 1-15)", () => {
     assert.equal(isBlocked("notes.2026.txt"), false);
   });
 
-  it("14c & 15. shows >50MB Internet Archive note and falls back when /files recommended sort is empty", () => {
+  it("14c & 15. uses the 512 MB limit and falls back when /files recommended sort is empty", () => {
     const filesNew = read("src/app/files/new/page.tsx");
-    assert.match(filesNew, /LARGE_ARCHIVE_THRESHOLD_BYTES/);
-    assert.match(filesNew, /upload\.largeArchiveNote/);
+    assert.match(filesNew, /DEFAULT_MAX_FILE_BYTES/);
+    assert.match(filesNew, /api\/upload\/options/);
 
     const fileBoard = read("src/app/files/FileBoardClient.tsx");
     assert.match(fileBoard, /setSortBy/);

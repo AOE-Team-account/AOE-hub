@@ -19,6 +19,14 @@ export interface PassInput {
   fileName?: string;
 }
 
+const UUID_RE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const CDN_KEY_RE = new RegExp(`^${UUID_RE}/${UUID_RE}-[^/]{1,300}$`, "i");
+
+/** The Worker serves only keys of this shape; any other stored key keeps using a direct link. */
+export function isCdnKey(key: string): boolean {
+  return CDN_KEY_RE.test(key) && !key.includes("..");
+}
+
 export function cdnTtlFor(tier: CdnTier): number {
   return tier === "curriculum" ? CDN_CURRICULUM_TTL_SECONDS : CDN_TTL_SECONDS;
 }

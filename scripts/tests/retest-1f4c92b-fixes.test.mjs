@@ -17,7 +17,7 @@ test("HIGH #1: canPreview lives in non-client src/lib/files/preview.ts and /file
   assert.match(filePage, /try \{[\s\S]*?rpc\("record_view"/, "record_view RPC should be safely wrapped");
 });
 
-test("HIGH #2: File Update dialog embeds ReplaceFileForm with file upload, >50MB external link, note, version, and date", () => {
+test("HIGH #2: File Update dialog embeds ReplaceFileForm with file upload, external link, note, version, and date", () => {
   const editModal = readSrc("src/components/ui/EditContentModal.tsx");
   assert.match(editModal, /import \{ ReplaceFileForm \} from "@\/components\/files\/ReplaceFileModal"/);
   assert.match(editModal, /<ReplaceFileForm/);
@@ -27,7 +27,7 @@ test("HIGH #2: File Update dialog embeds ReplaceFileForm with file upload, >50MB
   assert.match(replaceModal, /mode === "link"/);
   assert.match(replaceModal, /updateDate/);
   assert.match(replaceModal, /version/);
-  assert.match(replaceModal, /internetArchiveConsent/);
+  assert.match(replaceModal, /uploadCodeKey/);
 
   const replaceApi = readSrc("src/app/api/upload/replace/route.ts");
   assert.match(replaceApi, /if \(body\.link\)/);

@@ -2,7 +2,7 @@ import "server-only";
 import { uploadToR2, getR2DownloadUrl, deleteFromR2 } from "./r2";
 import { uploadToB2, getB2DownloadUrl, deleteFromB2 } from "./b2";
 import { cdnBaseUrl, cdnPassSecret, isB2Configured, isCdnConfigured } from "./config";
-import { buildCdnUrl, type CdnTier } from "./cdn-pass";
+import { buildCdnUrl, isCdnKey, type CdnTier } from "./cdn-pass";
 import { ABSOLUTE_MAX_FILE_BYTES, isArchiveFile, isLinkOnly } from "@/lib/upload-rules";
 
 // THE one place that decides where a stored file lives. Upload, replace, scan, re-scan,
@@ -101,7 +101,7 @@ export async function uploadFile(backend: StorageBackend, key: string, body: Buf
 
 /** A CDN address with a fresh pass, or null while the CDN is not set up. */
 export function getCdnUrl(backend: string, key: string, opts: { aoeCurriculum?: boolean | null; fileName?: string; ttlSeconds?: number } = {}): string | null {
-  if (!isCdnConfigured || !isLiveBackend(backend)) return null;
+  if (!isCdnConfigured || !isLiveBackend(backend) || !isCdnKey(key)) return null;
   return buildCdnUrl(cdnBaseUrl, cdnPassSecret, { backend, key, tier: cacheTierFor(opts.aoeCurriculum), fileName: opts.fileName, ttlSeconds: opts.ttlSeconds });
 }
 
