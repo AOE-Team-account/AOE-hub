@@ -3,6 +3,7 @@ import { requireStaff } from "@/lib/auth/staff";
 import { loadReviewData } from "@/lib/data/review";
 import { CreatorClient, type CreatorData } from "./CreatorClient";
 import type { KeyHelpRow } from "./KeyHelpEditor";
+import { ABSOLUTE_MAX_FILE_BYTES, DEFAULT_MAX_FILE_BYTES } from "@/lib/upload-rules";
 
 // The Creator panel: a protected page re-checked on the server for every
 // request. (The sign-in access code and two-factor step arrive with the
@@ -65,7 +66,7 @@ export default async function CreatorPage() {
     uploads: {
       files: Number((settingsRes.data as Record<string, unknown> | null)?.upload_daily_files ?? 100),
       bytes: Number((settingsRes.data as Record<string, unknown> | null)?.upload_daily_bytes ?? 1073741824),
-      maxFile: Number((settingsRes.data as Record<string, unknown> | null)?.upload_max_file_bytes ?? 1073741824),
+      maxFile: Math.min(ABSOLUTE_MAX_FILE_BYTES, Number((settingsRes.data as Record<string, unknown> | null)?.upload_max_file_bytes ?? DEFAULT_MAX_FILE_BYTES)),
     },
     security: {
       requireTwoStepForStaff: (settingsRes.data as Record<string, unknown> | null)?.require_2fa_staff !== false,

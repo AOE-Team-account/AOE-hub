@@ -455,7 +455,7 @@ function initialDb() {
       { key: "require_2fa_staff", value: false },
       { key: "upload_daily_files", value: 100 },
       { key: "upload_daily_bytes", value: 1073741824 },
-      { key: "upload_max_file_bytes", value: 1073741824 },
+      { key: "upload_max_file_bytes", value: 536870912 },
       { key: "buzzora_enabled", value: true },
       { key: "buzzora_daily_cap", value: 5 },
     ],
@@ -644,7 +644,7 @@ function handleRpc(fnName, body, user) {
     case "accept_role_invites":
       return { ok: true };
     case "member_upload_limit":
-      return { daily_files: 100, daily_bytes: 1073741824, max_file_bytes: 1073741824, used_files: 0, used_bytes: 0 };
+      return { daily_files: 100, daily_bytes: 1073741824, max_file_bytes: 536870912, used_files: 0, used_bytes: 0 };
     case "get_user_ai_key":
       return { has_key: false, provider: null };
     case "blocked_link_check":

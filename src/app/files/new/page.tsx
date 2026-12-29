@@ -14,8 +14,9 @@ import type { UiKey } from "@/lib/i18n/strings";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
-import { GAME_MAX_BYTES } from "@/lib/games";
-import { isBlockedFileName, LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
+import { DEFAULT_MAX_FILE_BYTES, isLinkOnly } from "@/lib/upload-rules";
+import { pickedFileProblem, uploadCodeKey } from "@/lib/files/upload-messages";
+import { MyLinkSites } from "@/components/files/MyLinkSites";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
 import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
@@ -34,6 +35,9 @@ const MEDIA_TYPES: { value: MediaType; key: UiKey }[] = [
   { value: "video", key: "files.media.video" },
   { value: "game", key: "files.media.gameOnly" },
   { value: "app", key: "files.media.app" },
+  { value: "webapp", key: "files.media.webapp" },
+  { value: "code", key: "files.media.code" },
+  { value: "skill", key: "files.media.skill" },
   { value: "other", key: "files.media.other" },
 ];
 
@@ -81,12 +85,12 @@ export default function UploadFilePage() {
   const [pinIt, setPinIt] = useState(false);
   const canPin = useCanPin();
   const [previewImages, setPreviewImages] = useState<SelectedImage[]>([]);
-  const [iaConsent, setIaConsent] = useState(false);
+  const [maxBytes, setMaxBytes] = useState(DEFAULT_MAX_FILE_BYTES);
+  const [canSetCurriculum, setCanSetCurriculum] = useState(false);
+  const [aoeCurriculum, setAoeCurriculum] = useState(false);
+  const [offerLink, setOfferLink] = useState<number | null>(null);
   const [previewVideos, setPreviewVideos] = useState<File[]>([]);
   const [hosts, setHosts] = useState<{ host: string; name: string }[]>([]);
-  const [askOpen, setAskOpen] = useState(false);
-  const [askText, setAskText] = useState("");
-  const [askSent, setAskSent] = useState(false);
   const { user, hydrated } = useAuth();
   const [acknowledged, setAcknowledged] = useState(false);
   const [licence, setLicence] = useState<Licence>(DEFAULT_LICENCE);
@@ -104,21 +108,34 @@ export default function UploadFilePage() {
       .then(({ data }) => setHosts((data ?? []) as { host: string; name: string }[]));
   }, []);
 
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    fetch("/api/upload/options")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((o) => {
+        if (!live || !o) return;
+        if (Number(o.maxBytes) > 0) setMaxBytes(Number(o.maxBytes));
+        setCanSetCurriculum(o.canSetCurriculum === true);
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [userId]);
+
   if (!hydrated) return <p className="muted">{t("common.loading")}</p>;
   if (!ready) return null;
 
-  const hasLargeFile = mediaType !== "game" && mediaType !== "app" && rows.some((r) => r.kind === "file" && r.file && r.file.size > LARGE_ARCHIVE_THRESHOLD_BYTES);
-  const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable) && (!hasLargeFile || iaConsent);
+  const linkOnly = isLinkOnly(mediaType, section);
+  const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable);
 
-  async function sendAsk() {
-    if (!user || !askText.trim()) return;
-    const text = askText.trim();
-    const { error: insertError } = await createClient()
-      .from("link_host_requests")
-      .insert({ user_id: user.id, host: text.slice(0, 200), note: text.length > 200 ? text.slice(0, 500) : null });
-    if (!insertError) {
-      setAskSent(true);
-      setAskText("");
+  function chooseKind(nextMedia: MediaType, nextSection: FileSection) {
+    setMediaType(nextMedia);
+    setSection(nextSection);
+    if (isLinkOnly(nextMedia, nextSection)) {
+      setRows((prev) => prev.map((r) => (r.kind === "file" ? { kind: "link", label: r.label, file: null, url: r.url } : r)));
+      setFileTypeWarning(null);
+      setOfferLink(null);
     }
   }
 
@@ -129,10 +146,6 @@ export default function UploadFilePage() {
   async function submit() {
     const fileRows = rows.filter((r) => r.kind === "file" && r.file);
     const linkRows = rows.filter((r) => r.kind === "link" && r.url.trim());
-    if ((mediaType === "game" || mediaType === "app") && fileRows.some((r) => r.file!.size > GAME_MAX_BYTES)) {
-      setError(t("upload.gameTooBig", { size: formatBytes(GAME_MAX_BYTES) }));
-      return;
-    }
     if (!title.trim() || !description.trim() || fileRows.length + linkRows.length === 0) return;
 
     setSubmitting(true);
@@ -170,7 +183,7 @@ export default function UploadFilePage() {
           authorship,
           madeWithAi,
           licence,
-          internetArchiveConsent: iaConsent,
+          aoeCurriculum: canSetCurriculum && aoeCurriculum && fileRows.length > 0,
           labels: fileRows.map((r) => r.label || r.file!.name),
           files: fileRows.map((r) => ({ name: r.file!.name, size: r.file!.size, type: r.file!.type })),
           links: linkRows.map((r) => ({ label: r.label, url: r.url.trim() })),
@@ -178,14 +191,12 @@ export default function UploadFilePage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.code === "game-too-big") return fail(t("upload.gameTooBig", { size: formatBytes(GAME_MAX_BYTES) }));
         if (data.code === "blocked-type") return fail(t("upload.blockedType"));
-        if (data.code === "too-big-media") return fail(t("upload.tooBigMedia", { email: contactEmail }));
-        if (data.code === "too-big-document") return fail(t("upload.tooBigDocument", { email: contactEmail }));
+        const codeKey = uploadCodeKey(data.code);
+        if (codeKey) return fail(t(codeKey, { size: formatBytes(Number(data.max) || maxBytes) }));
         if (data.code === "link-host") return fail(t("upload.linkBadHost"));
         if (data.code === "link-invalid") return fail(t("upload.linkInvalid"));
         if (data.code === "link-blocked") return fail(t("upload.linkBlocked"));
-        if (data.code === "ia-consent-required") return fail(t("upload.largeArchiveConsentRequired"));
         if (data.code === "daily-limit") {
           return fail(
             data.filesLeft > 0 && data.bytesLeft > 0
@@ -221,7 +232,7 @@ export default function UploadFilePage() {
         const failed = ((doneData.results ?? []) as { status: string; code?: string; error?: string }[]).find((r) => r.status === "failed");
         if (!done.ok || failed) {
           await cleanupPendingPost();
-          if (failed?.code === "game-invalid") return fail(t("upload.gameInvalid"));
+          if (failed?.code === "archive") return fail(t("upload.archiveRefused"));
           if (failed?.code === "file-blocked") return fail(t("upload.fileBlocked"));
           if (failed?.code === "blocked-type") return fail(t("upload.blockedType"));
           return fail(t("upload.sendFailed", { email: contactEmail }));
@@ -259,10 +270,10 @@ export default function UploadFilePage() {
       <HtmlEditor labelledBy="file-description-label" placeholder={t("upload.descriptionPlaceholder")} value={descriptionHtml} onChange={(html, text) => { setDescriptionHtml(html); setDescription(text); }} maxChars={10000} minHeight={110} />
 
       <label className="field-label">{t("upload.mediaType")}</label>
-      <ChipRow options={MEDIA_TYPES.map((o) => ({ value: o.value, label: t(o.key) }))} value={mediaType} onChange={setMediaType} />
+      <ChipRow options={MEDIA_TYPES.map((o) => ({ value: o.value, label: t(o.key) }))} value={mediaType} onChange={(v) => chooseKind(v, section)} />
 
       <label className="field-label">{t("upload.section")}</label>
-      <select value={section} onChange={(e) => setSection(e.target.value as FileSection)}>
+      <select value={section} onChange={(e) => chooseKind(mediaType, e.target.value as FileSection)}>
         {SECTIONS.map((s) => (
           <option key={s.value} value={s.value}>{t(s.key)}</option>
         ))}
@@ -288,7 +299,7 @@ export default function UploadFilePage() {
             style={{ width: "auto" }}
             aria-label={t("upload.files")}
           >
-            <option value="file">{t("upload.rowFile")}</option>
+            {!linkOnly && <option value="file">{t("upload.rowFile")}</option>}
             <option value="link">{t("upload.rowLink")}</option>
           </select>
           <input
@@ -307,13 +318,16 @@ export default function UploadFilePage() {
                 style={{ display: "none" }}
                 onChange={(e) => {
                   const picked = e.target.files?.[0] ?? null;
-                  if (picked && isBlockedFileName(picked.name)) {
+                  const problem = picked ? pickedFileProblem(picked, maxBytes, mediaType) : null;
+                  if (picked && problem) {
                     updateRow(i, { file: null });
-                    setFileTypeWarning(`${picked.name}: ${t("upload.blockedType")}`);
+                    setFileTypeWarning(`${picked.name}: ${t(problem.key, { size: formatBytes(maxBytes) })}`);
+                    setOfferLink(i);
                     e.target.value = "";
                     return;
                   }
                   setFileTypeWarning(null);
+                  setOfferLink(null);
                   updateRow(i, { file: picked });
                 }}
               />
@@ -331,13 +345,13 @@ export default function UploadFilePage() {
             />
           )}
           {rows.length > 1 && (
-            <button className="btn small" type="button" onClick={() => setRows((r) => r.filter((_, idx) => idx !== i))}>
+            <button className="btn small" type="button" onClick={() => { setRows((r) => r.filter((_, idx) => idx !== i)); setOfferLink(null); setFileTypeWarning(null); }}>
               {t("upload.linkRemove")}
             </button>
           )}
         </div>
       ))}
-      <button className="btn small" type="button" onClick={() => setRows((r) => [...r, newRow()])}>
+      <button className="btn small" type="button" onClick={() => setRows((r) => [...r, newRow(linkOnly ? "link" : "file")])}>
         {t("upload.addAnother")}
       </button>
       {fileTypeWarning && (
@@ -345,61 +359,26 @@ export default function UploadFilePage() {
           {fileTypeWarning}
         </p>
       )}
-      {(mediaType === "game" || mediaType === "app") && (
-        <p className="tiny" style={{ marginTop: 10 }}>{t("upload.gameHelp", { size: formatBytes(GAME_MAX_BYTES) })}</p>
+      {fileTypeWarning && offerLink !== null && !linkOnly && (
+        <Button
+          size="small"
+          style={{ marginTop: 8 }}
+          onClick={() => {
+            updateRow(offerLink, { kind: "link", file: null, url: "" });
+            setFileTypeWarning(null);
+            setOfferLink(null);
+          }}
+        >
+          {t("upload.useLinkInstead")}
+        </Button>
       )}
-      {hasLargeFile && (
-        <div className="card" style={{ marginTop: 12, padding: 12, background: "var(--bg)", borderColor: "var(--accent)" }}>
-          <p style={{ fontWeight: 600, fontSize: 14, margin: "0 0 8px" }}>{t("upload.largeChoicesTitle")}</p>
-          <div style={{ marginBottom: 10 }}>
-            <p className="tiny" style={{ fontWeight: 600, margin: "0 0 4px" }}>{t("upload.largeChoice1Title")}</p>
-            <p className="tiny" style={{ margin: "0 0 6px" }}>{t("upload.largeArchiveNote")}</p>
-            <label className="check-item" style={{ alignItems: "flex-start", margin: 0 }}>
-              <input
-                type="checkbox"
-                checked={iaConsent}
-                onChange={(e) => setIaConsent(e.target.checked)}
-                style={{ width: "auto", marginTop: 3 }}
-              />
-              <span className="tiny">{t("upload.largeArchiveConsent")}</span>
-            </label>
-          </div>
-          <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-            <p className="tiny" style={{ fontWeight: 600, margin: "0 0 4px" }}>{t("upload.largeChoice2Title")}</p>
-            <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.largeChoice2Desc")}</p>
-            <Button
-              size="small"
-              onClick={() => {
-                setRows((prev) =>
-                  prev.map((r) =>
-                    r.kind === "file" && r.file && r.file.size > LARGE_ARCHIVE_THRESHOLD_BYTES
-                      ? { kind: "link", label: r.label || r.file.name, file: null, url: "" }
-                      : r
-                  )
-                );
-                setIaConsent(false);
-              }}
-            >
-              {t("upload.largeChoice2Switch")}
-            </Button>
-          </div>
-        </div>
+      {linkOnly && (
+        <p className="tiny" style={{ marginTop: 10 }}>{t("upload.linkOnly")}</p>
       )}
       {rows.some((r) => r.kind === "link") && (
         <div style={{ marginTop: 10 }}>
           <p className="tiny">{t("upload.linkHelp", { sites: hosts.map((h) => h.name).join(", ") || "—" })}</p>
-          {!askSent && (
-            <button type="button" className="tiny" onClick={() => setAskOpen((v) => !v)} style={{ background: "none", border: 0, padding: 0, color: "var(--accent-link)", cursor: "pointer", font: "inherit", fontSize: 12 }}>
-              {t("upload.linkAsk")}
-            </button>
-          )}
-          {askOpen && !askSent && (
-            <div className="row wrap" style={{ gap: 8, marginTop: 6 }}>
-              <input style={{ flex: 1, minWidth: 220 }} value={askText} maxLength={500} onChange={(e) => setAskText(e.target.value)} placeholder={t("upload.linkAskPlaceholder")} />
-              <Button size="small" onClick={sendAsk} disabled={!askText.trim()}>{t("upload.linkAskSend")}</Button>
-            </div>
-          )}
-          {askSent && <p className="tiny" style={{ color: "var(--accent-link)" }}>{t("upload.linkAskSent")}</p>}
+          <MyLinkSites />
         </div>
       )}
 
@@ -414,6 +393,17 @@ export default function UploadFilePage() {
           <span className="tiny">{t("upload.madeWithAiHelp")}</span>
         </span>
       </label>
+
+      {canSetCurriculum && !linkOnly && (
+        <label className="check-item" style={{ alignItems: "flex-start", marginTop: 12 }}>
+          <input type="checkbox" role="switch" checked={aoeCurriculum} onChange={(e) => setAoeCurriculum(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />
+          <span>
+            {t("upload.curriculum")}
+            <br />
+            <span className="tiny">{t("upload.curriculumHelp")}</span>
+          </span>
+        </label>
+      )}
 
       <PinOnPostOption checked={pinIt} onChange={setPinIt} />
 
@@ -450,7 +440,6 @@ export default function UploadFilePage() {
         if (!title.trim()) missing.push(t("upload.missingTitle"));
         if (!description.trim()) missing.push(t("upload.missingDescription"));
         if (!rows.some(usable)) missing.push(t("upload.missingFile"));
-        if (hasLargeFile && !iaConsent) missing.push(t("upload.missingIaConsent"));
         if (!acknowledged) missing.push(t("upload.missingNotice"));
         return missing.length > 0 ? (
           <p className="tiny muted" style={{ marginTop: 6 }}>

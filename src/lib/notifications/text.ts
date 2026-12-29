@@ -162,7 +162,15 @@ export function notificationText(t: T, n: NotificationLike): string | null {
       m = /^Your file "([\s\S]*)" failed to upload\. Please upload it again now or after a few minutes\. If you have any questions or problems, contact us at (\S+)\.$/.exec(b);
       if (m) return t("notif.scanFailed", { name: m[1], contact: m[2] });
       break;
+    case "member-sites-digest":
+      m = /^New member websites today \((\d+)\): ([\s\S]*)$/.exec(b);
+      if (m) return t("notif.newSites", { n: m[1], list: m[2] });
+      break;
     case "storage-warning":
+      m = /^Storage warning: Little heads up: the file storage \(Backblaze B2\) holds ([\d.]+) GB/.exec(b);
+      if (m) return t("notif.b2Near", { gb: m[1] });
+      m = /^Storage warning: Heads up, friend: the file storage \(Backblaze B2\) is full at ([\d.]+) GB/.exec(b);
+      if (m) return t("notif.b2Full", { gb: m[1] });
       m = /^Storage warning: The hub's main storage \(Cloudflare R2\) now holds ([\d.]+) GB\./.exec(b);
       if (m) return t(b.includes("is used up") ? "notif.storageFull" : "notif.storageNear", { gb: m[1] });
       break;

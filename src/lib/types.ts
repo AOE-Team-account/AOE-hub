@@ -9,7 +9,7 @@ import type { Licence } from "@/lib/files/licences";
 /** A language code such as "en", "zh-CN" or "es". Three are written by hand; others are added by AI. */
 export type LanguageCode = string;
 
-export type MediaType = "document" | "image" | "audio" | "video" | "game" | "app" | "other";
+export type MediaType = "document" | "image" | "audio" | "video" | "game" | "app" | "webapp" | "code" | "skill" | "other";
 
 export type FileSection =
   | "curriculum"
@@ -100,6 +100,8 @@ export interface FileAsset {
   /** A link to another website (nothing is stored or scanned by the hub). */
   isLink?: boolean;
   linkUrl?: string;
+  /** "pending" and "hidden" links are shown only to their author and reviewers. */
+  linkStatus?: "ok" | "pending" | "hidden";
   /** A hosted game that can be played in the browser. */
   isGame?: boolean;
 }

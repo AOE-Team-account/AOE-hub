@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Someone on our team is looking at this link. Please try again a little later.", code: "link-under-review" }, { status: 409 });
   }
 
-  // Choice 2 (>50 MB external link replacement): validate URL against link-safety, approved hosts, and block list.
+  // Link replacement: trusted site or the member's own checked website.
   if (body.link) {
     const rawUrl = typeof body.link.url === "string" ? body.link.url.trim() : "";
     const rawLabel = typeof body.link.label === "string" ? body.link.label.trim().slice(0, 120) : "";

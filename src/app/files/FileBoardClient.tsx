@@ -36,6 +36,7 @@ const MEDIA_TYPE_OPTION_KEYS: { value: MediaType | "all"; key: UiKey }[] = [
   { value: "image", key: "files.media.image" },
   { value: "document", key: "files.media.document" },
   { value: "game", key: "files.media.game" },
+  { value: "code", key: "files.media.codeSkill" },
   { value: "other", key: "files.media.other" },
 ];
 
@@ -60,7 +61,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
   const filtered = useMemo(() => {
     const matching = files.filter((f) => {
       if (section !== "all" && f.section !== section) return false;
-      if (mediaType !== "all" && f.mediaType !== mediaType && !(mediaType === "game" && f.mediaType === "app")) return false;
+      if (mediaType !== "all" && f.mediaType !== mediaType && !(mediaType === "game" && (f.mediaType === "app" || f.mediaType === "webapp")) && !(mediaType === "code" && f.mediaType === "skill")) return false;
       if (query && !`${f.title} ${f.description}`.toLowerCase().includes(query.toLowerCase())) return false;
       return true;
     });

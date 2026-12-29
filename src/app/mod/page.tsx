@@ -8,6 +8,7 @@ import { ReviewPanel } from "@/components/review/ReviewPanel";
 import { RulesButton } from "@/components/review/RulesModal";
 import { TakedownCasesCard } from "@/app/creator/TakedownCasesCard";
 import { BlocklistCard } from "@/components/review/BlocklistCard";
+import { MemberSitesCard } from "@/components/review/MemberSitesCard";
 import { CopyrightStrikesCard } from "@/app/creator/CopyrightStrikesCard";
 
 // The Watcher / Deacon panel: a protected page, not a hidden div. Every
@@ -47,6 +48,7 @@ export default async function ModPanelPage() {
       {isWatcher && <div style={{ marginTop: 16 }}><CopyrightStrikesCard forWatcher /></div>}
       {/* The block list of banned files and links (migration 35). */}
       {isWatcher && <div style={{ marginTop: 16 }}><BlocklistCard /></div>}
+      {isWatcher && <div style={{ marginTop: 16 }}><MemberSitesCard /></div>}
     </>
   );
 }

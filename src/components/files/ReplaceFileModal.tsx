@@ -1,12 +1,14 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { sendFile, type UploadInstruction } from "@/lib/upload-client";
-import { isBlockedFileName, LARGE_ARCHIVE_THRESHOLD_BYTES } from "@/lib/upload-rules";
+import { DEFAULT_MAX_FILE_BYTES } from "@/lib/upload-rules";
+import { pickedFileProblem, uploadCodeKey } from "@/lib/files/upload-messages";
+import { MyLinkSites } from "@/components/files/MyLinkSites";
 import { formatBytes } from "@/lib/format";
 
 export function ReplaceFileForm({
@@ -28,14 +30,19 @@ export function ReplaceFileForm({
 }) {
   const { t } = useLanguage();
   const router = useRouter();
-  const [mode, setMode] = useState<"file" | "link">("file");
+  const [chosenMode, setMode] = useState<"file" | "link">(isGameOrApp ? "link" : "file");
+  const mode = isGameOrApp ? "link" : chosenMode;
   const [file, setFile] = useState<File | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
   const [note, setNote] = useState("");
   const [version, setVersion] = useState("");
   const [updateDate, setUpdateDate] = useState("");
-  const [iaConsent, setIaConsent] = useState(false);
+  const [maxBytes, setMaxBytes] = useState(DEFAULT_MAX_FILE_BYTES);
+  useEffect(() => {
+    if (isGameOrApp) return;
+    fetch("/api/upload/options").then((r) => (r.ok ? r.json() : null)).then((o) => { if (Number(o?.replaceMaxBytes) > 0) setMaxBytes(Number(o.replaceMaxBytes)); }).catch(() => undefined);
+  }, [isGameOrApp]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,9 +51,8 @@ export function ReplaceFileForm({
 
   const uid = useId();
   const prefix = `${idPrefix ?? `replace-${assetId}`}-${uid}`;
-  const needsIaConsent = mode === "file" && !isGameOrApp && Boolean(file && file.size > LARGE_ARCHIVE_THRESHOLD_BYTES);
   const hasPayload = mode === "file" ? Boolean(file) : Boolean(linkUrl.trim());
-  const canSubmit = Boolean(hasPayload && note.trim().length > 0 && (!needsIaConsent || iaConsent) && !busy);
+  const canSubmit = Boolean(hasPayload && note.trim().length > 0 && !busy);
 
   async function submit() {
     if (!canSubmit) return;
@@ -72,7 +78,6 @@ export function ReplaceFileForm({
               note: note.trim(),
               version: version.trim() || null,
               updateDate: updateDate.trim() || null,
-              internetArchiveConsent: iaConsent,
             };
 
       const initRes = await fetch("/api/upload/replace", {
@@ -84,7 +89,8 @@ export function ReplaceFileForm({
       if (!initRes.ok) {
         setBusy(false);
         setStatus(null);
-        setError(initData.error || t("file.replace.error"));
+        const codeKey = uploadCodeKey(initData.code) ?? (initData.code === "link-blocked" ? "upload.linkBlocked" : initData.code === "link-invalid" ? "upload.linkInvalid" : initData.code === "blocked-type" ? "upload.blockedType" : null);
+      setError(codeKey ? t(codeKey, { size: formatBytes(Number(initData.max) || maxBytes) }) : initData.error || t("file.replace.error"));
         return;
       }
 
@@ -109,11 +115,13 @@ export function ReplaceFileForm({
               replaceMeta: initData.replaceMeta,
             }),
           });
-          if (!completeRes.ok) {
-            await cleanupOrphan();
-            setBusy(false);
-            setStatus(null);
-            setError(t("file.replace.error"));
+          const doneData = await completeRes.json().catch(() => ({}));
+            const failed = ((doneData.results ?? []) as { status?: string; code?: string }[]).find((x) => x.status === "failed");
+            if (!completeRes.ok || failed) {
+              await cleanupOrphan();
+              setBusy(false);
+              setStatus(null);
+              setError(t(failed?.code === "archive" ? "upload.archiveRefused" : failed?.code === "file-blocked" ? "upload.fileBlocked" : failed?.code === "blocked-type" ? "upload.blockedType" : "file.replace.error"));
             return;
           }
         } catch {
@@ -130,8 +138,7 @@ export function ReplaceFileForm({
       setNote("");
       setVersion("");
       setUpdateDate("");
-      setIaConsent(false);
-      setDoneMsg(t("file.replace.success"));
+      setDoneMsg(t(initData.pending ? "upload.linkPending" : "file.replace.success"));
       router.refresh();
       onDone?.();
     } catch {
@@ -145,8 +152,9 @@ export function ReplaceFileForm({
     <div>
       <p className="tiny" style={{ margin: "0 0 10px" }}>{t("file.replace.replacing", { name: assetLabel })}</p>
 
+      {isGameOrApp && <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.linkOnly")}</p>}
       <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
-        <button
+        {!isGameOrApp && <button
           type="button"
           className={`btn small${mode === "file" ? " primary" : ""}`}
           aria-pressed={mode === "file"}
@@ -154,7 +162,7 @@ export function ReplaceFileForm({
           onClick={() => { setMode("file"); setError(null); }}
         >
           {t("file.replace.modeFile")}
-        </button>
+        </button>}
         <button
           type="button"
           className={`btn small${mode === "link" ? " primary" : ""}`}
@@ -187,33 +195,25 @@ export function ReplaceFileForm({
               style={{ display: "none" }}
               onChange={(e) => {
                 const picked = e.target.files?.[0] ?? null;
-                if (picked && isBlockedFileName(picked.name)) {
+                const problem = picked ? pickedFileProblem(picked, maxBytes) : null;
+              if (problem) {
                   setFile(null);
-                  setIaConsent(false);
                   setDoneMsg(null);
-                  setError(t("upload.blockedType"));
+                  setError(t(problem.key, { size: formatBytes(maxBytes) }));
                   e.target.value = "";
                   return;
                 }
                 setFile(picked);
-                setIaConsent(false);
                 setDoneMsg(null);
                 setError(null);
               }}
             />
           </div>
-          {needsIaConsent && (
-            <div className="card" style={{ marginTop: 10, padding: 10, background: "var(--bg)", borderColor: "var(--accent)" }}>
-              <label className="check-item" style={{ alignItems: "flex-start", margin: 0 }}>
-                <input type="checkbox" checked={iaConsent} onChange={(e) => setIaConsent(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />
-                <span className="tiny">{t("upload.largeArchiveConsent")}</span>
-              </label>
-            </div>
-          )}
         </>
       ) : (
         <>
           <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.largeExternalHelp")}</p>
+          <MyLinkSites />
           <label className="field-label" htmlFor={`${prefix}-link-url`}>{t("upload.linkUrl")}</label>
           <input
             id={`${prefix}-link-url`}

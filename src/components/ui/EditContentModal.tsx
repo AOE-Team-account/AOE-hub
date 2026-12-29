@@ -2,6 +2,7 @@
 
 import { LicencePicker } from "@/components/files/LicencePicker";
 import { ReplaceFileForm } from "@/components/files/ReplaceFileModal";
+import { isLinkOnly } from "@/lib/upload-rules";
 import { cleanLicence, DEFAULT_LICENCE, type Licence } from "@/lib/files/licences";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -60,7 +61,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
       const db = createClient();
       const [{ data }, { data: mediaRows }, assetsRes] = await Promise.all([
         kind === "file"
-          ? db.from("file_posts").select("title, description, licence, media_type, description_html, description_format").eq("id", id).maybeSingle()
+          ? db.from("file_posts").select("title, description, licence, media_type, section, description_html, description_format").eq("id", id).maybeSingle()
           : db.from("experience_posts").select("title, body, category, custom_kind, board, is_announcement, link_url, body_html, body_format").eq("id", id).maybeSingle(),
         db.from("post_media").select("id, kind, placement, sort_order").eq("owner_type", ownerType).eq("owner_id", id).eq("scan_status", "clean").order("sort_order"),
         kind === "file"
@@ -76,7 +77,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
       if (kind === "file") {
         setLicence(cleanLicence(row.licence) ?? DEFAULT_LICENCE);
         const mt = (row as { media_type?: string | null }).media_type ?? "";
-        setIsGameOrApp(mt === "game" || mt === "app");
+        setIsGameOrApp(isLinkOnly(mt, (row as { section?: string | null }).section));
         const loadedAssets = ((assetsRes.data ?? []) as { id: string; label: string; scan_status: string }[]).map((a) => ({
           id: a.id,
           label: a.label,

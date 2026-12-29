@@ -33,6 +33,7 @@ import { LocalDate } from "@/components/ui/LocalDate";
 import { FilePreview } from "@/components/files/FilePreview";
 import { canPreview } from "@/lib/files/preview";
 import { FileThumb } from "@/components/files/FileThumb";
+import { isLinkOnly } from "@/lib/upload-rules";
 
 /** Host name of a stored link; never throws on an odd address (a crash here showed the error page). */
 function hostOf(url: string): string {
@@ -105,7 +106,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   const trTitle = cachedTr[`file:${file.id}:title`];
   const trDesc = cachedTr[`file:${file.id}:description`];
   const isOwner = Boolean(viewer && viewer.id === file.authorId);
-  const isGameOrApp = file.mediaType === "game" || file.mediaType === "app";
+  const isGameOrApp = isLinkOnly(file.mediaType, file.section);
 
   return (
     <>
@@ -178,11 +179,13 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                     <Badge variant="neutral">{t("file.hostedOutside")}</Badge> {hostOf(asset.linkUrl)}
                   </p>
                 </div>
-                <a className="btn primary small" href={asset.linkUrl} target="_blank" rel="noopener noreferrer nofollow">
-                  {t("file.openLink")}
-                </a>
+                {(!asset.linkStatus || asset.linkStatus === "ok") && (
+                  <a className="btn primary small" href={`/go/${asset.id}`} target="_blank" rel="noopener noreferrer nofollow">
+                    {t("file.openLink")}
+                  </a>
+                )}
               </div>
-              <p className="tiny" style={{ margin: "6px 0 0" }}>{t("file.hostedOutsideNote")}</p>
+              <p className="tiny" style={{ margin: "6px 0 0" }}>{t(asset.linkStatus === "pending" ? "file.linkPending" : asset.linkStatus === "hidden" ? "file.linkHidden" : "file.hostedOutsideNote")}</p>
             </div>
           ) : (
             <div className="row between" key={asset.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}>

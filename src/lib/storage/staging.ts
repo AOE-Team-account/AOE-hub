@@ -30,7 +30,7 @@ const Bucket = r2StagingBucketName;
 export const SINGLE_PUT_MAX_BYTES = 64 * 1024 * 1024;
 export const PART_SIZE_BYTES = 64 * 1024 * 1024;
 // Upload links are short-lived (AOE-SEC-01). A file sent in one request gets 30 minutes;
-// the parts of a big file get longer, because a 1 GB upload on a slow line takes a while.
+// the parts of a big file get longer, because a 512 MB upload on a slow line takes a while.
 // Even while a link still works, nothing sent to it after "complete" is ever scanned or
 // published: complete seals the file under a new key no link points at (sealStaged).
 const SINGLE_URL_LIFETIME_SECONDS = 30 * 60;
@@ -133,7 +133,7 @@ export async function readSealed(key: string, etag: string): Promise<Buffer> {
   return Buffer.from(bytes);
 }
 
-/** Reads only the first maxBytes of a sealed file (memory-safe even for 1 GB uploads). */
+/** Reads only the first maxBytes of a sealed file (memory-safe even for 512 MB uploads). */
 export async function readSealedHead(key: string, etag: string, maxBytes = 512): Promise<Buffer> {
   try {
     const res = await client.send(

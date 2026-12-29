@@ -46,6 +46,7 @@ interface FileAssetRow {
   is_link: boolean | null;
   link_url: string | null;
   is_game: boolean | null;
+  link_status?: "ok" | "pending" | "hidden" | null;
 }
 
 function fromRow(row: FilePostRow, assets: FileAsset[]): FilePost {
@@ -76,7 +77,7 @@ async function assetsFor(postIds: string[]): Promise<Record<string, FileAsset[]>
   // Only the display columns: where a file is stored is server-only (AOE-SEC-25).
   const { data } = await supabase
     .from("file_assets")
-    .select("id, file_post_id, label, mime_type, downloads, scan_status, size_bytes, is_link, link_url, is_game")
+    .select("id, file_post_id, label, mime_type, downloads, scan_status, size_bytes, is_link, link_url, is_game, link_status")
     .in("file_post_id", postIds);
 
   const byPost: Record<string, FileAsset[]> = {};
@@ -90,6 +91,7 @@ async function assetsFor(postIds: string[]): Promise<Record<string, FileAsset[]>
       sizeBytes: row.size_bytes,
       isLink: row.is_link ?? false,
       linkUrl: row.link_url ?? undefined,
+      linkStatus: row.link_status ?? "ok",
       isGame: row.is_game ?? false,
     };
     byPost[row.file_post_id] = [...(byPost[row.file_post_id] ?? []), asset];

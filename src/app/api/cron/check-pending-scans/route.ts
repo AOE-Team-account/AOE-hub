@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { deleteStaged } from "@/lib/storage/staging";
 import { runScan, runPreviewScan } from "@/lib/scanner/run";
+import { recheckLinks } from "@/lib/links/recheck";
 import { isCronRequest } from "@/lib/server-secrets";
 
 export const runtime = "nodejs";
@@ -53,5 +54,11 @@ export async function POST(request: Request) {
     await db.from("file_assets").update({ scan_status: "error", scan_finished_at: new Date().toISOString() }).eq("id", a.id);
   }
 
-  return NextResponse.json({ retried: retried.length, abandoned: (stale ?? []).length });
+  // Links that had to wait for their safety check get another try.
+  const links = await recheckLinks({ onlyPending: true }).catch((err) => {
+    console.error("Waiting links could not be checked:", err instanceof Error ? err.message : err);
+    return null;
+  });
+
+  return NextResponse.json({ retried: retried.length, abandoned: (stale ?? []).length, linksCleared: links?.cleared ?? 0 });
 }

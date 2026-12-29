@@ -86,7 +86,7 @@ function B2Usage({ b2 }: { b2: B2State }) {
           <div style={{ height: 10, background: "var(--border)", borderRadius: 6, overflow: "hidden", marginBottom: 6 }}>
             <div style={{ width: `${pct}%`, height: "100%", background: color }} />
           </div>
-          <p style={{ margin: "0 0 4px", fontWeight: 500 }}>{t("creator.storage.used", { used: formatBytes(s.bytes), free: formatBytes(b2.limit), pct })}</p>
+          <p style={{ margin: "0 0 4px", fontWeight: 500 }}>{t("creator.storage.b2Used", { used: formatBytes(s.bytes), limit: formatBytes(b2.limit), pct })}</p>
           <p className="tiny" style={{ marginBottom: 8 }}>{t("creator.storage.checked", { objects: s.objects.toLocaleString(lang), when: new Date(s.checked_at).toLocaleString(lang) })}</p>
         </>
       ) : (

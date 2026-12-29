@@ -13,7 +13,8 @@
 | Pages and boards | `src/app/` | Experience Board, File Board, Buzzora, Videos, profiles, settings, policies, Watcher/Deacon and Creator panels. |
 | Server routes | `src/app/api/` | Sign-up, uploads, downloads, AI chat, moderation, takedown and appeal forms, weekly email links, the Supabase "Before User Created" hook, and the scheduled jobs under `api/cron/`. |
 | Database | `supabase/` | `schema.sql` (whole database), `migrations/` (numbered updates 01-31), `parts/` (schema split into four smaller pastes). |
-| File storage | Cloudflare R2 (files under 50 MB), Internet Archive (larger files) | `src/lib/storage/`. Uploads wait in a private staging bucket until the scanner has passed them. |
+| File storage | Backblaze B2 (shared files up to 512 MB), Cloudflare R2 (AOE Curriculum, previews, profile pictures) | `src/lib/storage/`, with every routing rule in `router.ts`. Uploads wait in a private staging bucket until the scanner has passed them. Downloads can go through the Cloudflare Worker in `workers/download-cdn/`. |
+| Outside links | `src/lib/links/`, `src/app/go/` | Approved sites plus up to 3 automatically checked sites per member. Games, apps, web apps, code and skills are shared by link only; archives and files over 512 MB are refused. |
 | Virus scanner | `scanner/` | A separate small service (ClamAV on Google Cloud Run). The hub calls it through `src/lib/scanner/`. Deploy with `scripts/deploy-scanner.sh` (see `scanner/README.md`). |
 | AI assistant | `src/lib/ai/`, `src/app/api/ai/` | Looks up passages in the hub's own content (pgvector) and answers from them. Keys are added by the Creator in the Creator panel; members may add their own (stored encrypted in Supabase Vault). |
 | Weekly email | `src/lib/digest/`, `src/app/api/digest/`, `api/cron/weekly-digest` | Best-posts email, sent through Brevo, **only to members who ticked the box** (off by default). |
@@ -119,11 +120,12 @@ Check on the live host which header the proxy really writes, then set **one** of
 | Name | Purpose |
 |---|---|
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Secret. Cloudflare R2 account and API token (Object Read and Write). |
-| `R2_BUCKET_NAME` | Main R2 bucket for files under the size limit. |
-| `R2_STAGING_BUCKET_NAME` | Private staging bucket (1-day auto-delete) where uploads wait for the scanner. |
-| `IA_ACCESS_KEY`, `IA_SECRET_KEY` | Secret. Internet Archive S3 keys for large files. |
-| `IA_BUCKET_NAME` | Internet Archive item name (made on first upload). |
-| `LARGE_FILE_THRESHOLD_MB` | Optional. Size where files move from R2 to Internet Archive (default 50). Raise only for testing. |
+| `R2_BUCKET_NAME` | Main R2 bucket for AOE Curriculum, previews, profile pictures and rings. |
+| `R2_STAGING_BUCKET_NAME` | Private staging bucket (7-day auto-delete, see `docs/r2-staging-lifecycle.md`) where uploads wait for the scanner. |
+| `B2_FILES_KEY_ID`, `B2_FILES_APPLICATION_KEY` | Secret. Backblaze B2 application key limited to the shared-files bucket. Not the backup key. Without it ordinary uploads are unavailable. |
+| `B2_FILES_BUCKET_NAME`, `B2_FILES_ENDPOINT`, `B2_FILES_REGION` | The private B2 bucket, its S3 endpoint (`https://s3.<region>.backblazeb2.com`) and region. Also set on the scanner. |
+| `CDN_DOWNLOAD_BASE_URL`, `CDN_PASS_SECRET` | Optional. Address of the download Worker and the secret (32+ characters) shared with it. Empty means direct download links. |
+| `URLHAUS_AUTH_KEY` | Optional secret. abuse.ch Auth-Key for the URLhaus list. Empty skips that list. |
 | `SCANNER_URL` | Address of the ClamAV scanner service on Cloud Run. |
 | `SCANNER_SECRET` | Secret, 24+ random characters. Shared with the scanner service. |
 | `SCANNER_CALLER_KEY` | Secret. Key of the Google account the hub uses to make a ticket for calling the scanner. |
@@ -160,14 +162,16 @@ Check on the live host which header the proxy really writes, then set **one** of
 - **Existing database, a new migration:** take a backup first. Then open the new file in `supabase/migrations/`, paste it into the SQL Editor and run it. Run migrations **in number order**, one at a time; if one errors, stop, do not force it, and fix it before going on. Each file starts with a comment that says what it changes. Add the same change to `schema.sql` so a fresh project matches.
 - **First Creator:** sign up normally, then in the SQL Editor run `insert into public.user_roles (user_id, role) select id, 'creator' from public.profiles where name = 'YOUR NAME';`. Roles live in `user_roles`. The Creator role is only ever set this way, never from inside the app.
 
+**Migration 72 (B2 storage):** apply it and deploy the matching code and scanner together. Its checks refuse the old code's uploads, and the new code needs its columns.
+
 ## Scheduled jobs (cron)
 
 The job addresses live under `src/app/api/cron/`. Each one is a `POST` that needs the header `Authorization: Bearer <CRON_SECRET>`. The timer that calls them is **GitHub Actions**: `.github/workflows/scheduled-jobs.yml` ("Scheduled hub jobs"). It does nothing until the repository has two **GitHub secrets**: `SITE_URL` (the hub's address) and `CRON_SECRET` (the same value as the hub's `CRON_SECRET`). A cPanel cron job can call the same addresses with `curl -X POST -H "Authorization: Bearer ..." https://<site>/api/cron/<name>` instead.
 
 | When (UTC) | Calls | What it does |
 |---|---|---|
-| Every 15 minutes | `check-pending-scans`, `index-knowledge` | Finishes uploads whose virus check was still waiting; updates the AI's search data. |
-| Every day 03:17 | `purge-trash`, `storage-check`, `rescan`, `purge-blocked-email-records`, then `buzzora`, `video-picks`, `auto-check` | Erases what is 30 days past deletion; warns at 8, 9 and 10 GB of storage; re-checks stored files against fresh virus signatures; deletes 1-year blocked-email records; refreshes Buzzora (news and laws) and Videos; runs the daily automatic policy check (reports only, never deletes or warns). The first four run even if an earlier one fails, and then the job fails so it is noticed. |
+| Every 15 minutes | `check-pending-scans`, `index-knowledge` | Finishes uploads whose virus check was still waiting and retries links waiting for a safety check; updates the AI's search data. |
+| Every day 03:17 | `purge-trash`, `storage-check`, `rescan`, `purge-blocked-email-records`, then `buzzora`, `video-picks`, `auto-check` | Erases what is 30 days past deletion; warns at 8, 9 and 10 GB of R2 storage and at 80 and 90 GB of B2 storage; re-checks every outside link and tells the Creator about new member websites (inside `sync-link-blocklist`, also available as `recheck-links`); re-checks stored files against fresh virus signatures; deletes 1-year blocked-email records; refreshes Buzzora (news and laws) and Videos; runs the daily automatic policy check (reports only, never deletes or warns). The first four run even if an earlier one fails, and then the job fails so it is noticed. |
 | Every Monday 01:41 | `weekly-digest` | Sends the best-posts email to members who opted in (not to those emailed in the last 6 days). Needs `BREVO_API_KEY` in the hub. A manual run does not send real emails. |
 
 ## Buzzora news from Muse (Pipi) in Slack

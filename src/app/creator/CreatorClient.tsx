@@ -17,6 +17,9 @@ import { StorageCard } from "./StorageCard";
 import { CopyrightStrikesCard } from "./CopyrightStrikesCard";
 import { BlockedEmailsCard } from "./BlockedEmailsCard";
 import { BlocklistCard } from "@/components/review/BlocklistCard";
+import { MemberSitesCard } from "@/components/review/MemberSitesCard";
+import { isSharedHost } from "@/lib/links/shared-hosts";
+import { ABSOLUTE_MAX_FILE_BYTES } from "@/lib/upload-rules";
 import { creatorLocked } from "@/lib/creator-lock";
 import { CreatorLockedBanner } from "./CreatorLockedBanner";
 import { TakedownCasesCard } from "./TakedownCasesCard";
@@ -130,10 +133,12 @@ export function CreatorClient({ data }: { data: CreatorData }) {
   const [curCode, setCurCode] = useState("");
   const [newCode, setNewCode] = useState("");
   const GB = 1024 * 1024 * 1024;
+  const MB = 1024 * 1024;
+  const MAX_MB = ABSOLUTE_MAX_FILE_BYTES / MB;
   const [upFiles, setUpFiles] = useState(String(data.uploads.files));
   const [upGb, setUpGb] = useState(String(Math.round((data.uploads.bytes / GB) * 100) / 100));
-  const [upMaxGb, setUpMaxGb] = useState(String(Math.round((data.uploads.maxFile / GB) * 100) / 100));
-  const [limitFor, setLimitFor] = useState<null | { person: Person; usedFiles: number; usedBytes: number; limitFiles: number | null; limitBytes: number | null; files: string; gb: string; once: number | null; onceGb: string }>(null);
+  const [upMaxMb, setUpMaxMb] = useState(String(Math.round((data.uploads.maxFile / MB) * 100) / 100));
+  const [limitFor, setLimitFor] = useState<null | { person: Person; usedFiles: number; usedBytes: number; limitFiles: number | null; limitBytes: number | null; files: string; gb: string; once: number | null; onceMb: string }>(null);
   const [newHost, setNewHost] = useState("");
   const [newHostName, setNewHostName] = useState("");
   const [annTitle, setAnnTitle] = useState("");
@@ -278,7 +283,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
                       person: p, usedFiles: x.used_files, usedBytes: x.used_bytes, limitFiles: x.limit_files, limitBytes: x.limit_bytes,
                       files: x.override_files == null ? "" : String(x.override_files),
                       gb: x.override_bytes == null ? "" : String(Math.round((x.override_bytes / GB) * 100) / 100),
-                      once: x.one_time_max_file_bytes ?? null, onceGb: "",
+                      once: x.one_time_max_file_bytes ?? null, onceMb: "",
                     });
                   }}>{t("creator.people.uploadLimit")}</Button>
                 </div>
@@ -346,9 +351,9 @@ export function CreatorClient({ data }: { data: CreatorData }) {
                 <p className="tiny" style={{ marginBottom: 8 }}>{t("creator.limit.onceHelp")}</p>
                 {limitFor.once !== null && <p className="tiny" style={{ marginBottom: 8, color: "var(--accent-link)" }}>{t("creator.limit.onceActive", { size: formatBytes(limitFor.once) })}</p>}
                 <div className="row wrap" style={{ gap: 8 }}>
-                  <input style={{ width: 150 }} inputMode="decimal" placeholder={t("creator.limit.oncePh")} value={limitFor.onceGb} onChange={(e) => setLimitFor({ ...limitFor, onceGb: e.target.value.replace(/[^0-9.]/g, "") })} />
-                  <Button variant="primary" size="small" disabled={busy || limitFor.onceGb === "" || isNaN(Number(limitFor.onceGb)) || Number(limitFor.onceGb) <= 0 || Number(limitFor.onceGb) > 2} onClick={async () => {
-                    const ok = await perform(() => supabase.rpc("set_member_one_time_max", { p_user_id: limitFor.person.id, p_bytes: Math.min(2146435072, Math.round(Number(limitFor.onceGb) * GB)) }), t("creator.limit.onceSaved"));
+                  <input style={{ width: 150 }} inputMode="decimal" placeholder={t("creator.limit.oncePh")} value={limitFor.onceMb} onChange={(e) => setLimitFor({ ...limitFor, onceMb: e.target.value.replace(/[^0-9.]/g, "") })} />
+                  <Button variant="primary" size="small" disabled={busy || limitFor.onceMb === "" || isNaN(Number(limitFor.onceMb)) || Number(limitFor.onceMb) <= 0 || Number(limitFor.onceMb) > MAX_MB} onClick={async () => {
+                    const ok = await perform(() => supabase.rpc("set_member_one_time_max", { p_user_id: limitFor.person.id, p_bytes: Math.min(ABSOLUTE_MAX_FILE_BYTES, Math.round(Number(limitFor.onceMb) * MB)) }), t("creator.limit.onceSaved"));
                     if (ok) setLimitFor(null);
                   }}>{t("creator.limit.onceSave")}</Button>
                   {limitFor.once !== null && (
@@ -573,10 +578,10 @@ export function CreatorClient({ data }: { data: CreatorData }) {
             </div>
             <p className="muted" style={{ margin: "12px 0 6px" }}>{t("creator.hub.maxFileHelp")}</p>
             <div className="row wrap" style={{ gap: 8 }}>
-              <input style={{ width: 150 }} inputMode="decimal" value={upMaxGb} onChange={(e) => setUpMaxGb(e.target.value.replace(/[^0-9.]/g, ""))} aria-label={t("creator.hub.maxFileLabel")} />
+              <input style={{ width: 150 }} inputMode="decimal" value={upMaxMb} onChange={(e) => setUpMaxMb(e.target.value.replace(/[^0-9.]/g, ""))} aria-label={t("creator.hub.maxFileLabel")} />
               <span className="tiny">{t("creator.hub.maxFileUnit")}</span>
-              <Button variant="primary" size="small" disabled={busy || upMaxGb === "" || isNaN(Number(upMaxGb)) || Number(upMaxGb) < 0.001 || Number(upMaxGb) > 2} onClick={() =>
-                perform(() => supabase.rpc("set_hub_setting", { p_key: "upload_max_file_bytes", p_value: Math.min(2146435072, Math.round(Number(upMaxGb) * GB)) }), t("creator.limit.saved"))
+              <Button variant="primary" size="small" disabled={busy || upMaxMb === "" || isNaN(Number(upMaxMb)) || Number(upMaxMb) < 1 || Number(upMaxMb) > MAX_MB} onClick={() =>
+                perform(() => supabase.rpc("set_hub_setting", { p_key: "upload_max_file_bytes", p_value: Math.min(ABSOLUTE_MAX_FILE_BYTES, Math.round(Number(upMaxMb) * MB)) }), t("creator.limit.saved"))
               }>{t("common.save")}</Button>
             </div>
           </div>
@@ -595,6 +600,8 @@ export function CreatorClient({ data }: { data: CreatorData }) {
               <input style={{ width: 200 }} value={newHost} onChange={(e) => setNewHost(e.target.value)} placeholder={t("creator.hub.hostPh")} />
               <input style={{ width: 160 }} value={newHostName} onChange={(e) => setNewHostName(e.target.value)} placeholder={t("creator.hub.hostNamePh")} />
               <Button variant="primary" size="small" disabled={busy || !newHost.trim()} onClick={async () => {
+                const wanted = newHost.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+                if (isSharedHost(wanted) && !data.linkHosts.some((h) => h.host === wanted)) { setError(t("creator.hub.sharedHost")); return; }
                 const ok = await perform(() => supabase.rpc("add_link_host", { p_host: newHost, p_name: newHostName }), t("creator.hub.hostAdded"));
                 if (ok) { setNewHost(""); setNewHostName(""); }
               }}>{t("creator.hub.allowSite")}</Button>
@@ -614,6 +621,7 @@ export function CreatorClient({ data }: { data: CreatorData }) {
               </>
             )}
           </div>
+          <MemberSitesCard />
           <KeyHelpEditor rows={data.keyHelp} />
           <div className="card">
             <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t("staff.rules.title")}</p>

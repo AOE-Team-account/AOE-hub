@@ -100,7 +100,7 @@ async function readJson(req, limit = 64 * 1024) {
 async function scanOne(job) {
   const { assetId, stagingKey, size, contentType, finalBackend, finalKey } = job;
   // Where to read the file: a new upload waits in staging; a stored file being re-checked
-  // is read where it lives ("main" bucket or "internet-archive").
+  // is read where it lives ("main" bucket or "b2").
   const source = job.source === undefined || job.source === null ? "staging" : job.source;
   if (!["staging", "main", "b2"].includes(source)) return { status: "error", code: "bad-request", message: "Invalid source." };
   const name = typeof job.name === "string" ? job.name.slice(0, 300) : "";
