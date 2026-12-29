@@ -87,6 +87,8 @@ export async function POST(request: Request) {
     const rawLabel = typeof body.link.label === "string" ? body.link.label.trim().slice(0, 120) : "";
     const safety = checkLinkSafety(rawUrl);
     if (!safety.ok) {
+      if (safety.reason === "shortener_blocked") return NextResponse.json({ error: "Shortened links (such as bit.ly or tinyurl.com) are not allowed here. Please paste the full https:// link instead.", code: "link-shortener" }, { status: 400 });
+      if (safety.reason === "redirector_blocked") return NextResponse.json({ error: "Redirect links (such as google.com/url or l.facebook.com) are not allowed here. Please paste the direct https:// destination link instead.", code: "link-redirector" }, { status: 400 });
       return NextResponse.json({ error: "Invalid link.", code: "link-invalid" }, { status: 400 });
     }
     const { data: hostRows } = await svc.from("approved_link_hosts").select("host").eq("active", true);

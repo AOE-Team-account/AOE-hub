@@ -16,6 +16,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { DEFAULT_MAX_FILE_BYTES, isLinkOnly } from "@/lib/upload-rules";
 import { pickedFileProblem, uploadCodeKey } from "@/lib/files/upload-messages";
+import { checkLinkSafety } from "@/lib/links/safety";
 import { MyLinkSites } from "@/components/files/MyLinkSites";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
@@ -147,6 +148,15 @@ export default function UploadFilePage() {
     const fileRows = rows.filter((r) => r.kind === "file" && r.file);
     const linkRows = rows.filter((r) => r.kind === "link" && r.url.trim());
     if (!title.trim() || !description.trim() || fileRows.length + linkRows.length === 0) return;
+
+    // Early, friendly check in the browser; the server checks every link again.
+    for (const r of linkRows) {
+      const safety = checkLinkSafety(r.url.trim());
+      if (!safety.ok && safety.reason !== "https_required") {
+        setError(t(safety.reason === "shortener_blocked" ? "error.shortenerBlocked" : "error.redirectorBlocked"));
+        return;
+      }
+    }
 
     setSubmitting(true);
     setError(null);

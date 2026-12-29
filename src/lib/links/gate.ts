@@ -18,6 +18,8 @@ export const LINK_MESSAGES: Record<string, string> = {
   "site-limit": "You already have 3 websites of your own here. Remove one below to make room for a new one.",
   "site-not-allowed": "Your account can't add its own websites right now.",
   "link-host": "That website isn't on our trusted list yet.",
+  "link-shortener": "Shortened links (such as bit.ly or tinyurl.com) are not allowed here. Please paste the full https:// link instead.",
+  "link-redirector": "Redirect links (such as google.com/url or l.facebook.com) are not allowed here. Please paste the direct https:// destination link instead.",
 };
 
 export type LinkRefusal = { ok: false; code: string; error: string; host?: string; status: number };
@@ -33,7 +35,13 @@ export async function gateLink(db: Db, userId: string, raw: string, approved: re
   const parsed = parseLink(raw);
   if (!parsed.ok) return refuse(parsed.problem === "ip" || parsed.problem === "port" ? "link-unsafe-host" : "link-invalid");
   const { url, host } = parsed;
-  if (!checkLinkSafety(url.href).ok) return refuse("link-invalid");
+  const safety = checkLinkSafety(url.href);
+  if (!safety.ok) {
+    // Say what is really wrong: a shortened or redirect link is refused even though it starts with https://.
+    if (safety.reason === "shortener_blocked") return refuse("link-shortener", host);
+    if (safety.reason === "redirector_blocked") return refuse("link-redirector", host);
+    return refuse("link-invalid");
+  }
 
   if (isApprovedHost(host, approved)) return { ok: true, url: url.href, host, memberSiteId: null, pending: false };
 

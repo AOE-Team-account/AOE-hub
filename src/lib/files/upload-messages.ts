@@ -18,6 +18,8 @@ export const UPLOAD_CODE_KEYS: Record<string, UiKey> = {
   "site-too-new": "upload.siteTooNew",
   "site-limit": "upload.siteLimit",
   "site-not-allowed": "upload.siteNotAllowed",
+  "link-shortener": "error.shortenerBlocked",
+  "link-redirector": "error.redirectorBlocked",
 };
 
 export function uploadCodeKey(code: unknown): UiKey | null {

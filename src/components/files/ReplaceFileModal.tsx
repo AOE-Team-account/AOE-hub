@@ -89,7 +89,7 @@ export function ReplaceFileForm({
       if (!initRes.ok) {
         setBusy(false);
         setStatus(null);
-        const codeKey = uploadCodeKey(initData.code) ?? (initData.code === "link-blocked" ? "upload.linkBlocked" : initData.code === "link-invalid" ? "upload.linkInvalid" : initData.code === "blocked-type" ? "upload.blockedType" : null);
+        const codeKey = uploadCodeKey(initData.code) ?? (initData.code === "link-blocked" ? "upload.linkBlocked" : initData.code === "link-invalid" ? "upload.linkInvalid" : initData.code === "link-shortener" ? "error.shortenerBlocked" : initData.code === "link-redirector" ? "error.redirectorBlocked" : initData.code === "blocked-type" ? "upload.blockedType" : null);
       setError(codeKey ? t(codeKey, { size: formatBytes(Number(initData.max) || maxBytes) }) : initData.error || t("file.replace.error"));
         return;
       }
