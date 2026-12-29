@@ -182,7 +182,10 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             <div key={asset.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}>
               <div className="row between wrap" style={{ gap: 8 }}>
                 <div>
-                  <p style={{ fontWeight: 500, fontSize: 14, margin: 0 }}>{asset.label}</p>
+                  {/* A link with no name of its own is labelled with its website, so show that name only once. */}
+                  {asset.label.trim().toLowerCase() !== hostOf(asset.linkUrl).toLowerCase() && (
+                    <p style={{ fontWeight: 500, fontSize: 14, margin: 0 }}>{asset.label}</p>
+                  )}
                   <p className="tiny" style={{ margin: 0 }}>
                     <Badge variant="neutral">{t("file.hostedOutside")}</Badge> {hostOf(asset.linkUrl)}
                   </p>
