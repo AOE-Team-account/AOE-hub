@@ -44,6 +44,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [myFiles, setMyFiles] = useState<FilePost[]>([]);
   const [myPosts, setMyPosts] = useState<ExperiencePost[]>([]);
+  // Until the lists are loaded, show "Loading…" instead of "0" and "No files yet.".
+  const [listsLoaded, setListsLoaded] = useState(false);
   const [editingItem, setEditingItem] = useState<{ kind: EditKind; id: string } | null>(null);
   const router = useRouter();
   const [savedNotice, setSavedNotice] = useState(false);
@@ -87,6 +89,7 @@ export default function ProfilePage() {
       for (const a of (assetRows ?? []) as { file_post_id: string; is_link: boolean | null; link_url: string | null }[]) {
         assetsByPost.set(a.file_post_id, [...(assetsByPost.get(a.file_post_id) ?? []), a]);
       }
+      setListsLoaded(true);
       setMyFiles(
         (files ?? []).map((f) => ({
           id: f.id,
@@ -390,15 +393,15 @@ export default function ProfilePage() {
       {(user.badges.includes("verified") || user.badges.includes("answerer")) && <VerifiedPinsCard />}
 
       <div className="card row wrap" style={{ gap: 18 }}>
-        <Stat label={t("profile.posts")} value={String(myPosts.length)} />
-        <Stat label={t("profile.files")} value={String(myFiles.length)} />
+        <Stat label={t(pluralKey(myPosts.length, "profile.postsOne", "profile.posts"))} value={listsLoaded ? String(myPosts.length) : "…"} />
+        <Stat label={t(pluralKey(myFiles.length, "profile.filesOne", "profile.files"))} value={listsLoaded ? String(myFiles.length) : "…"} />
         <Stat label={t("profile.followers")} value={user.followers.toLocaleString()} />
         <Stat label={t("profile.following")} value={user.following.toLocaleString()} />
       </div>
       <p className="tiny" style={{ marginBottom: 12 }}><Link href="/appeal" style={{ color: "var(--accent-link)" }}>{t("appeal.link")}</Link></p>
 
       <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.myFiles")}</p>
-      {myFiles.length === 0 && <p className="muted">{t("profile.noFiles")}</p>}
+      {!listsLoaded ? <p className="muted" role="status">{t("common.loading")}</p> : myFiles.length === 0 && <p className="muted">{t("profile.noFiles")}</p>}
       <div className="board-grid">
       {myFiles.map((f) => (
         <div className="card board-card profile-card" key={f.id}>
@@ -420,7 +423,7 @@ export default function ProfilePage() {
       </div>
 
       <p className="label" style={{ fontWeight: 500, margin: "18px 0 8px" }}>{t("profile.myPosts")}</p>
-      {myPosts.length === 0 && <p className="muted">{t("profile.noPosts")}</p>}
+      {!listsLoaded ? <p className="muted" role="status">{t("common.loading")}</p> : myPosts.length === 0 && <p className="muted">{t("profile.noPosts")}</p>}
       <div className="board-grid">
       {myPosts.map((p) => (
         <div className="card board-card profile-card" key={p.id}>

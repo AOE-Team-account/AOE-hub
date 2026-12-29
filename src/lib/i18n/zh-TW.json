@@ -1859,5 +1859,7 @@
   "file.hostedOutsideNoteLink": "此連結會帶你到其他網站。AOEhub 無法保證它安全或真實。只有在信任分享它的人時才開啟。",
   "profile.confirmDeleteLink": "要刪除這個連結貼文嗎？此操作無法復原。",
   "file.linksInPost": "這則貼文中的連結",
-  "files.linkLabel": "連結"
+  "files.linkLabel": "連結",
+  "profile.filesOne": "檔案",
+  "profile.postsOne": "貼文"
 }

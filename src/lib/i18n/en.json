@@ -1859,5 +1859,7 @@
   "file.hostedOutsideNoteLink": "This link goes to another website. AOEhub cannot promise it is safe or genuine. Only open it if you trust the person who shared it.",
   "profile.confirmDeleteLink": "Delete this link post? This cannot be undone.",
   "file.linksInPost": "Links in this post",
-  "files.linkLabel": "link"
+  "files.linkLabel": "link",
+  "profile.filesOne": "file",
+  "profile.postsOne": "Post"
 }
