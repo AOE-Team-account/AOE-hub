@@ -1141,3 +1141,13 @@ section.settings-block > p.label { font-weight: 650; }
   .topbar .loggedout-actions .btn { padding-inline: 7px; }
   .topbar .header-actions select { max-width: 92px; padding-inline: 6px; font-size: 12.5px; }
 }
+
+/* Phones: while the cookie notice is open, leave room under the page for the notice AND the
+   Assistant button that sits above it, so the last buttons and text can scroll clear of both. */
+@media (max-width: 600px) {
+  html[data-cookie-notice="open"] .app,
+  .app:has(.cookie-notice) {
+    padding-bottom: calc(var(--cookie-notice-h, 110px) + 104px + env(safe-area-inset-bottom, 0px));
+  }
+  html { scroll-padding-bottom: calc(var(--cookie-notice-h, 0px) + 96px); }
+}
