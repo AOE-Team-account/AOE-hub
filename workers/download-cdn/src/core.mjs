@@ -107,6 +107,47 @@ async function fromB2(env, pass, range, fetcher) {
   }
 }
 
+/**
+ * Reads a whole object from the private B2 bucket. Runs behind the cached entrypoint.
+ * Plain fetch() caching answers BYPASS for these signed requests, so the caching happens
+ * in front of this reader, with headers we choose. Errors are never stored.
+ */
+export async function readB2Whole(env, key, tier, fetcher = fetch) {
+  const fail = (status) => new Response(null, { status, headers: { "cache-control": "no-store" } });
+  if (!KEY_RE.test(key) || key.includes("..") || (tier !== "normal" && tier !== "curriculum")) return fail(404);
+  try {
+    const req = await signedB2Request(env, key);
+    const res = await fetcher(req.url, { method: "GET", headers: req.headers, redirect: "manual" });
+    if (res.status !== 200) {
+      await res.body?.cancel();
+      if (res.status !== 404) console.error(JSON.stringify({ event: "cdn-origin-status", backend: "b2", status: res.status }));
+      return fail(res.status === 404 ? 404 : 502);
+    }
+    const h = new Headers({ "content-type": "application/octet-stream", "cache-control": `public, max-age=${ttlFor(tier, env)}` });
+    const etag = res.headers.get("etag");
+    if (etag) h.set("etag", etag);
+    const len = res.headers.get("content-encoding") ? null : res.headers.get("content-length");
+    let body = res.body;
+    if (len && /^\d+$/.test(len)) {
+      h.set("content-length", len);
+      // Workers keeps the length of a fetched stream only through FixedLengthStream.
+      if (body && typeof FixedLengthStream !== "undefined") body = body.pipeThrough(new FixedLengthStream(Number(len)));
+    }
+    return new Response(body, { status: 200, headers: h });
+  } catch (err) {
+    console.error(JSON.stringify({ event: "cdn-origin-error", backend: "b2", error: String(err?.message ?? err) }));
+    return fail(502);
+  }
+}
+
+async function fromB2Cached(env, pass, range, cached, fetcher) {
+  if (!cached) return fromB2(env, pass, range, fetcher);
+  // The inner address holds only tier and key: never the pass.
+  const res = await cached.fetch(`https://b2.internal/${pass.tier}/${encodeKey(pass.key)}`, { headers: range ? { range } : {} });
+  if (range && res.status === 200) { await res.body?.cancel(); return fromB2(env, pass, range, fetcher); }
+  return res;
+}
+
 /** Reads a whole object from the private R2 bucket. Runs behind the cached entrypoint. */
 export async function readR2Whole(env, key, tier) {
   if (!KEY_RE.test(key)) return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
@@ -163,7 +204,7 @@ export async function handle(request, env, deps = {}) {
 
   let res;
   try {
-    res = pass.backend === "b2" ? await fromB2(env, pass, range, deps.fetch ?? fetch) : await fromR2(env, pass, range, deps.cachedR2);
+    res = pass.backend === "b2" ? await fromB2Cached(env, pass, range, deps.cachedB2, deps.fetch ?? fetch) : await fromR2(env, pass, range, deps.cachedR2);
   } catch (err) {
     console.error(JSON.stringify({ event: "cdn-origin-error", backend: pass.backend, error: String(err?.message ?? err) }));
     return plain(502, "We couldn't reach that file just now. Please try again in a moment.");

@@ -162,6 +162,36 @@ test("worker: B2 is cached through fetch() without the pass in the address; rang
   assert.ok(inner.startsWith("https://r2.internal/curriculum/") && !inner.includes("sig="));
 });
 
+test("worker: B2 through the cached reader stores only whole, good files", async () => {
+  const env = { CDN_PASS_SECRET: SECRET, B2_FILES_ENDPOINT: "s3.us-east-005.backblazeb2.com", B2_FILES_REGION: "us-east-005", B2_FILES_BUCKET_NAME: "bucket", B2_FILES_KEY_ID: "id", B2_FILES_APPLICATION_KEY: "k" };
+  const ok = async (_u, init) => { assert.equal(init.headers.get("range"), null); return new Response("abcd", { headers: { "content-length": "4", "cache-control": "max-age=0, no-cache, no-store", vary: "*" } }); };
+  for (const [tier, ttl] of [["normal", 7 * 86400], ["curriculum", 30 * 86400]]) {
+    const res = await W.readB2Whole(env, KEY, tier, ok);
+    assert.equal(res.headers.get("cache-control"), `public, max-age=${ttl}`);
+    assert.equal(res.headers.get("vary"), null);
+    assert.equal(res.headers.get("content-length"), "4");
+  }
+  for (const [up, down] of [[404, 404], [403, 502], [500, 502]]) {
+    const res = await W.readB2Whole(env, KEY, "normal", async () => new Response("x", { status: up }));
+    assert.equal(res.status, down);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+  }
+  assert.equal((await W.readB2Whole(env, "other/key", "normal", ok)).status, 404);
+
+  const url = pass.buildCdnUrl("https://f.example.org", SECRET, { backend: "b2", key: KEY });
+  let inner;
+  const cachedB2 = { fetch: async (x) => { inner = x; return W.readB2Whole(env, KEY, "normal", ok); } };
+  const direct = async (_u, init) => new Response("bc", { status: 206, headers: { "content-range": "bytes 1-2/4", via: init.headers.get("range") } });
+  const res = await W.handle(new Request(url), env, { cachedB2, fetch: direct });
+  assert.equal(await res.text(), "abcd");
+  assert.equal(res.headers.get("cache-control"), "private, no-store");
+  assert.ok(inner.startsWith("https://b2.internal/normal/") && !inner.includes("?"));
+  assert.equal((await W.handle(new Request(url, { headers: { range: "bytes=1-2" } }), env, { cachedB2, fetch: direct })).status, 206);
+  inner = null;
+  assert.equal((await W.handle(new Request(url.split("?")[0]), env, { cachedB2, fetch: direct })).status, 403);
+  assert.equal(inner, null);
+});
+
 test("shared hosts are refused as a whole; one person's address is fine", () => {
   for (const h of ["r2.dev", "www.pages.dev", "workers.dev", "vercel.app", "netlify.app", "github.io", "s3.us-east-1.amazonaws.com"]) assert.ok(shared.isSharedHost(h), h);
   for (const h of ["friend.pages.dev", "pub-123.r2.dev", "example-school.org"]) assert.ok(!shared.isSharedHost(h), h);

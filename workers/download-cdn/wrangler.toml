@@ -1,5 +1,5 @@
 # AOEhub download CDN. No secrets in this file: see README.md.
-name = "aoehub-download-cdn"
+name = "aoe-hub-download-cdn"
 main = "src/index.mjs"
 compatibility_date = "2026-12-28"
 workers_dev = false
@@ -13,12 +13,13 @@ routes = [
 CDN_TTL_SECONDS = "604800"              # 7 days
 CDN_CURRICULUM_TTL_SECONDS = "2592000"  # 30 days for AOE Curriculum
 R2_CACHE = "on"
+B2_CACHE = "on"
 
 [[r2_buckets]]
 binding = "R2_FILES"
-bucket_name = "REPLACE_WITH_R2_BUCKET_NAME"
+bucket_name = "aoe-hub-file"
 
-# Caching in front of the inner R2 reader only. The front door must always check the pass.
+# Caching in front of the inner readers only. The front door must always check the pass.
 [cache]
 enabled = true
 
@@ -30,6 +31,11 @@ type = "worker"
 [exports.CachedR2]
 type = "worker"
   [exports.CachedR2.cache]
+  enabled = true
+
+[exports.CachedB2]
+type = "worker"
+  [exports.CachedB2.cache]
   enabled = true
 
 [observability]
