@@ -29,21 +29,23 @@ export async function POST(request: Request) {
 
   const table = body.kind === "file" ? "file_posts" : "experience_posts";
   const svc = createServiceRoleClient();
-  const { data: target } = await svc.from(table).select("id, author_id, deleted_at").eq("id", body.id).maybeSingle();
+  const reportType = body.kind === "file" ? "file" : "experience-post";
+  // Read the post and its open reports together instead of one after another.
+  const [{ data: target }, { count: openReports }] = await Promise.all([
+    svc.from(table).select("id, author_id, deleted_at").eq("id", body.id).maybeSingle(),
+    svc
+      .from("reports")
+      .select("id", { count: "exact", head: true })
+      .eq("target_type", reportType)
+      .eq("target_id", body.id)
+      .eq("status", "open"),
+  ]);
   if (!target || target.deleted_at) {
     return NextResponse.json({ error: "Already deleted.", code: "not-found" }, { status: 404 });
   }
   if (target.author_id !== user.id) {
     return NextResponse.json({ error: "That is not yours." }, { status: 403 });
   }
-
-  const reportType = body.kind === "file" ? "file" : "experience-post";
-  const { count: openReports } = await svc
-    .from("reports")
-    .select("id", { count: "exact", head: true })
-    .eq("target_type", reportType)
-    .eq("target_id", body.id)
-    .eq("status", "open");
   if ((openReports ?? 0) > 0) {
     const { error } = await svc
       .from(table)
@@ -60,20 +62,29 @@ export async function POST(request: Request) {
   }
 
   try {
+    // The stored files and the preview pictures/videos are listed together.
+    const [{ data: assets }, { data: media }] = await Promise.all([
+      body.kind === "file"
+        ? svc.from("file_assets").select("storage_backend, storage_path, staging_key, game_prefix").eq("file_post_id", body.id)
+        : Promise.resolve({ data: [] as unknown[] }),
+      svc.from("post_media").select("storage_backend, storage_path, staging_key").eq("owner_type", body.kind === "file" ? "file" : "experience").eq("owner_id", body.id),
+    ]);
     if (body.kind === "file") {
-      const { data: assets } = await svc.from("file_assets").select("storage_backend, storage_path, staging_key, game_prefix").eq("file_post_id", body.id);
       // Remove the stored copies side by side instead of one after another.
       await Promise.all(((assets ?? []) as { storage_backend: StorageBackend | null; storage_path: string | null; staging_key: string | null; game_prefix: string | null }[]).map(async (a) => {
-        if (a.storage_backend && a.storage_path) await deleteFile(a.storage_backend, a.storage_path);
-        if (a.staging_key) await deleteStaged(a.staging_key);
-        if (a.game_prefix) await deleteFromR2Prefix(a.game_prefix);
+        await Promise.all([
+          a.storage_backend && a.storage_path ? deleteFile(a.storage_backend, a.storage_path) : null,
+          a.staging_key ? deleteStaged(a.staging_key) : null,
+          a.game_prefix ? deleteFromR2Prefix(a.game_prefix) : null,
+        ]);
       }));
     }
-    const { data: media } = await svc.from("post_media").select("storage_backend, storage_path, staging_key").eq("owner_type", body.kind === "file" ? "file" : "experience").eq("owner_id", body.id);
-    for (const m of (media ?? []) as { storage_backend: StorageBackend; storage_path: string | null; staging_key: string | null }[]) {
-      if (m.storage_path) await deleteFile(m.storage_backend, m.storage_path);
-      if (m.staging_key) await deleteStaged(m.staging_key);
-    }
+    await Promise.all(((media ?? []) as { storage_backend: StorageBackend; storage_path: string | null; staging_key: string | null }[]).map(async (m) => {
+      await Promise.all([
+        m.storage_path ? deleteFile(m.storage_backend, m.storage_path) : null,
+        m.staging_key ? deleteStaged(m.staging_key) : null,
+      ]);
+    }));
   } catch (err) {
     console.error("Could not remove stored files of a deleted post:", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: "Could not remove the stored files. Nothing was deleted; please try again." }, { status: 500 });
