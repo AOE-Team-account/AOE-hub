@@ -107,7 +107,7 @@ test("Leo's block-list wording is in the Terms and Privacy md (en, zh-CN), versi
   for (const f of ["terms", "privacy"]) for (const l of ["en", "zh-CN"]) {
     const md = mdFile(f, l);
     assert.match(md, /^version: 1\.0$/m, `${f}.${l} version`);
-    assert.match(md, /^effective: 2026-12-06$/m, `${f}.${l} date`);
+    assert.match(md, /^effective: 2026-12-29$/m, `${f}.${l} date`);
   }
   const ten = mdFile("terms", "en");
   assert.ok(ten.includes("**We may remove any comment, post or file, or suspend or close any account, at any time, without notice and without giving a reason.**"));

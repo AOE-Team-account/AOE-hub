@@ -143,9 +143,25 @@ export function taiwanizePolicy(s) {
   return out;
 }
 
-/** Policy-file conversion: character conversion plus Taiwan wording. */
+/**
+ * Leo's hand-fixed Taiwan wording for the 29 Dec 2026 storage update (applied last, after taiwanizePolicy).
+ * Longer phrases come first, so 普通文檔 becomes 一般文件 before the general 文檔 rule.
+ * 普通 on its own (普通登入) is left alone.
+ */
+const POLICY_TW_FIXES = [
+  ["壓縮包檔案", "壓縮檔"],
+  ["普通文檔", "一般文件"],
+  ["文檔", "文件"],
+  ["音頻", "音訊"],
+  ["緩存", "快取"],
+  ["內容分發網路", "內容傳遞網路"],
+];
+
+/** Policy-file conversion: character conversion plus Taiwan wording, then Leo's fixed phrases. */
 export function toZhTWPolicy(zhCnText, root) {
-  return taiwanizePolicy(toZhTW(zhCnText, root));
+  let out = taiwanizePolicy(toZhTW(zhCnText, root));
+  for (const [from, to] of POLICY_TW_FIXES) out = out.split(from).join(to);
+  return out;
 }
 
 /** [zh-CN sentence, approved zh-TW sentence] pairs. */

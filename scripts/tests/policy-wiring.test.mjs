@@ -18,7 +18,7 @@ test("version, date, seed rows, the code constant and the sign-up text agree", (
   const r = checkVersionSync(root);
   assert.deepEqual(r.problems, []);
   assert.equal(r.expectedVersion, "1.0");
-  assert.equal(r.expectedDate, "2026-12-06");
+  assert.equal(r.expectedDate, "2026-12-29");
   assert.ok(fs.existsSync(path.join(root, "src/lib/policies/version.ts")), "version.ts exists");
 });
 
@@ -26,9 +26,9 @@ test("the page chrome shows 'Version 1.0 · Effective date' in all three languag
   assert.equal(en["policy.versionEffective"], "Version {version} · Effective date: {date}");
   assert.equal(zhCN["policy.versionEffective"], "版本 {version} · 生效日期：{date}");
   assert.equal(zhTW["policy.versionEffective"], "版本 {version} · 生效日期：{date}");
-  assert.equal(policyMd("terms", "en").meta.updated, "December 6, 2026");
-  assert.equal(policyMd("terms", "zh-CN").meta.updated, "2026年12月6日");
-  assert.equal(toTW("2026年12月6日"), "2026年12月6日");
+  assert.equal(policyMd("terms", "en").meta.updated, "December 29, 2026");
+  assert.equal(policyMd("terms", "zh-CN").meta.updated, "2026年12月29日");
+  assert.equal(toTW("2026年12月29日"), "2026年12月29日");
   assert.match(read("src/components/policy/PolicyView.tsx"), /doc\.draft \? "policy\.version" : "policy\.versionEffective"/);
 });
 
