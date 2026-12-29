@@ -1,5 +1,6 @@
 import { DEFAULT_LICENCE, LICENCE_KEY, LICENCE_URL } from "@/lib/files/licences";
 import { after } from "next/server";
+import { getViewerId } from "@/lib/auth/viewer";
 import { pluralKey } from "@/lib/i18n/plural";
 import { notFound } from "next/navigation";
 import { listFileComments, listFilePostUpdates } from "@/lib/data/files";
@@ -75,9 +76,9 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   ]);
 
   const supabase = await createClient();
-  const {
-    data: { user: viewer },
-  } = await supabase.auth.getUser();
+  // Reads the id from the signed session token on this server (no extra trip to the sign-in service).
+  const viewerId = await getViewerId(supabase);
+  const viewer = viewerId ? { id: viewerId } : null;
   if (viewer) {
     // Server-only function: the viewer id comes from the verified session above.
     try {
