@@ -38,7 +38,7 @@ test("(1) a new comment or reply is added to the list straight away", () => {
 
 test("(2) after login the browser loads the next page", () => {
   const l = read("src/app/login/page.tsx");
-  assert.match(l, /window\.location\.assign\(dest\)/);
+  assert.match(l, /window\.location\.assign\(target\)/);
   assert.doesNotMatch(l, /router\.push/);
 });
 

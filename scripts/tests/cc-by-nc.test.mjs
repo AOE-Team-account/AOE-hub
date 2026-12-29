@@ -32,11 +32,12 @@ test("the upload page and the file page link to the licence, opening safely", ()
   for (const f of ["src/app/files/new/page.tsx", "src/app/files/[fileId]/page.tsx"]) {
     const src = read(f);
     // Dec 17, 2026 licence picker: the file page links to the file's stored licence (CC links only).
-    const a = f.includes("[fileId]") ? src.match(/<a href=\{url\}[^>]*>/) : src.match(new RegExp(`<a href="${LICENCE}"[^>]*>`));
+    const a = f.includes("[fileId]") ? src.match(/<a href=\{url\}[^>]*>/) : src.match(/<a href=\{licenceUrl\}[^>]*>/);
     assert.ok(a, `${f} links to the licence`);
     assert.match(a[0], /target="_blank"/);
     assert.match(a[0], /rel="noopener noreferrer"/);
   }
+  assert.match(read("src/app/files/new/page.tsx"), /const licenceUrl = LICENCE_URL\[licence\]/);
   const page = read("src/app/files/[fileId]/page.tsx");
   assert.match(page, /file\.licence \?\? DEFAULT_LICENCE/);
   assert.match(page, /t\("file\.licenceIs"/);
