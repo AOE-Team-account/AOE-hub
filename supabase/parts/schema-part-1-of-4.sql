@@ -3017,3 +3017,713 @@ drop function if exists public.is_admin(uuid);
 drop function if exists private.is_admin(uuid);
 
 
+-- ============================================================================
+-- Warnings, notices, suspension, account deletion (chat6: Warnings, Roles)
+-- ============================================================================
+
+-- Looks up an item's author and a snapshot of it (for evidence). Raises if it
+-- is missing or already in the trash.
+create or replace function private.item_snapshot(p_kind text, p_id uuid, out o_author uuid, out o_row jsonb)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if p_kind = 'file' then
+    select author_id, to_jsonb(t) into o_author, o_row from public.file_posts t where id = p_id and deleted_at is null;
+  elsif p_kind = 'post' then
+    select author_id, to_jsonb(t) into o_author, o_row from public.experience_posts t where id = p_id and deleted_at is null;
+  elsif p_kind = 'comment' then
+    select author_id, to_jsonb(t) into o_author, o_row from public.comments t where id = p_id and deleted_at is null;
+  end if;
+  if o_row is null then raise exception 'That item does not exist or is already deleted.'; end if;
+end;
+$$;
+
+-- Settles every open report on an item and returns the ids (so an undo can
+-- reopen exactly those).
+create or replace function private.settle_reports(p_kind text, p_id uuid)
+returns uuid[]
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_type text := case p_kind when 'file' then 'file' when 'post' then 'experience-post' else 'comment' end;
+  v_ids uuid[];
+begin
+  select coalesce(array_agg(id), '{}') into v_ids
+    from public.reports where target_type = v_type and target_id = p_id and status = 'open';
+  update public.reports set status = 'resolved' where id = any (v_ids);
+  return v_ids;
+end;
+$$;
+
+-- Warn the person who posted something. The reason sets the level.
+create or replace function public.warn_user(p_kind text, p_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_author uuid;
+  v_row jsonb;
+  v_reason public.moderation_reasons;
+  v_before integer;
+  v_after integer;
+  v_warning uuid;
+  v_reports uuid[];
+  v_restricted boolean := false;
+  v_body text;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if p_kind not in ('file', 'post', 'comment') then raise exception 'Unknown kind of item.'; end if;
+  if not private.reviewer_can(v_uid, p_kind, 'warn') then raise exception 'You are not allowed to warn about this kind of item.'; end if;
+
+  select * into v_reason from public.moderation_reasons
+   where code = p_reason and active and 'warn' = any (applies_to) and level is not null;
+  if not found then raise exception 'Pick a reason from the list.'; end if;
+
+  select o_author, o_row into v_author, v_row from private.item_snapshot(p_kind, p_id);
+  if v_author = v_uid then raise exception 'This one is yours. Another reviewer will handle it.'; end if;
+
+  select red into v_before from private.warning_counts(v_author);
+
+  insert into public.warnings (user_id, item_kind, item_id, reason_code, level, issued_by, issued_role, snapshot)
+  values (v_author, p_kind, p_id, p_reason, v_reason.level, v_uid, private.top_reviewer_role(v_uid), v_row)
+  returning id into v_warning;
+
+  select red into v_after from private.warning_counts(v_author);
+  v_reports := private.settle_reports(p_kind, p_id);
+  perform private.clear_pins_for_item(p_kind, p_id);
+
+  -- Crossing 3 red starts the one-week restriction, once.
+  if coalesce(v_before, 0) < 3 and v_after >= 3 then
+    insert into public.restrictions (user_id, caused_by_warning, set_by, ends_at)
+    values (v_author, v_warning, v_uid, now() + interval '7 days');
+    v_restricted := true;
+  end if;
+
+  perform private.log_activity(
+    v_uid, 'warn', p_kind, p_id, v_author, p_reason,
+    jsonb_build_object('warning_id', v_warning, 'level', v_reason.level, 'reason_label', v_reason.label,
+                       'resolved_reports', to_jsonb(v_reports), 'snapshot', v_row,
+                       'record_after', private.record_text(v_author), 'restriction_started', v_restricted)
+  );
+
+  v_body := format('You received a %s warning: %s. Your record: %s. Repeated warnings lead to restrictions.',
+                   v_reason.level, v_reason.label, private.record_text(v_author));
+  if v_restricted then
+    v_body := v_body || ' Your account is restricted for one week: you can read and download, but not post, upload or comment.';
+  end if;
+  insert into public.notifications (user_id, body, kind, data)
+  values (v_author, v_body, 'warning', jsonb_build_object('level', v_reason.level, 'reason', p_reason, 'restricted', v_restricted));
+end;
+$$;
+
+-- Add or edit the notice shown above a post, file or comment.
+create or replace function public.set_notice(p_kind text, p_id uuid, p_body text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_tier text;
+  v_author uuid;
+  v_row jsonb;
+  v_prev public.item_notices;
+  v_body text;
+  v_reports uuid[];
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if p_kind not in ('file', 'post', 'comment') then raise exception 'Unknown kind of item.'; end if;
+  if not private.reviewer_can(v_uid, p_kind, 'notice') then raise exception 'You are not allowed to add a notice here.'; end if;
+
+  select o_author, o_row into v_author, v_row from private.item_snapshot(p_kind, p_id);
+  if v_author = v_uid then raise exception 'This one is yours. Another reviewer will handle it.'; end if;
+
+  v_tier := private.top_reviewer_role(v_uid);
+  v_body := nullif(btrim(coalesce(p_body, '')), '');
+  if v_body is null then v_body := 'Content below is not fully correct.'; end if;
+  if char_length(v_body) > 500 then raise exception 'A notice can be at most 500 characters.'; end if;
+
+  select * into v_prev from public.item_notices where item_kind = p_kind and item_id = p_id;
+  -- Only the Creator can change or remove a notice the Creator added.
+  if found and v_prev.tier = 'creator' and v_tier <> 'creator' then
+    raise exception 'Only the Creator can change this notice.';
+  end if;
+
+  insert into public.item_notices (item_kind, item_id, body, tier)
+  values (p_kind, p_id, v_body, v_tier)
+  on conflict (item_kind, item_id) do update set body = excluded.body, tier = excluded.tier, set_at = now();
+
+  v_reports := private.settle_reports(p_kind, p_id);
+  perform private.clear_pins_for_item(p_kind, p_id);
+  if p_kind = 'comment' then perform private.drop_kb_for_comment(p_id); end if;
+
+  perform private.log_activity(
+    v_uid, 'notice-set', p_kind, p_id, v_author, null,
+    jsonb_build_object('body', v_body, 'tier', v_tier, 'resolved_reports', to_jsonb(v_reports),
+                       'previous', case when v_prev.item_id is null then null
+                                        else jsonb_build_object('body', v_prev.body, 'tier', v_prev.tier, 'set_at', v_prev.set_at) end,
+                       'snapshot', v_row)
+  );
+end;
+$$;
+
+create or replace function public.remove_notice(p_kind text, p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_tier text;
+  v_prev public.item_notices;
+  v_author uuid;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if p_kind not in ('file', 'post', 'comment') then raise exception 'Unknown kind of item.'; end if;
+  if not private.reviewer_can(v_uid, p_kind, 'notice') then raise exception 'You are not allowed to change notices here.'; end if;
+
+  select * into v_prev from public.item_notices where item_kind = p_kind and item_id = p_id;
+  if not found then raise exception 'There is no notice to remove.'; end if;
+
+  v_tier := private.top_reviewer_role(v_uid);
+  if v_prev.tier = 'creator' and v_tier <> 'creator' then raise exception 'Only the Creator can remove this notice.'; end if;
+
+  v_author := private.item_author(p_kind, p_id);
+  if v_author = v_uid then raise exception 'This one is yours. Another reviewer will handle it.'; end if;
+
+  delete from public.item_notices where item_kind = p_kind and item_id = p_id;
+
+  perform private.log_activity(
+    v_uid, 'notice-removed', p_kind, p_id, v_author, null,
+    jsonb_build_object('previous', jsonb_build_object('body', v_prev.body, 'tier', v_prev.tier, 'set_at', v_prev.set_at))
+  );
+end;
+$$;
+
+-- Take back a deletion, a dismissed report, a warning or a notice change
+-- (Creator only). Nothing in the log is edited: an "undo" row points at the
+-- original. Deletions, notices and dismissals undo newest first per item;
+-- warnings can be undone in any order because counts are recalculated.
+create or replace function public.undo_activity(p_log_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_log public.activity_log;
+  v_report_id uuid;
+  v_warning public.warnings;
+  v_prev jsonb;
+  v_red integer;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can undo.';
+  end if;
+
+  select * into v_log from public.activity_log where id = p_log_id for update;
+  if not found then raise exception 'That entry does not exist.'; end if;
+  if v_log.undoes is not null then raise exception 'An undo cannot be undone.'; end if;
+  if exists (select 1 from public.activity_log where undoes = p_log_id) then raise exception 'That entry was already undone.'; end if;
+  if v_log.action not in ('delete', 'dismiss-report', 'warn', 'notice-set', 'notice-removed', 'suspend', 'restrict', 'delete-account') then
+    raise exception 'That kind of entry cannot be undone yet.';
+  end if;
+
+  if v_log.action <> 'warn' and exists (
+    select 1 from public.activity_log n
+     where n.id > v_log.id and n.target_kind = v_log.target_kind and n.target_id = v_log.target_id
+       and n.action not in ('warn', 'restore-account')
+       and n.undoes is null
+       and not exists (select 1 from public.activity_log u where u.undoes = n.id)
+  ) then
+    raise exception 'Undo the newer change on this item first.';
+  end if;
+
+  if v_log.action = 'delete' then
+    if v_log.target_kind = 'file' then
+      update public.file_posts set deleted_at = null, deleted_by = null, deleted_reason = null where id = v_log.target_id and deleted_at is not null;
+    elsif v_log.target_kind = 'post' then
+      update public.experience_posts set deleted_at = null, deleted_by = null, deleted_reason = null where id = v_log.target_id and deleted_at is not null;
+    else
+      update public.comments set deleted_at = null, deleted_by = null, deleted_reason = null where id = v_log.target_id and deleted_at is not null;
+    end if;
+    if not found then raise exception 'The item no longer exists.'; end if;
+
+  elsif v_log.action = 'dismiss-report' then
+    update public.reports set status = 'open' where id = v_log.target_id and status = 'dismissed';
+    if not found then raise exception 'The report no longer exists.'; end if;
+
+  elsif v_log.action = 'warn' then
+    select * into v_warning from public.warnings where id = (v_log.details ->> 'warning_id')::uuid for update;
+    if not found or v_warning.undone_at is not null then raise exception 'That warning was already undone.'; end if;
+    update public.warnings set undone_at = now(), undone_by = v_uid where id = v_warning.id;
+
+    select red into v_red from private.warning_counts(v_warning.user_id);
+    if v_red < 3 then
+      update public.restrictions set lifted_at = now(), lifted_reason = 'A warning was withdrawn'
+       where user_id = v_warning.user_id and lifted_at is null and ends_at > now();
+    end if;
+    insert into public.notifications (user_id, body, kind, data)
+    values (v_warning.user_id,
+            format('A warning was withdrawn. Your record is now: %s.', private.record_text(v_warning.user_id)),
+            'warning-withdrawn', jsonb_build_object('warning_id', v_warning.id));
+
+  elsif v_log.action in ('suspend', 'delete-account') then
+    if (select account_status from public.profiles where id = v_log.target_id)
+       is distinct from (case v_log.action when 'suspend' then 'suspended' else 'deleted' end) then
+      raise exception 'That account is no longer %.', case v_log.action when 'suspend' then 'suspended' else 'deleted' end;
+    end if;
+    perform private.apply_account_status(v_uid, v_log.target_id, 'active', null);
+    insert into public.notifications (user_id, body, kind, data)
+    values (v_log.target_id,
+            case v_log.action when 'suspend' then 'Your suspension was lifted. You can use your account again.' else 'Your account was restored.' end,
+            'account-restored', jsonb_build_object('undid', v_log.action));
+
+  elsif v_log.action = 'restrict' then
+    update public.restrictions set lifted_at = now(), lifted_reason = 'Undone by the Creator'
+     where id = (v_log.details ->> 'restriction_id')::uuid and lifted_at is null;
+    insert into public.notifications (user_id, body, kind, data)
+    values (v_log.target_id, 'Your restriction was lifted.', 'restriction-lifted', '{}'::jsonb);
+
+  elsif v_log.action in ('notice-set', 'notice-removed') then
+    v_prev := v_log.details -> 'previous';
+    if v_prev is null or jsonb_typeof(v_prev) = 'null' then
+      delete from public.item_notices where item_kind = v_log.target_kind and item_id = v_log.target_id;
+    else
+      insert into public.item_notices (item_kind, item_id, body, tier, set_at)
+      values (v_log.target_kind, v_log.target_id, v_prev ->> 'body', v_prev ->> 'tier', (v_prev ->> 'set_at')::timestamptz)
+      on conflict (item_kind, item_id) do update set body = excluded.body, tier = excluded.tier, set_at = excluded.set_at;
+    end if;
+  end if;
+
+  -- Reports that this action had settled come back, exactly as they were.
+  if v_log.action in ('delete', 'warn', 'notice-set') then
+    for v_report_id in select (jsonb_array_elements_text(coalesce(v_log.details -> 'resolved_reports', '[]'::jsonb)))::uuid loop
+      update public.reports set status = 'open' where id = v_report_id and status = 'resolved';
+    end loop;
+  end if;
+
+  perform private.log_activity(
+    v_uid, 'undo', v_log.target_kind, v_log.target_id, v_log.subject_user_id, v_log.reason_code,
+    jsonb_build_object('undid_action', v_log.action), p_log_id
+  );
+end;
+$$;
+
+-- Emergency suspension (a Watcher or the Creator; never a Deacon). Takes effect
+-- at once: the account cannot sign in, post, upload or comment and its
+-- content is hidden until the Creator decides.
+create or replace function public.suspend_account(p_user_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_reason public.moderation_reasons;
+  v_status text;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if not private.reviewer_can(v_uid, 'user', 'suspend') then raise exception 'You are not allowed to suspend accounts.'; end if;
+  if p_user_id = v_uid then raise exception 'You cannot suspend yourself.'; end if;
+  if private.is_reviewer(p_user_id) then
+    raise exception 'Staff accounts cannot be suspended here. Ask the Creator to remove the role first.';
+  end if;
+
+  select * into v_reason from public.moderation_reasons
+   where code = p_reason and active and 'suspend' = any (applies_to);
+  if not found then raise exception 'Pick a reason from the list.'; end if;
+
+  if (select count(*) from public.activity_log
+       where actor_id = v_uid and action = 'suspend' and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'Too many suspensions in the last hour. Ask the Creator.';
+  end if;
+
+  select account_status into v_status from public.profiles where id = p_user_id;
+  if v_status is null then raise exception 'That person does not exist.'; end if;
+  if v_status <> 'active' then raise exception 'That account is already suspended or deleted.'; end if;
+
+  update public.profiles
+     set account_status = 'suspended', account_status_reason = p_reason, account_status_by = v_uid, account_status_changed_at = now()
+   where id = p_user_id;
+  -- A far-future date, not 'infinity': the auth service cannot read infinity
+  -- and would answer "Database error querying schema" instead of "banned".
+  update auth.users set banned_until = now() + interval '100 years' where id = p_user_id;
+  perform private.drop_kb_for_author(p_user_id);
+
+  perform private.log_activity(v_uid, 'suspend', 'user', p_user_id, p_user_id, p_reason,
+                               jsonb_build_object('reason_label', v_reason.label));
+
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id,
+          format('Your account was suspended while the hub''s Creator reviews it. Reason: %s.', v_reason.label),
+          'account-suspended', jsonb_build_object('reason', p_reason));
+  perform private.notify_creators(
+    format('An account was suspended for: %s. Open the Creator panel to review it.', v_reason.label),
+    'suspension-review', jsonb_build_object('user_id', p_user_id, 'reason', p_reason));
+end;
+$$;
+
+-- Creator only: set an account's standing. 'active' lifts a suspension or
+-- restores a deleted account (within the 30 days); 'deleted' disables it.
+-- Moves an account between active / suspended / deleted: the status, the
+-- sign-in ban, the AI's copy of their content and any open referral. Used by
+-- set_account_status() and by undo_activity(). Returns the previous status.
+create or replace function private.apply_account_status(p_actor uuid, p_user uuid, p_status text, p_reason text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old text;
+begin
+  select account_status into v_old from public.profiles where id = p_user for update;
+  if v_old is null then raise exception 'That person does not exist.'; end if;
+
+  update public.profiles
+     set account_status = p_status, account_status_reason = p_reason, account_status_by = p_actor,
+         account_status_changed_at = now()
+   where id = p_user;
+  -- A far-future date, not 'infinity': the auth service cannot read infinity
+  -- and would answer "Database error querying schema" instead of "banned".
+  update auth.users
+     set banned_until = case when p_status = 'active' then null else now() + interval '100 years' end
+   where id = p_user;
+
+  if p_status <> 'active' then
+    perform private.drop_kb_for_author(p_user);
+  end if;
+  if p_status = 'deleted' then
+    update public.account_referrals set status = 'deleted', decided_by = p_actor, decided_at = now()
+     where user_id = p_user and status = 'open';
+  end if;
+  return v_old;
+end;
+$$;
+
+-- Creator only: set an account's standing. 'active' lifts a suspension or
+-- restores a deleted account (within the 30 days) and is recorded as an undo
+-- of the suspension/deletion; 'deleted' disables it.
+create or replace function public.set_account_status(p_user_id uuid, p_status text, p_reason text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_old text;
+  v_profile jsonb;
+  v_prior bigint;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.'; end if;
+  if p_status not in ('active', 'deleted') then raise exception 'Unknown status.'; end if;
+  if p_user_id = v_uid then raise exception 'You cannot change your own account here.'; end if;
+  if p_status = 'deleted' and private.has_role(p_user_id, 'creator') then raise exception 'The Creator account cannot be deleted here.'; end if;
+
+  select to_jsonb(p) into v_profile from public.profiles p where id = p_user_id;
+  v_old := private.apply_account_status(v_uid, p_user_id, p_status, p_reason);
+  if v_old = p_status then return; end if;
+
+  if p_status = 'deleted' then
+    perform private.log_activity(v_uid, 'delete-account', 'user', p_user_id, p_user_id, null,
+                                 jsonb_build_object('from', v_old, 'by', 'creator', 'profile', v_profile));
+  else
+    -- Lifting a suspension or restoring a deleted account IS the undo of it.
+    select l.id into v_prior from public.activity_log l
+     where l.target_kind = 'user' and l.target_id = p_user_id and l.action in ('suspend', 'delete-account')
+       and not exists (select 1 from public.activity_log u where u.undoes = l.id)
+     order by l.id desc limit 1;
+    if v_prior is not null then
+      perform private.log_activity(v_uid, 'undo', 'user', p_user_id, p_user_id, null,
+                                   jsonb_build_object('undid_action', (select action from public.activity_log where id = v_prior)), v_prior);
+    else
+      perform private.log_activity(v_uid, 'restore-account', 'user', p_user_id, p_user_id, null, jsonb_build_object('from', v_old));
+    end if;
+    insert into public.notifications (user_id, body, kind, data)
+    values (p_user_id, case when v_old = 'suspended' then 'Your suspension was lifted. You can use your account again.'
+                            else 'Your account was restored.' end,
+            'account-restored', jsonb_build_object('from', v_old));
+  end if;
+end;
+$$;
+
+-- Any member may delete their own account. It is disabled and hidden at once
+-- and erased for good after 30 days; until then the Creator can restore it.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_profile jsonb;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if private.has_role(v_uid, 'creator') then
+    raise exception 'The Creator account cannot be deleted from here. See RECOVERY.md.';
+  end if;
+  select to_jsonb(p) into v_profile from public.profiles p where id = v_uid and account_status <> 'deleted';
+  if v_profile is null then raise exception 'That account is already deleted.'; end if;
+
+  update public.profiles
+     set account_status = 'deleted', account_status_reason = 'deleted by the member', account_status_by = v_uid,
+         account_status_changed_at = now()
+   where id = v_uid;
+  update auth.users set banned_until = now() + interval '100 years' where id = v_uid;
+  perform private.drop_kb_for_author(v_uid);
+
+  perform private.log_activity(v_uid, 'delete-account', 'user', v_uid, v_uid, null,
+                               jsonb_build_object('by', 'self', 'profile', v_profile));
+end;
+$$;
+
+-- Creator only: apply the normal one-week restriction by hand (for example
+-- after reviewing a suspension).
+create or replace function public.restrict_account(p_user_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_reason public.moderation_reasons;
+  v_restriction uuid;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.'; end if;
+  select * into v_reason from public.moderation_reasons where code = p_reason and active and 'warn' = any (applies_to);
+  if not found then raise exception 'Pick a reason from the list.'; end if;
+  if not exists (select 1 from public.profiles where id = p_user_id) then raise exception 'That person does not exist.'; end if;
+
+  insert into public.restrictions (user_id, set_by, ends_at) values (p_user_id, v_uid, now() + interval '7 days')
+  returning id into v_restriction;
+  perform private.log_activity(v_uid, 'restrict', 'user', p_user_id, p_user_id, p_reason,
+                               jsonb_build_object('reason_label', v_reason.label, 'days', 7, 'restriction_id', v_restriction));
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, 'Your account is restricted for one week: you can read and download, but not post, upload or comment.',
+          'restriction', jsonb_build_object('reason', p_reason));
+end;
+$$;
+
+-- A Watcher or Deacon reports an account to the Creator once it reaches 5 red.
+create or replace function public.report_to_creator(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_red integer;
+begin
+  if v_uid is null or not (private.has_role(v_uid, 'watcher') or private.has_role(v_uid, 'deacon')) then
+    raise exception 'Only a Watcher or Deacon can report an account to the Creator.';
+  end if;
+  -- Two-step sign-in for staff (same rule as private.reviewer_can).
+  if private.setting_true('require_2fa_staff') and not private.is_aal2() then
+    raise exception 'Finish two-step sign-in first.';
+  end if;
+  if p_user_id = v_uid then raise exception 'You cannot report yourself.'; end if;
+  select red into v_red from private.warning_counts(p_user_id);
+  if v_red < 5 then raise exception 'An account can be reported to the Creator once it has 5 red warnings.'; end if;
+  if exists (select 1 from public.account_referrals where user_id = p_user_id and status = 'open') then
+    raise exception 'This account has already been reported.';
+  end if;
+
+  insert into public.account_referrals (user_id, reported_by) values (p_user_id, v_uid);
+  perform private.log_activity(v_uid, 'report-to-creator', 'user', p_user_id, p_user_id, null,
+                               jsonb_build_object('record', private.record_text(p_user_id)));
+  perform private.notify_creators('An account was reported to you at 5 red warnings. Open the Creator panel → Accounts.',
+                                  'account-referral', jsonb_build_object('user_id', p_user_id));
+end;
+$$;
+
+-- Creator only: decide a referral.
+create or replace function public.decide_referral(p_referral_id uuid, p_decision text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_ref public.account_referrals;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.'; end if;
+  if p_decision not in ('delete', 'dismiss') then raise exception 'Unknown decision.'; end if;
+  select * into v_ref from public.account_referrals where id = p_referral_id and status = 'open' for update;
+  if not found then raise exception 'That report does not exist or was already decided.'; end if;
+
+  if p_decision = 'delete' then
+    perform public.set_account_status(v_ref.user_id, 'deleted', 'repeated violations');
+  else
+    update public.account_referrals set status = 'dismissed', decided_by = v_uid, decided_at = now() where id = p_referral_id;
+    perform private.log_activity(v_uid, 'dismiss-referral', 'user', v_ref.user_id, v_ref.user_id, null, '{}'::jsonb);
+  end if;
+end;
+$$;
+
+-- What reviewers see next to a person's name: a count in words, never the
+-- warnings themselves.
+create or replace function public.warning_summaries(p_user_ids uuid[])
+returns table (user_id uuid, green integer, yellow integer, red integer, restricted boolean, account_status text)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.is_reviewer(auth.uid()) then raise exception 'Reviewers only.'; end if;
+  -- Two-step sign-in for staff, and an unlocked Creator panel (same rules as private.reviewer_can).
+  if private.has_role(auth.uid(), 'creator') then
+    if not private.creator_unlocked(false) then raise exception 'Unlock the Creator panel first.'; end if;
+  elsif private.setting_true('require_2fa_staff') and not private.is_aal2() then
+    raise exception 'Finish two-step sign-in first.';
+  end if;
+  return query
+    select p.id, c.green, c.yellow, c.red, private.is_restricted(p.id), p.account_status
+      from public.profiles p, lateral private.warning_counts(p.id) c
+     where p.id = any (p_user_ids);
+end;
+$$;
+
+-- Creator only: everything on record about one person, for review or to hand
+-- to a lawyer.
+create or replace function public.person_evidence(p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not private.creator_unlocked(true) then raise exception 'Only the Creator can do this.'; end if;
+  return jsonb_build_object(
+    'profile', (select to_jsonb(p) from public.profiles p where p.id = p_user_id),
+    'record', private.record_text(p_user_id),
+    'warnings', coalesce((select jsonb_agg(to_jsonb(w) order by w.created_at) from public.warnings w where w.user_id = p_user_id), '[]'::jsonb),
+    'restrictions', coalesce((select jsonb_agg(to_jsonb(r) order by r.started_at) from public.restrictions r where r.user_id = p_user_id), '[]'::jsonb),
+    'referrals', coalesce((select jsonb_agg(to_jsonb(a) order by a.created_at) from public.account_referrals a where a.user_id = p_user_id), '[]'::jsonb),
+    'activity', coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from public.activity_log l where l.subject_user_id = p_user_id), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- ---- Erasing for good (30 days after deletion) ------------------------------
+-- Run by the server (service role) from /api/cron/purge-trash, which first
+-- deletes the stored files listed by list_expired_storage().
+
+
+create or replace function public.purge_expired(p_days integer default 30)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  -- Never less than 30 days, whatever is asked (AOE-SEC-07): purge_expired(0) used to erase the whole trash.
+  v_days integer := greatest(coalesce(p_days, 30), 30);
+  v_cutoff timestamptz := now() - make_interval(days => greatest(coalesce(p_days, 30), 30));
+  v_files integer;
+  v_posts integer;
+  v_comments integer;
+  v_accounts integer;
+  v_ids uuid[];
+begin
+  perform private.require_server();
+  delete from public.file_posts where deleted_at is not null and deleted_at < v_cutoff;
+  get diagnostics v_files = row_count;
+  delete from public.experience_posts where deleted_at is not null and deleted_at < v_cutoff;
+  get diagnostics v_posts = row_count;
+  delete from public.comments where deleted_at is not null and deleted_at < v_cutoff;
+  get diagnostics v_comments = row_count;
+  -- An account deleted more than p_days ago (by the member or by the Creator) goes
+  -- completely: its warnings, restrictions, reports about it and the activity-log
+  -- entries about it, then the account itself (which takes everything it owns).
+  select array_agg(id) into v_ids from public.profiles where account_status = 'deleted' and account_status_changed_at < v_cutoff;
+  if v_ids is not null then
+    perform set_config('app.purge_ok', 'on', true);
+    delete from public.reports where (target_type in ('user', 'profile-picture') and target_id = any (v_ids))
+       or (target_type = 'file' and target_id in (select id from public.file_posts where author_id = any (v_ids)))
+       or (target_type = 'experience-post' and target_id in (select id from public.experience_posts where author_id = any (v_ids)))
+       or (target_type = 'comment' and target_id in (select id from public.comments where author_id = any (v_ids)));
+    delete from public.warnings where user_id = any (v_ids);
+    delete from public.restrictions where user_id = any (v_ids);
+    delete from public.account_referrals where user_id = any (v_ids);
+    delete from public.activity_log where subject_user_id = any (v_ids) and action <> 'purge';
+    perform set_config('app.purge_ok', 'off', true);
+  end if;
+  -- Removing the auth user cascades to the profile and everything it owns.
+  delete from auth.users where id = any (coalesce(v_ids, '{}'::uuid[]));
+  get diagnostics v_accounts = row_count;
+
+  if v_files + v_posts + v_comments + v_accounts > 0 then
+    perform private.log_activity(null, 'purge', null, null, null, null,
+      jsonb_build_object('file_posts', v_files, 'posts', v_posts, 'comments', v_comments, 'accounts', v_accounts, 'days', v_days));
+  end if;
+  return jsonb_build_object('file_posts', v_files, 'posts', v_posts, 'comments', v_comments, 'accounts', v_accounts);
+end;
+$$;
+revoke execute on function public.purge_expired(integer) from public, anon, authenticated;
+grant execute on function public.purge_expired(integer) to service_role;
+
+grant execute on function private.item_snapshot(text, uuid) to service_role;
+grant execute on function private.settle_reports(text, uuid) to service_role;
+grant execute on function private.notify_creators(text, text, jsonb) to service_role;
+grant execute on function private.drop_kb_for_author(uuid) to service_role;
+
+-- A Verified member pins one of their own posts or files to "From verified
+-- voices". Refused if the item carries a notice or a warning.
+create or replace function public.pin_my_item(p_board text, p_item_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null or not private.has_role(v_uid, 'verified') then raise exception 'Only Verified members can pin here.'; end if;
+  if p_board not in ('file', 'post') then raise exception 'Unknown board.'; end if;
+  if private.item_author(p_board, p_item_id) is distinct from v_uid then raise exception 'You can only pin your own items.'; end if;
+  if (p_board = 'file' and not exists (select 1 from public.file_posts where id = p_item_id and deleted_at is null))
+     or (p_board = 'post' and not exists (select 1 from public.experience_posts where id = p_item_id and deleted_at is null)) then
+    raise exception 'That item is not available.';
+  end if;
+  if exists (select 1 from public.item_notices where item_kind = p_board and item_id = p_item_id) then
+    raise exception 'An item with a notice cannot be pinned.';
+  end if;
+  if exists (select 1 from public.warnings where item_kind = p_board and item_id = p_item_id and undone_at is null) then
+    raise exception 'An item that received a warning cannot be pinned.';
+  end if;
+
+  insert into public.verified_pins (user_id, board, item_id) values (v_uid, p_board, p_item_id)
+  on conflict (user_id, board) do update set item_id = excluded.item_id, pinned_at = now();
+end;
+$$;
+
+create or replace function public.unpin_my_item(p_board text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.verified_pins where user_id = auth.uid() and board = p_board;
+$$;
+
+

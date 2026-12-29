@@ -162,6 +162,12 @@ export function notificationText(t: T, n: NotificationLike): string | null {
       m = /^Your file "([\s\S]*)" failed to upload\. Please upload it again now or after a few minutes\. If you have any questions or problems, contact us at (\S+)\.$/.exec(b);
       if (m) return t("notif.scanFailed", { name: m[1], contact: m[2] });
       break;
+    case "link-check":
+      m = /^Good news! Your link to (.+) passed its safety check and is up now\.$/.exec(b);
+      if (m) return t("notif.linkPassed", { host: m[1] });
+      m = /^Sorry! We tucked away your link to (.+) because it did not pass a safety check\.$/.exec(b);
+      if (m) return t("notif.linkHidden", { host: m[1] });
+      break;
     case "member-sites-digest":
       m = /^New member websites today \((\d+)\): ([\s\S]*)$/.exec(b);
       if (m) return t("notif.newSites", { n: m[1], list: m[2] });

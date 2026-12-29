@@ -561,7 +561,7 @@ begin
   if v_a.link_hidden_reason is distinct from left(p_result, 40) then
     select author_id into v_author from public.file_posts where id = v_a.file_post_id;
     insert into public.notifications (user_id, body, kind, data)
-    values (v_author, 'Sorry! We tucked away your link to ' || coalesce(v_a.link_host, 'that site') || ' because it did not pass a safety check. You can swap in another link any time.',
+    values (v_author, 'Sorry! We tucked away your link to ' || coalesce(v_a.link_host, 'that site') || ' because it did not pass a safety check.',
             'link-check', jsonb_build_object('post_id', v_a.file_post_id, 'asset_id', v_a.id, 'href', '/files/' || v_a.file_post_id));
   end if;
 end $$;
@@ -608,6 +608,9 @@ begin
      where a.file_post_id = new.target_id and a.link_hidden_reason = 'reported'
        and exists (select 1 from public.member_link_sites s where s.id = a.member_site_id and s.status = 'active')
        and private.blocked_link_in(a.link_url) is null;
+    -- Anything still held now waits for the next automatic check.
+    update public.file_assets set link_status = 'pending', link_hidden_reason = null
+     where file_post_id = new.target_id and link_hidden_reason = 'reported';
   end if;
   return new;
 end $$;

@@ -15,6 +15,8 @@ Also `content-limit-checks.sql` (SEC-05/12) and `round2-checks.sql` (SEC-25, INF
 it reads every table as anon and as a member, so a policy helper that lost its
 EXECUTE grant shows up as "function permission errors").
 
+`storage-72-checks.sql` proves migration 72 (B2 storage, 512 MB cap, AOE Curriculum, member websites) and stops at the first failure.
+
 **Hard checks (AOE-INF-13):** `run-checks.sh` builds the databases itself and runs
 `assert-checks.sql`, which STOPS with an error if a public table has RLS off, a hub
 function is callable by strangers, a private helper is opened up, new functions are

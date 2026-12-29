@@ -2822,3 +2822,556 @@ revoke execute on function public.blocked_link_check(text) from public, anon, au
 grant execute on function public.blocked_link_check(text) to service_role;
 
 
+-- ============================================================================
+-- Migration 36: Watchers can lift suspensions
+-- ============================================================================
+
+-- Watchers can lift suspensions (owner's choice, Dec 14 2026: "Make it that the watcher can also lift a suspension").
+--
+-- New function public.lift_suspension(p_user_id, p_note). Allowed for a reviewer whose role has the new
+-- permission ('user', 'lift'): Watchers and the Creator (Deacons cannot). Same rules as suspend_account:
+--   * two-step sign-in for Watchers (private.reviewer_can), an unlocked panel for the Creator,
+--   * never on staff accounts (Watcher, Deacon, Creator) and never on yourself,
+--   * at most 5 lifts per hour per person,
+--   * only an account that is suspended now (not deleted, not active).
+-- A Watcher cannot lift a suspension that the Creator put on (the Creator decides those).
+-- Everything else in set_account_status (restore a deleted account, delete) stays Creator-only and unchanged.
+-- The lift is logged as the undo of the suspension, so the activity log and undo history stay correct.
+-- Safe to run twice.
+
+alter table public.reviewer_permissions drop constraint if exists reviewer_permissions_action_check;
+alter table public.reviewer_permissions add constraint reviewer_permissions_action_check
+  check (action in ('view', 'notice', 'warn', 'delete', 'dismiss', 'suspend', 'lift'));
+
+insert into public.reviewer_permissions (role, kind, action) values
+  ('watcher', 'user', 'lift'),
+  ('creator', 'user', 'lift')
+on conflict do nothing;
+
+create or replace function public.lift_suspension(p_user_id uuid, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_status text;
+  v_by uuid;
+  v_prior bigint;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if not private.reviewer_can(v_uid, 'user', 'lift') then raise exception 'You are not allowed to lift suspensions.'; end if;
+  if p_user_id = v_uid then raise exception 'You cannot change your own account here.'; end if;
+  if private.is_reviewer(p_user_id) then
+    raise exception 'Staff accounts cannot be changed here. Ask the Creator.';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then raise exception 'Keep the note under 500 characters.'; end if;
+
+  if (select count(*) from public.activity_log
+       where actor_id = v_uid and action = 'lift-suspension' and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'Too many suspensions lifted in the last hour. Ask the Creator.';
+  end if;
+
+  select account_status, account_status_by into v_status, v_by from public.profiles where id = p_user_id for update;
+  if v_status is null then raise exception 'That person does not exist.'; end if;
+  if v_status <> 'suspended' then raise exception 'That account is not suspended.'; end if;
+  if not private.has_role(v_uid, 'creator') and v_by is not null and private.has_role(v_by, 'creator') then
+    raise exception 'The Creator suspended this account, so only the Creator can lift it.';
+  end if;
+
+  perform private.apply_account_status(v_uid, p_user_id, 'active', null);
+
+  -- Logged as the undo of the suspension it lifts (like the Creator's lift in set_account_status).
+  select l.id into v_prior from public.activity_log l
+   where l.target_kind = 'user' and l.target_id = p_user_id and l.action = 'suspend'
+     and not exists (select 1 from public.activity_log u where u.undoes = l.id)
+   order by l.id desc limit 1;
+  perform private.log_activity(v_uid, 'lift-suspension', 'user', p_user_id, p_user_id, null,
+                               jsonb_build_object('note', v_note), v_prior);
+
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, 'Your suspension was lifted. You can use your account again.', 'account-restored',
+          jsonb_build_object('from', 'suspended'));
+  if not private.has_role(v_uid, 'creator') then
+    perform private.notify_creators('A Watcher lifted a suspension. Open the Creator panel → Activity log to see it.',
+                                    'suspension-lifted', jsonb_build_object('user_id', p_user_id));
+  end if;
+end;
+$$;
+revoke execute on function public.lift_suspension(uuid, text) from public, anon;
+grant execute on function public.lift_suspension(uuid, text) to authenticated;
+
+
+-- ============================================================================
+-- Migration 37: Watchers give and remove copyright strikes
+-- ============================================================================
+
+-- Watchers can give and remove copyright strikes for normal members (owner's choice, Dec 14 2026).
+--
+-- Before: add_copyright_strike and clear_copyright_strike were Creator-only, and a Watcher could not act on a
+-- takedown case that had an active strike (migration 34).
+-- Now a Watcher may:
+--   * give a strike (add_copyright_strike) and remove one (clear_copyright_strike, which the case
+--     functions also call when a restore or an overturned appeal clears the strike),
+--   * see the strike list of a member and the members at the strike limit (staff are left out for a Watcher),
+--   * act on takedown cases that have an active strike (the check in require_takedown_staff is gone).
+-- Rules for a Watcher: never on staff accounts (Watcher, Deacon, Creator), never on yourself, at most 10 strike
+-- changes (given or removed) per hour, every change is logged, and the Creator gets a notification.
+-- Still Creator-only: closing an account for infringement (close_account_for_infringement) and strikes of staff.
+-- The server route checks the signed-in person (can_handle_takedown_cases from migration 34) and the
+-- database functions check the role again. Function bodies are the live ones (read Dec 14 2026) with only
+-- the role check changed. Needs migration 34 (watcher_ready, can_handle_takedown_cases). Safe to run twice.
+
+create or replace function private.require_strike_staff(p_staff uuid, p_user uuid, p_action text)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if p_staff is not null and private.has_role(p_staff, 'creator') then return; end if;
+  if p_staff is null or not private.has_role(p_staff, 'watcher') then
+    raise exception 'Only the Creator or a Watcher can do this.' using errcode = '42501';
+  end if;
+  if p_user is null or p_user = p_staff then raise exception 'Choose another member.' using errcode = '22023'; end if;
+  if private.is_reviewer(p_user) then
+    raise exception 'Only the Creator can change the strikes of a staff account.' using errcode = '42501';
+  end if;
+  if (select count(*) from public.activity_log
+       where actor_id = p_staff and action in ('copyright-strike', 'copyright-strike-cleared')
+         and created_at > now() - interval '1 hour') >= 10 then
+    raise exception 'Too many strike changes in the last hour. Ask the Creator.' using errcode = '22023';
+  end if;
+end;
+$$;
+revoke execute on function private.require_strike_staff(uuid, uuid, text) from public, anon, authenticated;
+
+create or replace function public.add_copyright_strike(p_staff uuid, p_user uuid, p_notice_id uuid, p_target_type text, p_target_id uuid, p_note text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_id uuid;
+  v_new boolean := false;
+  v_count integer;
+  v_limit integer := private.int_setting('copyright_strike_limit', 3, 1, 100);
+begin
+  perform private.require_server();
+  perform private.require_strike_staff(p_staff, p_user, 'copyright-strike');
+  if p_user is null or p_user = p_staff then raise exception 'Choose another member.' using errcode = '22023'; end if;
+  if not exists (select 1 from public.profiles where id = p_user and account_status <> 'deleted') then
+    raise exception 'No open account.' using errcode = '22023';
+  end if;
+  if p_notice_id is not null and not exists (select 1 from public.takedown_notices where id = p_notice_id) then
+    raise exception 'Unknown notice.' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('strike:' || p_user::text, 0));
+  if p_notice_id is not null then
+    select id into v_id from public.copyright_strikes where notice_id = p_notice_id;
+    if v_id is not null and (select user_id from public.copyright_strikes where id = v_id) <> p_user then
+      raise exception 'That notice already gave a strike to another member.' using errcode = '22023';
+    end if;
+  end if;
+  if v_id is null then
+    insert into public.copyright_strikes (user_id, notice_id, target_type, target_id, staff_note, created_by)
+    values (p_user, p_notice_id, p_target_type, p_target_id, nullif(left(trim(coalesce(p_note, '')), 1000), ''), p_staff)
+    returning id into v_id;
+    v_new := true;
+    perform private.log_activity(p_staff, 'copyright-strike', 'user', p_user, p_user, null,
+      jsonb_build_object('strike_id', v_id, 'notice_id', p_notice_id));
+  end if;
+  v_count := private.active_strike_count(p_user);
+  if v_new and not private.has_role(p_staff, 'creator') then
+    perform private.notify_creators('A Watcher gave a member a copyright strike. Open the Creator panel → Activity log to see it.',
+      'copyright-strike-by-watcher', jsonb_build_object('user_id', p_user, 'strike_id', v_id, 'active_strikes', v_count));
+  end if;
+  if v_new and v_count >= v_limit then
+    perform private.notify_creators('A member reached the copyright strike limit. Open the Creator panel to review the account.',
+      'copyright-strike-limit', jsonb_build_object('user_id', p_user, 'active_strikes', v_count));
+  end if;
+  return jsonb_build_object('strike_id', v_id, 'new', v_new, 'active_strikes', v_count, 'strike_limit', v_limit, 'limit_reached', v_count >= v_limit);
+end;
+$function$;
+
+create or replace function public.clear_copyright_strike(p_staff uuid, p_strike_id uuid, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_user uuid;
+begin
+  perform private.require_server();
+  if p_reason is null or p_reason not in ('counter_notice_restore', 'appeal_overturned', 'notice_withdrawn', 'staff_error') then
+    raise exception 'Unknown reason.' using errcode = '22023';
+  end if;
+  select user_id into v_user from public.copyright_strikes where id = p_strike_id and cleared_at is null;
+  if v_user is null then raise exception 'No such strike, or it is already cleared.' using errcode = '22023'; end if;
+  perform private.require_strike_staff(p_staff, v_user, 'copyright-strike-cleared');
+  update public.copyright_strikes set cleared_at = now(), cleared_by = p_staff, cleared_reason = p_reason
+   where id = p_strike_id and cleared_at is null
+  returning user_id into v_user;
+  if v_user is null then raise exception 'No such strike, or it is already cleared.' using errcode = '22023'; end if;
+  perform private.log_activity(p_staff, 'copyright-strike-cleared', 'user', v_user, v_user, null,
+    jsonb_build_object('strike_id', p_strike_id, 'reason', p_reason));
+  if not private.has_role(p_staff, 'creator') then
+    perform private.notify_creators('A Watcher removed a copyright strike. Open the Creator panel → Activity log to see it.',
+      'copyright-strike-cleared-by-watcher', jsonb_build_object('user_id', v_user, 'strike_id', p_strike_id, 'reason', p_reason));
+  end if;
+end;
+$function$;
+
+create or replace function public.list_copyright_strikes(p_user uuid)
+ RETURNS SETOF copyright_strikes
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- The Creator sees any member. A Watcher (after two-step sign-in) sees members who are not staff.
+  if auth.uid() is null or not (private.creator_unlocked(true)
+       or (private.watcher_ready(auth.uid()) and not private.is_reviewer(p_user))) then
+    raise exception 'Only the Creator or a Watcher can do this.' using errcode = '42501';
+  end if;
+  return query select * from public.copyright_strikes where user_id = p_user order by created_at desc;
+end;
+$function$;
+
+create or replace function public.copyright_strike_queue()
+ RETURNS TABLE(user_id uuid, name text, active_strikes integer, strike_limit integer, last_strike_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_all boolean := private.creator_unlocked(true);
+begin
+  -- The Creator sees every member at the limit. A Watcher (after two-step sign-in) sees the ones who are not staff.
+  if auth.uid() is null or not (v_all or private.watcher_ready(auth.uid())) then
+    raise exception 'Only the Creator or a Watcher can do this.' using errcode = '42501';
+  end if;
+  return query
+  select p.id, coalesce(nullif(p.display_name, ''), p.name), private.active_strike_count(p.id),
+         private.int_setting('copyright_strike_limit', 3, 1, 100),
+         (select max(s.created_at) from public.copyright_strikes s where s.user_id = p.id)
+    from public.profiles p
+   where p.account_status <> 'deleted'
+     and (v_all or not private.is_reviewer(p.id))
+     and private.active_strike_count(p.id) >= private.int_setting('copyright_strike_limit', 3, 1, 100)
+   order by 5 desc;
+end;
+$function$;
+
+-- Case actions no longer stop at a strike (strikes can now be handled by a Watcher too).
+create or replace function private.require_takedown_staff(p_staff uuid, p_notice uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_type text;
+begin
+  if p_staff is not null and private.has_role(p_staff, 'creator') then return; end if;
+  if p_staff is null or not private.has_role(p_staff, 'watcher') then
+    raise exception 'Only the Creator can do this.' using errcode = '42501';
+  end if;
+  select target_type into v_type from public.takedown_notices where id = p_notice;
+  if v_type is null or v_type not in ('file', 'experience-post') then
+    raise exception 'Only the Creator can handle this case.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+
+-- ============================================================================
+-- Migration 38: Watchers handle comment cases and lift Creator suspensions
+-- ============================================================================
+
+-- Watchers: copyright cases about comments, and lifting suspensions the Creator put on (owner's choice, Dec 14 2026).
+--
+-- 1. Takedown cases: a Watcher may now also handle cases about COMMENTS (before: files and posts only).
+--    private.require_takedown_staff, takedown_case_queue and list_copyright_appeals are the migration 34/37
+--    versions with the "files and posts only" test relaxed to "the notice points at an item". A notice that
+--    points nowhere (no target) is still the Creator's alone.
+-- 2. lift_suspension: a Watcher may also lift a suspension that the Creator put on. Still never on staff or
+--    yourself, at most 5 lifts per hour, logged as the undo of the suspension, and the Creator is told.
+-- Needs migrations 34, 36 and 37. Safe to run twice.
+
+create or replace function private.require_takedown_staff(p_staff uuid, p_notice uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_type text;
+begin
+  if p_staff is not null and private.has_role(p_staff, 'creator') then return; end if;
+  if p_staff is null or not private.has_role(p_staff, 'watcher') then
+    raise exception 'Only the Creator can do this.' using errcode = '42501';
+  end if;
+  select target_type into v_type from public.takedown_notices where id = p_notice;
+  if v_type is null then
+    raise exception 'Only the Creator can handle this case.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+create or replace function public.takedown_case_queue()
+ RETURNS TABLE(notice_id uuid, notice_status text, notice_received_at timestamp with time zone, target_type text, target_id uuid, content_state text, state_changed_at timestamp with time zone, decided_at timestamp with time zone, sender_told_at timestamp with time zone, sender_appeal_ends_at timestamp with time zone, counter_notice_id uuid, counter_notice_status text, counter_notice_received_at timestamp with time zone, restore_earliest_at timestamp with time zone, restore_latest_at timestamp with time zone, sent_to_claimant_at timestamp with time zone, suit_reported_at timestamp with time zone, open_appeals integer)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_all boolean := private.creator_unlocked(true);
+begin
+  -- The Creator sees every case. A Watcher (after two-step sign-in) sees cases about files and posts.
+  if auth.uid() is null or not (v_all or private.watcher_ready(auth.uid())) then
+    raise exception 'Only the Creator or a Watcher can see takedown cases.' using errcode = '42501';
+  end if;
+  return query
+    select n.id, n.status, n.created_at, n.target_type, n.target_id,
+           coalesce(s.state, 'live'), s.changed_at, d.decided_at, d.sender_told_at, d.sender_appeal_ends_at,
+           c.id, c.status, c.received_at, c.restore_earliest_at, c.restore_latest_at, c.sent_to_claimant_at, c.suit_reported_at,
+           (select count(*)::integer from public.copyright_appeals a where a.notice_id = n.id and a.status = 'open')
+      from public.takedown_notices n
+      left join public.content_states s on s.target_type = n.target_type and s.target_id = n.target_id
+      left join public.takedown_notice_decisions d on d.notice_id = n.id
+      left join lateral (select * from public.counter_notices c0 where c0.notice_id = n.id
+                          order by c0.received_at desc limit 1) c on true
+     where (v_all or n.target_type is not null)
+       and (n.status = 'open' or c.status in ('received', 'forwarded', 'suit_reported')
+        or exists (select 1 from public.copyright_appeals a where a.notice_id = n.id and a.status = 'open'))
+     order by coalesce(c.restore_latest_at, n.created_at);
+end;
+$function$;
+
+create or replace function public.list_copyright_appeals()
+ RETURNS TABLE(id uuid, appellant text, subject text, notice_id uuid, strike_id uuid, message text, created_at timestamp with time zone, window_ends_at timestamp with time zone, reply_due_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_all boolean := private.creator_unlocked(true);
+begin
+  -- The Creator sees every appeal. A Watcher sees appeals about notices on files and posts.
+  if auth.uid() is null or not (v_all or private.watcher_ready(auth.uid())) then
+    raise exception 'Only the Creator or a Watcher can see copyright appeals.' using errcode = '42501';
+  end if;
+  return query
+    select a.id, a.appellant, a.subject, a.notice_id, a.strike_id, a.message, a.created_at, a.window_ends_at,
+           (private.business_day_bounds(private.business_date_after(a.created_at,
+              private.int_setting('sla_appeal_reply_business_days', 14, 1, 60)))).ends_at
+      from public.copyright_appeals a
+     where a.status = 'open'
+       and (v_all or exists (select 1 from public.takedown_notices n0
+                              where n0.id = a.notice_id and n0.target_type is not null))
+     order by a.created_at;
+end;
+$function$;
+
+create or replace function public.lift_suspension(p_user_id uuid, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_status text;
+  v_prior bigint;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  if not private.reviewer_can(v_uid, 'user', 'lift') then raise exception 'You are not allowed to lift suspensions.'; end if;
+  if p_user_id = v_uid then raise exception 'You cannot change your own account here.'; end if;
+  if private.is_reviewer(p_user_id) then
+    raise exception 'Staff accounts cannot be changed here. Ask the Creator.';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then raise exception 'Keep the note under 500 characters.'; end if;
+
+  if (select count(*) from public.activity_log
+       where actor_id = v_uid and action = 'lift-suspension' and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'Too many suspensions lifted in the last hour. Ask the Creator.';
+  end if;
+
+  select account_status into v_status from public.profiles where id = p_user_id for update;
+  if v_status is null then raise exception 'That person does not exist.'; end if;
+  if v_status <> 'suspended' then raise exception 'That account is not suspended.'; end if;
+
+  perform private.apply_account_status(v_uid, p_user_id, 'active', null);
+
+  -- Logged as the undo of the suspension it lifts (like the Creator's lift in set_account_status).
+  select l.id into v_prior from public.activity_log l
+   where l.target_kind = 'user' and l.target_id = p_user_id and l.action = 'suspend'
+     and not exists (select 1 from public.activity_log u where u.undoes = l.id)
+   order by l.id desc limit 1;
+  perform private.log_activity(v_uid, 'lift-suspension', 'user', p_user_id, p_user_id, null,
+                               jsonb_build_object('note', v_note), v_prior);
+
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, 'Your suspension was lifted. You can use your account again.', 'account-restored',
+          jsonb_build_object('from', 'suspended'));
+  if not private.has_role(v_uid, 'creator') then
+    perform private.notify_creators('A Watcher lifted a suspension. Open the Creator panel → Activity log to see it. You can suspend the account again there.',
+                                    'suspension-lifted', jsonb_build_object('user_id', p_user_id));
+  end if;
+end;
+$$;
+
+
+-- ============================================================================
+-- Migration 40: Answerer and Verified pins
+-- ============================================================================
+
+-- Answerer and Verified pins (Carita via Robin, 14 Dec 2026).
+-- NOT APPLIED to any database. Needs Carita's yes. Goes live TOGETHER with the code of this branch
+-- (pin tick-box on the new post and new file pages, the pins card on the profile, the pinned area on the boards).
+-- Safe to run more than once. Mirrors nothing in supabase/schema.sql yet: append this file there when the branch is merged.
+--  * Before: only Verified members could pin, ONE post and ONE file (table verified_pins, key user + board).
+--  * Now: Answerers AND Verified members can pin their own posts and files, up to the cap below IN TOTAL
+--    (setting member_pins_max in hub_settings, default 3, between 1 and 10). Key is user + board + item.
+--  * Unpin: members unpin their own pins; the Creator (unlocked) can unpin anyone's pin.
+--  * When someone loses their LAST badge role (Answerer or Verified), all their pins are removed.
+--  * RLS is unchanged: everyone can read the pins; nobody can write them except through these functions.
+
+alter table public.verified_pins drop constraint if exists verified_pins_pkey;
+alter table public.verified_pins add constraint verified_pins_pkey primary key (user_id, board, item_id);
+create index if not exists verified_pins_board_pinned_at_idx on public.verified_pins (board, pinned_at desc);
+
+create or replace function public.pin_my_item(p_board text, p_item_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_max integer := private.int_setting('member_pins_max', 3, 1, 10);
+begin
+  if v_uid is null or not (private.has_role(v_uid, 'verified') or private.has_role(v_uid, 'answerer')) then
+    raise exception 'Only Answerers and Verified members can pin here.';
+  end if;
+  if p_board not in ('file', 'post') then raise exception 'Unknown board.'; end if;
+  if private.item_author(p_board, p_item_id) is distinct from v_uid then raise exception 'You can only pin your own items.'; end if;
+  if (p_board = 'file' and not exists (select 1 from public.file_posts where id = p_item_id and deleted_at is null))
+     or (p_board = 'post' and not exists (select 1 from public.experience_posts where id = p_item_id and deleted_at is null and board = 'experience')) then
+    raise exception 'That item is not available.';
+  end if;
+  if exists (select 1 from public.item_notices where item_kind = p_board and item_id = p_item_id) then
+    raise exception 'An item with a notice cannot be pinned.';
+  end if;
+  if exists (select 1 from public.warnings where item_kind = p_board and item_id = p_item_id and undone_at is null) then
+    raise exception 'An item that received a warning cannot be pinned.';
+  end if;
+
+  -- One pin at a time per person (two quick taps cannot get past the cap).
+  perform pg_advisory_xact_lock(hashtext('verified_pins:' || v_uid::text));
+  if exists (select 1 from public.verified_pins where user_id = v_uid and board = p_board and item_id = p_item_id) then
+    return;  -- already pinned: nothing to do
+  end if;
+  if (select count(*) from public.verified_pins where user_id = v_uid) >= v_max then
+    raise exception 'You can pin up to % items. Unpin one first.', v_max;
+  end if;
+  insert into public.verified_pins (user_id, board, item_id) values (v_uid, p_board, p_item_id);
+end;
+$$;
+
+-- p_item_id null = remove all of the caller's own pins on that board (the old one-argument behaviour).
+-- The Creator (unlocked) can remove anyone's pin on a given item.
+drop function if exists public.unpin_my_item(text);
+create or replace function public.unpin_my_item(p_board text, p_item_id uuid default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then return; end if;
+  if p_item_id is null then
+    delete from public.verified_pins where user_id = v_uid and board = p_board;
+  elsif private.creator_unlocked(true) then
+    delete from public.verified_pins where board = p_board and item_id = p_item_id;
+  else
+    delete from public.verified_pins where user_id = v_uid and board = p_board and item_id = p_item_id;
+  end if;
+end;
+$$;
+
+revoke execute on function public.pin_my_item(text, uuid) from public, anon;
+revoke execute on function public.unpin_my_item(text, uuid) from public, anon;
+grant execute on function public.pin_my_item(text, uuid) to authenticated;
+grant execute on function public.unpin_my_item(text, uuid) to authenticated;
+
+-- Losing the last badge role (Answerer or Verified) removes every pin the person had.
+create or replace function private.clear_pins_when_badge_lost()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.user_roles where user_id = old.user_id and role in ('answerer', 'verified')) then
+    delete from public.verified_pins where user_id = old.user_id;
+  end if;
+  return old;
+end;
+$$;
+revoke execute on function private.clear_pins_when_badge_lost() from public, anon, authenticated;
+
+drop trigger if exists user_roles_clear_pins on public.user_roles;
+create trigger user_roles_clear_pins after delete on public.user_roles
+  for each row when (old.role in ('answerer', 'verified')) execute function private.clear_pins_when_badge_lost();
+
+-- The Creator's "take a role away" used to delete the person's pins whenever the Verified role was removed,
+-- even if they were still an Answerer. Replaced: same function, only that deletion is removed; pins now
+-- clear only when the person has lost BOTH badge roles (trigger above).
+create or replace function public.revoke_role(p_user_id uuid, p_role text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_def public.role_definitions;
+  v_n integer;
+begin
+  if v_uid is null or not private.creator_unlocked(true) then
+    raise exception 'Only the Creator can take roles away.';
+  end if;
+  select * into v_def from public.role_definitions where code = p_role;
+  if not found or p_role = 'creator' then raise exception 'That role cannot be removed here.'; end if;
+
+  delete from public.user_roles where user_id = p_user_id and role = p_role;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then return; end if;
+
+  -- (Changed in migration 40: pins are NOT cleared here. The trigger user_roles_clear_pins clears them
+  --  only when the person no longer holds either the Answerer or the Verified badge.)
+  -- Their answers stop feeding the AI at once; if they still hold the other
+  -- badge role, the next index run puts them back.
+  if p_role in ('answerer', 'verified') then
+    perform private.drop_kb_answers_by(p_user_id);
+  end if;
+  perform private.log_activity(v_uid, 'role-revoked', 'user', p_user_id, p_user_id, null, jsonb_build_object('role', p_role));
+  insert into public.notifications (user_id, body, kind, data)
+  values (p_user_id, format('The Creator has removed your %s role. Your account stays as it is.', v_def.label),
+          'role-revoked', jsonb_build_object('role', p_role));
+end;
+$$;
+
+

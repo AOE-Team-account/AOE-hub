@@ -1843,5 +1843,7 @@
   "sites.failed": "沒成功，再試一次好嗎？",
   "notif.b2Near": "小提醒：檔案儲存空間（Backblaze B2）已經用了 {gb} GB，上限是 100 GB。到 100 GB 時新的上傳會暫停。可以到 Creator 面板看看喔。",
   "notif.b2Full": "朋友，提醒一下：檔案儲存空間（Backblaze B2）滿囉，已用 {gb} GB（上限 100 GB）。騰出空間前新的上傳會暫停，連結照常能用。",
-  "notif.newSites": "今天新增了 {n} 個成員網站：{list}。有空到 Creator 面板看看吧。"
+  "notif.newSites": "今天新增了 {n} 個成員網站：{list}。有空到 Creator 面板看看吧。",
+  "notif.linkPassed": "好消息！你分享的 {host} 連結通過了安全檢查，現在大家都看得到囉。",
+  "notif.linkHidden": "抱歉呀，你分享的 {host} 連結沒通過安全檢查，我們先把它收起來了。"
 }

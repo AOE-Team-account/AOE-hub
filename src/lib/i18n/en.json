@@ -1843,5 +1843,7 @@
   "sites.failed": "That didn't work. Could you try again?",
   "notif.b2Near": "Little heads up: the file storage (Backblaze B2) holds {gb} GB of its 100 GB. New uploads will pause at 100 GB. You can peek at it in the Creator panel.",
   "notif.b2Full": "Heads up, friend: the file storage (Backblaze B2) is full at {gb} GB of 100 GB. New uploads are paused until there's room again. Links still work.",
-  "notif.newSites": "New member websites today ({n}): {list}. Take a peek in the Creator panel whenever you like."
+  "notif.newSites": "New member websites today ({n}): {list}. Take a peek in the Creator panel whenever you like.",
+  "notif.linkPassed": "Good news! Your link to {host} passed its safety check and is up now.",
+  "notif.linkHidden": "Sorry! We tucked away your link to {host} because it didn't pass a safety check."
 }
