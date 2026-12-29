@@ -305,7 +305,15 @@ export default function UploadFilePage() {
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }} key={i}>
           <select
             value={row.kind}
-            onChange={(e) => updateRow(i, { kind: e.target.value as "file" | "link" })}
+            onChange={(e) => {
+              const kind = e.target.value as "file" | "link";
+              // Switching between File and Link: the old file's warning (e.g. a refused .zip) no longer applies.
+              if (offerLink === i) {
+                setFileTypeWarning(null);
+                setOfferLink(null);
+              }
+              updateRow(i, kind === "link" ? { kind, file: null } : { kind });
+            }}
             style={{ width: "auto" }}
             aria-label={t("upload.files")}
           >
