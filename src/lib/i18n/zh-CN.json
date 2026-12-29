@@ -1861,5 +1861,12 @@
   "file.linksInPost": "本帖中的链接",
   "files.linkLabel": "链接",
   "profile.filesOne": "文件",
-  "profile.postsOne": "帖子"
+  "profile.postsOne": "帖子",
+  "upload.titleLink": "分享链接",
+  "upload.links": "链接",
+  "upload.linksHelp": "请把属于同一内容的所有链接放在一个帖子里。每个链接都有自己的标签和打开按钮。",
+  "upload.addAnotherLink": "+ 再添加一个链接",
+  "upload.missingLink": "至少一个链接",
+  "upload.missingPrefixLink": "分享前请先补充：{items}。",
+  "file.translatedNoteLink": "标题和说明会自动翻译。链接会打开其他网站，本站无法翻译那个网页上的内容。"
 }

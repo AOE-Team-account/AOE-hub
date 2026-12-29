@@ -1861,5 +1861,12 @@
   "file.linksInPost": "Links in this post",
   "files.linkLabel": "link",
   "profile.filesOne": "file",
-  "profile.postsOne": "Post"
+  "profile.postsOne": "Post",
+  "upload.titleLink": "Share a link",
+  "upload.links": "Links",
+  "upload.linksHelp": "Add every link that belongs together in one post. Each one gets its own label and its own button to open it.",
+  "upload.addAnotherLink": "+ Add another link",
+  "upload.missingLink": "at least one link",
+  "upload.missingPrefixLink": "To share, please add: {items}.",
+  "file.translatedNoteLink": "Titles and descriptions are translated automatically. A link opens another website, so the hub can't translate what's on that page."
 }

@@ -277,7 +277,7 @@ export default function UploadFilePage() {
   return (
     <>
       <BackLink href="/files" label={t("common.cancel")} />
-      <p role="heading" aria-level={2} className="title" style={{ marginBottom: 14 }}>{t("upload.title")}</p>
+      <p role="heading" aria-level={2} className="title" style={{ marginBottom: 14 }}>{t(linksOnlyPost ? "upload.titleLink" : "upload.title")}</p>
 
       <label className="field-label">{t("upload.titleLabel")}</label>
       <input placeholder={t("upload.titlePlaceholder")} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -303,9 +303,9 @@ export default function UploadFilePage() {
         </div>
       )}
 
-      <label className="field-label">{t("upload.files")}</label>
+      <label className="field-label">{t(linksOnlyPost ? "upload.links" : "upload.files")}</label>
       <p className="tiny" style={{ marginBottom: 8 }}>
-        {t("upload.filesHelp")}
+        {t(linksOnlyPost ? "upload.linksHelp" : "upload.filesHelp")}
       </p>
       {rows.map((row, i) => (
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }} key={i}>
@@ -321,7 +321,7 @@ export default function UploadFilePage() {
               updateRow(i, kind === "link" ? { kind, file: null } : { kind });
             }}
             style={{ width: "auto" }}
-            aria-label={t("upload.files")}
+            aria-label={t(linksOnlyPost ? "upload.links" : "upload.files")}
           >
             {!linkOnly && <option value="file">{t("upload.rowFile")}</option>}
             <option value="link">{t("upload.rowLink")}</option>
@@ -381,7 +381,7 @@ export default function UploadFilePage() {
         </div>
       ))}
       <button className="btn small" type="button" onClick={() => setRows((r) => [...r, newRow(linkOnly ? "link" : "file")])}>
-        {t("upload.addAnother")}
+        {t(linksOnlyPost ? "upload.addAnotherLink" : "upload.addAnother")}
       </button>
       {fileTypeWarning && (
         <p className="tiny" role="alert" style={{ color: "#b5471f", marginTop: 8 }}>
@@ -471,11 +471,11 @@ export default function UploadFilePage() {
         const missing: string[] = [];
         if (!title.trim()) missing.push(t("upload.missingTitle"));
         if (!description.trim()) missing.push(t("upload.missingDescription"));
-        if (!rows.some(usable)) missing.push(t("upload.missingFile"));
+        if (!rows.some(usable)) missing.push(t(linksOnlyPost ? "upload.missingLink" : "upload.missingFile"));
         if (!acknowledged) missing.push(t(rows.some((r) => r.kind === "link") && !rows.some((r) => r.kind === "file" && r.file) ? "upload.missingNoticeLink" : "upload.missingNotice"));
         return missing.length > 0 ? (
           <p className="tiny muted" style={{ marginTop: 6 }}>
-            {t("upload.missingPrefix", { items: missing.join(" · ") })}
+            {t(linksOnlyPost ? "upload.missingPrefixLink" : "upload.missingPrefix", { items: missing.join(" · ") })}
           </p>
         ) : null;
       })()}

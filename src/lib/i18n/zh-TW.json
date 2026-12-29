@@ -1861,5 +1861,12 @@
   "file.linksInPost": "這則貼文中的連結",
   "files.linkLabel": "連結",
   "profile.filesOne": "檔案",
-  "profile.postsOne": "貼文"
+  "profile.postsOne": "貼文",
+  "upload.titleLink": "分享連結",
+  "upload.links": "連結",
+  "upload.linksHelp": "請把屬於同一內容的所有連結放在一個貼文裡。每個連結都有自己的標籤和開啟按鈕。",
+  "upload.addAnotherLink": "+ 再新增一個連結",
+  "upload.missingLink": "至少一個連結",
+  "upload.missingPrefixLink": "分享前請先補充：{items}。",
+  "file.translatedNoteLink": "標題和說明會自動翻譯。連結會開啟其他網站，本站無法翻譯那個網頁上的內容。"
 }

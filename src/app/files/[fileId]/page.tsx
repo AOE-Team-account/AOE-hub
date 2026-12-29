@@ -161,7 +161,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
       <div className="card">
         <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t(isLinksOnlyPost(file.assets) ? "file.linksInPost" : "file.filesInPost")}</p>
         <p className="tiny" style={{ marginBottom: 10 }}>
-          {t("file.translatedNote")}
+          {t(isLinksOnlyPost(file.assets) ? "file.translatedNoteLink" : "file.translatedNote")}
         </p>
         <ScanWatcher active={pendingMedia || file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending")} problem={file.assets.some((a) => a.scanStatus === "flagged" || a.scanStatus === "error")} />
         {file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending") && (
