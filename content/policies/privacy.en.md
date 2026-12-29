@@ -1,8 +1,8 @@
 ---
 title: AOEhub Privacy Policy
 version: 1.0
-updated: December 6, 2026
-effective: 2026-12-06
+updated: December 29, 2026
+effective: 2026-12-29
 status: final
 ---
 
@@ -70,15 +70,15 @@ Each provider gets only what it needs for its job, under its terms and the law.
 | **Provider** | **What it does** | **Information** |
 |---|---|---|
 | Supabase | database and sign-in | account records, content, activity, moderation records |
-| Cloudflare R2 | file storage | uploaded files and metadata |
-| Backblaze B2 | database backups | copies of the database |
+| Cloudflare R2 | storage for AOE's own curriculum, preview pictures, preview videos, profile pictures and rings | those files and their metadata |
+| Backblaze B2 (Backblaze, Inc., USA) | database backups, and private storage of uploaded files after the virus scan | copies of the database; uploaded files up to 512 MB (documents, books, cards, pictures, audio, video and other files) |
 | Namecheap | domain and web hosting | requests and server logs |
 | Google Cloud Run (USA) | malware scanning of uploads (no AI processing) | files sent for scanning |
 | Google / YouTube API Services | finding and showing public video links | public video details and request data; see the YouTube Terms and Google Privacy Policy |
 | Cloudflare Turnstile (if enabled) | bot checks at sign-up, sign-in and password reset | IP address, browser and device signals |
 | Brevo | sign-up, password-reset and system emails, and the weekly email | email address and messages |
 | GitHub | source code | code only; no member content |
-| Internet Archive | public storage of files over 50 MB, only with your separate confirmation | the file and its description, possibly permanently |
+| Cloudflare CDN (Cloudflare, Inc., USA) | serving downloads through Cloudflare's content delivery network, using short-lived access passes, and keeping cached copies for a limited time | the files being downloaded |
 | Google Gemini API (USA) | site search, search indexing, site translation, and the automatic check of new posts and comments (tried first) | search questions, members' uploads and other site material indexed for search, text being translated, and new posts and comments being checked |
 | Groq (USA) | backup for the same AI features when Gemini is unavailable | the same text |
 | Qwen by Alibaba Cloud (Singapore, or mainland China for its China service) | later backup for the same AI features | the same text |
@@ -129,7 +129,8 @@ The age rules are set out in full in the Terms of Use, section 2. In short:
 | Technical and security logs | As long as the law requires, or otherwise 1 year |
 | Emails with us | As long as the law requires, or otherwise 1 year after the last message |
 | Backups | daily backups 30 days; weekly backups up to 1 year (deletions are re-applied if a backup is restored) |
-| Internet Archive files | possibly permanently, under the archive's own policies |
+| Cached copies on Cloudflare's network | up to 7 days, or up to 30 days for AOE's own curriculum |
+| Uploads waiting in the scanning bucket for the virus scan | deleted after 7 days at most |
 
 If you have made a request or complaint, we keep the related information until it is finished. Information under a legal hold is kept as long as the law requires.
 
@@ -153,7 +154,7 @@ We use encrypted connections, hashed passwords through our sign-in provider, rol
 
 ## 14. Automated tools
 
-We use automated tools for counting views and downloads, spotting suspicious activity, malware scanning and sorting reports by urgency. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (outside AI providers, see section 7) and Buzzora (generated with third-party AI services from public news only) are described in section 7. People make moderation decisions. We do not use AI to decide whether to warn, restrict or remove a member. Urgent technical steps (such as quarantining malware) may happen before a person reviews them, and our decision notice says when a tool was involved.
+We use automated tools for counting views and downloads, spotting suspicious activity, malware scanning and sorting reports by urgency. Members' own websites are also checked automatically, using block lists and Cloudflare's family DNS filter, when they are posted, every day, and on every click. A click on such a link passes through AOEhub first, so the link can be checked, and shows a note that you are leaving AOEhub. An automated check reads new posts and comments and may flag them for a person to review; it does not decide warnings. The site search AI (outside AI providers, see section 7) and Buzzora (generated with third-party AI services from public news only) are described in section 7. People make moderation decisions. We do not use AI to decide whether to warn, restrict or remove a member. Urgent technical steps (such as quarantining malware) may happen before a person reviews them, and our decision notice says when a tool was involved.
 
 ## 15. Outside websites
 

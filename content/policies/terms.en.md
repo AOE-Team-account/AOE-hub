@@ -1,8 +1,8 @@
 ---
 title: AOEhub Terms of Use
 version: 1.0
-updated: December 6, 2026
-effective: 2026-12-06
+updated: December 29, 2026
+effective: 2026-12-29
 status: final
 ---
 
@@ -77,7 +77,7 @@ Uploading involves two licences: a required licence to us so we can operate the 
 
 Before each upload you confirm: *"I own this file or have the rights to share it under the licence I have chosen (or under CC BY-NC 4.0 if I have not chosen one). I also give AOEhub the licence in section 5.4 to operate the Site."* Uploading also gives us the licence in section 5.4.
 
-**5.6 Internet Archive.** Files larger than 50 MB are stored publicly on the Internet Archive, but only if you separately confirm on the upload page. Such files may stay available permanently; deleting your account does not guarantee removal from the archive.
+**5.6 Where uploads are stored, and upload limits.** AOEhub is not a file storage service. Uploads must be for education. If you need storage, you can use Google Drive, GitHub or your own Cloudflare R2 bucket. Each uploaded file may be up to 512 MB, and this limit also applies to replacement uploads. A larger file must be linked from another site instead. Zip and other archive files cannot be uploaded and must be linked. Games, apps, web apps, code and skills are shared only as links, whatever their size. Uploaded files up to 512 MB (documents, books, cards, pictures, audio, video and other files) are scanned for viruses and then stored privately on Backblaze B2 (Backblaze, Inc., United States). AOE's own curriculum, preview pictures, preview videos, profile pictures and rings stay on Cloudflare R2. Downloads are served through Cloudflare's content delivery network (CDN), using short-lived access passes. Cloudflare may keep cached copies for up to 7 days, or up to 30 days for AOE's own curriculum, so after a file is deleted, a cached copy may remain for up to that long. Uploads wait for the virus scan in a scanning bucket, and everything there is deleted after 7 days at most.
 
 **5.7 Our own content.** Materials published by AOE Team are licensed under CC BY-NC 4.0 unless marked otherwise. Do not use the AOEhub name or logo to suggest that we endorse you.
 
@@ -97,7 +97,7 @@ Before each upload you confirm: *"I own this file or have the rights to share it
 
 **6.4 Protect children's privacy.** Do not publish information that could identify a child (full name with photo, address, school, contact details, ID or medical information). Use first names, nicknames or anonymous examples. We may remove such material.
 
-**6.5 Files and links.** Files are scanned for malware and may be held back or rejected; passing a scan does not prove a file is safe. Default limits are 100 files and 1 GB per account per day. Browser-based educational games up to 50 MB may be hosted; larger ones should be linked from approved outside services. Outside websites have their own terms; we do not control them and may remove risky links.
+**6.5 Files and links.** Files are scanned for malware and may be held back or rejected; passing a scan does not prove a file is safe. Default limits are 100 files and 1 GB per account per day. Games, apps, web apps, code and skills are shared only as links, whatever their size, and links must point to approved outside sites. Approved sites include YouTube. Members whose accounts are at least 7 days old can add up to 3 of their own websites. These websites are checked automatically, using block lists and Cloudflare's family DNS filter, when they are posted, every day, and on every click. A click passes through AOEhub first, with a note that you are leaving AOEhub. Whole shared hosts, such as r2.dev or vercel.app, are never approved. A link may be hidden when it is reported, and Watchers may remove sites. Outside websites have their own terms; we do not control them and may remove risky links.
 
 **6.6 AI-assisted content.** If you use AI tools to create a contribution, you may label it "Made with AI". Either way, you are responsible for its accuracy, legality and rights.
 
@@ -131,7 +131,7 @@ Our Privacy Policy explains what we collect, why, who processes it, how long we 
 
 ## 11. Suspension, closing and deleting accounts
 
-You may delete your account at any time in settings or by contacting us. We may suspend or close an account at any time, without notice and without giving a reason, for example if the member seriously or repeatedly breaks these Terms, uses it illegally, poses a serious safety risk, is not eligible (for example, is below the minimum age in section 2.1), reaches three copyright strikes, or if keeping it would break the law. A deleted account is disabled at once and its data is removed from active systems after 30 days, except the records and backups listed in the Privacy Policy. Copies others have already downloaded, and files on the Internet Archive, may remain. Sections 5.4, 5.5 (as stated), 12–15 and 18 survive closure.
+You may delete your account at any time in settings or by contacting us. We may suspend or close an account at any time, without notice and without giving a reason, for example if the member seriously or repeatedly breaks these Terms, uses it illegally, poses a serious safety risk, is not eligible (for example, is below the minimum age in section 2.1), reaches three copyright strikes, or if keeping it would break the law. A deleted account is disabled at once and its data is removed from active systems after 30 days, except the records and backups listed in the Privacy Policy. Copies others have already downloaded may remain. After a file is deleted, cached copies on Cloudflare's network may remain for up to 7 days, or up to 30 days for AOE's own curriculum. Sections 5.4, 5.5 (as stated), 12–15 and 18 survive closure.
 
 **Weekly email.** We send account holders a weekly email with the pinned top posts from the AOE experience board and news, new laws and regulations from the Buzzora board for the countries they choose (at first sign-in, changeable in settings). It is off unless the account holder ticks the box after choosing their countries. You can turn it off at any time in your settings or with the unsubscribe link in the email.
 

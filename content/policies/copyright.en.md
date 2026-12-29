@@ -1,8 +1,8 @@
 ---
 title: AOEhub Copyright and Takedown Policy
 version: 1.0
-updated: December 6, 2026
-effective: 2026-12-06
+updated: December 29, 2026
+effective: 2026-12-29
 status: final
 ---
 
@@ -63,7 +63,7 @@ Before sending, please consider whether the use may be licensed or allowed by la
 - **Incomplete or unclear notice: we review first.** We ask for what is missing. If the matter needs careful judgement (for example the member may have permission), a person reviews it before deciding, and the material may stay up meanwhile.
 - We tell you our decision and how to appeal (Terms of Use section 8.3).
 - We tell the member who posted it, with a statement of reasons and a copy of the notice **including your name and contact details**, so they can respond or send a counter-notice.
-- If the file was also stored on the Internet Archive through AOEhub, we ask the Internet Archive to remove it too. We cannot control copies others already downloaded or published elsewhere.
+- A removed file is deleted from our storage. Cached copies on Cloudflare's network may remain for up to 7 days, or up to 30 days for AOE's own curriculum, before they expire. We cannot control copies others already downloaded or published elsewhere.
 - **We will not knowingly restore material removed for copyright infringement**, except under section 6 or after a successful appeal.
 
 ## 6. Counter-notice
