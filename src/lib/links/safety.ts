@@ -106,29 +106,85 @@ export function checkLinkSafety(text: string): LinkSafetyResult {
   return { ok: true };
 }
 
-/** Parse a public URLHaus / OpenPhish plain-text feed into unique normalized domains (capped). */
-export function extractFeedDomains(rawText: string, maxDomains = 5000): string[] {
-  const seen = new Set<string>();
+function feedCandidates(rawText: string): string[] {
+  const out: string[] = [];
   for (const rawLine of rawText.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
-    // Support hostfile format ("127.0.0.1 evil.example") and URL list format ("https://evil.example/path")
     const parts = line.split(/\s+/);
     const candidate = parts.length >= 2 && (parts[0] === "127.0.0.1" || parts[0] === "0.0.0.0") ? parts[1] : parts[0];
-    if (!candidate) continue;
-    let host: string | null = null;
-    try {
-      if (/^https?:\/\//i.test(candidate)) {
-        host = normalizeHost(new URL(candidate).hostname);
-      } else {
-        host = normalizeHost(candidate);
-      }
-    } catch {
-      host = normalizeHost(candidate);
-    }
-    if (!host) continue;
-    seen.add(host);
-    if (seen.size >= maxDomains) break;
+    if (candidate) out.push(candidate);
   }
-  return [...seen];
+  return out;
+}
+
+function feedHost(candidate: string): string | null {
+  try {
+    if (/^https?:\/\//i.test(candidate)) return normalizeHost(new URL(candidate).hostname);
+    return normalizeHost(candidate);
+  } catch {
+    return normalizeHost(candidate);
+  }
+}
+
+/** Same shape as private.normalize_link in the database. */
+export function normalizeLinkPattern(raw: string): string {
+  return raw.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+}
+
+const under = (host: string, parent: string) => host === parent || host.endsWith("." + parent);
+
+/**
+ * Splits a public threat feed. Normally the whole domain is blocked. On an approved site
+ * (GitHub, Google Drive, YouTube...) one bad file must not shut the whole site, so only that
+ * exact address is blocked. The same goes for a whole shared host such as github.io itself.
+ */
+export function extractFeedEntries(
+  rawText: string,
+  opts: { maxDomains?: number; maxUrls?: number; approvedHosts?: readonly string[]; isShared?: (host: string) => boolean } = {}
+): { domains: string[]; urls: string[] } {
+  const maxDomains = opts.maxDomains ?? 5000;
+  const maxUrls = opts.maxUrls ?? 3000;
+  const approved = (opts.approvedHosts ?? []).map((h) => h.trim().toLowerCase().replace(/^www\./, "")).filter(Boolean);
+  const domains = new Set<string>();
+  const urls = new Set<string>();
+  for (const candidate of feedCandidates(rawText)) {
+    if (domains.size >= maxDomains && (urls.size >= maxUrls || approved.length === 0)) break;
+    const host = feedHost(candidate);
+    if (!host) continue;
+    // A feed domain above an approved host (steampowered.com over store.steampowered.com) would block it too.
+    const guarded = approved.some((a) => under(host, a) || a.endsWith("." + host)) || (opts.isShared?.(host) ?? false);
+    if (!guarded) {
+      if (domains.size < maxDomains) domains.add(host);
+      continue;
+    }
+    if (urls.size >= maxUrls) continue;
+    let pattern: string;
+    try {
+      const u = new URL(/^https?:\/\//i.test(candidate) ? candidate : "https://" + candidate);
+      u.hash = "";
+      pattern = normalizeLinkPattern(u.href);
+    } catch {
+      continue;
+    }
+    const slash = pattern.indexOf("/");
+    // A bare home page has nothing exact to block.
+    if (slash < 0 || slash === pattern.length - 1 || pattern.length > 300 || /[\s<>"')\]]/.test(pattern)) continue;
+    urls.add(pattern);
+  }
+  return { domains: [...domains], urls: [...urls] };
+}
+
+/** Parse a public URLHaus / OpenPhish plain-text feed into unique normalized domains (capped). */
+export function extractFeedDomains(rawText: string, maxDomains = 5000, approvedHosts: readonly string[] = []): string[] {
+  return extractFeedEntries(rawText, { maxDomains, approvedHosts }).domains;
+}
+
+/** URLhaus API answer (query_status + urls) as one address per line, live ones preferred. */
+export function urlhausApiToText(body: unknown): string {
+  const b = body as { query_status?: string; urls?: { url?: unknown; url_status?: unknown }[] | null } | null;
+  if (!b || b.query_status !== "ok" || !Array.isArray(b.urls)) return "";
+  const all = b.urls.filter((u) => typeof u?.url === "string" && !/\s/.test(u.url as string));
+  const ordered = [...all.filter((u) => u.url_status === "online"), ...all.filter((u) => u.url_status !== "online")];
+  return ordered.map((u) => u.url as string).join("\n");
 }

@@ -15,21 +15,27 @@ export const r2BucketName = process.env.R2_BUCKET_NAME || "placeholder";
 // https://developers.cloudflare.com/r2/api/s3/api/
 export const r2Endpoint = `https://${r2AccountId}.r2.cloudflarestorage.com`;
 
-export const isInternetArchiveConfigured = Boolean(
-  process.env.IA_ACCESS_KEY && process.env.IA_SECRET_KEY
+// Backblaze B2: the private bucket for shared files. Separate bucket and key from the
+// database backups (those use B2_* names in GitHub secrets).
+// https://www.backblaze.com/docs/cloud-storage-s3-compatible-api
+const b2RawEndpoint = (process.env.B2_FILES_ENDPOINT || "").trim().replace(/\/+$/, "");
+export const b2Endpoint = b2RawEndpoint ? (/^https:\/\//i.test(b2RawEndpoint) ? b2RawEndpoint : `https://${b2RawEndpoint.replace(/^https?:\/\//i, "")}`) : "https://s3.placeholder.backblazeb2.com";
+export const b2KeyId = process.env.B2_FILES_KEY_ID || "placeholder";
+export const b2Secret = process.env.B2_FILES_APPLICATION_KEY || "placeholder";
+export const b2BucketName = process.env.B2_FILES_BUCKET_NAME || "placeholder";
+export const b2Region = process.env.B2_FILES_REGION || "placeholder";
+export const isB2Configured = Boolean(
+  process.env.B2_FILES_KEY_ID && process.env.B2_FILES_APPLICATION_KEY && process.env.B2_FILES_BUCKET_NAME && b2RawEndpoint && process.env.B2_FILES_REGION
 );
 
-// Internet Archive's S3-compatible keys, from https://archive.org/account/s3.php
-export const iaAccessKey = process.env.IA_ACCESS_KEY || "placeholder";
-export const iaSecretKey = process.env.IA_SECRET_KEY || "placeholder";
-export const iaEndpoint = "https://s3.us.archive.org";
-// Internet Archive "buckets" are called items, and are created on first
-// upload rather than ahead of time via a dashboard — this is the item
-// (bucket) name every AOEhub large-file upload will use.
-export const iaBucketName = process.env.IA_BUCKET_NAME || "aoehub-files";
+// The Cloudflare Worker that serves downloads (workers/download-cdn). Until both are set,
+// downloads keep using direct signed links.
+export const cdnBaseUrl = /^https:\/\//i.test(process.env.CDN_DOWNLOAD_BASE_URL || "") ? (process.env.CDN_DOWNLOAD_BASE_URL || "").replace(/\/+$/, "") : "";
+export const cdnPassSecret = process.env.CDN_PASS_SECRET || "";
+export const isCdnConfigured = Boolean(cdnBaseUrl && cdnPassSecret.length >= 32);
 
 // Where uploads wait, privately, while the virus scanner checks them. A separate
-// bucket with a one-day auto-delete rule (see the setup steps).
+// bucket with a 7-day auto-delete rule (see docs/r2-staging-lifecycle.md).
 export const r2StagingBucketName = process.env.R2_STAGING_BUCKET_NAME || "";
 export const isStagingConfigured = isR2Configured && Boolean(r2StagingBucketName);
 

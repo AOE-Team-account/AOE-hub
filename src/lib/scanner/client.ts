@@ -7,14 +7,16 @@ export interface ScanJob {
   stagingKey: string;
   size: number;
   contentType: string;
-  finalBackend: "r2" | "internet-archive" | "none";
+  finalBackend: "r2" | "b2" | "none";
   finalKey?: string;
   /** The file's own name (for the checks that compare a name with what the file really is). */
   name?: string;
   /** A game or app may contain scripts; anything else may not. */
   allowScripts?: boolean;
   /** Where the file is read from: a new upload (default), or a stored file being re-checked. */
-  source?: "staging" | "main" | "internet-archive";
+  source?: "staging" | "main" | "b2";
+  /** A CDN address with a pass, so a re-check reads the cached copy. */
+  readUrl?: string;
   /** ETag of the sealed staged copy. When given, the scanner refuses a file that no longer matches it. */
   expectedEtag?: string;
 }

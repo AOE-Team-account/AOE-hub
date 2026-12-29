@@ -1,10 +1,10 @@
 import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { finishMultipart, deleteStaged, readSealed, readSealedHead, sealStaged, abortMultipart, hashSealed, UPLOAD_LINK_MAX_SECONDS } from "@/lib/storage/staging";
+import { finishMultipart, deleteStaged, readSealedHead, sealStaged, abortMultipart, hashSealed, UPLOAD_LINK_MAX_SECONDS } from "@/lib/storage/staging";
 import { inspectDangerousMagicBytes } from "@/lib/file-magic";
-import { GameZipError } from "@/lib/games";
-import { checkGameZip } from "@/lib/games-unpack";
+import { isRefusedArchiveContent } from "@/lib/upload-rules";
+import { REFUSAL_MESSAGES } from "@/lib/storage/router";
 import { runScan } from "@/lib/scanner/run";
 import { refuseCrossSite } from "@/lib/origin-guard";
 import { checkLinkSafety } from "@/lib/links/safety";
@@ -15,10 +15,9 @@ export const maxDuration = 300;
 // Step 2 of an upload: the browser says every file has been sent. This joins
 // the parts of big files, checks that what arrived is what was announced, seals
 // the file under a new key no upload link points at (so it cannot be swapped
-// after this point; AOE-SEC-01), checks game zips, and starts the virus scan.
+// after this point; AOE-SEC-01), refuses packed archives, and starts the virus scan.
 // The file stays hidden (and the member is told it is being scanned) until the
-// scan says it is clean. Games are unpacked only AFTER the scan, from the exact
-// bytes that were scanned (see runScan).
+// scan says it is clean.
 
 interface PartIn { PartNumber: number; ETag: string }
 
@@ -110,6 +109,11 @@ export async function POST(request: Request) {
         await fail("blocked-type", magic.reason);
         continue;
       }
+      // Zip, rar, 7z and friends (even renamed). docx, epub, apkg and similar stay welcome.
+      if (isRefusedArchiveContent((asset.original_name as string | null) ?? "", head)) {
+        await fail("archive", REFUSAL_MESSAGES.archive);
+        continue;
+      }
 
       // The file's fingerprint (SHA-256), checked against the hub's block list of banned files
       // (migration 35). It is saved with the file so a Watcher can block it later from the review panel.
@@ -123,20 +127,6 @@ export async function POST(request: Request) {
       const { error: hashError } = await svc.from("file_assets").update({ sha256 }).eq("id", asset.id);
       if (hashError) console.error("Could not save the file fingerprint:", hashError.message);
 
-      // A game: look inside the zip now (never run it) so an unsafe zip is refused at once.
-      // It is unpacked only after the virus scan, from the scanned copy.
-      const isGame = post.media_type === "game" || post.media_type === "app";
-      if (isGame && /\.zip$/i.test(asset.original_name ?? "")) {
-        try {
-          await checkGameZip(() => readSealed(sealed.key, sealed.etag));
-        } catch (err) {
-          if (err instanceof GameZipError) {
-            await fail("game-invalid", err.message);
-            continue;
-          }
-          throw err;
-        }
-      }
 
       await svc.from("file_assets").update({ scan_status: "pending", multipart_upload_id: null }).eq("id", asset.id);
       toScan.push(asset.id);

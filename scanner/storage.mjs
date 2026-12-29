@@ -1,15 +1,15 @@
 import { Readable } from "node:stream";
-import { S3Client, GetObjectCommand, CopyObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client, GetObjectCommand, CopyObjectCommand, HeadObjectCommand, PutObjectCommand,
+  CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
+} from "@aws-sdk/client-s3";
 
-// Where files wait (staging) and where clean files end up (the main R2 bucket
-// or the Internet Archive). Credentials come from the service's environment,
-// never from a request.
+// Reads from R2 (staging and main), from the private B2 file bucket, or through the CDN
+// for re-checks. Writes clean files to R2 main or B2.
 
 const accountId = process.env.R2_ACCOUNT_ID || "";
 export const stagingBucket = process.env.R2_STAGING_BUCKET_NAME || "";
 export const mainBucket = process.env.R2_BUCKET_NAME || "";
-const iaEndpoint = "https://s3.us.archive.org";
-const iaBucket = process.env.IA_BUCKET_NAME || "aoehub-files";
 
 const r2 = new S3Client({
   region: "auto",
@@ -17,24 +17,58 @@ const r2 = new S3Client({
   credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID || "", secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "" },
 });
 
-// A file can be read from three places: the private staging bucket (a new upload), the main
-// bucket (a stored file being re-checked) or the Internet Archive (same, for big files).
-const iaUrl = (key) => `https://archive.org/download/${iaBucket}/${encodeURIComponent(key)}`;
-const bucketOf = (source) => (source === "main" ? mainBucket : stagingBucket);
+const b2Bucket = process.env.B2_FILES_BUCKET_NAME || "";
+const rawB2 = (process.env.B2_FILES_ENDPOINT || "").trim().replace(/\/+$/, "");
+const b2 = rawB2 && b2Bucket && process.env.B2_FILES_KEY_ID && process.env.B2_FILES_APPLICATION_KEY
+  ? new S3Client({
+      region: process.env.B2_FILES_REGION || "",
+      endpoint: rawB2.startsWith("https://") ? rawB2 : `https://${rawB2}`,
+      credentials: { accessKeyId: process.env.B2_FILES_KEY_ID, secretAccessKey: process.env.B2_FILES_APPLICATION_KEY },
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
+    })
+  : null;
+export const isB2Ready = Boolean(b2);
+
+function place(source) {
+  if (source === "b2") {
+    if (!b2) throw new Error("B2 is not set up on the scanner.");
+    return { client: b2, Bucket: b2Bucket };
+  }
+  return { client: r2, Bucket: source === "main" ? mainBucket : stagingBucket };
+}
+
+// Only this CDN host is ever fetched, whatever address a request carries.
+const cdnBase = (process.env.CDN_DOWNLOAD_BASE_URL || "").replace(/\/+$/, "");
+export function allowedCdnUrl(raw) {
+  if (!raw || !cdnBase.startsWith("https://")) return null;
+  try {
+    const u = new URL(String(raw));
+    const base = new URL(cdnBase);
+    return u.protocol === "https:" && u.host === base.host && !u.username && !u.password ? u.href : null;
+  } catch {
+    return null;
+  }
+}
 
 const normEtag = (e) => String(e ?? "").replace(/^W\//, "").replace(/"/g, "");
-// "If-Match" for R2 reads: the read fails (412) if the object is no longer exactly the one checked.
 const ifMatch = (etag) => (etag ? `"${etag}"` : undefined);
 
-/** Size and ETag (fingerprint) of a file. */
-export async function sourceHead(source, key) {
-  if (source === "internet-archive") {
-    const res = await fetch(iaUrl(key), { method: "HEAD", redirect: "follow" });
-    if (res.status === 404) { const e = new Error("NotFound"); e.name = "NotFound"; throw e; }
-    if (!res.ok) throw new Error(`Internet Archive answered ${res.status}`);
+async function cdnFetch(url, init = {}) {
+  const res = await fetch(url, { ...init, redirect: "error" });
+  if (res.status === 404) { const e = new Error("NotFound"); e.name = "NotFound"; throw e; }
+  if (!res.ok) throw new Error(`CDN answered ${res.status}`);
+  return res;
+}
+
+/** Size and ETag (fingerprint) of a file. `cdn` is an optional checked CDN address. */
+export async function sourceHead(source, key, cdn) {
+  if (cdn) {
+    const res = await cdnFetch(cdn, { method: "HEAD" });
     return { size: Number(res.headers.get("content-length") ?? 0), etag: normEtag(res.headers.get("etag")) };
   }
-  const head = await r2.send(new HeadObjectCommand({ Bucket: bucketOf(source), Key: key }));
+  const { client, Bucket } = place(source);
+  const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
   return { size: Number(head.ContentLength ?? 0), etag: normEtag(head.ETag) };
 }
 
@@ -43,24 +77,23 @@ export async function sourceSize(source, key) {
 }
 
 /** The file as an async iterable of Buffers. */
-export async function readSource(source, key, etag) {
-  if (source === "internet-archive") {
-    const res = await fetch(iaUrl(key), { redirect: "follow" });
-    if (!res.ok) throw new Error(`Internet Archive answered ${res.status}`);
-    return Readable.fromWeb(res.body);
-  }
-  const res = await r2.send(new GetObjectCommand({ Bucket: bucketOf(source), Key: key, IfMatch: ifMatch(etag) }));
+export async function readSource(source, key, etag, cdn) {
+  if (cdn) return Readable.fromWeb((await cdnFetch(cdn)).body);
+  const { client, Bucket } = place(source);
+  const res = await client.send(new GetObjectCommand({ Bucket, Key: key, IfMatch: ifMatch(etag) }));
   return res.Body; // a Node Readable
 }
 
 /** Bytes start..end (inclusive) of the file, as a Buffer. */
-export async function readSourceRange(source, key, start, end, etag) {
-  if (source === "internet-archive") {
-    const res = await fetch(iaUrl(key), { redirect: "follow", headers: { Range: `bytes=${start}-${end}` } });
-    if (!res.ok && res.status !== 206) throw new Error(`Internet Archive answered ${res.status}`);
+export async function readSourceRange(source, key, start, end, etag, cdn) {
+  const Range = `bytes=${start}-${end}`;
+  if (cdn) {
+    const res = await cdnFetch(cdn, { headers: { Range } });
+    if (res.status !== 206) { await res.body?.cancel(); throw new Error("CDN ignored the range."); }
     return Buffer.from(await res.arrayBuffer()).subarray(0, end - start + 1);
   }
-  const res = await r2.send(new GetObjectCommand({ Bucket: bucketOf(source), Key: key, Range: `bytes=${start}-${end}`, IfMatch: ifMatch(etag) }));
+  const { client, Bucket } = place(source);
+  const res = await client.send(new GetObjectCommand({ Bucket, Key: key, Range, IfMatch: ifMatch(etag) }));
   return Buffer.from(await res.Body.transformToByteArray());
 }
 
@@ -76,27 +109,33 @@ export async function copyToMain(stagingKey, finalKey, etag) {
   );
 }
 
-/** Streams the staged file to the Internet Archive (public and permanent there). Retries when IA says "slow down". */
-export async function copyToInternetArchive(stagingKey, finalKey, contentType, size, etag) {
-  let lastError = "";
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const body = await readSource("staging", stagingKey, etag);
-    const res = await fetch(`${iaEndpoint}/${iaBucket}/${encodeURIComponent(finalKey)}`, {
-      method: "PUT",
-      headers: {
-        Authorization: `LOW ${process.env.IA_ACCESS_KEY || ""}:${process.env.IA_SECRET_KEY || ""}`,
-        "Content-Type": contentType || "application/octet-stream",
-        "Content-Length": String(size),
-        "x-archive-auto-make-bucket": "1",
-        "x-archive-meta01-noindex": "true",
-      },
-      body: Readable.toWeb(body),
-      duplex: "half",
-    });
-    if (res.ok) return;
-    lastError = `${res.status} ${(await res.text().catch(() => "")).slice(0, 200)}`;
-    if (res.status < 500 && res.status !== 429) break;
-    await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
+const PART = 16 * 1024 * 1024;
+
+/** Copies the scanned file to the private B2 bucket in 16 MB pieces, pinned to the scanned bytes. */
+export async function copyToB2(stagingKey, finalKey, contentType, size, etag) {
+  if (!b2) throw new Error("B2 is not set up on the scanner.");
+  const target = { Bucket: b2Bucket, Key: finalKey };
+  const ContentType = contentType || "application/octet-stream";
+  const read = async (start, end) => {
+    const buf = await readSourceRange("staging", stagingKey, start, end, etag);
+    if (buf.length !== end - start + 1) throw new Error("Short read from staging.");
+    return buf;
+  };
+  if (size <= PART) {
+    await b2.send(new PutObjectCommand({ ...target, Body: await read(0, size - 1), ContentType, ContentLength: size }));
+    return;
   }
-  throw new Error(`Internet Archive upload failed (${lastError})`);
+  const { UploadId } = await b2.send(new CreateMultipartUploadCommand({ ...target, ContentType }));
+  try {
+    const Parts = [];
+    for (let start = 0, n = 1; start < size; start += PART, n++) {
+      const Body = await read(start, Math.min(size, start + PART) - 1);
+      const { ETag } = await b2.send(new UploadPartCommand({ ...target, UploadId, PartNumber: n, Body, ContentLength: Body.length }));
+      Parts.push({ PartNumber: n, ETag });
+    }
+    await b2.send(new CompleteMultipartUploadCommand({ ...target, UploadId, MultipartUpload: { Parts } }));
+  } catch (err) {
+    await b2.send(new AbortMultipartUploadCommand({ ...target, UploadId })).catch(() => undefined);
+    throw err;
+  }
 }

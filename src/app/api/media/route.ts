@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { uploadFile, deleteFile } from "@/lib/storage/router";
+import { uploadFile, deleteFile, SIDE_CONTENT_BACKEND } from "@/lib/storage/router";
 import { putStaged, deleteStaged } from "@/lib/storage/staging";
 import { runPreviewScan } from "@/lib/scanner/run";
 import { isScannerConfigured, isStagingConfigured } from "@/lib/storage/config";
@@ -108,7 +108,7 @@ export async function POST(request: Request) {
   const key = `previews/${ownerType}/${ownerId}/${randomUUID()}.${ext}`;
   try {
     if (useAsyncScan) await putStaged(key, outBuffer, mime);
-    else await uploadFile("r2", key, outBuffer, mime);
+    else await uploadFile(SIDE_CONTENT_BACKEND, key, outBuffer, mime);
   } catch (err) {
     console.error("Preview upload failed:", err instanceof Error ? err.message : err);
     await refund();
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
     owner_id: ownerId,
     kind: isVideo ? "video" : "image",
     placement: isVideo ? "center" : placement,
-    storage_backend: "r2",
+    storage_backend: SIDE_CONTENT_BACKEND,
     storage_path: useAsyncScan ? null : key,
     staging_key: useAsyncScan ? key : null,
     final_key: useAsyncScan ? key : null,

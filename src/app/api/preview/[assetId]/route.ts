@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { getDownloadUrl, type StorageBackend } from "@/lib/storage/router";
+import { getDownloadUrl } from "@/lib/storage/router";
 import { rateLimitedShared } from "@/lib/ai/server/rate-limit";
 import { PREVIEW_MAX_BYTES, PREVIEW_MAX_CHARS, docxToMarks, previewKindFor, txtToText } from "@/lib/files/preview";
 import { extractPdfText } from "@/lib/ai/server/document-extract";
@@ -23,7 +23,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
   if (!visible || visible.scan_status !== "clean") return NextResponse.json({ error: "Not available." }, { status: 404 });
   const { data: asset } = await createServiceRoleClient()
     .from("file_assets")
-    .select("storage_path, storage_backend, original_name, label, mime_type, size_bytes")
+    .select("file_post_id, storage_path, storage_backend, original_name, label, mime_type, size_bytes")
     .eq("id", visible.id)
     .maybeSingle();
   if (!asset?.storage_path || !asset.storage_backend) return NextResponse.json({ error: "Not available." }, { status: 404 });
@@ -32,7 +32,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
   if (typeof asset.size_bytes === "number" && asset.size_bytes > PREVIEW_MAX_BYTES) return NextResponse.json({ error: "Too big to preview.", code: "too-big" }, { status: 413 });
 
   try {
-    const url = await getDownloadUrl(asset.storage_backend as StorageBackend, asset.storage_path);
+    const { data: post } = await createServiceRoleClient().from("file_posts").select("aoe_curriculum").eq("id", asset.file_post_id).maybeSingle();
+    const url = await getDownloadUrl(asset.storage_backend as string, asset.storage_path, undefined, { aoeCurriculum: post?.aoe_curriculum === true });
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok || !res.body) throw new Error(`storage answered ${res.status}`);
     const chunks: Uint8Array[] = [];

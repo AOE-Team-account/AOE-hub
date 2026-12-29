@@ -2,16 +2,16 @@ import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import * as clamd from "./clamd.mjs";
-import { sourceHead, readSource, readSourceRange, copyToMain, copyToInternetArchive } from "./storage.mjs";
-import { sniff, disguisedProgram, inspectZip, pdfTap, pdfVerdict } from "./inspect.mjs";
+import { sourceHead, readSource, readSourceRange, copyToMain, copyToB2, isB2Ready, allowedCdnUrl } from "./storage.mjs";
+import { sniff, disguisedProgram, archiveVerdict, inspectZip, pdfTap, pdfVerdict } from "./inspect.mjs";
 
 // The AOEhub virus scanner. The hub asks it to scan one file that is waiting in
 // the private staging bucket; if the file is clean it also moves it to its
 // final place (so the hub never has to carry big files itself).
 //
 //   POST /scan   Authorization: Bearer <SCANNER_SECRET>
-//   { assetId, stagingKey, size, contentType, finalBackend: "r2" | "internet-archive" | "none", finalKey,
-//     name, allowScripts, source: "staging" (default) | "main" | "internet-archive", expectedEtag? }  (stagingKey is the key in that source)
+//   { assetId, stagingKey, size, contentType, finalBackend: "r2" | "b2" | "none", finalKey,
+//     name, allowScripts, source: "staging" (default) | "main" | "b2", expectedEtag?, readUrl? }  (stagingKey is the key in that source)
 //   -> { status: "clean" | "flagged" | "error", signature?, code?, message?, finalBackend?, finalKey?, etag? }
 // The file is pinned to the ETag seen at the start (or to expectedEtag): every read and the
 // final copy use If-Match, so a file swapped during the scan is never moved (AOE-SEC-01).
@@ -19,7 +19,8 @@ import { sniff, disguisedProgram, inspectZip, pdfTap, pdfVerdict } from "./inspe
 
 const PORT = Number(process.env.PORT || 8080);
 const SECRET = process.env.SCANNER_SECRET || "";
-const MAX_BYTES = Number(process.env.SCAN_MAX_BYTES || 2047 * 1024 * 1024); // ClamAV cannot scan 2 GiB or more (hub limit 1 GB; one-time lifts up to 2047 MB)
+const LIMIT_BYTES = 512 * 1024 * 1024; // The hub's limit for everyone. SCAN_MAX_BYTES can lower it, never raise it.
+const MAX_BYTES = Math.min(Number(process.env.SCAN_MAX_BYTES) || LIMIT_BYTES, LIMIT_BYTES);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const U = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 // Where a clean file may be put (AOE-SEC-10): "<postId>/<uuid>-<name>" for shared files and
@@ -100,13 +101,14 @@ async function scanOne(job) {
   const { assetId, stagingKey, size, contentType, finalBackend, finalKey } = job;
   // Where to read the file: a new upload waits in staging; a stored file being re-checked
   // is read where it lives ("main" bucket or "internet-archive").
-  const source = ["main", "internet-archive"].includes(job.source) ? job.source : "staging";
+  const source = job.source === undefined || job.source === null ? "staging" : job.source;
+  if (!["staging", "main", "b2"].includes(source)) return { status: "error", code: "bad-request", message: "Invalid source." };
   const name = typeof job.name === "string" ? job.name.slice(0, 300) : "";
   const allowScripts = job.allowScripts === true;
   if (!UUID.test(String(assetId)) || typeof stagingKey !== "string" || !stagingKey || stagingKey.includes("..") || stagingKey.length > 700) {
     return { status: "error", code: "bad-request", message: "Invalid request." };
   }
-  if (!["r2", "internet-archive", "none"].includes(finalBackend)) return { status: "error", code: "bad-request", message: "Invalid destination." };
+  if (!["r2", "b2", "none"].includes(finalBackend)) return { status: "error", code: "bad-request", message: "Invalid destination." };
   if (finalBackend !== "none" && (typeof finalKey !== "string" || !finalKey || finalKey.includes("..") || finalKey.length > 700 || !FINAL_KEY.test(finalKey))) {
     return { status: "error", code: "bad-request", message: "Invalid destination." };
   }
@@ -115,6 +117,10 @@ async function scanOne(job) {
   if (expectedEtag !== null && !ETAG.test(expectedEtag)) return { status: "error", code: "bad-request", message: "Invalid fingerprint." };
   if (!Number.isFinite(size) || size <= 0) return { status: "error", code: "bad-request", message: "Invalid size." };
   if (size > MAX_BYTES) return { status: "error", code: "too-big", message: "File is over the scan limit." };
+  const isNew = finalBackend !== "none";
+  // Re-checks may read through the CDN. Nothing that gets moved is ever read that way.
+  let cdn = !isNew && source !== "staging" ? allowedCdnUrl(job.readUrl) : null;
+  if ((finalBackend === "b2" || (source === "b2" && !cdn)) && !isB2Ready) return { status: "error", code: "storage-error", message: "B2 is not set up on the scanner." };
 
   if (!(await clamd.waitUntilReady(150_000))) return { status: "error", code: "engine-not-ready", message: "The scanner engine is not ready yet." };
 
@@ -124,7 +130,17 @@ async function scanOne(job) {
   let lastError;
   for (let attempt = 0; attempt < 3 && actual === undefined; attempt++) {
     try {
-      const head = await sourceHead(source, stagingKey);
+      let head;
+      try {
+        head = await sourceHead(source, stagingKey, cdn);
+        if (cdn && head.size !== size) throw new Error("CDN size unclear");
+      } catch (err) {
+        // A CDN hiccup falls back to reading storage directly.
+        if (!cdn || (source === "b2" && !isB2Ready)) throw err;
+        log(`CDN read failed for ${assetId}, reading storage directly`);
+        cdn = null;
+        head = await sourceHead(source, stagingKey);
+      }
       actual = head.size;
       etag = head.etag || null;
     } catch (err) {
@@ -141,7 +157,7 @@ async function scanOne(job) {
   if (expectedEtag !== null && etag !== expectedEtag) return { status: "error", code: "changed", message: "The file is not the one that was uploaded." };
   // A file in R2 that will be moved must be pinned to one exact version.
   if (finalBackend !== "none" && !etag) return { status: "error", code: "changed", message: "The file has no fingerprint." };
-  const pin = source === "internet-archive" ? undefined : etag || undefined;
+  const pin = cdn ? undefined : etag || undefined;
 
   const started = Date.now();
   const flagged = (signature) => {
@@ -151,22 +167,30 @@ async function scanOne(job) {
 
   // Our own checks first: they do not need to know the threat in advance.
   let kind = null;
+  // The archive rule applies to new uploads. Files stored before it keep being re-checked as they are.
+  const policeArchives = isNew && name !== "";
   try {
-    const head = await readSourceRange(source, stagingKey, 0, Math.min(size, 4096) - 1, pin);
+    const head = await readSourceRange(source, stagingKey, 0, Math.min(size, 4096) - 1, pin, cdn);
     kind = sniff(head);
     const disguised = disguisedProgram(name, kind);
     if (disguised) return flagged(disguised);
+    if (policeArchives) {
+      const archived = archiveVerdict(name, head);
+      if (archived) return flagged(archived);
+    }
     if (kind === "zip") {
-      const z = await inspectZip(size, (a, b) => readSourceRange(source, stagingKey, a, b, pin), { allowScripts });
+      const z = await inspectZip(size, (a, b) => readSourceRange(source, stagingKey, a, b, pin, cdn), { allowScripts, documentName: policeArchives ? name : undefined });
       if (z.flagged) return flagged(z.signature);
+      if (policeArchives && z.skipped) return flagged("AOEhub.Policy.Archive.Unreadable");
     }
   } catch (err) {
+    if (policeArchives && (kind === "zip" || kind === null)) return { status: "error", code: "storage-error", message: "Could not look inside the file." };
     // A problem reading storage here is not a verdict; the engine scan below will report it.
     log(`inspection skipped for ${assetId}:`, err instanceof Error ? err.message : err);
   }
 
   const found = {};
-  let stream = await readSource(source, stagingKey, pin);
+  let stream = await readSource(source, stagingKey, pin, cdn);
   if (kind === "pdf") stream = pdfTap(stream, found);
   const result = await clamd.scanStream(stream);
   if (result.status === "clean" && kind === "pdf") {
@@ -183,7 +207,7 @@ async function scanOne(job) {
   if (finalBackend === "none") return { status: "clean", finalBackend: "none" };
   try {
     if (finalBackend === "r2") await copyToMain(stagingKey, finalKey, pin);
-    else await copyToInternetArchive(stagingKey, finalKey, contentType, size, pin);
+    else await copyToB2(stagingKey, finalKey, contentType, size, pin);
   } catch (err) {
     const status = err?.$metadata?.httpStatusCode;
     if (status === 412 || err?.name === "PreconditionFailed") {

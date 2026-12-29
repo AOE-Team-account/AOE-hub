@@ -3,11 +3,12 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { PART_SIZE_BYTES, SINGLE_PUT_MAX_BYTES, deleteStaged, presignPart, presignSinglePut, startMultipart } from "@/lib/storage/staging";
-import { chooseStorageBackend, deleteFile } from "@/lib/storage/router";
+import { backendReady, deleteFileQuietly, routeFile, REFUSAL_MESSAGES } from "@/lib/storage/router";
+import { hasB2Room } from "@/lib/storage/watch";
+import { gateLink, linkColumns, refusalResponse, releaseUnusedSites } from "@/lib/links/gate";
 import { deleteFromR2Prefix } from "@/lib/storage/r2";
 import { isStagingConfigured, isScannerConfigured } from "@/lib/storage/config";
-import { DEFAULT_MAX_FILE_BYTES, LARGE_ARCHIVE_THRESHOLD_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
-import { GAME_MAX_BYTES } from "@/lib/games";
+import { isBlockedFileName, safeFileName, uploadLimitsFrom } from "@/lib/upload-rules";
 import { refuseCrossSite } from "@/lib/origin-guard";
 import { checkLinkSafety } from "@/lib/links/safety";
 import type { MediaType } from "@/lib/types";
@@ -32,7 +33,6 @@ export async function POST(request: Request) {
     note?: unknown;
     version?: unknown;
     updateDate?: unknown;
-    internetArchiveConsent?: unknown;
   } | null;
 
   const postId = typeof body?.postId === "string" && UUID_RE.test(body.postId) ? body.postId : null;
@@ -41,7 +41,6 @@ export async function POST(request: Request) {
   const version = typeof body?.version === "string" && body.version.trim() ? body.version.trim().slice(0, 60) : null;
   const rawDate = typeof body?.updateDate === "string" ? body.updateDate.trim() : "";
   const updateDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
-  const iaConsent = body?.internetArchiveConsent === true;
 
   if (!postId || !assetId || (!body?.file && !body?.link)) {
     return NextResponse.json({ error: "Missing required fields." }, { status: 400 });
@@ -65,18 +64,21 @@ export async function POST(request: Request) {
   if (blockedNoteLink) {
     return NextResponse.json({ error: "This contains a link that is on the hub's block list, so it cannot be posted.", code: "blocked-link" }, { status: 400 });
   }
-  const { data: post } = await svc.from("file_posts").select("id, author_id, media_type").eq("id", postId).maybeSingle();
+  const { data: post } = await svc.from("file_posts").select("id, author_id, media_type, section, aoe_curriculum").eq("id", postId).maybeSingle();
   if (!post || post.author_id !== user.id) {
     return NextResponse.json({ error: "You can only update files on your own posts." }, { status: 403 });
   }
   const { data: oldAsset } = await svc
     .from("file_assets")
-    .select("id, label, original_name, is_link, storage_backend, storage_path, staging_key, game_prefix")
+    .select("id, label, original_name, is_link, storage_backend, storage_path, staging_key, game_prefix, link_hidden_reason")
     .eq("id", assetId)
     .eq("file_post_id", postId)
     .maybeSingle();
   if (!oldAsset) {
     return NextResponse.json({ error: "That file could not be found." }, { status: 404 });
+  }
+  if (oldAsset.link_hidden_reason === "reported") {
+    return NextResponse.json({ error: "Someone on our team is looking at this link. Please try again a little later.", code: "link-under-review" }, { status: 409 });
   }
 
   // Choice 2 (>50 MB external link replacement): validate URL against link-safety, approved hosts, and block list.
@@ -87,22 +89,15 @@ export async function POST(request: Request) {
     if (!safety.ok) {
       return NextResponse.json({ error: "Invalid link.", code: "link-invalid" }, { status: 400 });
     }
-    let parsed: URL;
-    try {
-      parsed = new URL(rawUrl);
-    } catch {
-      return NextResponse.json({ error: "Invalid link.", code: "link-invalid" }, { status: 400 });
-    }
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.href.length > 500) {
-      return NextResponse.json({ error: "Invalid link.", code: "link-invalid" }, { status: 400 });
-    }
-    const host = parsed.hostname.toLowerCase();
     const { data: hostRows } = await svc.from("approved_link_hosts").select("host").eq("active", true);
     const approved = ((hostRows ?? []) as { host: string }[]).map((h) => h.host);
-    if (!approved.some((a) => host === a || host.endsWith("." + a))) {
-      return NextResponse.json({ error: "That website is not on the allowed list.", code: "link-host", host }, { status: 400 });
+    const gated = await gateLink(svc, user.id, rawUrl, approved);
+    if (!gated.ok) {
+      const out = refusalResponse(gated);
+      return NextResponse.json(out.body, out.init);
     }
-    const { data: blockedUrl } = await svc.rpc("blocked_link_check", { p_text: parsed.href });
+    const { host } = gated;
+    const { data: blockedUrl } = await svc.rpc("blocked_link_check", { p_text: gated.url });
     if (blockedUrl) {
       return NextResponse.json({ error: "A link here is on the hub's block list.", code: "link-blocked" }, { status: 400 });
     }
@@ -118,18 +113,18 @@ export async function POST(request: Request) {
       size_bytes: 0,
       scan_status: "clean",
       is_link: true,
-      link_url: parsed.href,
+      link_url: gated.url,
       link_host: host,
+      ...linkColumns(gated),
     });
     if (insErr) {
+      await releaseUnusedSites(svc, [gated]);
       return NextResponse.json({ error: "Could not save the replacement link." }, { status: 500 });
     }
 
     // Remove the old asset and clean up any stored file.
     await svc.from("file_assets").delete().eq("id", oldAsset.id);
-    if (oldAsset.storage_backend === "r2" && oldAsset.storage_path) {
-      await deleteFile("r2", oldAsset.storage_path as string).catch(() => undefined);
-    }
+    await deleteFileQuietly(oldAsset.storage_backend as string | null, oldAsset.storage_path as string | null);
     if (oldAsset.staging_key) {
       await deleteStaged(oldAsset.staging_key as string).catch(() => undefined);
     }
@@ -147,7 +142,7 @@ export async function POST(request: Request) {
       new_file_name: finalLabel,
     });
 
-    return NextResponse.json({ ok: true, mode: "link", postId, assetId: newAssetId });
+    return NextResponse.json({ ok: true, mode: "link", postId, assetId: newAssetId, pending: gated.pending });
   }
 
   if (!isStagingConfigured || !isScannerConfigured) {
@@ -164,22 +159,21 @@ export async function POST(request: Request) {
   }
 
   const mediaType = (post.media_type as MediaType) || "document";
-  const isGame = mediaType === "game" || mediaType === "app";
+  // Same Creator panel setting as a new upload. A one-time lift is only used up by a new post.
+  const { data: maxInfo } = await svc.rpc("get_upload_max_file", { p_user: user.id });
+  const limits = uploadLimitsFrom(maxInfo as { normal?: number; once?: number | null; unlimited?: boolean } | null);
+  const normalMax = limits.unlimited ? limits.effectiveMax : limits.normalMax;
+  const route = routeFile({ sizeBytes: size, mediaType, section: post.section as string, fileName: name, mimeType, aoeCurriculum: post.aoe_curriculum === true, maxBytes: normalMax });
+  if (!route.ok) {
+    const code = route.code.startsWith("too-big") ? "too-big" : route.code;
+    return NextResponse.json({ error: route.message, code, max: route.max }, { status: route.status });
+  }
 
   if (isBlockedFileName(name)) {
     return NextResponse.json({ error: "That file type is not allowed.", code: "blocked-type" }, { status: 400 });
   }
-
-  const normalMax = isGame ? GAME_MAX_BYTES : DEFAULT_MAX_FILE_BYTES;
-  if (size > normalMax) {
-    return NextResponse.json({ error: "This file is too big.", code: "too-big", max: normalMax }, { status: 413 });
-  }
-  if (!isGame && size > LARGE_ARCHIVE_THRESHOLD_BYTES && !iaConsent) {
-    return NextResponse.json(
-      { error: "Please agree to the Internet Archive notice for files over 50 MB.", code: "ia-consent-required" },
-      { status: 400 }
-    );
-  }
+  if (!backendReady(route.backend)) return NextResponse.json({ error: REFUSAL_MESSAGES.unavailable, code: "unavailable" }, { status: 503 });
+  if (route.backend === "b2" && !(await hasB2Room(size))) return NextResponse.json({ error: REFUSAL_MESSAGES.storageFull, code: "storage-full" }, { status: 507 });
 
   const allowance = await svc.rpc("take_upload_allowance", { p_user: user.id, p_files: 1, p_bytes: size });
   const allow = allowance.data as { ok: boolean; files_left: number | null; bytes_left: number | null } | null;
@@ -191,7 +185,7 @@ export async function POST(request: Request) {
   const newAssetId = randomUUID();
   const safeName = safeFileName(name);
   const stagingKey = `staging/${postId}/${newAssetId}/${safeName}`;
-  const finalBackend = isGame ? "r2" : chooseStorageBackend(size);
+  const finalBackend = route.backend;
   const finalKey = `${postId}/${newAssetId}-${safeName}`;
 
   try {
@@ -212,7 +206,7 @@ export async function POST(request: Request) {
       id: newAssetId,
       file_post_id: postId,
       label,
-      original_name: name.slice(0, 200),
+      original_name: safeName,
       mime_type: mimeType.slice(0, 120),
       size_bytes: size,
       scan_status: "uploading",
@@ -220,7 +214,7 @@ export async function POST(request: Request) {
       final_key: finalKey,
       final_backend: finalBackend,
       multipart_upload_id: multipartUploadId,
-      is_game: isGame && /\.zip$/i.test(name),
+      is_game: false,
       replaces_asset_id: assetId,
     });
     if (insertErr) throw new Error(insertErr.message);

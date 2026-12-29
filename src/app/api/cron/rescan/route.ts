@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
+import { isCdnConfigured } from "@/lib/storage/config";
 import { runRescan } from "@/lib/scanner/run";
 import { isCronRequest } from "@/lib/server-secrets";
 
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
     .eq("scan_status", "clean")
     .eq("is_link", false)
     .not("storage_path", "is", null)
+    .in("storage_backend", ["r2", "b2"])
     .or(`rescanned_at.is.null,rescanned_at.lt.${before}`)
     .order("rescanned_at", { ascending: true, nullsFirst: true })
     .limit(200);
@@ -41,5 +43,6 @@ export async function POST(request: Request) {
   after(async () => {
     for (const id of batch) await runRescan(id).catch((e) => console.error("Re-check failed to run:", e instanceof Error ? e.message : e));
   });
-  return NextResponse.json({ due: due.length, started: batch.length, bytes });
+  // runRescan hands the scanner a CDN address with a pass when the CDN is set up (saves B2 egress).
+  return NextResponse.json({ due: due.length, started: batch.length, bytes, via: isCdnConfigured ? "cdn" : "direct" });
 }

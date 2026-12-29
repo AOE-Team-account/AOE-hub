@@ -3,7 +3,7 @@ import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, List
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2Endpoint, r2AccessKeyId, r2SecretAccessKey, r2BucketName } from "./config";
 
-// Cloudflare R2 is S3-compatible — same SDK as Internet Archive, different
+// Cloudflare R2 is S3-compatible — same SDK as Backblaze B2, different
 // endpoint/credentials. See https://developers.cloudflare.com/r2/api/s3/api/
 const client = new S3Client({
   region: "auto",

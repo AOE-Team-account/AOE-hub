@@ -4,12 +4,12 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyWriteError } from "@/lib/errors";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { chooseStorageBackend } from "@/lib/storage/router";
+import { backendReady, chooseStorageBackend, routeFile, REFUSAL_MESSAGES } from "@/lib/storage/router";
+import { hasB2Room } from "@/lib/storage/watch";
+import { gateLink, linkColumns, refusalResponse, releaseUnusedSites, type GatedLink } from "@/lib/links/gate";
 import { isStagingConfigured, isScannerConfigured } from "@/lib/storage/config";
 import { PART_SIZE_BYTES, SINGLE_PUT_MAX_BYTES, presignPart, presignSinglePut, startMultipart } from "@/lib/storage/staging";
-import { GAME_MAX_BYTES } from "@/lib/games";
-import { ABSOLUTE_MAX_FILE_BYTES, DEFAULT_MAX_FILE_BYTES, LARGE_ARCHIVE_THRESHOLD_BYTES, isBlockedFileName, safeFileName } from "@/lib/upload-rules";
-import type { MediaType } from "@/lib/types";
+import { isBlockedFileName, safeFileName, uploadLimitsFrom } from "@/lib/upload-rules";
 import { prepareHtml } from "@/lib/html/sanitize";
 import { refuseCrossSite } from "@/lib/origin-guard";
 
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   const authorship = str("authorship");
   const remixOfPostId = str("remixOfPostId") || null;
   const madeWithAi = body.madeWithAi === true;
-  const internetArchiveConsent = body.internetArchiveConsent === true;
+  const aoeCurriculum = body.aoeCurriculum === true;
   const licence = cleanLicence(body.licence) ?? DEFAULT_LICENCE;
   const labels = Array.isArray(body.labels) ? (body.labels as unknown[]).map((l) => (typeof l === "string" ? l.slice(0, 120) : "")) : [];
   const specs: FileSpec[] = (Array.isArray(body.files) ? (body.files as unknown[]) : []).slice(0, MAX_FILES + 1).map((f) => {
@@ -70,68 +70,58 @@ export async function POST(request: Request) {
     if (!f.name || !Number.isInteger(f.size) || f.size <= 0) return NextResponse.json({ error: "Missing required fields." }, { status: 400 });
   }
 
-  // Link-outs: https only, no passwords in the address, and only websites the
-  // Creator has approved (an address of the site itself or one of its sub-sites).
-  const links: { label: string; url: string; host: string }[] = [];
-  if (rawLinks.length > 0) {
-    const { data: hostRows } = await createServiceRoleClient().from("approved_link_hosts").select("host").eq("active", true);
-    const approved = ((hostRows ?? []) as { host: string }[]).map((h) => h.host);
-    for (const l of rawLinks) {
-      const label = typeof l.label === "string" ? l.label.trim().slice(0, 120) : "";
-      let url: URL;
-      try {
-        url = new URL(typeof l.url === "string" ? l.url.trim() : "");
-      } catch {
-        return NextResponse.json({ error: "Invalid link.", code: "link-invalid" }, { status: 400 });
-      }
-      if (url.protocol !== "https:" || url.username || url.password || url.href.length > 500) {
-        return NextResponse.json({ error: "Invalid link.", code: "link-invalid" }, { status: 400 });
-      }
-      const host = url.hostname.toLowerCase();
-      if (!approved.some((a) => host === a || host.endsWith("." + a))) {
-        return NextResponse.json({ error: "That website is not on the allowed list.", code: "link-host", host }, { status: 400 });
-      }
-      links.push({ label: label || host, url: url.href, host });
+  const svc = createServiceRoleClient();
+
+  // The AOE Curriculum switch belongs to the unlocked Creator alone.
+  if (aoeCurriculum) {
+    const { data: status } = await supabase.rpc("creator_status");
+    if (!status?.is_creator || !status.unlocked) {
+      return NextResponse.json({ error: "Unlock the Creator panel first to use the AOE Curriculum switch.", code: "curriculum-locked" }, { status: 403 });
     }
   }
+  const curriculum = aoeCurriculum && specs.length > 0;
 
-  // What kind of file, and how big. Programs and scripts are refused; a game or
-  // app is at most 50 MB here; everything else up to the hub's limit (or the
-  // member's one-time lift).
-  const isGamePost = mediaType === "game" || mediaType === "app";
-  const svc = createServiceRoleClient();
+  // What kind of file, how big, and where it will live (one shared rule: storage/router).
   const { data: maxInfo } = await svc.rpc("get_upload_max_file", { p_user: user.id });
-  const m = (maxInfo ?? {}) as { normal?: number; once?: number | null; unlimited?: boolean };
-  const normalMax = Math.min(Number(m.normal ?? DEFAULT_MAX_FILE_BYTES), ABSOLUTE_MAX_FILE_BYTES);
-  const onceMax = m.once ? Math.min(Number(m.once), ABSOLUTE_MAX_FILE_BYTES) : null;
-  const effectiveMax = m.unlimited ? ABSOLUTE_MAX_FILE_BYTES : Math.max(normalMax, onceMax ?? 0);
+  const { normalMax, effectiveMax, unlimited } = uploadLimitsFrom(maxInfo as { normal?: number; once?: number | null; unlimited?: boolean } | null);
   let usesLift = false;
   let liftedBytes = 0;
+  let b2Bytes = 0;
   for (const f of specs) {
+    const route = routeFile({ sizeBytes: f.size, mediaType, section, fileName: f.name, mimeType: f.type, aoeCurriculum: curriculum, maxBytes: effectiveMax });
+    if (!route.ok) return NextResponse.json({ error: route.message, code: route.code, name: f.name, max: route.max }, { status: route.status });
     if (isBlockedFileName(f.name)) return NextResponse.json({ error: "This type of file cannot be uploaded here.", code: "blocked-type", name: f.name }, { status: 400 });
-    if (isGamePost && f.size > GAME_MAX_BYTES) return NextResponse.json({ error: "A game or app can be at most 50 MB here.", code: "game-too-big", name: f.name }, { status: 413 });
-    if (f.size > effectiveMax) {
-      const kind = mediaType === "video" || mediaType === "audio" ? "media" : "document";
-      return NextResponse.json({ error: "This file is too big.", code: kind === "media" ? "too-big-media" : "too-big-document", name: f.name, max: effectiveMax }, { status: 413 });
+    if (!backendReady(route.backend)) return NextResponse.json({ error: REFUSAL_MESSAGES.unavailable, code: "unavailable" }, { status: 503 });
+    if (route.backend === "b2") b2Bytes += f.size;
+    if (!unlimited && f.size > normalMax) { usesLift = true; liftedBytes += f.size; }
+  }
+  if (!(await hasB2Room(b2Bytes))) return NextResponse.json({ error: REFUSAL_MESSAGES.storageFull, code: "storage-full" }, { status: 507 });
+
+  // Link-outs: a trusted site, or the member's own website after the automatic checks.
+  const links: (GatedLink & { label: string })[] = [];
+  if (rawLinks.length > 0) {
+    const { data: hostRows } = await svc.from("approved_link_hosts").select("host").eq("active", true);
+    const approved = ((hostRows ?? []) as { host: string }[]).map((h) => h.host);
+    for (const l of rawLinks) {
+      const label = typeof l?.label === "string" ? l.label.trim().slice(0, 120) : "";
+      const gated = await gateLink(svc, user.id, typeof l?.url === "string" ? l.url.trim() : "", approved);
+      if (!gated.ok) {
+        await releaseUnusedSites(svc, links);
+        const r = refusalResponse(gated);
+        return NextResponse.json(r.body, r.init);
+      }
+      links.push({ ...gated, label: label || gated.host });
     }
-    if (!m.unlimited && f.size > normalMax) { usesLift = true; liftedBytes += f.size; }
   }
 
-  // Choice 1 (>50 MB Internet Archive): require explicit consent server-side too.
-  if (mediaType !== "game" && mediaType !== "app" && specs.some((f) => f.size > LARGE_ARCHIVE_THRESHOLD_BYTES) && !internetArchiveConsent) {
-    return NextResponse.json(
-      { error: "Please agree to the Internet Archive notice for files over 50 MB, or use an external link instead.", code: "ia-consent-required" },
-      { status: 400 }
-    );
-  }
-
-  // The hub's block list of banned sites and addresses (migration 35): refuse before anything is stored.
-  // (The database checks again when the page and its links are saved.)
   const { data: blockedLink, error: blockCheckError } = await svc.rpc("blocked_link_check", {
     p_text: [title, description, ...links.map((l) => l.url)].join(" "),
   });
   if (blockCheckError) console.error("Could not check the link block list:", blockCheckError.message);
-  if (blockedLink) return NextResponse.json({ error: "A link here is on the hub's block list.", code: "link-blocked" }, { status: 400 });
+  if (blockedLink) {
+    await releaseUnusedSites(svc, links);
+    return NextResponse.json({ error: "A link here is on the hub's block list.", code: "link-blocked" }, { status: 400 });
+  }
 
   // The daily allowance. A file that uses the one-time lift is outside the daily size limit.
   const totalBytes = specs.reduce((n, f) => n + f.size, 0) - liftedBytes;
@@ -160,6 +150,15 @@ export async function POST(request: Request) {
     await refund(specs.length + links.length, totalBytes);
     return NextResponse.json({ error: postError ? friendlyWriteError(postError) : "Could not create the post." }, { status: 500 });
   }
+  if (curriculum) {
+    // Set with the Creator's own session, so the database checks the unlocked Creator itself.
+    const { error: flagError } = await supabase.rpc("set_aoe_curriculum", { p_post: post.id, p_on: true });
+    if (flagError) {
+      await svc.from("file_posts").delete().eq("id", post.id);
+      await refund(specs.length + links.length, totalBytes);
+      return NextResponse.json({ error: "Unlock the Creator panel first to use the AOE Curriculum switch.", code: "curriculum-locked" }, { status: 403 });
+    }
+  }
   if (descriptionPrepared) {
     // Only the server writes formatting (migration 55). The plain description is already saved.
     const { error: htmlError } = await svc.from("file_posts").update({ description_html: descriptionPrepared.html, description_format: "html" }).eq("id", post.id);
@@ -175,7 +174,7 @@ export async function POST(request: Request) {
       const contentType = spec.type || "application/octet-stream";
       const stagingKey = `${post.id}/${assetId}`;
       const finalKey = `${post.id}/${randomUUID()}-${cleanName}`;
-      const backend = chooseStorageBackend(spec.size, mediaType as MediaType);
+      const backend = chooseStorageBackend({ sizeBytes: spec.size, mediaType, section, fileName: cleanName, mimeType: spec.type, aoeCurriculum: curriculum, maxBytes: effectiveMax });
       const multipart = spec.size > SINGLE_PUT_MAX_BYTES;
       const uploadId = multipart ? await startMultipart(stagingKey, contentType) : null;
 
@@ -220,11 +219,19 @@ export async function POST(request: Request) {
   for (const link of links) {
     const { error: linkError } = await svc.from("file_assets").insert({
       file_post_id: post.id, label: link.label, is_link: true, link_url: link.url, link_host: link.host, scan_status: "clean",
+      ...linkColumns(link),
     });
     if (linkError) { console.error("Failed to record link:", linkError); linkFailures++; }
   }
-  if (linkFailures > 0) await refund(linkFailures, 0);
+  if (linkFailures > 0) {
+    await refund(linkFailures, 0);
+    await releaseUnusedSites(svc, links);
+    if (specs.length === 0 && linkFailures === links.length) {
+      await svc.from("file_posts").delete().eq("id", post.id);
+      return NextResponse.json({ error: "We couldn't save that link. Could you try again?", code: "link-invalid" }, { status: 400 });
+    }
+  }
 
   // One-time extra size allowance is consumed on /api/upload/complete so a dropped upload never wastes it.
-  return NextResponse.json({ postId: post.id, files });
+  return NextResponse.json({ postId: post.id, files, linksPending: links.filter((l) => l.pending).length });
 }

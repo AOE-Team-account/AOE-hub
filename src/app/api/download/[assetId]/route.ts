@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { getDownloadUrl, type StorageBackend } from "@/lib/storage/router";
+import { getDownloadUrl } from "@/lib/storage/router";
 
 export async function GET(request: Request, { params }: RouteContext<"/api/download/[assetId]">) {
   const { assetId } = await params;
@@ -23,7 +23,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/downl
   // Where it is stored is server-only (AOE-SEC-25), so that part is read with the server key.
   const { data: asset } = await createServiceRoleClient()
     .from("file_assets")
-    .select("id, storage_path, storage_backend, scan_status, original_name, label")
+    .select("id, file_post_id, storage_path, storage_backend, scan_status, original_name, label")
     .eq("id", visible.id)
     .maybeSingle();
 
@@ -31,7 +31,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/downl
     return NextResponse.json({ error: "This file isn't available for download." }, { status: 404 });
   }
 
-  const url = await getDownloadUrl(asset.storage_backend as StorageBackend, asset.storage_path, asset.original_name || asset.label);
+  const { data: post } = await createServiceRoleClient().from("file_posts").select("aoe_curriculum").eq("id", asset.file_post_id).maybeSingle();
+  const url = await getDownloadUrl(asset.storage_backend as string, asset.storage_path, asset.original_name || asset.label, { aoeCurriculum: post?.aoe_curriculum === true });
 
   // Fire-and-forget: counts the download (see record_download() in schema.sql).
   // Not blocking the redirect on this, so a slow count never slows a download.
@@ -39,5 +40,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/downl
     if (error) console.error("record_download failed:", error);
   });
 
-  return NextResponse.redirect(url);
+  const res = NextResponse.redirect(url);
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
 }

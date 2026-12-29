@@ -1,10 +1,9 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { deleteStaged } from "@/lib/storage/staging";
-import { deleteFile, type StorageBackend } from "@/lib/storage/router";
+import { deleteFile, deleteFileQuietly, getCdnUrl, routeFile, scannerSourceFor, SIDE_CONTENT_BACKEND } from "@/lib/storage/router";
 import { deleteFromR2Prefix } from "@/lib/storage/r2";
 import { CONTACT_EMAIL } from "@/lib/site";
-import { unpackScannedGame } from "@/lib/games-unpack";
 import { scanStagedFile } from "./client";
 
 // Runs the scan of one uploaded file and records the result. Safe to call more
@@ -13,7 +12,7 @@ import { scanStagedFile } from "./client";
 const MAX_ATTEMPTS = 3;
 const RETRY_AFTER_MS = [30_000, 90_000];
 // Problems retrying cannot fix.
-const FINAL_CODES = new Set(["missing", "size-mismatch", "too-big", "bad-request", "not-configured", "changed"]);
+const FINAL_CODES = new Set(["missing", "size-mismatch", "too-big", "bad-request", "not-configured", "changed", "refused"]);
 
 const contact = CONTACT_EMAIL ?? "info@aoe.name";
 
@@ -31,21 +30,34 @@ export async function runScan(assetId: string, attempt = 0): Promise<void> {
   const asset = (claimed as { id: string; file_post_id: string; label: string; original_name: string | null; staging_key: string | null; final_key: string | null; final_backend: string | null; size_bytes: number | null; mime_type: string | null; scan_attempts: number; game_prefix: string | null; staged_etag?: string | null }[] | null)?.[0];
   if (!asset) return; // not pending, or someone else is already scanning it
 
-  const { data: post } = await db.from("file_posts").select("author_id, media_type").eq("id", asset.file_post_id).maybeSingle();
-  const authorId = (post as { author_id: string } | null)?.author_id;
-  const isGamePost = ["game", "app"].includes((post as { media_type?: string } | null)?.media_type ?? "");
+  const { data: post, error: postError } = await db.from("file_posts").select("author_id, media_type, section, aoe_curriculum").eq("id", asset.file_post_id).maybeSingle();
+  if (postError) {
+    console.error("Could not read the post for scanning:", postError.message);
+    await db.from("file_assets").update({ scan_started_at: null }).eq("id", asset.id);
+    return;
+  }
+  const fp = post as { author_id: string; media_type: string; section: string; aoe_curriculum: boolean } | null;
+  const authorId = fp?.author_id;
+  // The shared rule decides again here, so a file queued before the rule changed also lands in the right place.
+  const route = fp
+    ? routeFile({ sizeBytes: Number(asset.size_bytes ?? 0), mediaType: fp.media_type, section: fp.section, fileName: asset.original_name ?? asset.label, mimeType: asset.mime_type, aoeCurriculum: fp.aoe_curriculum })
+    : null;
+  const target = route?.ok ? route.backend : null;
+  if (target && target !== asset.final_backend) await db.from("file_assets").update({ final_backend: target }).eq("id", asset.id);
 
   const outcome =
-    asset.staging_key && asset.final_key && asset.size_bytes
+    route && !route.ok
+      ? ({ status: "error", code: "refused", message: route.message } as const)
+      : asset.staging_key && asset.final_key && asset.size_bytes && target
       ? await scanStagedFile({
           assetId: asset.id,
           stagingKey: asset.staging_key,
           size: Number(asset.size_bytes),
           contentType: asset.mime_type ?? "application/octet-stream",
-          finalBackend: (asset.final_backend as "r2" | "internet-archive") ?? "r2",
+          finalBackend: target,
           finalKey: asset.final_key,
           name: asset.original_name ?? asset.label,
-          allowScripts: isGamePost,
+          allowScripts: false,
           // The sealed copy's fingerprint: the scanner refuses to scan or move a file that differs from it (AOE-SEC-01).
           expectedEtag: asset.staged_etag ?? undefined,
         })
@@ -53,13 +65,7 @@ export async function runScan(assetId: string, attempt = 0): Promise<void> {
 
   if (outcome.status === "clean") {
     const storagePath = outcome.finalKey ?? asset.final_key;
-    const storageBackend = outcome.finalBackend ?? asset.final_backend ?? "r2";
-    // A game is unpacked now, after the scan, from the stored copy the scanner just
-    // checked and moved, never from the upload area (AOE-SEC-01).
-    let gamePrefix: string | null = null;
-    if (isGamePost && storageBackend === "r2" && storagePath && /\.zip$/i.test(asset.original_name ?? "")) {
-      gamePrefix = await unpackScannedGame(asset.id, storagePath);
-    }
+    const storageBackend = target;
     await db
       .from("file_assets")
       .update({
@@ -68,7 +74,6 @@ export async function runScan(assetId: string, attempt = 0): Promise<void> {
         storage_backend: storageBackend,
         scan_signature: null,
         scan_finished_at: new Date().toISOString(),
-        ...(gamePrefix ? { is_game: true, game_prefix: gamePrefix } : {}),
       })
       .eq("id", asset.id);
     if (asset.staging_key) await deleteStaged(asset.staging_key);
@@ -84,9 +89,7 @@ export async function runScan(assetId: string, attempt = 0): Promise<void> {
         .maybeSingle();
       if (oldAsset) {
         await db.from("file_assets").delete().eq("id", oldAssetId);
-        if (oldAsset.storage_backend === "r2" && oldAsset.storage_path) {
-          await deleteFile("r2", oldAsset.storage_path as string).catch(() => undefined);
-        }
+        await deleteFileQuietly(oldAsset.storage_backend as string | null, oldAsset.storage_path as string | null);
         if (oldAsset.staging_key) await deleteStaged(oldAsset.staging_key as string).catch(() => undefined);
         if (oldAsset.game_prefix) await deleteFromR2Prefix(oldAsset.game_prefix as string).catch(() => undefined);
       }
@@ -105,7 +108,14 @@ export async function runScan(assetId: string, attempt = 0): Promise<void> {
       .update({ scan_status: "flagged", storage_path: null, storage_backend: null, scan_signature: outcome.signature ?? null, scan_finished_at: new Date().toISOString(), is_game: false, game_prefix: null })
       .eq("id", asset.id);
     await cleanUp();
-    if (authorId) {
+    if (authorId && (outcome.signature ?? "").startsWith("AOEhub.Policy.Archive")) {
+      await tell(
+        authorId,
+        "scan-flagged",
+        `Sorry! "${asset.label}" looks like a packed-up archive inside, so we couldn't keep it. Could you share a link to it instead?`,
+        { post_id: asset.file_post_id, asset_id: asset.id }
+      );
+    } else if (authorId) {
       await tell(
         authorId,
         "scan-flagged",
@@ -158,9 +168,9 @@ export async function runPreviewScan(mediaId: string): Promise<void> {
   if (m.scan_started_at && Date.now() - new Date(m.scan_started_at).getTime() < 30 * 60 * 1000) return;
   await db.from("post_media").update({ scan_started_at: new Date().toISOString(), scan_attempts: m.scan_attempts + 1 }).eq("id", m.id);
 
-  const outcome = await scanStagedFile({ assetId: m.id, stagingKey: m.staging_key, size: Number(m.size_bytes), contentType: m.mime_type, finalBackend: "r2", finalKey: m.final_key });
+  const outcome = await scanStagedFile({ assetId: m.id, stagingKey: m.staging_key, size: Number(m.size_bytes), contentType: m.mime_type, finalBackend: SIDE_CONTENT_BACKEND, finalKey: m.final_key });
   if (outcome.status === "clean") {
-    await db.from("post_media").update({ scan_status: "clean", storage_path: m.final_key, storage_backend: "r2" }).eq("id", m.id);
+    await db.from("post_media").update({ scan_status: "clean", storage_path: m.final_key, storage_backend: SIDE_CONTENT_BACKEND }).eq("id", m.id);
     await deleteStaged(m.staging_key);
     return;
   }
@@ -191,8 +201,12 @@ export async function runRescan(assetId: string): Promise<"clean" | "flagged" | 
   const a = data as { id: string; file_post_id: string; label: string; original_name: string | null; storage_path: string | null; storage_backend: string | null; size_bytes: number | null; mime_type: string | null; scan_status: string; game_prefix: string | null; is_link: boolean } | null;
   if (!a || a.scan_status !== "clean" || a.is_link || !a.storage_path || !a.storage_backend || !a.size_bytes) return "skipped";
 
-  const { data: post } = await db.from("file_posts").select("author_id, media_type").eq("id", a.file_post_id).maybeSingle();
-  const p = post as { author_id: string; media_type: string } | null;
+  const source = scannerSourceFor(a.storage_backend);
+  if (!source) return "skipped"; // retired storage
+  const { data: post } = await db.from("file_posts").select("author_id, media_type, aoe_curriculum").eq("id", a.file_post_id).maybeSingle();
+  const p = post as { author_id: string; media_type: string; aoe_curriculum: boolean } | null;
+  // Through the CDN when it is set up. The pass outlasts the scanner's engine warm-up.
+  const readUrl = getCdnUrl(a.storage_backend, a.storage_path, { aoeCurriculum: p?.aoe_curriculum, ttlSeconds: 1800 }) ?? undefined;
   const outcome = await scanStagedFile({
     assetId: a.id,
     stagingKey: a.storage_path,
@@ -201,7 +215,8 @@ export async function runRescan(assetId: string): Promise<"clean" | "flagged" | 
     finalBackend: "none",
     name: a.original_name ?? a.label,
     allowScripts: ["game", "app"].includes(p?.media_type ?? ""),
-    source: a.storage_backend === "internet-archive" ? "internet-archive" : "main",
+    source,
+    readUrl,
   });
 
   if (outcome.status === "clean") {
@@ -214,7 +229,7 @@ export async function runRescan(assetId: string): Promise<"clean" | "flagged" | 
   }
 
   // Caught now: remove it for good.
-  try { await deleteFile(a.storage_backend as StorageBackend, a.storage_path); } catch (err) { console.error("Could not delete a flagged stored file:", err instanceof Error ? err.message : err); }
+  try { await deleteFile(a.storage_backend, a.storage_path); } catch (err) { console.error("Could not delete a flagged stored file:", err instanceof Error ? err.message : err); }
   if (a.game_prefix) await deleteFromR2Prefix(a.game_prefix).catch(() => undefined);
   await db
     .from("file_assets")
