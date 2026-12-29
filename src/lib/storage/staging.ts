@@ -122,7 +122,8 @@ export async function sealStaged(key: string, expectedSize: number): Promise<Sea
     await deleteStaged(sealedKey);
     return null;
   }
-  await deleteStaged(key);
+  // The original is left for the caller to remove (after the answer is sent),
+  // so the member does not wait for that clean-up.
   return { key: sealedKey, etag: normEtag(sealed.ETag), size };
 }
 

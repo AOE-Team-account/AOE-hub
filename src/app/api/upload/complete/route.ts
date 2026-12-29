@@ -39,19 +39,27 @@ export async function POST(request: Request) {
   if (!postId || wanted.length === 0) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
   const svc = createServiceRoleClient();
-  const { data: post } = await svc.from("file_posts").select("id, author_id, media_type, upload_status, uses_one_time_lift").eq("id", postId).maybeSingle();
+  // Read the post and its waiting files together instead of one after another.
+  const [{ data: post }, { data: assetRows }] = await Promise.all([
+    svc.from("file_posts").select("id, author_id, media_type, upload_status, uses_one_time_lift").eq("id", postId).maybeSingle(),
+    svc
+      .from("file_assets")
+      .select("id, file_post_id, label, size_bytes, staging_key, multipart_upload_id, scan_status, original_name, created_at")
+      .eq("file_post_id", postId),
+  ]);
   if (!post || post.author_id !== user.id) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const assetsById = new Map(((assetRows ?? []) as Record<string, unknown>[]).map((a) => [a.id as string, a]));
+  // Original staging copies that were sealed: removed after the answer is sent.
+  const sealedOriginals: string[] = [];
 
   const results: { assetId: string; status: "pending" | "failed"; code?: string; error?: string }[] = [];
   const toScan: string[] = [];
 
   for (const w of wanted) {
     const assetId = typeof w.assetId === "string" ? w.assetId : "";
-    const { data: asset } = await svc
-      .from("file_assets")
-      .select("id, file_post_id, label, size_bytes, staging_key, multipart_upload_id, scan_status, original_name, created_at")
-      .eq("id", assetId)
-      .maybeSingle();
+    const asset = assetsById.get(assetId) as
+      | { id: string; file_post_id: string; label: string; size_bytes: number | null; staging_key: string | null; multipart_upload_id: string | null; scan_status: string; original_name: string | null; created_at: string }
+      | undefined;
     if (!asset || asset.file_post_id !== postId || asset.scan_status !== "uploading" || !asset.staging_key) {
       results.push({ assetId, status: "failed", code: "not-found", error: "That file is not waiting for an upload." });
       continue;
@@ -94,12 +102,8 @@ export async function POST(request: Request) {
         continue;
       }
       stagingKey = sealed.key;
-      const { error: sealError } = await svc
-        .from("file_assets")
-        .update({ staging_key: sealed.key, staged_etag: sealed.etag, multipart_upload_id: null })
-        .eq("id", asset.id)
-        .eq("scan_status", "uploading");
-      if (sealError) throw new Error(sealError.message);
+      sealedOriginals.push(asset.staging_key as string);
+      // The sealed copy is recorded together with the fingerprint below, in one write.
 
       // Inspect leading magic bytes so disguised executables, scripts, or SVG/HTML payloads
       // cannot slip past extension checks by renaming to .txt/.pdf/.jpg.
@@ -127,11 +131,12 @@ export async function POST(request: Request) {
         await fail("file-blocked", "This file is on the hub's block list, so it cannot be uploaded.");
         continue;
       }
-      const { error: hashError } = await svc.from("file_assets").update({ sha256 }).eq("id", asset.id);
+      // One write: the sealed copy, its fingerprint, and "waiting for the scan".
+      const { error: hashError } = await svc
+        .from("file_assets")
+        .update({ staging_key: sealed.key, staged_etag: sealed.etag, sha256, scan_status: "pending", multipart_upload_id: null })
+        .eq("id", asset.id);
       if (hashError) console.error("Could not save the file fingerprint:", hashError.message);
-
-
-      await svc.from("file_assets").update({ scan_status: "pending", multipart_upload_id: null }).eq("id", asset.id);
       toScan.push(asset.id);
       results.push({ assetId, status: "pending" });
     } catch (err) {
@@ -190,9 +195,13 @@ export async function POST(request: Request) {
     }
   }
 
-  // The scan runs after the answer is sent, so the member is not kept waiting.
+  // The scan and the clean-up of the original staging copies run after the answer
+  // is sent, so the member is not kept waiting.
   after(async () => {
-    await Promise.all(toScan.map((id) => runScan(id).catch((e) => console.error("Scan failed to run:", e instanceof Error ? e.message : e))));
+    await Promise.all([
+      ...sealedOriginals.map((key) => deleteStaged(key)),
+      ...toScan.map((id) => runScan(id).catch((e) => console.error("Scan failed to run:", e instanceof Error ? e.message : e))),
+    ]);
   });
   return NextResponse.json({ postId, results });
 }
