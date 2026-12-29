@@ -36,6 +36,7 @@ import { canPreview } from "@/lib/files/preview";
 import { FileThumb } from "@/components/files/FileThumb";
 import { isLinkOnly } from "@/lib/upload-rules";
 import { YouTubePreview } from "@/components/files/YouTubePreview";
+import { assetTypeName, sortAssetsForDisplay } from "@/lib/files/asset-display";
 
 /** Host name of a stored link; never throws on an odd address (a crash here showed the error page). */
 function hostOf(url: string): string {
@@ -65,7 +66,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   const { fileId } = await params;
   const found = await loadFilePost(fileId);
   if (!found) notFound();
-  const file = { ...found, assets: found.assets ?? [], title: found.title ?? "", description: found.description ?? "", views: found.views ?? 0 };
+  const file = { ...found, assets: sortAssetsForDisplay(found.assets ?? []), title: found.title ?? "", description: found.description ?? "", views: found.views ?? 0 };
 
   const [author, comments] = await Promise.all([
     getUserById(file.authorId),
@@ -193,7 +194,12 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
           ) : (
             <div className="row between" key={asset.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}>
               <div>
-                <p style={{ fontWeight: 500, fontSize: 14, margin: 0 }}>{asset.label}</p>
+                <p style={{ fontWeight: 500, fontSize: 14, margin: 0 }}>
+                  {asset.label}
+                  {assetTypeName(asset.label, asset.mimeType) && !asset.label.trim().toLowerCase().endsWith("." + assetTypeName(asset.label, asset.mimeType)!.toLowerCase()) && (
+                    <span className="tiny" style={{ marginInlineStart: 6, opacity: 0.8 }}>.{assetTypeName(asset.label, asset.mimeType)!.toLowerCase()}</span>
+                  )}
+                </p>
                 <p className="tiny">
                   {t(pluralKey(asset.downloads, "file.downloadsOne", "file.downloads"), { n: asset.downloads })}
                   {asset.scanStatus === "uploading" && t("file.uploadingNote")}
