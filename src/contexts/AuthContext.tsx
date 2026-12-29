@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
+import { signOutWithoutWaiting } from "@/lib/auth/sign-out-fast";
 import { userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import type { User } from "@/lib/types";
 import { DEFAULT_RETURN_PATH } from "@/lib/safe-return-path";
@@ -149,7 +151,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     resetTheme();
-    await supabase.auth.signOut();
+    // Forget the session in this browser now and end it on the sign-in service in
+    // the background, so a slow answer there no longer holds up signing out.
+    if (!signOutWithoutWaiting(supabaseUrl, supabaseAnonKey)) {
+      await supabase.auth.signOut();
+    }
     // "/" is the 3D garden, a plain page outside the app router: load it fresh.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/";
