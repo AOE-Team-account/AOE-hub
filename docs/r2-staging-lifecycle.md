@@ -15,6 +15,17 @@ started, and the `check-pending-scans` job marks uploads that never finished
 after a day. The rule below removes whatever is still left. It is a setting in
 Cloudflare, not code, so it has to be added by hand once.
 
+## Agreed behaviour (Dec 29, 2026)
+
+- **Right away:** as before, the hub deletes the staging copy as soon as a scan finishes
+  (clean, caught, or given up after retries).
+- **After 7 days, no matter what:** anything still in the staging bucket is deleted, whether it
+  passed, failed, was never scanned or was abandoned. The 7 days count from when the object was
+  uploaded, for the whole bucket.
+- **After 1 day:** unfinished multipart uploads are aborted.
+- If an older 1-day "delete objects" rule is still on this bucket (older notes mentioned one),
+  change it to 7 days or remove it, otherwise the shorter rule wins.
+
 ## The rule (staging bucket ONLY, never the main bucket)
 
 Cloudflare dashboard > R2 object storage > the **staging** bucket > Settings >
@@ -47,4 +58,4 @@ of the bucket.)
 
 `npx wrangler r2 bucket lifecycle list <STAGING_BUCKET_NAME>` shows both rules,
 and a test file uploaded to staging shows an `x-amz-expiration` header about 7
-days out. Do **not** add this rule to the main bucket: it would delete members' files.
+days out. Do **not** add this rule to the main bucket: it would delete members' files and the AOE Curriculum.

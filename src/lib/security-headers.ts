@@ -23,6 +23,16 @@ function fileStoreOrigins(): string[] {
   return [`https://${id}.r2.cloudflarestorage.com`, `https://*.${id}.r2.cloudflarestorage.com`];
 }
 
+// The download CDN (workers/download-cdn), only when it is set up.
+export function cdnOrigin(): string | null {
+  try {
+    const u = new URL((process.env.CDN_DOWNLOAD_BASE_URL ?? "").trim());
+    return u.protocol === "https:" && isPlainHost(u.host) ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildCsp(nonce: string, host: string, proto: string): string {
   const dev = process.env.NODE_ENV === "development";
   const sb = origin(supabaseUrl);
@@ -31,7 +41,7 @@ export function buildCsp(nonce: string, host: string, proto: string): string {
   // database/sign-in service, and the private file store (members upload
   // straight into it with a short-lived signed address).
   const store = fileStoreOrigins();
-  const connect = ["'self'", sb, sbWs, ...store, dev ? "ws:" : null].filter(Boolean);
+  const connect = ["'self'", sb, sbWs, ...store, cdnOrigin(), dev ? "ws:" : null].filter(Boolean);
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
