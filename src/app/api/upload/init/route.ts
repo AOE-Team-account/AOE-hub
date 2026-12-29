@@ -81,6 +81,12 @@ export async function POST(request: Request) {
   }
   const curriculum = aoeCurriculum && specs.length > 0;
 
+  // With no links, the block-list check only needs the title and description, so it
+  // runs side by side with the size checks instead of after them.
+  const earlyBlockCheck = rawLinks.length === 0
+    ? svc.rpc("blocked_link_check", { p_text: [title, description].join(" ") })
+    : null;
+
   // What kind of file, how big, and where it will live (one shared rule: storage/router).
   const { data: maxInfo } = await svc.rpc("get_upload_max_file", { p_user: user.id });
   const { normalMax, effectiveMax, unlimited } = uploadLimitsFrom(maxInfo as { normal?: number; once?: number | null; unlimited?: boolean } | null);
@@ -114,9 +120,11 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: blockedLink, error: blockCheckError } = await svc.rpc("blocked_link_check", {
-    p_text: [title, description, ...links.map((l) => l.url)].join(" "),
-  });
+  const { data: blockedLink, error: blockCheckError } = earlyBlockCheck
+    ? await earlyBlockCheck
+    : await svc.rpc("blocked_link_check", {
+        p_text: [title, description, ...links.map((l) => l.url)].join(" "),
+      });
   if (blockCheckError) console.error("Could not check the link block list:", blockCheckError.message);
   if (blockedLink) {
     await releaseUnusedSites(svc, links);
@@ -159,11 +167,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unlock the Creator panel first to use the AOE Curriculum switch.", code: "curriculum-locked" }, { status: 403 });
     }
   }
-  if (descriptionPrepared) {
-    // Only the server writes formatting (migration 55). The plain description is already saved.
-    const { error: htmlError } = await svc.from("file_posts").update({ description_html: descriptionPrepared.html, description_format: "html" }).eq("id", post.id);
-    if (htmlError) console.error("Saving the description formatting failed:", htmlError.message);
-  }
+  // Only the server writes formatting (migration 55). The plain description is already saved.
+  // It is saved side by side with preparing the files, and checked before the answer.
+  const htmlSave = descriptionPrepared
+    ? svc.from("file_posts").update({ description_html: descriptionPrepared.html, description_format: "html" }).eq("id", post.id)
+    : null;
 
   const files: { assetId: string; label: string; size: number; type: string; upload: InstructionSingle | InstructionMultipart }[] = [];
   try {
@@ -230,6 +238,11 @@ export async function POST(request: Request) {
       await svc.from("file_posts").delete().eq("id", post.id);
       return NextResponse.json({ error: "We couldn't save that link. Could you try again?", code: "link-invalid" }, { status: 400 });
     }
+  }
+
+  if (htmlSave) {
+    const { error: htmlError } = await htmlSave;
+    if (htmlError) console.error("Saving the description formatting failed:", htmlError.message);
   }
 
   // One-time extra size allowance is consumed on /api/upload/complete so a dropped upload never wastes it.
