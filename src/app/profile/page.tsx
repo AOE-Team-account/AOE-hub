@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { pluralKey } from "@/lib/i18n/plural";
+import { isLinksOnlyPost } from "@/lib/files/link-posts";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
@@ -76,6 +77,16 @@ export default function ProfilePage() {
           .order("created_at", { ascending: false }),
       ]);
       if (cancelled) return;
+      // Which of my posts hold only links, so Delete can ask "Delete this link post?".
+      const fileIds = (files ?? []).map((f) => f.id);
+      const { data: assetRows } = fileIds.length
+        ? await supabase.from("file_assets").select("file_post_id, is_link, link_url").in("file_post_id", fileIds)
+        : { data: [] as { file_post_id: string; is_link: boolean | null; link_url: string | null }[] };
+      if (cancelled) return;
+      const assetsByPost = new Map<string, { is_link: boolean | null; link_url: string | null }[]>();
+      for (const a of (assetRows ?? []) as { file_post_id: string; is_link: boolean | null; link_url: string | null }[]) {
+        assetsByPost.set(a.file_post_id, [...(assetsByPost.get(a.file_post_id) ?? []), a]);
+      }
       setMyFiles(
         (files ?? []).map((f) => ({
           id: f.id,
@@ -90,7 +101,16 @@ export default function ProfilePage() {
           likesCount: f.likes_count ?? 0,
           createdAt: f.created_at,
           updatedAt: f.updated_at ?? undefined,
-          assets: [],
+          assets: (assetsByPost.get(f.id) ?? []).map((a, i) => ({
+            id: `${f.id}-${i}`,
+            label: "",
+            mimeType: "",
+            downloads: 0,
+            scanStatus: "clean" as const,
+            sizeBytes: null,
+            isLink: a.is_link ?? false,
+            linkUrl: a.link_url ?? undefined,
+          })),
         }))
       );
       setMyPosts(
@@ -197,7 +217,7 @@ export default function ProfilePage() {
 
   async function deleteFile(id: string) {
     if (deletingId === id) return;
-    if (!confirm(t("profile.confirmDeleteFile"))) return;
+    if (!confirm(t(isLinksOnlyPost(myFiles.find((f) => f.id === id)?.assets) ? "profile.confirmDeleteLink" : "profile.confirmDeleteFile"))) return;
     setDeletingId(id);
     try {
       const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "file", id }) });
@@ -433,6 +453,7 @@ export default function ProfilePage() {
         <EditContentModal
           kind={editingItem.kind}
           id={editingItem.id}
+          linksOnly={editingItem.kind === "file" && isLinksOnlyPost(myFiles.find((f) => f.id === editingItem.id)?.assets)}
           onClose={() => setEditingItem(null)}
           onSaved={({ title, text }) => {
             if (editingItem.kind === "file") {

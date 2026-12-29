@@ -35,7 +35,7 @@ const PLACEMENTS: MediaPlacement[] = ["left", "center", "right"];
 
 export type EditKind = "post" | "file";
 
-export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKind; id: string; onClose: () => void; onSaved: (v: { title?: string; text: string; category?: ExperienceCategory; customKind?: string }) => void }) {
+export function EditContentModal({ kind, id, onClose, onSaved, linksOnly = false }: { kind: EditKind; id: string; onClose: () => void; onSaved: (v: { title?: string; text: string; category?: ExperienceCategory; customKind?: string }) => void; linksOnly?: boolean }) {
   const { t } = useLanguage();
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState("");
@@ -245,7 +245,7 @@ export function EditContentModal({ kind, id, onClose, onSaved }: { kind: EditKin
               selectedImages={newImages}
             />
 
-            {kind === "file" && <LicencePicker value={licence} onChange={setLicence} idPrefix="edit-licence" />}
+            {kind === "file" && <LicencePicker value={licence} onChange={setLicence} idPrefix="edit-licence" linkOnly={linksOnly} />}
             {kind === "file" && fileAssets.length > 0 && (
               <div className="card" style={{ marginTop: 14, padding: 12, background: "var(--bg)" }}>
                 <p role="heading" aria-level={3} className="title" style={{ margin: "0 0 8px", fontSize: 15 }}>

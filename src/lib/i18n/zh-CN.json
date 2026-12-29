@@ -1853,5 +1853,11 @@
   "files.viewsOne": "{n} 次浏览",
   "file.downloadsOne": "{n} 次下载",
   "u.fileBoardOne": "资源板 · {n} 次浏览",
-  "upload.missingNoticeLink": "确认分享提示"
+  "upload.missingNoticeLink": "确认分享提示",
+  "upload.licenceLabelLink": "此链接的许可",
+  "upload.freeNoticeLink": "我拥有此链接，或有权按我选择的许可（如未选择，则按 CC BY-NC 4.0）分享它。我也授予 AOEhub 第 5.4 条所述的许可，用于运营本网站。",
+  "file.hostedOutsideNoteLink": "此链接会带你到其他网站。AOEhub 没有检查它，也无法保证它安全或真实。只有在信任分享它的人时才打开。",
+  "profile.confirmDeleteLink": "要删除这个链接帖子吗？此操作无法撤销。",
+  "file.linksInPost": "本帖中的链接",
+  "files.linkLabel": "链接"
 }

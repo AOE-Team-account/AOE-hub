@@ -1853,5 +1853,11 @@
   "files.viewsOne": "{n} view",
   "file.downloadsOne": "{n} download",
   "u.fileBoardOne": "File board · {n} view",
-  "upload.missingNoticeLink": "confirm the sharing notice"
+  "upload.missingNoticeLink": "confirm the sharing notice",
+  "upload.licenceLabelLink": "Licence for this link",
+  "upload.freeNoticeLink": "I own this link or have the rights to share it under the licence I have chosen (or under CC BY-NC 4.0 if I have not chosen one). I also give AOEhub the licence in section 5.4 to operate the Site.",
+  "file.hostedOutsideNoteLink": "This link goes to another website. AOEhub has not checked it and cannot promise it is safe or genuine. Only open it if you trust the person who shared it.",
+  "profile.confirmDeleteLink": "Delete this link post? This cannot be undone.",
+  "file.linksInPost": "Links in this post",
+  "files.linkLabel": "link"
 }

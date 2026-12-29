@@ -14,7 +14,7 @@ export function sameId(a: string | null | undefined, b: string | null | undefine
 
 // The "⋯" menu on a post or a file. Shown ONLY to the person who wrote it
 // (with Edit and Delete). Hidden completely from everyone else.
-export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id: string; authorId: string; onDeleted?: () => void }) {
+export function ItemMenu({ kind, id, authorId, onDeleted, linksOnly = false }: { kind: EditKind; id: string; authorId: string; onDeleted?: () => void; linksOnly?: boolean }) {
   const { user } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
@@ -37,7 +37,7 @@ export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id
   async function remove() {
     if (deleting) return;
     setOpen(false);
-    if (!confirm(t(kind === "file" ? "profile.confirmDeleteFile" : "profile.confirmDeletePost"))) return;
+    if (!confirm(t(kind === "file" ? (linksOnly ? "profile.confirmDeleteLink" : "profile.confirmDeleteFile") : "profile.confirmDeletePost"))) return;
     setDeleting(true);
     try {
       const res = await fetch("/api/my-content/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, id }) });
@@ -65,7 +65,7 @@ export function ItemMenu({ kind, id, authorId, onDeleted }: { kind: EditKind; id
           <button role="menuitem" type="button" className="btn small" disabled={deleting} style={{ justifyContent: "flex-start", color: "#b5471f" }} onClick={(e) => { stop(e); remove(); }}>{t("common.delete")}</button>
         </span>
       )}
-      {editing && <EditContentModal kind={kind} id={id} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); router.refresh(); }} />}
+      {editing && <EditContentModal kind={kind} id={id} linksOnly={linksOnly} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); router.refresh(); }} />}
     </span>
   );
 }

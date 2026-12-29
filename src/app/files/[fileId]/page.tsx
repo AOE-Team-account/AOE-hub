@@ -2,6 +2,7 @@ import { DEFAULT_LICENCE, LICENCE_KEY, LICENCE_URL } from "@/lib/files/licences"
 import { after } from "next/server";
 import { getViewerId } from "@/lib/auth/viewer";
 import { pluralKey } from "@/lib/i18n/plural";
+import { isLinksOnlyPost } from "@/lib/files/link-posts";
 import { notFound } from "next/navigation";
 import { listFileComments, listFilePostUpdates } from "@/lib/data/files";
 import { loadFilePost, filePostMetadata } from "@/lib/seo/page-metadata-server";
@@ -134,7 +135,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
             {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
             <div className="detail-header-right">
               <TranslationNotice type="file" id={file.id} field={file.description.trim() ? "description" : "title"} text={file.description.trim() ? file.description : file.title} secondaryField={file.description.trim() ? "title" : undefined} secondaryText={file.description.trim() ? file.title : undefined} initialResult={file.description.trim() ? trDesc : trTitle} secondaryInitialResult={file.description.trim() ? trTitle : undefined} initialLang={lang} />
-              <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
+              <ItemMenu kind="file" id={file.id} authorId={file.authorId} linksOnly={isLinksOnlyPost(file.assets)} />
             </div>
           </div>
           <Translated type="file" id={file.id} field="title" text={file.title} className="title" style={{ margin: "0 0 8px" }} initialResult={trTitle} initialLang={lang} />
@@ -158,7 +159,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
       </div>
 
       <div className="card">
-        <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t("file.filesInPost")}</p>
+        <p role="heading" aria-level={2} className="title" style={{ marginBottom: 4 }}>{t(isLinksOnlyPost(file.assets) ? "file.linksInPost" : "file.filesInPost")}</p>
         <p className="tiny" style={{ marginBottom: 10 }}>
           {t("file.translatedNote")}
         </p>
@@ -192,7 +193,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                   </a>
                 )}
               </div>
-              <p className="tiny" style={{ margin: "6px 0 0" }}>{t(asset.linkStatus === "pending" ? "file.linkPending" : asset.linkStatus === "hidden" ? "file.linkHidden" : "file.hostedOutsideNote")}</p>
+              <p className="tiny" style={{ margin: "6px 0 0" }}>{t(asset.linkStatus === "pending" ? "file.linkPending" : asset.linkStatus === "hidden" ? "file.linkHidden" : isLinksOnlyPost(file.assets) ? "file.hostedOutsideNoteLink" : "file.hostedOutsideNote")}</p>
               {(!asset.linkStatus || asset.linkStatus === "ok") && <YouTubePreview url={asset.linkUrl} href={"/go/" + asset.id} />}
             </div>
           ) : (

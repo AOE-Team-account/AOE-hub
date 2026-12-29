@@ -11,6 +11,7 @@ import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ClickableCard } from "@/components/ui/ClickableCard";
 import { Badge } from "@/components/ui/Badge";
 import { FileThumb } from "@/components/files/FileThumb";
+import { isLinksOnlyPost } from "@/lib/files/link-posts";
 import { Translated } from "@/components/ui/Translated";
 import { cardParts } from "@/lib/text/preview";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -128,7 +129,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
                 {author && <AuthorLink userId={author.id} name={publicDisplayName(author)} badges={author.badges} />}
                 <span>{t(pluralKey(file.views, "files.viewsOne", "files.views"), { n: file.views.toLocaleString() })}</span>
                 <span>{t("like.count", { n: (file.likesCount ?? 0).toLocaleString() })}</span>
-                <ItemMenu kind="file" id={file.id} authorId={file.authorId} />
+                <ItemMenu kind="file" id={file.id} authorId={file.authorId} linksOnly={isLinksOnlyPost(file.assets)} />
               </div>
             </div>
           </ClickableCard>

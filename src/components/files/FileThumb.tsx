@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { FilePost } from "@/lib/types";
+import { isLinksOnlyPost, isYouTubeOnlyPost } from "@/lib/files/link-posts";
 
 // The picture at the top of a file card or file page. A real preview picture is shown;
 // if there is none (or it cannot load), a document icon is shown instead, with the file's
@@ -24,9 +25,15 @@ export function FileThumb({ file, large = false }: { file: Pick<FilePost, "media
       />
     );
   }
-  const ext = (file.assets ?? [])
-    .map((a) => /\.([a-z0-9]{1,5})$/i.exec(a.label ?? "")?.[1]?.toUpperCase())
-    .find(Boolean);
+  // A post that holds only links has no file type: show a friendly link label
+  // instead of the end of the web address (e.g. ".COM" from youtube.com).
+  const linksOnly = isLinksOnlyPost(file.assets);
+  const ext = linksOnly
+    ? undefined
+    : (file.assets ?? [])
+        .filter((a) => !a.isLink)
+        .map((a) => /\.([a-z0-9]{1,5})$/i.exec(a.label ?? "")?.[1]?.toUpperCase())
+        .find(Boolean);
   return (
     <>
       <svg width={large ? 30 : 26} height={large ? 30 : 26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -34,7 +41,7 @@ export function FileThumb({ file, large = false }: { file: Pick<FilePost, "media
         <path d="M14 3v5h5" />
         <path d="M9 13h6M9 17h6" />
       </svg>
-      {ext ? "." + ext : t("files.docLabel")}
+      {linksOnly ? (isYouTubeOnlyPost(file.assets) ? "YouTube" : t("files.linkLabel")) : ext ? "." + ext : t("files.docLabel")}
     </>
   );
 }

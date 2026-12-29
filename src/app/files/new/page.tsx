@@ -129,6 +129,8 @@ export default function UploadFilePage() {
   if (!ready) return null;
 
   const linkOnly = isLinkOnly(mediaType, section);
+  // Link wording when the post will hold only links (no uploaded file picked).
+  const linksOnlyPost = !rows.some((r) => r.kind === "file" && r.file) && (linkOnly || rows.some((r) => r.kind === "link"));
   const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable);
 
   function chooseKind(nextMedia: MediaType, nextSection: FileSection) {
@@ -431,11 +433,11 @@ export default function UploadFilePage() {
 
       <PinOnPostOption checked={pinIt} onChange={setPinIt} />
 
-      <LicencePicker value={licence} onChange={setLicence} idPrefix="upload-licence" />
+      <LicencePicker value={licence} onChange={setLicence} idPrefix="upload-licence" linkOnly={linksOnlyPost} />
 
       <div className="card" style={{ background: "var(--bg)", borderStyle: "dashed", marginTop: 18 }}>
         <p className="muted" style={{ marginBottom: 10 }}>
-          {t("upload.freeNotice")}
+          {t(linksOnlyPost ? "upload.freeNoticeLink" : "upload.freeNotice")}
         </p>
         <p className="tiny" style={{ marginBottom: 10 }}>
           <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-link)" }}>https://creativecommons.org/licenses/by-nc/4.0/</a>

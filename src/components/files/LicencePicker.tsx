@@ -6,12 +6,12 @@ import { LICENCES, LICENCE_HELP_KEY, LICENCE_KEY, type Licence } from "@/lib/fil
 
 // Licence choice for an upload (or when the owner edits a file). Each option has a "?" that shows a short
 // explanation. The default is CC BY-NC 4.0.
-export function LicencePicker({ value, onChange, idPrefix = "licence" }: { value: Licence; onChange: (v: Licence) => void; idPrefix?: string }) {
+export function LicencePicker({ value, onChange, idPrefix = "licence", linkOnly = false }: { value: Licence; onChange: (v: Licence) => void; idPrefix?: string; linkOnly?: boolean }) {
   const { t } = useLanguage();
   const [openHelp, setOpenHelp] = useState<Licence | null>(null);
   return (
     <fieldset style={{ border: 0, padding: 0, margin: "14px 0 0" }}>
-      <legend className="field-label" style={{ padding: 0 }}>{t("upload.licenceLabel")}</legend>
+      <legend className="field-label" style={{ padding: 0 }}>{t(linkOnly ? "upload.licenceLabelLink" : "upload.licenceLabel")}</legend>
       {LICENCES.map((l) => (
         <div key={l} style={{ marginBottom: 6 }}>
           <div className="row" style={{ gap: 6, alignItems: "center" }}>
