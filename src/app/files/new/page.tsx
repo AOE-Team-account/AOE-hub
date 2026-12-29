@@ -18,6 +18,7 @@ import { DEFAULT_MAX_FILE_BYTES, isLinkOnly } from "@/lib/upload-rules";
 import { pickedFileProblem, uploadCodeKey } from "@/lib/files/upload-messages";
 import { checkLinkSafety } from "@/lib/links/safety";
 import { MyLinkSites } from "@/components/files/MyLinkSites";
+import { YouTubePreview } from "@/components/files/YouTubePreview";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
 import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
@@ -361,6 +362,11 @@ export default function UploadFilePage() {
               inputMode="url"
               onChange={(e) => updateRow(i, { url: e.target.value })}
             />
+          )}
+          {row.kind === "link" && row.url.trim() && (
+            <div style={{ flexBasis: "100%" }}>
+              <YouTubePreview url={row.url.trim()} />
+            </div>
           )}
           {rows.length > 1 && (
             <button className="btn small" type="button" onClick={() => { setRows((r) => r.filter((_, idx) => idx !== i)); setOfferLink(null); setFileTypeWarning(null); }}>

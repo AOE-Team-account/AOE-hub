@@ -34,6 +34,7 @@ import { FilePreview } from "@/components/files/FilePreview";
 import { canPreview } from "@/lib/files/preview";
 import { FileThumb } from "@/components/files/FileThumb";
 import { isLinkOnly } from "@/lib/upload-rules";
+import { YouTubePreview } from "@/components/files/YouTubePreview";
 
 /** Host name of a stored link; never throws on an odd address (a crash here showed the error page). */
 function hostOf(url: string): string {
@@ -186,6 +187,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                 )}
               </div>
               <p className="tiny" style={{ margin: "6px 0 0" }}>{t(asset.linkStatus === "pending" ? "file.linkPending" : asset.linkStatus === "hidden" ? "file.linkHidden" : "file.hostedOutsideNote")}</p>
+              {(!asset.linkStatus || asset.linkStatus === "ok") && <YouTubePreview url={asset.linkUrl} href={"/go/" + asset.id} />}
             </div>
           ) : (
             <div className="row between" key={asset.id} style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}>

@@ -1846,5 +1846,6 @@
   "notif.newSites": "今天新增了 {n} 個成員網站：{list}。有空到 Creator 面板看看吧。",
   "notif.linkPassed": "好消息！你分享的 {host} 連結通過了安全檢查，現在大家都看得到囉。",
   "notif.linkHidden": "抱歉呀，你分享的 {host} 連結沒通過安全檢查，我們先把它收起來了。",
-  "notif.scanArchive": "抱歉呀，「{name}」裡面看起來是壓縮檔，我們沒辦法收下。可以改成分享連結嗎？"
+  "notif.scanArchive": "抱歉呀，「{name}」裡面看起來是壓縮檔，我們沒辦法收下。可以改成分享連結嗎？",
+  "file.youtubePreview": "YouTube 影片的預覽圖"
 }
