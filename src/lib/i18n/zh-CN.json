@@ -1847,5 +1847,7 @@
   "notif.linkPassed": "好消息！你分享的 {host} 链接通过了安全检查，现在大家都看得到啦。",
   "notif.linkHidden": "抱歉呀，你分享的 {host} 链接没通过安全检查，我们先把它收起来了。",
   "notif.scanArchive": "抱歉呀，「{name}」里面看起来是压缩包，我们没法收下。可以改成分享链接吗？",
-  "file.youtubePreview": "YouTube 视频的预览图"
+  "file.youtubePreview": "YouTube 视频的预览图",
+  "file.scanPassed": "完成啦！病毒扫描已通过，你的文件可以分享了。",
+  "file.scanDoneProblem": "病毒扫描已完成，请看看下面的说明。"
 }

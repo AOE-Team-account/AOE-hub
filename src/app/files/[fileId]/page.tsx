@@ -156,7 +156,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
         <p className="tiny" style={{ marginBottom: 10 }}>
           {t("file.translatedNote")}
         </p>
-        <ScanWatcher active={pendingMedia || file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending")} />
+        <ScanWatcher active={pendingMedia || file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending")} problem={file.assets.some((a) => a.scanStatus === "flagged" || a.scanStatus === "error")} />
         {file.assets.some((a) => a.scanStatus === "uploading" || a.scanStatus === "pending") && (
           <p className="policy-note" style={{ marginBottom: 10 }}>{t("file.scanBanner")}</p>
         )}

@@ -1847,5 +1847,7 @@
   "notif.linkPassed": "好消息！你分享的 {host} 連結通過了安全檢查，現在大家都看得到囉。",
   "notif.linkHidden": "抱歉呀，你分享的 {host} 連結沒通過安全檢查，我們先把它收起來了。",
   "notif.scanArchive": "抱歉呀，「{name}」裡面看起來是壓縮檔，我們沒辦法收下。可以改成分享連結嗎？",
-  "file.youtubePreview": "YouTube 影片的預覽圖"
+  "file.youtubePreview": "YouTube 影片的預覽圖",
+  "file.scanPassed": "完成囉！病毒掃描已通過，你的檔案可以分享了。",
+  "file.scanDoneProblem": "病毒掃描已完成，請看看下面的說明。"
 }
