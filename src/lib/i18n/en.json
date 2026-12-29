@@ -1852,5 +1852,6 @@
   "file.scanDoneProblem": "The virus scan has finished. Please see the note below.",
   "files.viewsOne": "{n} view",
   "file.downloadsOne": "{n} download",
-  "u.fileBoardOne": "File board · {n} view"
+  "u.fileBoardOne": "File board · {n} view",
+  "upload.missingNoticeLink": "confirm the sharing notice"
 }

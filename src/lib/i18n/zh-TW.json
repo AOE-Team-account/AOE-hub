@@ -1852,5 +1852,6 @@
   "file.scanDoneProblem": "病毒掃描已完成，請看看下面的說明。",
   "files.viewsOne": "{n} 次瀏覽",
   "file.downloadsOne": "{n} 次下載",
-  "u.fileBoardOne": "資源板 · {n} 次瀏覽"
+  "u.fileBoardOne": "資源板 · {n} 次瀏覽",
+  "upload.missingNoticeLink": "確認分享提示"
 }

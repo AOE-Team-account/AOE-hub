@@ -464,7 +464,7 @@ export default function UploadFilePage() {
         if (!title.trim()) missing.push(t("upload.missingTitle"));
         if (!description.trim()) missing.push(t("upload.missingDescription"));
         if (!rows.some(usable)) missing.push(t("upload.missingFile"));
-        if (!acknowledged) missing.push(t("upload.missingNotice"));
+        if (!acknowledged) missing.push(t(rows.some((r) => r.kind === "link") && !rows.some((r) => r.kind === "file" && r.file) ? "upload.missingNoticeLink" : "upload.missingNotice"));
         return missing.length > 0 ? (
           <p className="tiny muted" style={{ marginTop: 6 }}>
             {t("upload.missingPrefix", { items: missing.join(" · ") })}
