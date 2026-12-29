@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { cleanHtml } from "@/lib/html/sanitize";
 import type { MediaPlacement, MediaRef, SelectedImage } from "@/lib/media";
+import { YouTubePreview } from "@/components/files/YouTubePreview";
 
 /**
  * Simple "Preview" button with Computer (desktop) and Phone (375px) toggle for
@@ -16,6 +17,7 @@ export function PostPreviewToggle({
   selectedImages = [],
   selectedVideos = [],
   existingMedia = [],
+  linkUrls = [],
 }: {
   title?: string;
   bodyHtml?: string;
@@ -23,6 +25,8 @@ export function PostPreviewToggle({
   selectedImages?: SelectedImage[];
   selectedVideos?: File[];
   existingMedia?: MediaRef[];
+  /** YouTube links in the post: the preview shows the same same-origin picture as the published post. */
+  linkUrls?: string[];
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -129,6 +133,13 @@ export function PostPreviewToggle({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={img.src} alt="" />
                     </figure>
+                  ))}
+                </div>
+              )}
+              {linkUrls.length > 0 && (
+                <div style={{ clear: "both", marginTop: 10 }}>
+                  {linkUrls.map((u, i) => (
+                    <YouTubePreview key={i + u} url={u} />
                   ))}
                 </div>
               )}

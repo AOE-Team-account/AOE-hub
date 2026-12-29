@@ -15,6 +15,7 @@ import { friendlyError } from "@/lib/i18n/friendly-error";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { DEFAULT_MAX_FILE_BYTES, isLinkOnly } from "@/lib/upload-rules";
+import { youtubeVideoId } from "@/lib/links/youtube";
 import { pickedFileProblem, uploadCodeKey } from "@/lib/files/upload-messages";
 import { checkLinkSafety } from "@/lib/links/safety";
 import { MyLinkSites } from "@/components/files/MyLinkSites";
@@ -131,6 +132,7 @@ export default function UploadFilePage() {
   const linkOnly = isLinkOnly(mediaType, section);
   // Link wording when the post will hold only links (no uploaded file picked).
   const linksOnlyPost = !rows.some((r) => r.kind === "file" && r.file) && (linkOnly || rows.some((r) => r.kind === "link"));
+  const previewLinks = rows.filter((r) => r.kind === "link" && youtubeVideoId(r.url.trim())).map((r) => r.url.trim());
   const canSubmit = acknowledged && title.trim() && description.trim() && description.length <= 10000 && rows.some(usable);
 
   function chooseKind(nextMedia: MediaType, nextSection: FileSection) {
@@ -409,7 +411,7 @@ export default function UploadFilePage() {
       )}
 
       <PreviewPicker allowVideos maxImages={MEDIA_LIMITS.fileImages} images={previewImages} videos={previewVideos} onChange={(i, v) => { setPreviewImages(i); setPreviewVideos(v); }} />
-      <PostPreviewToggle title={title} bodyHtml={descriptionHtml} bodyText={description} selectedImages={previewImages} selectedVideos={previewVideos} />
+      <PostPreviewToggle title={title} bodyHtml={descriptionHtml} bodyText={description} selectedImages={previewImages} selectedVideos={previewVideos} linkUrls={previewLinks} />
 
       <label className="check-item" style={{ alignItems: "flex-start", marginTop: 16 }}>
         <input type="checkbox" checked={madeWithAi} onChange={(e) => setMadeWithAi(e.target.checked)} style={{ width: "auto", marginTop: 3 }} />
