@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
 import { isPrivateSite, siteUrl } from "@/lib/site-private";
 import { isOnboardingWaitPath } from "@/lib/auth/onboarding-after-sign-in";
+import { onboardingState } from "@/lib/onboarding-gate";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
 import { forwardedForOptions } from "@/lib/client-ip";
@@ -90,8 +91,8 @@ export async function proxy(request: NextRequest) {
     p.startsWith("/garden/") ||
     isOnboardingWaitPath(p);
   if (!skipOnboardingCheck && request.cookies.get("aoe_onboarded")?.value !== userId) {
-    const { data: prof } = await supabase.from("profiles").select("onboarded_at").eq("id", userId).maybeSingle();
-    if (prof?.onboarded_at) {
+    const state = await onboardingState(supabase, userId);
+    if (state === "onboarded") {
       response.cookies.set("aoe_onboarded", userId, {
         httpOnly: true,
         sameSite: "lax",
@@ -99,7 +100,7 @@ export async function proxy(request: NextRequest) {
         maxAge: 60 * 60 * 24 * 30,
         secure: proto === "https",
       });
-    } else if (prof && !prof.onboarded_at) {
+    } else if (state === "not-onboarded") {
       const next = safeReturnPath(p === "/" ? "/experience" : p);
       const base = siteUrl();
       const to = base ? new URL(`/onboarding?next=${encodeURIComponent(next)}`, base) : request.nextUrl.clone();

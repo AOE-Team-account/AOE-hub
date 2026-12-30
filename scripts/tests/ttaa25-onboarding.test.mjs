@@ -6,12 +6,26 @@ import { resolve } from "node:path";
 const ROOT = resolve(new URL("../../", import.meta.url).pathname);
 const readSrc = (rel) => readFileSync(resolve(ROOT, rel), "utf8");
 
-test("proxy redirects signed-in members without onboarded_at to /onboarding?next=...", () => {
+const { onboardingState } = await import(new URL("../../src/lib/onboarding-gate.ts", import.meta.url).href);
+const mock = (result) => ({ rpc: async (fn) => { assert.equal(fn, "my_profile"); if (result instanceof Error) throw result; return result; } });
+
+test("onboarding gate reads onboarded_at through my_profile()", async () => {
+  const uid = "u-1";
+  assert.equal(await onboardingState(mock({ data: [{ id: uid, onboarded_at: "2026-12-30T00:00:00Z" }], error: null }), uid), "onboarded");
+  assert.equal(await onboardingState(mock({ data: [{ id: uid, onboarded_at: null }], error: null }), uid), "not-onboarded");
+  // Errors, missing rows and someone else's row fail open as "unknown" (no redirect, no cookie).
+  assert.equal(await onboardingState(mock({ data: null, error: { message: "permission denied" } }), uid), "unknown");
+  assert.equal(await onboardingState(mock({ data: [], error: null }), uid), "unknown");
+  assert.equal(await onboardingState(mock({ data: [{ id: "other", onboarded_at: null }], error: null }), uid), "unknown");
+  assert.equal(await onboardingState(mock(new Error("network")), uid), "unknown");
+});
+
+test("proxy uses the gate: cookie only when onboarded, redirect only when not onboarded", () => {
   const proxy = readSrc("src/proxy.ts");
-  assert.match(proxy, /isOnboardingWaitPath\(p\)/);
-  assert.match(proxy, /select\("onboarded_at"\)/);
-  assert.match(proxy, /\/onboarding\?next=/);
-  assert.match(proxy, /aoe_onboarded/);
+  assert.doesNotMatch(proxy, /from\("profiles"\)\.select\("onboarded_at"\)/);
+  assert.match(proxy, /onboardingState\(supabase, userId\)/);
+  assert.match(proxy, /state === "onboarded"\) \{\s*response\.cookies\.set\("aoe_onboarded"/);
+  assert.match(proxy, /state === "not-onboarded"\) \{[\s\S]*?\/onboarding\?next=/);
 });
 
 test("AuthContext redirects signed-in members without onboarded_at even without AFTER_SIGN_IN_KEY", () => {
