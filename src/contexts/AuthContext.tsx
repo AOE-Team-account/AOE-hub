@@ -8,6 +8,7 @@ import { signOutWithoutWaiting } from "@/lib/auth/sign-out-fast";
 import { userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import type { User } from "@/lib/types";
 import { DEFAULT_RETURN_PATH } from "@/lib/safe-return-path";
+import { checkOnboardingAfterSignIn } from "@/lib/auth/onboarding-after-sign-in";
 import { useTheme, type FontCode } from "@/contexts/ThemeContext";
 import { FONT_CODES } from "@/lib/profile-look";
 
@@ -55,23 +56,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = useRef(createClient()).current;
   const { setFontChoice, resetTheme } = useTheme();
 
-  // Right after signing in on /login, the login form leaves a note here with the
-  // page the member was heading to. Once their profile is loaded, a member who
-  // has not done the first-time questions yet is sent there, unless they have
-  // already gone somewhere else themselves.
-  function sendToOnboardingIfNew(profile: ProfileRow, userId: string) {
-    let target: string | null = null;
+  // Right after signing in on /login, the login form leaves a note here. Once the
+  // member's profile is loaded on a real page, a member who has not done the
+  // first-time questions yet is sent to /onboarding once, whatever page they
+  // ended up on. The note stays until that check has really run, so a redirect,
+  // a profile that loads while still on /login, or a link clicked during
+  // sign-in cannot make a new member skip the questions.
+  const onboardingProfile = useRef<{ profile: ProfileRow; userId: string } | null>(null);
+  function sendToOnboardingIfNew() {
+    const loadedProfile = onboardingProfile.current;
+    if (!loadedProfile) return;
+    let marker: string | null = null;
     try {
-      target = window.sessionStorage.getItem(AFTER_SIGN_IN_KEY);
-      if (target !== null) window.sessionStorage.removeItem(AFTER_SIGN_IN_KEY);
+      marker = window.sessionStorage.getItem(AFTER_SIGN_IN_KEY);
     } catch { return; }
-    if (target === null) return;
-    const onboarded = (profile as ProfileRow & { onboarded_at?: string | null }).onboarded_at;
-    if (profile.id !== userId || onboarded) return;
-    const here = window.location.pathname + window.location.search;
-    if (here !== target || window.location.pathname.startsWith("/onboarding")) return;
-    window.location.replace(`/onboarding?next=${encodeURIComponent(target)}`);
+    const { profile, userId } = loadedProfile;
+    const decision = checkOnboardingAfterSignIn({
+      marker,
+      profileId: profile.id ?? null,
+      userId,
+      onboardedAt: (profile as ProfileRow & { onboarded_at?: string | null }).onboarded_at,
+      pathname: window.location.pathname,
+    });
+    if (decision.action === "none" || decision.action === "keep") return;
+    try { window.sessionStorage.removeItem(AFTER_SIGN_IN_KEY); } catch { /* ignore */ }
+    if (decision.action === "redirect") window.location.replace(decision.to);
   }
+
+  // Check again whenever the page changes (for example after leaving /login, or
+  // after a client-side link click), using the profile that is already loaded.
+  useEffect(() => {
+    sendToOnboardingIfNew();
+  }, [pathname]);
 
   async function loadProfile(userId: string) {
     // Your own full profile (with the private fields) comes from my_profile(): the
@@ -103,7 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (restriction?.ends_at as string | undefined) ?? undefined
     );
     setUser(loaded);
-    sendToOnboardingIfNew(data as ProfileRow, userId);
+    onboardingProfile.current = { profile: data as ProfileRow, userId };
+    sendToOnboardingIfNew();
     // Apply the viewer's saved profile font if they haven't already picked a font in this browser.
     try {
       const stored = JSON.parse(window.localStorage.getItem("aoehub.theme") || "{}") as { fontChoice?: string };
@@ -150,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setStatus("guest");
         setUser(null);
+        onboardingProfile.current = null;
         if (event === "SIGNED_OUT") resetTheme();
       }
       setHydrated(true);

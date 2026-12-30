@@ -126,12 +126,14 @@ function LoginForm() {
     // check (a member who has not finished them, no onboarded_at yet, is sent to
     // /onboarding once) happens on the next page, after the profile loads there,
     // so it no longer keeps the member waiting on "Logging in…".
+    // Leave the note even if the member already opened another page: the
+    // first-time check then runs on whichever page they end up on.
+    try { window.sessionStorage.setItem(AFTER_SIGN_IN_KEY, target); } catch { /* onboarding check is skipped */ }
     if (leftByLink.current || window.location.pathname !== "/login") {
       // The member already chose another page; don't pull them away from it.
       signingIn.current = false;
       return;
     }
-    try { window.sessionStorage.setItem(AFTER_SIGN_IN_KEY, target); } catch { /* onboarding check is skipped */ }
     // A full page load, so the next page is drawn with the new session. A client
     // navigation could keep showing the filled-in login form.
     window.location.assign(target);
