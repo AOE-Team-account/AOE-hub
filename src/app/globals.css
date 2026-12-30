@@ -220,6 +220,7 @@ section.settings-block > p.label { font-weight: 500; margin: 0 0 8px; font-size:
 
 .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); align-items: center; justify-content: center; z-index: 50; padding: 1rem; }
 .modal-overlay.open { display: flex; }
+.modal-overlay, .modal-box { text-align: start; } /* a dialog opened from a right-aligned header keeps its own left-to-right layout */
 .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 1.5rem; max-width: 340px; width: 100%; }
 .modal-box .row { margin-top: 14px; }
 /* Update (edit) form: wide on desktop, fits the screen on phones, and only the middle scrolls,
