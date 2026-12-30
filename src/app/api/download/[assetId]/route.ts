@@ -8,19 +8,11 @@ export async function GET(request: Request, { params }: RouteContext<"/api/downl
   const { assetId } = await params;
   const supabase = await createClient();
 
-  // Read the member id from the signed session token here, like the signed-in pages do,
-  // instead of asking the sign-in service again.
-  const viewerId = await getViewerId(supabase);
-  if (!viewerId) {
-    return NextResponse.json({ error: "You must be signed in to download." }, { status: 401 });
-  }
-
-  // First ask with the member's own key: the row rules decide whether this member
-  // may see the file at all (clean, post not deleted, author active).
-  // Where it is stored is server-only (AOE-SEC-25), so that part is read with the server key,
-  // together with whether the post is AOE curriculum. Both reads run side by side; the
-  // server-key read is only used when the member's own read says the file may be seen.
-  const [{ data: visible }, { data: asset }] = await Promise.all([
+  // Run token verification, the member's RLS visibility check, and the server-only
+  // storage lookup all in parallel to avoid extra sequential round-trips.
+  // The server-key read is only used after viewerId and visible both pass.
+  const [viewerId, { data: visible }, { data: asset }] = await Promise.all([
+    getViewerId(supabase),
     supabase.from("file_assets").select("id, scan_status").eq("id", assetId).maybeSingle(),
     createServiceRoleClient()
       .from("file_assets")
@@ -28,6 +20,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/downl
       .eq("id", assetId)
       .maybeSingle(),
   ]);
+  if (!viewerId) {
+    return NextResponse.json({ error: "You must be signed in to download." }, { status: 401 });
+  }
   if (!visible || visible.scan_status !== "clean") {
     return NextResponse.json({ error: "This file isn't available for download." }, { status: 404 });
   }

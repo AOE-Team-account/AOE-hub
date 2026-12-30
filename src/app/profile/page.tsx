@@ -6,6 +6,7 @@ import { isLinksOnlyPost } from "@/lib/files/link-posts";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
+import { useSessionUserId } from "@/lib/auth/use-session-user-id";
 import { useTheme, type FontCode } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { createClient } from "@/lib/supabase/client";
@@ -26,6 +27,8 @@ import type { ExperiencePost, FilePost } from "@/lib/types";
 export default function ProfilePage() {
   const { t, lang } = useLanguage();
   const { user, refreshProfile, patchUser } = useAuth();
+  const sessionUserId = useSessionUserId();
+  const listUserId = user?.id ?? sessionUserId;
   const { setFontChoice } = useTheme();
   useRequireAuthPage("/");
   const [editing, setEditing] = useState(false);
@@ -65,29 +68,25 @@ export default function ProfilePage() {
   }, [user]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!listUserId) return;
     let cancelled = false;
     (async () => {
       const supabase = createClient();
+      // Start loading posts/files as soon as the session user id is known, and embed
+      // file_assets in the file_posts query to avoid a third sequential round-trip.
       const [{ data: files }, { data: posts }] = await Promise.all([
-        supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, likes_count, created_at, updated_at").eq("author_id", user.id).eq("upload_status", "ready").order("created_at", { ascending: false }),
+        supabase.from("file_posts").select("id, author_id, title, description, section, media_type, authorship, remix_of_post_id, views, likes_count, created_at, updated_at, file_assets(is_link, link_url)").eq("author_id", listUserId).eq("upload_status", "ready").order("created_at", { ascending: false }),
         supabase
           .from("experience_posts")
           .select("id, author_id, category, title, body, views, likes_count, created_at, pinned, is_announcement, board, link_url")
-          .eq("author_id", user.id)
+          .eq("author_id", listUserId)
           .eq("is_announcement", false)
           .order("created_at", { ascending: false }),
       ]);
       if (cancelled) return;
-      // Which of my posts hold only links, so Delete can ask "Delete this link post?".
-      const fileIds = (files ?? []).map((f) => f.id);
-      const { data: assetRows } = fileIds.length
-        ? await supabase.from("file_assets").select("file_post_id, is_link, link_url").in("file_post_id", fileIds)
-        : { data: [] as { file_post_id: string; is_link: boolean | null; link_url: string | null }[] };
-      if (cancelled) return;
       const assetsByPost = new Map<string, { is_link: boolean | null; link_url: string | null }[]>();
-      for (const a of (assetRows ?? []) as { file_post_id: string; is_link: boolean | null; link_url: string | null }[]) {
-        assetsByPost.set(a.file_post_id, [...(assetsByPost.get(a.file_post_id) ?? []), a]);
+      for (const f of (files ?? []) as { id: string; file_assets?: { is_link: boolean | null; link_url: string | null }[] | null }[]) {
+        assetsByPost.set(f.id, f.file_assets ?? []);
       }
       setListsLoaded(true);
       setMyFiles(
@@ -137,7 +136,7 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [listUserId]);
 
   if (!user) return null;
 
