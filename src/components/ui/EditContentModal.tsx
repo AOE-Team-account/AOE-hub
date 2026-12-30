@@ -180,7 +180,7 @@ export function EditContentModal({ kind, id, onClose, onSaved, linksOnly = false
       ) : (
         <>
           <div className="edit-modal-body">
-            <label className="field-label" htmlFor="edit-title">{t(kind === "file" ? "upload.title" : "xnew.postTitle")}</label>
+            <label className="field-label" htmlFor="edit-title">{t(kind === "file" ? "upload.titleLabel" : "xnew.postTitle")}</label>
             <input id="edit-title" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
             {kind === "post" && category && (
               <>
