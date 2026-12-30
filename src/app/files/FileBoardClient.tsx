@@ -97,9 +97,9 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
       <p className="tiny" style={{ marginBottom: 6 }}>{t("files.filterByType")}</p>
       <ChipRow options={mediaTypeOptions} value={mediaType} onChange={setMediaType} />
 
-      <div className="row between" style={{ marginBottom: 12 }}>
-        <p role="heading" aria-level={2} className="title" style={{ margin: 0 }}>{query ? t("files.resultsFor", { query }) : t("files.recommended")}</p>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "relevant" | "newest" | "discussed")} aria-label={t("sort.label")}>
+      <div className="row between" style={{ marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
+        <p role="heading" aria-level={2} className="title" style={{ margin: 0, whiteSpace: "nowrap" }}>{query ? t("files.resultsFor", { query }) : t("files.recommended")}</p>
+        <select style={{ width: "auto" }} value={sortBy} onChange={(e) => setSortBy(e.target.value as "relevant" | "newest" | "discussed")} aria-label={t("sort.label")}>
           <option value="relevant">{t("files.sort.relevant")}</option>
           <option value="newest">{t("files.sort.newest")}</option>
           <option value="discussed">{t("files.sort.discussed")}</option>

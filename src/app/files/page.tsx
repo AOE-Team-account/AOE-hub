@@ -7,6 +7,7 @@ import { FileBoardClient } from "./FileBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
 import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
+import { BoardHeading } from "@/components/boards/BoardHeading";
 
 export function generateMetadata() {
   return boardMetadata("tabs.files");
@@ -23,7 +24,7 @@ export default async function FileBoardPage() {
   return (
     <>
       <div className="board-head">
-        <h1 className="board-title">{t("tabs.files")}</h1>
+        <BoardHeading labelKey="tabs.files" initialText={t("tabs.files")} />
         <BoardPrimaryAction board="files" />
       </div>
       <VerifiedVoices board="file" />

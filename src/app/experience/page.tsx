@@ -7,6 +7,7 @@ import { ExperienceBoardClient } from "./ExperienceBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
 import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
+import { BoardHeading } from "@/components/boards/BoardHeading";
 
 export function generateMetadata() {
   return boardMetadata("tabs.experience");
@@ -23,7 +24,7 @@ export default async function ExperienceBoardPage() {
   return (
     <>
       <div className="board-head">
-        <h1 className="board-title">{t("tabs.experience")}</h1>
+        <BoardHeading labelKey="tabs.experience" initialText={t("tabs.experience")} />
         <BoardPrimaryAction board="experience" />
       </div>
       <VerifiedVoices board="post" />
