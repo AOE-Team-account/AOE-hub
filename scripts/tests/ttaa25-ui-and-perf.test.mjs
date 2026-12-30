@@ -19,7 +19,7 @@ test("profile page uses session user id and embeds file_assets to avoid sequenti
 
 test("link-post Edit dialog uses upload.title and hides upload.largeExternalHelp", () => {
   const edit = readSrc("src/components/ui/EditContentModal.tsx");
-  assert.match(edit, /t\(kind === "file" \? "upload\.title" : "xnew\.postTitle"\)/);
+  assert.match(edit, /t\(kind === "file" \? "upload\.titleLabel" : "xnew\.postTitle"\)/);
   const rep = readSrc("src/components/files/ReplaceFileModal.tsx");
   assert.match(rep, /\{!linkOnlyPost && <p className="tiny"[^>]*>\{t\("upload\.largeExternalHelp"\)\}<\/p>\}/);
 });

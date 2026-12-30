@@ -37,7 +37,7 @@ test("(3) downloads read the member locally, look up the file side by side, and 
 test("(4) the edit dialog and replace button use link wording for link-only posts", () => {
   const m = read("src/components/ui/EditContentModal.tsx");
   assert.match(m, /linksOnly \? "edit\.fileTitleLink" : "edit\.fileTitle"/);
-  assert.match(m, /kind === "file" \? "upload\.title" : "xnew\.postTitle"/);
+  assert.match(m, /kind === "file" \? "upload\.titleLabel" : "xnew\.postTitle"/);
   assert.match(m, /linksOnly \? "file\.replace\.titleLink" : "file\.replace\.title"/);
   assert.match(m, /linkOnlyPost=\{linksOnly\}/);
   for (const l of ["en", "zh-CN", "zh-TW"]) {
