@@ -10,3 +10,26 @@ export function wwwRedirectTarget(host: string | null, pathname: string, search:
   target.search = search;
   return target.href;
 }
+
+// Pages of the old aoe.ai website. None of these is a current hub route.
+export const OLD_AOE_AI_PATHS: ReadonlyArray<readonly [string, string]> = [
+  ["/zh2", "/"],
+  ["/AOE话题", "/experience"],
+  ["/联系AOE", "/policy/contact"],
+  ["/AOE歌曲", "/files"],
+];
+
+const oldPaths = new Map(OLD_AOE_AI_PATHS);
+
+export function oldAoeAiRedirectTarget(pathname: string, search = ""): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  const normalized = decoded.normalize("NFC").replace(/\/+$/, "");
+  const target = oldPaths.get(normalized);
+  if (target === undefined) return null;
+  return target + (search && search !== "?" ? search : "");
+}

@@ -7,7 +7,7 @@ import { onboardingState } from "@/lib/onboarding-gate";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
 import { forwardedForOptions } from "@/lib/client-ip";
-import { wwwRedirectTarget } from "@/lib/hosting-redirects";
+import { oldAoeAiRedirectTarget, wwwRedirectTarget } from "@/lib/hosting-redirects";
 import { isOriginLockAllowed } from "@/lib/origin-lock";
 
 // Runs on every request (see matcher below) to refresh the Supabase auth
@@ -26,6 +26,10 @@ export async function proxy(request: NextRequest) {
   }
 
   const host = (request.headers.get("host") ?? "").toLowerCase();
+  const oldPath =
+    request.method === "GET" || request.method === "HEAD"
+      ? oldAoeAiRedirectTarget(request.nextUrl.pathname, request.nextUrl.search)
+      : null;
   const wwwTarget = wwwRedirectTarget(host, request.nextUrl.pathname, request.nextUrl.search);
   if (wwwTarget) return NextResponse.redirect(wwwTarget, 301);
   const privateSite = isPrivateSite();
@@ -35,6 +39,15 @@ export async function proxy(request: NextRequest) {
     const res = NextResponse.next();
     if (privateSite) res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     return res;
+  }
+
+  if (oldPath) {
+    // Stay on this site. Next turns a redirect to the request's own address
+    // into a relative one, which also works behind the host's proxy.
+    const to = new URL(oldPath, request.nextUrl.origin);
+    const redirect = NextResponse.redirect(to, 301);
+    if (privateSite) redirect.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return redirect;
   }
 
   // A fresh random nonce for every page view: only scripts carrying it may run.
