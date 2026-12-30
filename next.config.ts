@@ -47,9 +47,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Always use the secure connection (once a browser has seen this, for a year).
+        // Always use the secure connection (once a browser has seen this, for one day).
+        // Short for now, and only this host: some subdomains use the host's own certificates.
         source: "/:path*",
-        headers: [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }],
+        headers: [{ key: "Strict-Transport-Security", value: "max-age=86400" }],
       },
       {
         source: "/:path*",
