@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme, type FontCode } from "@/contexts/ThemeContext";
 import { FONT_CODES } from "@/lib/profile-look";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
@@ -31,6 +31,24 @@ export default function SettingsPage() {
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // The sign-in email comes from the session already in this browser (no extra profile read).
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  useEffect(() => {
+    if (status !== "authed") return;
+    let live = true;
+    createClient().auth.getSession().then(({ data }) => {
+      if (live) setAccountEmail(data.session?.user?.email ?? null);
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [status]);
+  const accountName = user?.displayName || user?.name || "";
+  const signedInLine = status === "authed" && (accountName || accountEmail) ? (
+    <p className="muted" data-testid="signed-in-as" style={{ marginBottom: 12 }}>
+      {accountEmail && accountName
+        ? t("settings.signedInAs", { name: accountName, email: accountEmail })
+        : t("settings.signedInAsName", { name: accountName || accountEmail || "" })}
+    </p>
+  ) : null;
 
   async function deleteMyAccount() {
     setDeleting(true);
@@ -46,6 +64,7 @@ export default function SettingsPage() {
 
   return (
     <>
+      {signedInLine}
       <section className="settings-block">
         <p className="label">{t("settings.appearance")}</p>
         <Segmented
@@ -155,6 +174,7 @@ export default function SettingsPage() {
 
       <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)}>
         <p role="heading" aria-level={2} className="title">{t("settings.deleteConfirmTitle")}</p>
+        {signedInLine}
         <p className="muted" style={{ marginBottom: 12 }}>{rich(t("settings.deleteConfirmBody"), { b: (c) => <strong>{c}</strong> })}</p>
         <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="DELETE" autoComplete="off" />
         {deleteError && <p className="muted" style={{ color: "#b5471f", marginTop: 8 }}>{deleteError}</p>}

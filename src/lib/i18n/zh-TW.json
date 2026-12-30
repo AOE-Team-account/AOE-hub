@@ -1877,5 +1877,7 @@
   "onboarding.q2Required": "請為這個問題至少選擇一個答案。",
   "onboarding.q3Required": "請為這個問題選擇一個答案。",
   "onboarding.saveError": "沒能儲存您的回答。請檢查網路連線後再試一次。",
-  "upload.posted": "已發布！正在開啟您的新貼文…"
+  "upload.posted": "已發布！正在開啟您的新貼文…",
+  "settings.signedInAs": "目前登入：{name}（{email}）",
+  "settings.signedInAsName": "目前登入：{name}"
 }

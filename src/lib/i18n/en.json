@@ -1877,5 +1877,7 @@
   "onboarding.q2Required": "Please pick at least one answer for this question.",
   "onboarding.q3Required": "Please pick an answer for this question.",
   "onboarding.saveError": "We couldn't save your answers. Please check your connection and try again.",
-  "upload.posted": "Posted! Opening your new post…"
+  "upload.posted": "Posted! Opening your new post…",
+  "settings.signedInAs": "Signed in as {name} ({email})",
+  "settings.signedInAsName": "Signed in as {name}"
 }
