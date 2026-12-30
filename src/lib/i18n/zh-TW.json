@@ -110,7 +110,7 @@
   "theme.espresso": "濃縮咖啡",
   "theme.caramel": "焦糖",
   "onboarding.welcome": "歡迎來到 AOEhub",
-  "onboarding.intro": "第一個問題是必答的；其餘都是可選的，只是幫助我們先向您展示合適的內容。",
+  "onboarding.intro": "有一個簡單的問題是必答的；其餘都是可選的，只是幫助我們先向您展示合適的內容。",
   "onboarding.q1": "您的情況是？",
   "onboarding.q1.homeschooling": "在家教育",
   "onboarding.q1.inSchool": "在學校就讀",
@@ -1872,6 +1872,5 @@
   "edit.fileTitleLink": "更新你的連結",
   "file.replace.titleLink": "替換連結",
   "file.replace.replacingLink": "正在替換：{name}（新連結準備好後，舊連結會被自動移除）。",
-  "file.replace.submitLink": "儲存新連結",
-  "onboarding.q1Required": "請先選擇第一個問題的答案再繼續。"
+  "file.replace.submitLink": "儲存新連結"
 }

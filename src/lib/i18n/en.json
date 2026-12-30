@@ -110,7 +110,7 @@
   "theme.espresso": "Espresso",
   "theme.caramel": "Caramel",
   "onboarding.welcome": "Welcome to AOEhub",
-  "onboarding.intro": "The first question is required; the rest are optional and just help us show you the right things first.",
+  "onboarding.intro": "One quick question is required; the rest are optional and just help us show you the right things first.",
   "onboarding.q1": "What's your situation?",
   "onboarding.q1.homeschooling": "Homeschooling",
   "onboarding.q1.inSchool": "In school",
@@ -1872,6 +1872,5 @@
   "edit.fileTitleLink": "Update your link",
   "file.replace.titleLink": "Replace link",
   "file.replace.replacingLink": "Replacing: {name} (the old link will be removed once the new link is ready).",
-  "file.replace.submitLink": "Save the new link",
-  "onboarding.q1Required": "Please pick an answer for the first question before continuing."
+  "file.replace.submitLink": "Save the new link"
 }

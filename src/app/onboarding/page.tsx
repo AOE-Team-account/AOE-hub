@@ -56,7 +56,6 @@ export default function OnboardingPage() {
   const Q3_OPTIONS = Q3_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const router = useRouter();
   const [situation, setSituation] = useState<Situation | null>(null);
-  const [q1Error, setQ1Error] = useState(false);
   // More than one answer is allowed; none picked is saved as "not sure".
   const [reasons, setReasons] = useState<Reason[]>([]);
   const [referral, setReferral] = useState<Referral | null>(null);
@@ -75,12 +74,7 @@ export default function OnboardingPage() {
       await refreshProfile();
       setSaving(false);
     }
-    if (save && !situation) {
-      setQ1Error(true);
-      return;
-    }
-    setQ1Error(false);
-    if (save && user && situation) {
+    if (save && user) {
       setSaving(true);
       // A typed-in AI key is verified first; if it's wrong, stay here so it
       // can be fixed (the form shows why) rather than silently dropping it.
@@ -135,8 +129,7 @@ export default function OnboardingPage() {
       <p className="muted" style={{ marginBottom: 20 }}>{t("onboarding.intro")}</p>
 
       <p className="field-label" style={{ marginTop: 0 }}>{t("onboarding.q1")}</p>
-      <ChipRow options={Q1_OPTIONS} value={situation} onChange={(v) => { setSituation(v); setQ1Error(false); }} />
-      {q1Error && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q1Required")}</p>}
+      <ChipRow options={Q1_OPTIONS} value={situation} onChange={setSituation} />
 
       <p className="field-label">{t("onboarding.q2")}</p>
       <p className="tiny" style={{ margin: "-6px 0 8px" }}>{t("onboarding.q2.hint")}</p>

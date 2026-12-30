@@ -19,11 +19,10 @@ test("AuthContext redirects signed-in members without onboarded_at even without 
   assert.match(ctx, /decision\.action === "none"[\s\S]*?!onboardedAt && !isOnboardingWaitPath/);
 });
 
-test("onboarding page has no preselected Q1 or Q3 defaults and requires Q1 before continuing", () => {
+test("onboarding page has no preselected Q1 or Q3 defaults", () => {
   const ob = readSrc("src/app/onboarding/page.tsx");
   assert.match(ob, /useState<Situation \| null>\(null\)/);
   assert.match(ob, /useState<Referral \| null>\(null\)/);
   assert.doesNotMatch(ob, /useState<Situation>\("want-to-know-more"\)/);
   assert.doesNotMatch(ob, /useState<Referral>\("unspecified"\)/);
-  assert.match(ob, /onboarding\.q1Required/);
 });
