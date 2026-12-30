@@ -4,7 +4,7 @@
 export const BLOCKED_EXTENSIONS = [
   "exe", "msi", "bat", "cmd", "com", "scr", "pif", "js", "jse", "mjs", "cjs", "vbs", "vbe", "wsf", "wsh", "ps1", "psm1",
   "jar", "apk", "app", "dmg", "pkg", "sh", "lnk", "reg", "hta", "cpl", "dll", "sys", "scf", "inf", "msp", "gadget",
-  "svg", "html", "htm", "xhtml",
+  "svg", "svgz", "html", "htm", "xhtml", "shtml", "mhtml", "mht", "phtml", "php",
 ] as const;
 
 const BLOCKED_SET = new Set<string>(BLOCKED_EXTENSIONS);

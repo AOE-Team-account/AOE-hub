@@ -16,11 +16,19 @@ export interface ProcessedImage {
  * - Compresses automatically under 1 MB (1,048,576 bytes) with fast WebP effort, stepping down
  *   quality and dimensions from the already-resized intermediate only when needed.
  */
+const ALLOWED_RASTER_FORMATS = new Set(["png", "jpeg", "webp", "gif", "avif", "heif"]);
+
 export async function compressPostImage(
   input: Buffer,
   maxDim: number = MEDIA_LIMITS.imageMaxDim,
   maxBytes: number = MEDIA_LIMITS.imageMaxOutputBytes
 ): Promise<ProcessedImage> {
+  // Refuse SVG and other non-raster formats before decoding/resizing.
+  const meta = await sharp(input, { failOn: "error" }).metadata();
+  if (!meta.format || !ALLOWED_RASTER_FORMATS.has(meta.format)) {
+    throw new Error("Unsupported image format.");
+  }
+
   // Pass 1: decode + orient + resize ONCE to maxDim and encode WebP at quality 80 (effort 2).
   // For almost all photos (even 6000x6000 px), this single pass finishes in <300 ms and <1 MB.
   const first = await sharp(input, { failOn: "error" })

@@ -11,6 +11,7 @@ import { scanImageBuffer } from "@/lib/scanner/buffer";
 export const runtime = "nodejs";
 
 const MAX_INPUT = 5 * 1024 * 1024;
+const ALLOWED_FORMATS = new Set(["png", "jpeg", "webp", "gif", "avif", "heif"]);
 
 // A member's own profile picture. The upload is decoded and written out again
 // as a small square WebP, so nothing but picture data (no hidden code, no
@@ -30,7 +31,12 @@ export async function POST(request: Request) {
 
   let out: Buffer;
   try {
-    out = await sharp(Buffer.from(await file.arrayBuffer()), { failOn: "error" })
+    const raw = Buffer.from(await file.arrayBuffer());
+    const meta = await sharp(raw, { failOn: "error" }).metadata();
+    if (!meta.format || !ALLOWED_FORMATS.has(meta.format)) {
+      return NextResponse.json({ error: "That does not look like a picture.", code: "not-image" }, { status: 400 });
+    }
+    out = await sharp(raw, { failOn: "error" })
       .rotate()
       .resize(320, 320, { fit: "cover", position: "centre" })
       .webp({ quality: 82 })
