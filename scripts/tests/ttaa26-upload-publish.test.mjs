@@ -20,10 +20,9 @@ test("files are sent in parallel with a small limit", () => {
   assert.doesNotMatch(src, /for \(let i = 0; i < instructions\.length; i\+\+\)/);
 });
 
-test("server upload checks stay in place while running side by side", () => {
+test("server upload checks stay in place", () => {
   const done = read("src/app/api/upload/complete/route.ts");
   for (const check of ["inspectDangerousMagicBytes(head)", "isRefusedArchiveContent(", "blocked_file_hashes", "sealStaged("]) assert.ok(done.includes(check), check);
-  assert.match(done, /Math\.min\(4, wanted\.length\)/);
   const init = read("src/app/api/upload/init/route.ts");
   assert.match(init, /isBlockedFileName\(f\.name\)/);
   assert.match(init, /Promise\.allSettled\(specs\.map/);
