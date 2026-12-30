@@ -1,4 +1,5 @@
 import { frameRingClass } from "@/lib/profile-look";
+import { AvatarPicture } from "@/components/profile/AvatarPicture";
 
 // A member's picture, or their initials when they have none, inside their chosen decorative or custom ring.
 export function Avatar({
@@ -16,14 +17,12 @@ export function Avatar({
   const pad = ringCls ? Math.max(3, Math.round(size * 0.08)) : 0;
 
   const inner = avatarV ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <AvatarPicture
       src={`/api/avatar/${userId}?v=${avatarV}`}
       alt=""
-      width={size}
-      height={size}
-      className="avatar-inner-img"
-      style={{ width: size, height: size }}
+      size={size}
+      initials={initials}
+      imgClassName="avatar-inner-img"
     />
   ) : (
     <div

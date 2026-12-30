@@ -15,7 +15,7 @@ import type { NotificationItem } from "@/lib/types";
 type DropdownId = "plus" | "notif" | "avatar" | "appearance" | null;
 
 export function TopBar() {
-  const { status, user, signOut } = useAuth();
+  const { status, user, signOut, earlyInitials } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
   // The reviewer panels are review-only: no create menu inside them.
@@ -281,7 +281,7 @@ export function TopBar() {
                     toggleDropdown("avatar");
                   }}
                 >
-                  {user?.initials}
+                  {user?.initials || earlyInitials}
                 </button>
                 <div className={`dropdown${openDropdown === "avatar" ? " open" : ""}`} data-menu-panel="avatar">
                   <Link href="/profile" onClick={() => setOpenDropdown(null)}>

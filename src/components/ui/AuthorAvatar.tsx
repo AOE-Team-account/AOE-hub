@@ -1,4 +1,5 @@
 import { frameRingClass } from "@/lib/profile-look";
+import { AvatarPicture } from "@/components/profile/AvatarPicture";
 
 // A small round picture of the author on board and profile cards:
 // their profile picture (or initials) inside their redesigned or custom ring.
@@ -36,15 +37,13 @@ export function AuthorAvatar({
   const letters = initials || name.trim().slice(0, 2).toUpperCase() || "?";
 
   const inner = avatarV && userId ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      className="author-avatar avatar-inner-img"
+    <AvatarPicture
       src={"/api/avatar/" + userId + "?v=" + avatarV}
       alt={name}
-      width={size}
-      height={size}
+      size={size}
+      initials={letters}
+      imgClassName="author-avatar avatar-inner-img"
       loading="lazy"
-      style={{ width: size, height: size }}
     />
   ) : (
     <span

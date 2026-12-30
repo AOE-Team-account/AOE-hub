@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
 import { signOutWithoutWaiting } from "@/lib/auth/sign-out-fast";
-import { userFromProfileRow, type ProfileRow } from "@/lib/profile";
+import { initialsFromName, userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import type { User } from "@/lib/types";
 import { DEFAULT_RETURN_PATH } from "@/lib/safe-return-path";
 import { checkOnboardingAfterSignIn } from "@/lib/auth/onboarding-after-sign-in";
@@ -19,6 +19,8 @@ import { FONT_CODES } from "@/lib/profile-look";
 interface AuthContextValue {
   status: "guest" | "authed";
   user: User | null;
+  /** Initials for the header circle while the profile is still loading. */
+  earlyInitials: string;
   /** False until the initial session check has completed. Gated pages MUST
    *  wait for this before deciding whether to redirect a visitor away —
    *  otherwise a page's own mount effect can redirect before the session
@@ -49,6 +51,8 @@ export const AFTER_SIGN_IN_KEY = "aoehub.afterSignIn";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<"guest" | "authed">("guest");
   const [user, setUser] = useState<User | null>(null);
+  // Initials shown in the header circle while the profile is still loading, so it is not blank.
+  const [earlyInitials, setEarlyInitials] = useState<string>("");
   const [hydrated, setHydrated] = useState(false);
   const [isSignInModalOpen, setSignInModalOpen] = useState(false);
   const [pendingReturn, setPendingReturn] = useState<string>(DEFAULT_RETURN);
@@ -89,6 +93,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sendToOnboardingIfNew();
   }, [pathname]);
 
+  // Before the profile arrives, use the initials saved from the last visit, or the
+  // name given at sign-up (kept in the session), so the header circle shows letters.
+  function rememberEarlyInitials(sessionUser: { id: string; user_metadata?: Record<string, unknown> } | null | undefined) {
+    if (!sessionUser) {
+      setEarlyInitials("");
+      return;
+    }
+    let cached = "";
+    try {
+      cached = window.localStorage.getItem("aoehub.initials." + sessionUser.id) || "";
+    } catch { /* ignore */ }
+    const metaName = typeof sessionUser.user_metadata?.name === "string" ? sessionUser.user_metadata.name : "";
+    setEarlyInitials(cached || (metaName.trim() ? initialsFromName(metaName) : ""));
+  }
+
   async function loadProfile(userId: string) {
     // Your own full profile (with the private fields) comes from my_profile(): the
     // profiles table only shows everyone's public columns (AOE-SEC-03).
@@ -119,6 +138,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (restriction?.ends_at as string | undefined) ?? undefined
     );
     setUser(loaded);
+    setEarlyInitials(loaded.initials);
+    try {
+      window.localStorage.setItem("aoehub.initials." + userId, loaded.initials);
+    } catch { /* ignore */ }
     onboardingProfile.current = { profile: data as ProfileRow, userId };
     sendToOnboardingIfNew();
     // Apply the viewer's saved profile font if they haven't already picked a font in this browser.
@@ -139,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (session?.user) {
           setStatus("authed");
+          rememberEarlyInitials(session.user);
           try {
             await loadProfile(session.user.id);
           } catch {
@@ -159,6 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "INITIAL_SESSION") return;
       if (session?.user) {
         setStatus("authed");
+        rememberEarlyInitials(session.user);
         // Don't hold up the sign-in itself: the sign-in call waits for this
         // listener to finish, so the profile loads in the background.
         void loadProfile(session.user.id).catch(() => {
@@ -167,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setStatus("guest");
         setUser(null);
+        setEarlyInitials("");
         onboardingProfile.current = null;
         if (event === "SIGNED_OUT") resetTheme();
       }
@@ -217,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       user,
+      earlyInitials,
       hydrated,
       isSignInModalOpen,
       requireAuth,
@@ -228,7 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       patchUser,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, user, hydrated, isSignInModalOpen, pathname, pendingReturn]
+    [status, user, earlyInitials, hydrated, isSignInModalOpen, pathname, pendingReturn]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
