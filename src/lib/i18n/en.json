@@ -1868,5 +1868,9 @@
   "upload.addAnotherLink": "+ Add another link",
   "upload.missingLink": "at least one link",
   "upload.missingPrefixLink": "To share, please add: {items}.",
-  "file.translatedNoteLink": "Titles and descriptions are translated automatically. A link opens another website, so the hub can't translate what's on that page."
+  "file.translatedNoteLink": "Titles and descriptions are translated automatically. A link opens another website, so the hub can't translate what's on that page.",
+  "edit.fileTitleLink": "Update your link",
+  "file.replace.titleLink": "Replace link",
+  "file.replace.replacingLink": "Replacing: {name} (the old link will be removed once the new link is ready).",
+  "file.replace.submitLink": "Save the new link"
 }
