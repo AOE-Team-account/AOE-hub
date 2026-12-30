@@ -215,7 +215,7 @@ export function ReplaceFileForm({
         </>
       ) : (
         <>
-          <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.largeExternalHelp")}</p>
+          {!linkOnlyPost && <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.largeExternalHelp")}</p>}
           <MyLinkSites />
           <label className="field-label" htmlFor={`${prefix}-link-url`}>{t("upload.linkUrl")}</label>
           <input
