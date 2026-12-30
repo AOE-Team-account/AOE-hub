@@ -15,7 +15,7 @@ import type { NotificationItem } from "@/lib/types";
 type DropdownId = "plus" | "notif" | "avatar" | "appearance" | null;
 
 export function TopBar() {
-  const { status, user, signOut, earlyInitials } = useAuth();
+  const { status, user, signOut, earlyInitials, hydrated } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
   // The reviewer panels are review-only: no create menu inside them.
@@ -295,6 +295,13 @@ export function TopBar() {
                 </div>
               </div>
             </>
+          ) : !hydrated ? (
+            // Still checking the saved sign-in: show a neutral placeholder, not the signed-out buttons,
+            // so a signed-in member never sees "Log in / Sign up" flash right after signing in.
+            <div className="loggedout-actions" aria-hidden="true" data-auth-pending="true">
+              <span style={{ display: "inline-block", width: 150, height: 34, borderRadius: 10, background: "var(--line, #e3e0d8)", opacity: 0.5 }} />
+              <span style={{ display: "inline-block", width: 34, height: 34, borderRadius: "50%", background: "var(--line, #e3e0d8)", opacity: 0.5 }} />
+            </div>
           ) : (
             <div className="loggedout-actions">
               <LanguageSelect style={{ width: "auto", padding: "8px 10px", fontSize: 13 }} />
