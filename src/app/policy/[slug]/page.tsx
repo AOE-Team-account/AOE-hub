@@ -13,7 +13,9 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const doc = loadPolicy(slug, "en");
+  // English keeps its document title; Chinese readers see the policy title in their language.
+  const { lang } = await getRequestLanguage();
+  const doc = loadPolicy(slug, lang === "zh-CN" || lang === "zh-TW" ? lang : "en");
   return { title: doc ? policyTabTitle(doc.title) : "AOEhub" };
 }
 
