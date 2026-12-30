@@ -8,7 +8,8 @@ import { signOutWithoutWaiting } from "@/lib/auth/sign-out-fast";
 import { initialsFromName, userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import type { User } from "@/lib/types";
 import { DEFAULT_RETURN_PATH } from "@/lib/safe-return-path";
-import { checkOnboardingAfterSignIn } from "@/lib/auth/onboarding-after-sign-in";
+import { checkOnboardingAfterSignIn, isOnboardingWaitPath } from "@/lib/auth/onboarding-after-sign-in";
+import { safeReturnPath } from "@/lib/safe-return-path";
 import { useTheme, type FontCode } from "@/contexts/ThemeContext";
 import { FONT_CODES } from "@/lib/profile-look";
 
@@ -82,6 +83,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onboardedAt: (profile as ProfileRow & { onboarded_at?: string | null }).onboarded_at,
       pathname: window.location.pathname,
     });
+    if (decision.action === "none") {
+      // Even without the login-form marker (e.g. after clicking an email confirm link),
+      // any signed-in member without onboarded_at must finish onboarding first.
+      const onboardedAt = (profile as ProfileRow & { onboarded_at?: string | null }).onboarded_at;
+      if (profile.id === userId && !onboardedAt && !isOnboardingWaitPath(window.location.pathname)) {
+        const next = safeReturnPath(window.location.pathname);
+        window.location.replace(`/onboarding?next=${encodeURIComponent(next)}`);
+        return;
+      }
+    }
     if (decision.action === "none" || decision.action === "keep") return;
     try { window.sessionStorage.removeItem(AFTER_SIGN_IN_KEY); } catch { /* ignore */ }
     if (decision.action === "redirect") window.location.replace(decision.to);

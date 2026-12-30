@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseUrl, supabaseAnonKey } from "@/lib/supabase/config";
 import { isPrivateSite, siteUrl } from "@/lib/site-private";
+import { isOnboardingWaitPath } from "@/lib/auth/onboarding-after-sign-in";
+import { safeReturnPath } from "@/lib/safe-return-path";
 import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
 import { forwardedForOptions } from "@/lib/client-ip";
 import { isOriginLockAllowed } from "@/lib/origin-lock";
@@ -73,6 +75,43 @@ export async function proxy(request: NextRequest) {
   // Triggers a refresh if the session is expired; setAll above writes the
   // renewed cookies onto `response`. Must happen before any route code runs.
   const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
+
+  // Enforce first-time onboarding for every signed-in member without onboarded_at,
+  // regardless of how they signed in (including email confirmation links) or whether
+  // they type a board/settings URL directly. Uses a per-user cookie once confirmed so
+  // already-onboarded members pay zero extra database round-trips.
+  const p = request.nextUrl.pathname;
+  const skipOnboardingCheck =
+    !userId ||
+    p.startsWith("/api/") ||
+    p === "/blocked" ||
+    p === "/garden" ||
+    p.startsWith("/garden/") ||
+    isOnboardingWaitPath(p);
+  if (!skipOnboardingCheck && request.cookies.get("aoe_onboarded")?.value !== userId) {
+    const { data: prof } = await supabase.from("profiles").select("onboarded_at").eq("id", userId).maybeSingle();
+    if (prof?.onboarded_at) {
+      response.cookies.set("aoe_onboarded", userId, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 30,
+        secure: proto === "https",
+      });
+    } else if (prof && !prof.onboarded_at) {
+      const next = safeReturnPath(p === "/" ? "/experience" : p);
+      const base = siteUrl();
+      const to = base ? new URL(`/onboarding?next=${encodeURIComponent(next)}`, base) : request.nextUrl.clone();
+      if (!base) { to.pathname = "/onboarding"; to.search = `?next=${encodeURIComponent(next)}`; }
+      const redirect = NextResponse.redirect(to);
+      response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+      Object.entries(authHeaders).forEach(([key, value]) => redirect.headers.set(key, value));
+      redirect.headers.set("Content-Security-Policy", csp);
+      if (privateSite) redirect.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      return redirect;
+    }
+  }
 
   // "/" shows the 3D garden (a rewrite in next.config.ts). A signed-in member
   // goes straight on to the boards instead, as the old home page did.

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 interface ChipRowProps<T extends string> {
   options: { value: T; label: string }[];
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
 }
 

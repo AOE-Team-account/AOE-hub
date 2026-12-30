@@ -49,16 +49,17 @@ const Q3_KEYS: { value: Referral; label: UiKey }[] = [
 
 export default function OnboardingPage() {
   const ready = useRequireAuthPage("/");
-  const { user, consumePendingReturn } = useAuth();
+  const { user, consumePendingReturn, refreshProfile } = useAuth();
   const { t } = useLanguage();
   const Q1_OPTIONS = Q1_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const Q2_OPTIONS = Q2_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const Q3_OPTIONS = Q3_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const router = useRouter();
-  const [situation, setSituation] = useState<Situation>("want-to-know-more");
+  const [situation, setSituation] = useState<Situation | null>(null);
+  const [q1Error, setQ1Error] = useState(false);
   // More than one answer is allowed; none picked is saved as "not sure".
   const [reasons, setReasons] = useState<Reason[]>([]);
-  const [referral, setReferral] = useState<Referral>("unspecified");
+  const [referral, setReferral] = useState<Referral | null>(null);
   const [saving, setSaving] = useState(false);
   const keyForm = useRef<AiKeyFormHandle>(null);
   // Unticked opt-in (owner decision, 11 Dec 2026, 3:23 PM): the weekly email box starts empty.
@@ -71,9 +72,15 @@ export default function OnboardingPage() {
     if (!save && user) {
       setSaving(true);
       await createClient().from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", user.id);
+      await refreshProfile();
       setSaving(false);
     }
-    if (save && user) {
+    if (save && !situation) {
+      setQ1Error(true);
+      return;
+    }
+    setQ1Error(false);
+    if (save && user && situation) {
       setSaving(true);
       // A typed-in AI key is verified first; if it's wrong, stay here so it
       // can be fixed (the form shows why) rather than silently dropping it.
@@ -87,10 +94,11 @@ export default function OnboardingPage() {
         .update({
           onboarding_experience: situation,
           onboarding_reason: reasonForColumn(reasons),
-          referral_source: referral === "unspecified" ? null : referral,
+          referral_source: !referral || referral === "unspecified" ? null : referral,
           onboarded_at: new Date().toISOString(),
         })
         .eq("id", user.id);
+      await refreshProfile();
       setSaving(false);
     }
 
@@ -113,7 +121,7 @@ export default function OnboardingPage() {
     // the HUB, not to the idea, so their card is about sharing experience
     // and finding others like them, not "here's what this is." See
     // ExperienceBoardClient.tsx for the four variants.
-    if (save && target === "/experience") {
+    if (save && situation && target === "/experience") {
       window.localStorage.setItem("aoehub.welcomeSituation", situation);
     }
     router.push(target);
@@ -127,7 +135,8 @@ export default function OnboardingPage() {
       <p className="muted" style={{ marginBottom: 20 }}>{t("onboarding.intro")}</p>
 
       <p className="field-label" style={{ marginTop: 0 }}>{t("onboarding.q1")}</p>
-      <ChipRow options={Q1_OPTIONS} value={situation} onChange={setSituation} />
+      <ChipRow options={Q1_OPTIONS} value={situation} onChange={(v) => { setSituation(v); setQ1Error(false); }} />
+      {q1Error && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q1Required")}</p>}
 
       <p className="field-label">{t("onboarding.q2")}</p>
       <p className="tiny" style={{ margin: "-6px 0 8px" }}>{t("onboarding.q2.hint")}</p>
