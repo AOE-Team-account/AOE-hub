@@ -6,15 +6,22 @@ interface ChipRowProps<T extends string> {
   options: { value: T; label: string }[];
   value: T | null;
   onChange: (value: T) => void;
+  /** For a question where exactly one answer is picked (onboarding Q1 and Q3):
+   *  tells screen readers it is a radio group and which answer is chosen. */
+  radio?: boolean;
+  /** Accessible name of the radio group (the question text). */
+  ariaLabel?: string;
 }
 
-export function ChipRow<T extends string>({ options, value, onChange }: ChipRowProps<T>) {
+export function ChipRow<T extends string>({ options, value, onChange, radio = false, ariaLabel }: ChipRowProps<T>) {
   return (
-    <div className="chip-row">
+    <div className="chip-row" role={radio ? "radiogroup" : undefined} aria-label={radio ? ariaLabel : undefined}>
       {options.map((opt) => (
         <button
           key={opt.value}
           type="button"
+          role={radio ? "radio" : undefined}
+          aria-checked={radio ? opt.value === value : undefined}
           className={`chip${opt.value === value ? " active" : ""}`}
           onClick={() => onChange(opt.value)}
         >

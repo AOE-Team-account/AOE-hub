@@ -181,7 +181,7 @@ export default function OnboardingPage() {
       <p className="muted" style={{ marginBottom: 20 }}>{t("onboarding.intro")}</p>
 
       <p className="field-label" style={{ marginTop: 0 }}>{t("onboarding.q1")}</p>
-      <ChipRow options={Q1_OPTIONS} value={situation} onChange={(v) => { setSituation(v); setMissing((m) => ({ ...m, q1: false })); }} />
+      <ChipRow radio ariaLabel={t("onboarding.q1")} options={Q1_OPTIONS} value={situation} onChange={(v) => { setSituation(v); setMissing((m) => ({ ...m, q1: false })); }} />
       {missing.q1 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q1Required")}</p>}
 
       <p className="field-label">{t("onboarding.q2")}</p>
@@ -190,7 +190,7 @@ export default function OnboardingPage() {
       {missing.q2 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q2Required")}</p>}
 
       <p className="field-label">{t("onboarding.q3")}</p>
-      <ChipRow options={Q3_OPTIONS} value={referral} onChange={(v) => { setReferral(v); setMissing((m) => ({ ...m, q3: false })); }} />
+      <ChipRow radio ariaLabel={t("onboarding.q3")} options={Q3_OPTIONS} value={referral} onChange={(v) => { setReferral(v); setMissing((m) => ({ ...m, q3: false })); }} />
       {missing.q3 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q3Required")}</p>}
 
       <DigestOptIn checked={digestOptIn} onChecked={setDigestOptIn} labelKey="digest.optInLabel" />
