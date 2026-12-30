@@ -72,6 +72,16 @@ interface FileRow {
 const newRow = (kind: "file" | "link" = "file"): FileRow => ({ kind, label: "", file: null, url: "" });
 const usable = (r: FileRow) => (r.kind === "file" ? !!r.file : r.url.trim().length > 0);
 
+/** The same link-safety check the submit and the server use, shown under the link while typing. */
+function linkWarningKey(url: string): UiKey | null {
+  const text = url.trim();
+  if (!text) return null;
+  const safety = checkLinkSafety(text);
+  if (safety.ok) return null;
+  if (safety.reason === "https_required") return "error.httpsRequired";
+  return safety.reason === "shortener_blocked" ? "error.shortenerBlocked" : "error.redirectorBlocked";
+}
+
 export default function UploadFilePage() {
   const { t } = useLanguage();
   const ready = useRequireAuthPage("/files");
@@ -389,7 +399,13 @@ export default function UploadFilePage() {
               value={row.url}
               inputMode="url"
               onChange={(e) => updateRow(i, { url: e.target.value })}
+              aria-invalid={linkWarningKey(row.url) ? true : undefined}
             />
+          )}
+          {row.kind === "link" && linkWarningKey(row.url) && (
+            <p className="muted" role="alert" style={{ flexBasis: "100%", color: "#b5471f", margin: "4px 0 0" }}>
+              {t(linkWarningKey(row.url)!)}
+            </p>
           )}
           {row.kind === "link" && row.url.trim() && (
             <div style={{ flexBasis: "100%" }}>
