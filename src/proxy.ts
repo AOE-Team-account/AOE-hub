@@ -7,6 +7,7 @@ import { onboardingState } from "@/lib/onboarding-gate";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { buildCsp, newNonce, GARDEN_CSP, isGardenPath } from "@/lib/security-headers";
 import { forwardedForOptions } from "@/lib/client-ip";
+import { wwwRedirectTarget } from "@/lib/hosting-redirects";
 import { isOriginLockAllowed } from "@/lib/origin-lock";
 
 // Runs on every request (see matcher below) to refresh the Supabase auth
@@ -25,6 +26,8 @@ export async function proxy(request: NextRequest) {
   }
 
   const host = (request.headers.get("host") ?? "").toLowerCase();
+  const wwwTarget = wwwRedirectTarget(host, request.nextUrl.pathname, request.nextUrl.search);
+  if (wwwTarget) return NextResponse.redirect(wwwTarget, 301);
   const privateSite = isPrivateSite();
   // The game address never handles sign-in; nothing there may touch a session.
   // (Its own security headers are set by the game route.)
@@ -138,5 +141,7 @@ export const config = {
     // Skip static assets and image optimization — proxy is invoked on
     // every request otherwise, per the Next.js docs' own recommendation.
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // www.aoe.ai also redirects images and static files to aoe.ai.
+    { source: "/:path*", has: [{ type: "host", value: "www\\.aoe\\.ai" }] },
   ],
 };
