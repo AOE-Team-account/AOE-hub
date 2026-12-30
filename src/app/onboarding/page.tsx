@@ -56,7 +56,9 @@ export default function OnboardingPage() {
   const Q3_OPTIONS = Q3_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const router = useRouter();
   const [situation, setSituation] = useState<Situation | null>(null);
-  const [q1Error, setQ1Error] = useState(false);
+  // All three questions are required (Carita, Dec 30, 2026, 4:34 PM). "Not sure yet" and
+  // "Prefer not to say" count as answers. Only the AI key below stays optional.
+  const [missing, setMissing] = useState<{ q1: boolean; q2: boolean; q3: boolean }>({ q1: false, q2: false, q3: false });
   // More than one answer is allowed; none picked is saved as "not sure".
   const [reasons, setReasons] = useState<Reason[]>([]);
   const [referral, setReferral] = useState<Referral | null>(null);
@@ -65,22 +67,14 @@ export default function OnboardingPage() {
   // Unticked opt-in (owner decision, 11 Dec 2026, 3:23 PM): the weekly email box starts empty.
   const [digestOptIn, setDigestOptIn] = useState(DIGEST_OPT_IN_DEFAULT);
 
-  async function finish(save: boolean) {
-    // Both Continue and Skip mark the first-time questions as done (onboarded_at), so sign-in stops sending
-    // the member here. (The "mainland China or not" question was removed on Dec 17, 2026: every member sees
-    // every AI service.)
-    if (!save && user) {
-      setSaving(true);
-      await createClient().from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", user.id);
-      await refreshProfile();
-      setSaving(false);
-    }
-    if (save && !situation) {
-      setQ1Error(true);
-      return;
-    }
-    setQ1Error(false);
-    if (save && user && situation) {
+  async function finish() {
+    // Continue marks the first-time questions as done (onboarded_at), so sign-in stops sending the member
+    // here. There is no Skip: all three questions must be answered first. (The "mainland China or not"
+    // question was removed on Dec 17, 2026: every member sees every AI service.)
+    const now = { q1: !situation, q2: reasons.length === 0, q3: !referral };
+    setMissing(now);
+    if (now.q1 || now.q2 || now.q3) return;
+    if (user && situation) {
       setSaving(true);
       // A typed-in AI key is verified first; if it's wrong, stay here so it
       // can be fixed (the form shows why) rather than silently dropping it.
@@ -121,7 +115,7 @@ export default function OnboardingPage() {
     // the HUB, not to the idea, so their card is about sharing experience
     // and finding others like them, not "here's what this is." See
     // ExperienceBoardClient.tsx for the four variants.
-    if (save && situation && target === "/experience") {
+    if (situation && target === "/experience") {
       window.localStorage.setItem("aoehub.welcomeSituation", situation);
     }
     router.push(target);
@@ -135,15 +129,17 @@ export default function OnboardingPage() {
       <p className="muted" style={{ marginBottom: 20 }}>{t("onboarding.intro")}</p>
 
       <p className="field-label" style={{ marginTop: 0 }}>{t("onboarding.q1")}</p>
-      <ChipRow options={Q1_OPTIONS} value={situation} onChange={(v) => { setSituation(v); setQ1Error(false); }} />
-      {q1Error && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q1Required")}</p>}
+      <ChipRow options={Q1_OPTIONS} value={situation} onChange={(v) => { setSituation(v); setMissing((m) => ({ ...m, q1: false })); }} />
+      {missing.q1 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q1Required")}</p>}
 
       <p className="field-label">{t("onboarding.q2")}</p>
       <p className="tiny" style={{ margin: "-6px 0 8px" }}>{t("onboarding.q2.hint")}</p>
-      <MultiChipRow options={Q2_OPTIONS} values={reasons} onToggle={(v) => setReasons((cur) => toggleReason(cur, v))} />
+      <MultiChipRow options={Q2_OPTIONS} values={reasons} onToggle={(v) => { setReasons((cur) => toggleReason(cur, v)); setMissing((m) => ({ ...m, q2: false })); }} />
+      {missing.q2 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q2Required")}</p>}
 
       <p className="field-label">{t("onboarding.q3")}</p>
-      <ChipRow options={Q3_OPTIONS} value={referral} onChange={setReferral} />
+      <ChipRow options={Q3_OPTIONS} value={referral} onChange={(v) => { setReferral(v); setMissing((m) => ({ ...m, q3: false })); }} />
+      {missing.q3 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q3Required")}</p>}
 
       <DigestOptIn checked={digestOptIn} onChecked={setDigestOptIn} labelKey="digest.optInLabel" />
 
@@ -155,12 +151,9 @@ export default function OnboardingPage() {
         className="btn primary"
         style={{ width: "100%", marginTop: 20 }}
         disabled={saving}
-        onClick={() => finish(true)}
+        onClick={() => finish()}
       >
         {saving ? t("common.saving") : t("common.continue")}
-      </button>
-      <button className="btn" style={{ width: "100%", marginTop: 8 }} disabled={saving} onClick={() => finish(false)}>
-        {t("common.skipForNow")}
       </button>
     </>
   );
