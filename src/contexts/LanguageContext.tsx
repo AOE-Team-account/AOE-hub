@@ -12,6 +12,7 @@ import {
   type TParams,
   type UiKey,
 } from "@/lib/i18n/strings";
+import { markLanguageChosen } from "@/lib/i18n/language-choice";
 
 export interface LanguageOption {
   code: string;
@@ -22,7 +23,7 @@ export interface LanguageOption {
 
 interface LanguageContextValue {
   lang: string;
-  setLang: (lang: string) => void;
+  setLang: (lang: string, opts?: { fromProfile?: boolean }) => void;
   /** Interface text in the current language (English where a string is not available yet). */
   t: (key: UiKey, params?: TParams) => string;
   languages: LanguageOption[];
@@ -107,8 +108,11 @@ export function LanguageProvider({
     }
   }, [lang]);
 
-  const setLang = useCallback((next: string) => {
+  const setLang = useCallback((next: string, opts?: { fromProfile?: boolean }) => {
     setLangState(next);
+    // A choice made by the person (not one copied from their profile) is remembered
+    // until it is saved on the profile.
+    if (!opts?.fromProfile) markLanguageChosen();
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
