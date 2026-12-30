@@ -16,6 +16,7 @@ export function ReplaceFileForm({
   assetId,
   assetLabel,
   isGameOrApp,
+  linkOnlyPost = false,
   idPrefix,
   onDone,
   onCancel,
@@ -24,6 +25,8 @@ export function ReplaceFileForm({
   assetId: string;
   assetLabel: string;
   isGameOrApp: boolean;
+  /** The post holds only links: use link wording. */
+  linkOnlyPost?: boolean;
   idPrefix?: string;
   onDone?: () => void;
   onCancel?: () => void;
@@ -150,7 +153,7 @@ export function ReplaceFileForm({
 
   return (
     <div>
-      <p className="tiny" style={{ margin: "0 0 10px" }}>{t("file.replace.replacing", { name: assetLabel })}</p>
+      <p className="tiny" style={{ margin: "0 0 10px" }}>{t(linkOnlyPost ? "file.replace.replacingLink" : "file.replace.replacing", { name: assetLabel })}</p>
 
       {isGameOrApp && <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.linkOnly")}</p>}
       <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
@@ -263,7 +266,7 @@ export function ReplaceFileForm({
 
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
         <Button variant="primary" disabled={!canSubmit} onClick={submit}>
-          {busy ? t("upload.uploading") : t("file.replace.submit")}
+          {busy ? t("upload.uploading") : t(linkOnlyPost && mode === "link" ? "file.replace.submitLink" : "file.replace.submit")}
         </Button>
         {onCancel && <Button disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>}
       </div>
@@ -276,11 +279,13 @@ export function ReplaceFileButton({
   assetId,
   assetLabel,
   isGameOrApp,
+  linkOnlyPost = false,
 }: {
   postId: string;
   assetId: string;
   assetLabel: string;
   isGameOrApp: boolean;
+  linkOnlyPost?: boolean;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -288,12 +293,12 @@ export function ReplaceFileButton({
   return (
     <>
       <Button size="small" onClick={() => setOpen(true)}>
-        {t("file.replace.button")}
+        {t(linkOnlyPost ? "file.replace.titleLink" : "file.replace.button")}
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} boxClass="edit-modal-panel" ariaLabelledBy={"replace-title-" + assetId}>
         <div className="row between" style={{ marginBottom: 8 }}>
           <p id={"replace-title-" + assetId} role="heading" aria-level={2} className="title" style={{ margin: 0 }}>
-            {t("file.replace.title")}
+            {t(linkOnlyPost ? "file.replace.titleLink" : "file.replace.title")}
           </p>
           <button className="btn small" type="button" onClick={() => setOpen(false)}>{t("common.cancel")}</button>
         </div>
@@ -301,7 +306,8 @@ export function ReplaceFileButton({
           postId={postId}
           assetId={assetId}
           assetLabel={assetLabel}
-          isGameOrApp={isGameOrApp}
+          isGameOrApp={isGameOrApp || linkOnlyPost}
+          linkOnlyPost={linkOnlyPost}
           onDone={() => setOpen(false)}
           onCancel={() => setOpen(false)}
         />

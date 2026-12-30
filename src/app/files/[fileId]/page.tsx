@@ -219,7 +219,7 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
               </div>
               <div className="row wrap" style={{ gap: 6 }}>
                 {isOwner && asset.scanStatus === "clean" && (
-                  <ReplaceFileButton postId={file.id} assetId={asset.id} assetLabel={asset.label} isGameOrApp={isGameOrApp} />
+                  <ReplaceFileButton postId={file.id} assetId={asset.id} assetLabel={asset.label} isGameOrApp={isGameOrApp} linkOnlyPost={isLinksOnlyPost(file.assets)} />
                 )}
                 <DownloadButton assetId={asset.id} scanStatus={asset.scanStatus} />
               </div>

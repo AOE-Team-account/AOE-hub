@@ -171,7 +171,7 @@ export function EditContentModal({ kind, id, onClose, onSaved, linksOnly = false
     <Modal open onClose={onClose} boxClass="edit-modal" ariaLabelledBy="edit-modal-title">
       <div className="row between" style={{ marginBottom: 8 }}>
         <p id="edit-modal-title" role="heading" aria-level={2} className="title" style={{ margin: 0 }}>
-          {t(kind === "file" ? "edit.fileTitle" : "edit.postTitle")}
+          {t(kind === "file" ? (linksOnly ? "edit.fileTitleLink" : "edit.fileTitle") : "edit.postTitle")}
         </p>
         <button className="btn small" type="button" onClick={onClose}>{t("common.cancel")}</button>
       </div>
@@ -180,7 +180,7 @@ export function EditContentModal({ kind, id, onClose, onSaved, linksOnly = false
       ) : (
         <>
           <div className="edit-modal-body">
-            <label className="field-label" htmlFor="edit-title">{t(kind === "file" ? "upload.title" : "xnew.postTitle")}</label>
+            <label className="field-label" htmlFor="edit-title">{t(kind === "file" ? (linksOnly ? "upload.titleLink" : "upload.title") : "xnew.postTitle")}</label>
             <input id="edit-title" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
             {kind === "post" && category && (
               <>
@@ -249,7 +249,7 @@ export function EditContentModal({ kind, id, onClose, onSaved, linksOnly = false
             {kind === "file" && fileAssets.length > 0 && (
               <div className="card" style={{ marginTop: 14, padding: 12, background: "var(--bg)" }}>
                 <p role="heading" aria-level={3} className="title" style={{ margin: "0 0 8px", fontSize: 15 }}>
-                  {t("file.replace.title")}
+                  {t(linksOnly ? "file.replace.titleLink" : "file.replace.title")}
                 </p>
                 {fileAssets.length > 1 && (
                   <>
@@ -273,7 +273,8 @@ export function EditContentModal({ kind, id, onClose, onSaved, linksOnly = false
                       postId={id}
                       assetId={active.id}
                       assetLabel={active.label}
-                      isGameOrApp={isGameOrApp}
+                      isGameOrApp={isGameOrApp || linksOnly}
+                      linkOnlyPost={linksOnly}
                       idPrefix={"edit-replace-" + active.id}
                     />
                   ) : null;
