@@ -189,7 +189,7 @@ export function AiKeyForm({ ref, standalone = true }: { ref?: Ref<AiKeyFormHandl
         {t("aiKey.checkedOnce")}
       </p>
       <div className="tiny" style={{ marginTop: 8 }}>
-        {t("aiKey.recommend")}
+        {!hideRecommend && t("aiKey.recommend")}
         <div style={{ marginTop: 8 }}>
           <button type="button" className="btn small" onClick={() => setShowHelp((v) => !v)}>
             {t("aiKey.howTo")}

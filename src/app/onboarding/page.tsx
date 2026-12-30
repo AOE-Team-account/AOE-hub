@@ -148,8 +148,8 @@ export default function OnboardingPage() {
       <DigestOptIn checked={digestOptIn} onChecked={setDigestOptIn} labelKey="digest.optInLabel" />
 
       <p className="field-label">{t("onboarding.aiTitle")}</p>
-      <p className="tiny" style={{ marginBottom: 8 }}>{t("onboarding.aiBody")}</p>
-      <AiKeyForm ref={keyForm} standalone={false} />
+      <p className="tiny" style={{ marginBottom: 8 }}>{t("settings.aiBody")}</p>
+      <AiKeyForm ref={keyForm} standalone={false} hideRecommend />
 
       <button
         className="btn primary"
