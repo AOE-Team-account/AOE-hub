@@ -52,17 +52,24 @@ export async function POST(request: Request) {
   // Original staging copies that were sealed: removed after the answer is sent.
   const sealedOriginals: string[] = [];
 
-  const results: { assetId: string; status: "pending" | "failed"; code?: string; error?: string }[] = [];
+  type FileResult = { assetId: string; status: "pending" | "failed"; code?: string; error?: string };
+  const results: FileResult[] = [];
   const toScan: string[] = [];
 
-  for (const w of wanted) {
+  // Check the files side by side (at most 4 at a time) instead of one after another.
+  // Each file still gets every check below, in the same order, and results keep the request order.
+  const perFile: { results: FileResult[]; toScan: string[]; sealedOriginals: string[] }[] = wanted.map(() => ({ results: [], toScan: [], sealedOriginals: [] }));
+  const checkOne = async (w: (typeof wanted)[number], own: (typeof perFile)[number]) => {
+    const results = own.results;
+    const toScan = own.toScan;
+    const sealedOriginals = own.sealedOriginals;
     const assetId = typeof w.assetId === "string" ? w.assetId : "";
     const asset = assetsById.get(assetId) as
       | { id: string; file_post_id: string; label: string; size_bytes: number | null; staging_key: string | null; multipart_upload_id: string | null; scan_status: string; original_name: string | null; created_at: string }
       | undefined;
     if (!asset || asset.file_post_id !== postId || asset.scan_status !== "uploading" || !asset.staging_key) {
       results.push({ assetId, status: "failed", code: "not-found", error: "That file is not waiting for an upload." });
-      continue;
+      return;
     }
 
     let stagingKey = asset.staging_key as string;
@@ -80,7 +87,7 @@ export async function POST(request: Request) {
     // through a link handed out for this upload session.
     if (Date.now() - new Date(asset.created_at as string).getTime() > (UPLOAD_LINK_MAX_SECONDS + 30 * 60) * 1000) {
       await fail("expired", "This upload took too long. Please upload the file again.");
-      continue;
+      return;
     }
 
     try {
@@ -91,7 +98,7 @@ export async function POST(request: Request) {
           .map((p) => ({ PartNumber: p.PartNumber, ETag: p.ETag }));
         if (clean.length === 0) {
           await fail("incomplete", "Not every part arrived.");
-          continue;
+          return;
         }
         await finishMultipart(asset.staging_key, asset.multipart_upload_id, clean);
       }
@@ -99,7 +106,7 @@ export async function POST(request: Request) {
       const sealed = await sealStaged(asset.staging_key, Number(asset.size_bytes));
       if (!sealed) {
         await fail("incomplete", "The file did not arrive in full.");
-        continue;
+        return;
       }
       stagingKey = sealed.key;
       // The sealed copy is recorded together with the fingerprint below, in one write.
@@ -114,12 +121,12 @@ export async function POST(request: Request) {
       const magic = inspectDangerousMagicBytes(head);
       if (!magic.ok) {
         await fail("blocked-type", magic.reason);
-        continue;
+        return;
       }
       // Zip, rar, 7z and friends (even renamed). docx, epub, apkg and similar stay welcome.
       if (isRefusedArchiveContent((asset.original_name as string | null) ?? "", head)) {
         await fail("archive", REFUSAL_MESSAGES.archive);
-        continue;
+        return;
       }
 
       // The file's fingerprint (SHA-256) is checked against the hub's block list of banned files
@@ -128,7 +135,7 @@ export async function POST(request: Request) {
       if (banError) console.error("Could not check the file block list:", banError.message);
       if (banned) {
         await fail("file-blocked", "This file is on the hub's block list, so it cannot be uploaded.");
-        continue;
+        return;
       }
       // One write: the sealed copy, its fingerprint, and "waiting for the scan".
       const { error: hashError } = await svc
@@ -147,7 +154,7 @@ export async function POST(request: Request) {
           console.error("Could not remove the unused sealed copy:", e instanceof Error ? e.message : e);
         }
         await fail("failed", "Could not finish the upload.");
-        continue;
+        return;
       }
       // Only now is the sealed copy safely recorded, so the original can be removed later.
       sealedOriginals.push(asset.staging_key as string);
@@ -157,6 +164,23 @@ export async function POST(request: Request) {
       console.error("Could not finish the upload:", err instanceof Error ? err.message : err);
       await fail("failed", "Could not finish the upload.");
     }
+  };
+
+  {
+    let nextWanted = 0;
+    const worker = async () => {
+      for (;;) {
+        const i = nextWanted++;
+        if (i >= wanted.length) return;
+        await checkOne(wanted[i], perFile[i]);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, wanted.length) }, () => worker()));
+  }
+  for (const own of perFile) {
+    results.push(...own.results);
+    toScan.push(...own.toScan);
+    sealedOriginals.push(...own.sealedOriginals);
   }
 
   if (toScan.length > 0) {

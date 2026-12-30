@@ -98,6 +98,10 @@ export default function UploadFilePage() {
   const [acknowledged, setAcknowledged] = useState(false);
   const [licence, setLicence] = useState<Licence>(DEFAULT_LICENCE);
   const [submitting, setSubmitting] = useState(false);
+  // True once the post is published: the button stays disabled so a second click can't post it twice.
+  const [posted, setPosted] = useState(false);
+  // Blocks a second submit that starts before React has re-drawn the disabled button.
+  const inFlight = useRef(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fileTypeWarning, setFileTypeWarning] = useState<string | null>(null);
@@ -151,6 +155,7 @@ export default function UploadFilePage() {
   }
 
   async function submit() {
+    if (inFlight.current || posted) return;
     const fileRows = rows.filter((r) => r.kind === "file" && r.file);
     const linkRows = rows.filter((r) => r.kind === "link" && r.url.trim());
     if (!title.trim() || !description.trim() || fileRows.length + linkRows.length === 0) return;
@@ -164,10 +169,12 @@ export default function UploadFilePage() {
       }
     }
 
+    inFlight.current = true;
     setSubmitting(true);
     setError(null);
     setStatusMessage(t("upload.scanning"));
     const fail = (message: string) => {
+      inFlight.current = false;
       setError(message);
       setSubmitting(false);
       setStatusMessage(null);
@@ -227,14 +234,29 @@ export default function UploadFilePage() {
 
       // 2. Send each file straight to private storage.
       const instructions = data.files as UploadInstruction[];
-      const sentParts: { assetId: string; parts: SentPart[] }[] = [];
-      for (let i = 0; i < instructions.length; i++) {
-        const file = fileRows[i].file!;
-        const parts = await sendFile(file, instructions[i], (bytes) =>
-          setStatusMessage(t("upload.sending", { name: file.name.slice(0, 30), percent: Math.min(100, Math.round((bytes / file.size) * 100)) }))
-        );
-        sentParts.push({ assetId: instructions[i].assetId, parts });
-      }
+      // Send up to 3 files at the same time instead of one after another.
+      // Every file still goes through the same send and, later, the same server checks.
+      const sentParts: { assetId: string; parts: SentPart[] }[] = new Array(instructions.length);
+      let nextFile = 0;
+      let sendError: unknown = null;
+      const sendWorker = async () => {
+        for (;;) {
+          const i = nextFile++;
+          if (i >= instructions.length || sendError) return;
+          const file = fileRows[i].file!;
+          try {
+            const parts = await sendFile(file, instructions[i], (bytes) =>
+              setStatusMessage(t("upload.sending", { name: file.name.slice(0, 30), percent: Math.min(100, Math.round((bytes / file.size) * 100)) }))
+            );
+            sentParts[i] = { assetId: instructions[i].assetId, parts };
+          } catch (err) {
+            sendError = err ?? new Error("send failed");
+            return;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, instructions.length) }, () => sendWorker()));
+      if (sendError) throw sendError;
 
       // 3. Say they have all arrived; the hub starts the virus scan.
       if (instructions.length > 0) {
@@ -265,8 +287,9 @@ export default function UploadFilePage() {
       }
       // Answerers and Verified members can pin the new file to the top of the board (after it was sent and scanned).
       if (canPin && pinIt && !(await pinAfterPost("file", data.postId as string))) window.alert(t("pins.notPinned"));
-      setSubmitting(false);
-      setStatusMessage(null);
+      // Keep the button disabled and say it worked while the new post's page loads.
+      setPosted(true);
+      setStatusMessage(t("upload.posted"));
       router.push(`/files/${data.postId}`);
     } catch {
       await cleanupPendingPost();
@@ -464,8 +487,8 @@ export default function UploadFilePage() {
         </p>
       )}
 
-      <Button variant="primary" style={{ width: "100%", marginTop: 14 }} disabled={!canSubmit || submitting} onClick={submit}>
-        {submitting ? t("upload.uploading") : t("upload.post")}
+      <Button variant="primary" style={{ width: "100%", marginTop: 14 }} disabled={!canSubmit || submitting || posted} onClick={submit}>
+        {posted ? t("upload.posted") : submitting ? t("upload.uploading") : t("upload.post")}
       </Button>
       {!submitting && !canSubmit && (() => {
         const missing: string[] = [];

@@ -175,8 +175,9 @@ export async function POST(request: Request) {
 
   const files: { assetId: string; label: string; size: number; type: string; upload: InstructionSingle | InstructionMultipart }[] = [];
   try {
-    for (let i = 0; i < specs.length; i++) {
-      const spec = specs[i];
+    // Prepare the files side by side (each has its own id and staging key), keeping their order.
+    const prepared = await Promise.allSettled(specs.map(async (spec, i) => {
+      type Prepared = { assetId: string; label: string; size: number; type: string; upload: InstructionSingle | InstructionMultipart };
       const assetId = randomUUID();
       const cleanName = safeFileName(spec.name);
       const contentType = spec.type || "application/octet-stream";
@@ -210,11 +211,14 @@ export async function POST(request: Request) {
       if (multipart && uploadId) {
         const count = Math.ceil(spec.size / PART_SIZE_BYTES);
         const urls = await Promise.all(Array.from({ length: count }, (_, n) => presignPart(stagingKey, uploadId, n + 1)));
-        files.push({ assetId, label: labels[i] || cleanName, size: spec.size, type: contentType, upload: { mode: "multipart", partSize: PART_SIZE_BYTES, urls } });
-      } else {
-        files.push({ assetId, label: labels[i] || cleanName, size: spec.size, type: contentType, upload: { mode: "single", url: await presignSinglePut(stagingKey, contentType) } });
+        return { assetId, label: labels[i] || cleanName, size: spec.size, type: contentType, upload: { mode: "multipart", partSize: PART_SIZE_BYTES, urls } } as Prepared;
       }
-    }
+      return { assetId, label: labels[i] || cleanName, size: spec.size, type: contentType, upload: { mode: "single", url: await presignSinglePut(stagingKey, contentType) } } as Prepared;
+    }));
+    // Wait for every file before cleaning up, so a late insert isn't left behind by the post delete.
+    const failedPrep = prepared.find((r) => r.status === "rejected");
+    if (failedPrep && failedPrep.status === "rejected") throw failedPrep.reason;
+    for (const r of prepared) if (r.status === "fulfilled") files.push(r.value);
   } catch (err) {
     console.error("Could not prepare the upload:", err instanceof Error ? err.message : err);
     await svc.from("file_posts").delete().eq("id", post.id);

@@ -1876,5 +1876,6 @@
   "onboarding.q1Required": "请为这个问题选择一个答案。",
   "onboarding.q2Required": "请为这个问题至少选择一个答案。",
   "onboarding.q3Required": "请为这个问题选择一个答案。",
-  "onboarding.saveError": "没能保存您的回答。请检查网络连接后再试一次。"
+  "onboarding.saveError": "没能保存您的回答。请检查网络连接后再试一次。",
+  "upload.posted": "已发布！正在打开您的新帖子…"
 }
