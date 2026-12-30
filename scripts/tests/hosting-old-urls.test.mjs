@@ -26,8 +26,23 @@ globalThis.fetch = async () => { throw new Error("Redirect tests must not use th
 const expected = [
   ["/zh2", "/"],
   ["/AOE话题", "/experience"],
+  ["/zh2/AOE話題", "/experience"],
+  ["/AOE话题/创造力与亲密关系", "/experience"],
+  ["/zh2/AOE話題/創造力與親密關係", "/experience"],
+  ["/AOE话题/英语学习的思考", "/experience"],
+  ["/zh2/AOE話題/英語學習的思考", "/experience"],
+  ["/AOE话题/AOE目标", "/policy/about"],
+  ["/zh2/AOE話題/AOE目標", "/policy/about"],
+  ["/AOE的资源", "/files"],
+  ["/zh2/AOE資源", "/files"],
   ["/联系AOE", "/policy/contact"],
+  ["/zh2/聯絡AOE", "/policy/contact"],
   ["/AOE歌曲", "/files"],
+  ["/zh2/AOE歌曲", "/files"],
+  ["/AOE起始阶段", "/policy/about"],
+  ["/zh2/AOE起始階段", "/policy/about"],
+  ["/AOEName", "/policy/about"],
+  ["/zh2/AOEName", "/policy/about"],
 ];
 
 function request(pathname, host = "aoe.ai", allowed = true) {
