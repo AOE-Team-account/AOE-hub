@@ -1879,5 +1879,6 @@
   "onboarding.saveError": "没能保存您的回答。请检查网络连接后再试一次。",
   "upload.posted": "已发布！正在打开您的新帖子…",
   "settings.signedInAs": "当前登录：{name}（{email}）",
-  "settings.signedInAsName": "当前登录：{name}"
+  "settings.signedInAsName": "当前登录：{name}",
+  "settings.accountDeleted": "您的账号已删除。很舍不得您离开，随时欢迎您回来。"
 }

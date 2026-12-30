@@ -36,6 +36,8 @@ interface AuthContextValue {
   openSignInModal: () => void;
   closeSignInModal: () => void;
   signOut: () => Promise<void>;
+  /** After the account was deleted: forget the session in this browser only (no logout call, which would get 403) and open the boards with a goodbye note. */
+  signOutAfterAccountDeleted: () => void;
   /** Consumes and clears the page to return to after login/onboarding. */
   consumePendingReturn: () => string;
   /** Re-fetches the profiles row for the current user (e.g. after onboarding
@@ -48,6 +50,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const DEFAULT_RETURN = DEFAULT_RETURN_PATH;
 export const AFTER_SIGN_IN_KEY = "aoehub.afterSignIn";
+export const ACCOUNT_DELETED_KEY = "aoehub.accountDeleted";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<"guest" | "authed">("guest");
@@ -236,6 +239,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.href = "/";
   }
 
+  function signOutAfterAccountDeleted() {
+    resetTheme();
+    signOutWithoutWaiting(supabaseUrl, supabaseAnonKey, { notifyServer: false });
+    try {
+      window.sessionStorage.setItem(ACCOUNT_DELETED_KEY, "1");
+    } catch { /* the note is only for the goodbye message */ }
+    // "/" is the 3D garden, a plain page outside the app, so go to the boards where the note can show.
+    // A full load, so every part of the page sees the signed-out state.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/experience");
+  }
+
   function consumePendingReturn() {
     const target = pendingReturn || DEFAULT_RETURN;
     setPendingReturn(DEFAULT_RETURN);
@@ -261,6 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openSignInModal: () => setSignInModalOpen(true),
       closeSignInModal: () => setSignInModalOpen(false),
       signOut,
+      signOutAfterAccountDeleted,
       consumePendingReturn,
       refreshProfile,
       patchUser,

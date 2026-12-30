@@ -71,11 +71,13 @@ function forgetSessionCookies(key: string, jar: Map<string, string>) {
  * Ends the session in this browser right away. Returns false when no stored
  * session was found, so the caller can fall back to the normal sign-out.
  */
-export function signOutWithoutWaiting(supabaseUrl: string, anonKey: string): boolean {
+export function signOutWithoutWaiting(supabaseUrl: string, anonKey: string, options?: { notifyServer?: boolean }): boolean {
   const jar = readCookies();
   const stored = readStoredSession(jar);
   if (!stored) return false;
-  if (stored.accessToken) {
+  // After the account itself was deleted, the sign-in service no longer knows this user
+  // and answers the logout call with 403, so that call is skipped (notifyServer: false).
+  if (stored.accessToken && options?.notifyServer !== false) {
     try {
       // Same call the Supabase library makes (POST /logout?scope=global), but it
       // is not waited for, and keepalive lets it finish after the page changes.

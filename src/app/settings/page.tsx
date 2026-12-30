@@ -26,7 +26,7 @@ export default function SettingsPage() {
   const { themeKey, setThemeKey, dark, setDark, textZoom, setTextZoom, fontChoice, setFontChoice } = useTheme();
   const { t, machineTranslated } = useLanguage();
   const [notifyOn, setNotifyOn] = useState(true);
-  const { status, user, signOut } = useAuth();
+  const { status, user, signOutAfterAccountDeleted } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -59,7 +59,7 @@ export default function SettingsPage() {
       setDeleteError(friendlyError(t, error.message, { extra: [[/Creator account/i, "settings.deleteCreator"]] }));
       return;
     }
-    await signOut(); // signing out already loads the home page ("/")
+    signOutAfterAccountDeleted(); // forgets this browser's session and opens the boards with a short goodbye note
   }
 
   return (
