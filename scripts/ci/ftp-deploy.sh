@@ -47,6 +47,15 @@ run_lftp() {
 fail() { echo "::error::$*"; exit 1; }
 show_err() { tail -n 3 "$ERR" 2>/dev/null | sed 's/^/  lftp: /' || true; }
 
+# aoe-ai must always use encrypted FTPS.
+case "${DEPLOY_TARGET:-aoe-name}" in
+  aoe-name) ;;
+  aoe-ai)
+    [ "${ALLOW_PLAIN_FTP:-false}" != true ] || fail "Plain FTP is not allowed for aoe-ai."
+    ;;
+  *) fail "Unknown deploy target." ;;
+esac
+
 # 1) Connect: explicit FTPS with a checked certificate first, then FTPS with an
 #    unchecked certificate (still encrypted), plain FTP only if the run was told to.
 MODE=""
@@ -64,6 +73,10 @@ EOF
 done
 [ -n "$MODE" ] || fail "Could not connect. If the host only allows plain FTP, run again with 'allow_plain_ftp' ticked (the password is then sent unencrypted)."
 echo "Connection mode used: $MODE"
+# An empty first-deploy folder may produce no listing files.
+if [ "${DEPLOY_TARGET:-aoe-name}" = aoe-ai ]; then
+  touch "$LONG" "$NAMES"
+fi
 case "$MODE" in
   noverify) echo "::warning::FTPS is used but the server certificate did not match the name in FTP_SERVER, so it was NOT verified. Traffic is encrypted, but the server's identity is unchecked. Fix: set FTP_SERVER to the host name on the certificate." ;;
   plain)    echo "::warning::PLAIN FTP was used. The password and files crossed the internet unencrypted." ;;
@@ -135,9 +148,19 @@ echo "Files in _staging-$TS: $REMOTE_FILES of $LOCAL_FILES."
 
 # 4) Swap the small top-level items. The old ones are RENAMED into _old-<time>, not deleted.
 echo "Swapping in the new version (old copies go to _old-$TS)..."
+KEEP_OLD=true
+if [ "${DEPLOY_TARGET:-aoe-name}" = aoe-ai ]; then
+  # First aoe-ai deploy: an empty folder has no previous app to move.
+  KEEP_OLD=false
+  for item in package.json content public server.js .next; do
+    if has "$item"; then KEEP_OLD=true; fi
+  done
+fi
+if [ "$KEEP_OLD" = true ]; then
 RUN <<EOF
 mkdir -p $(q "_old-$TS")
 EOF
+fi
 for item in package.json content public server.js .next; do
   moved_old=false
   if has "$item"; then
@@ -179,4 +202,8 @@ else
   show_err
   echo "::warning::Could not update tmp/restart.txt, so the app may still run the old version. Click Restart in cPanel > Setup Node.js App. (The files were deployed.)"
 fi
-echo "Old copies are in _old-$TS and the empty _staging-$TS folder: delete them by hand when happy (the deploy never deletes)."
+if [ "$KEEP_OLD" = true ]; then
+  echo "Old copies are in _old-$TS and the empty _staging-$TS folder: delete them by hand when happy (the deploy never deletes)."
+else
+  echo "No previous app files were moved. The empty _staging-$TS folder can be deleted by hand when happy (the deploy never deletes)."
+fi

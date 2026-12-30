@@ -1,7 +1,8 @@
 name: Deploy by FTP
 
 # Builds the same package as "Release zip" and uploads it to the host by FTP,
-# into the aoe-hub-app folder ONLY (the FTP account is locked to that folder).
+# into aoe-hub-app (default, aoe-name) or aoe-ai-app (aoe-ai) ONLY.
+# Each FTP account is locked to its own app folder.
 # Start it by hand: Actions > Deploy by FTP > Run workflow.
 #
 # Secrets (Settings > Secrets and variables > Actions > Secrets): FTP_SERVER,
@@ -13,6 +14,14 @@ name: Deploy by FTP
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "Which website gets this update"
+        required: true
+        type: choice
+        default: aoe-name
+        options:
+          - aoe-name
+          - aoe-ai
       allow_plain_ftp:
         description: "Allow plain FTP (password NOT encrypted) if encrypted FTPS fails. Leave off unless told to."
         required: false
@@ -38,37 +47,47 @@ concurrency:
 
 jobs:
   deploy:
+    # aoe-name keeps its existing setup, with no GitHub environment.
+    if: ${{ !inputs.target || inputs.target == 'aoe-name' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - &deploy_step_1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - &deploy_step_2
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - &deploy_step_3
+        name: Install dependencies
         run: npm ci
 
-      - name: Build
+      - &deploy_step_4
+        name: Build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: bash scripts/ci/build.sh
 
-      - name: Stage the upload package (and refuse any .env file)
+      - &deploy_step_5
+        name: Stage the upload package (and refuse any .env file)
         run: bash scripts/ci/stage.sh
 
-      - name: Install gitleaks 8.30.1 (checksum checked)
+      - &deploy_step_6
+        name: Install gitleaks 8.30.1 (checksum checked)
         run: bash scripts/ci/install-gitleaks.sh
 
-      - name: Scan the stage for secrets
+      - &deploy_step_7
+        name: Scan the stage for secrets
         run: bash scripts/ci/scan-stage.sh
 
-      - name: Zip and checksum (backup)
+      - &deploy_step_8
+        name: Zip and checksum (backup)
         run: |
           set -euo pipefail
           ZIP="aoe-hub-app-${GITHUB_SHA::7}.zip"
@@ -76,7 +95,8 @@ jobs:
           (cd "$RUNNER_TEMP" && sha256sum "$ZIP" > "$ZIP.sha256")
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
 
-      - name: Attach the zip to a GitHub Release (backup)
+      - &deploy_step_9
+        name: Attach the zip to a GitHub Release (backup)
         if: ${{ inputs.make_release_zip }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,7 +108,8 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" \
             --notes "Backup of the package deployed by FTP from commit ${GITHUB_SHA}."
 
-      - name: Install lftp
+      - &deploy_step_10
+        name: Install lftp
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq lftp
@@ -110,6 +131,76 @@ jobs:
         if: success()
         env:
           CHECK_URL: ${{ inputs.check_url }}
+        run: |
+          set -uo pipefail
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            code="$(curl -sS -o /dev/null -m 20 -w '%{http_code}' -A 'aoe-deploy-check' "$CHECK_URL" || true)"
+            echo "Try $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+          done
+          echo "::error::$CHECK_URL did not answer 200 after the deploy. Check cPanel > Setup Node.js App (click Restart), or put the old files back from the _old-<time> folder."
+          exit 1
+
+  deploy-aoe-ai:
+    if: ${{ inputs.target == 'aoe-ai' }}
+    # Configure aoe-ai in GitHub Settings > Environments before the first run:
+    # required reviewer Carita, deployment branch rule, and the three AOE_AI_* secrets.
+    # Keep those secrets in this environment, not in repository-wide secrets.
+    environment: aoe-ai
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Keep aoe-ai on encrypted FTPS
+        env:
+          ALLOW_PLAIN_FTP: ${{ inputs.allow_plain_ftp }}
+        run: |
+          set -euo pipefail
+          if [ "$ALLOW_PLAIN_FTP" = true ]; then
+            echo "::error::Plain FTP is not allowed for aoe-ai. Turn off allow_plain_ftp and use FTPS."
+            exit 1
+          fi
+      # SITE_URL and SITE_PRIVATE are read at runtime. Set SITE_URL=https://aoe.ai
+      # and SITE_PRIVATE=false in cPanel for the aoe-ai-app Node.js app.
+      - *deploy_step_1
+
+      - *deploy_step_2
+
+      - *deploy_step_3
+
+      - *deploy_step_4
+
+      - *deploy_step_5
+
+      - *deploy_step_6
+
+      - *deploy_step_7
+
+      - *deploy_step_8
+
+      - *deploy_step_9
+
+      - *deploy_step_10
+
+      - name: Upload by FTP (nothing is deleted)
+        env:
+          FTP_SERVER: ${{ secrets.AOE_AI_FTP_URL }}
+          FTP_USERNAME: ${{ secrets.AOE_AI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.AOE_AI_FTP_PASSWORD }}
+          ALLOW_PLAIN_FTP: "false"
+          DEPLOY_TARGET: aoe-ai
+        run: |
+          set -euo pipefail
+          for pair in FTP_SERVER:AOE_AI_FTP_URL FTP_USERNAME:AOE_AI_FTP_USER FTP_PASSWORD:AOE_AI_FTP_PASSWORD; do
+            v="${pair%%:*}"
+            if [ -z "${!v}" ]; then echo "::error::Environment secret ${pair#*:} is not set. Nothing was uploaded."; exit 1; fi
+          done
+          STAGE="$RUNNER_TEMP/stage" bash scripts/ci/ftp-deploy.sh
+
+      - name: Check the site answers 200
+        if: success()
+        env:
+          CHECK_URL: ${{ (!inputs.check_url || inputs.check_url == 'https://aoe.name') && 'https://aoe.ai' || inputs.check_url }}
         run: |
           set -uo pipefail
           for i in 1 2 3 4 5 6; do
