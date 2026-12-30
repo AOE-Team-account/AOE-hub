@@ -29,13 +29,14 @@ export const OPEN_REDIRECT_HOST_PATHS: readonly (readonly [string, string])[] = 
 ];
 
 const HTTP_LINK_RE = /http:\/\/[^\s<>"')\]]+/i;
-const HOST_IN_TEXT_RE = /((?:[a-z][a-z0-9+.-]*:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:\/[^\s<>"')\]]*)?)/gi;
+const HOST_IN_TEXT_RE = /((?:[a-z][a-z0-9+.-]*:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\.?(?::[0-9]{1,5})?(?:\/[^\s<>"')\]]*)?)/gi;
 const VALID_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
 export function normalizeHost(raw: string): string | null {
-  const cleaned = raw.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/^www\./, "");
-  const host = cleaned.split("/")[0]?.split(":")[0] ?? "";
+  const withoutScheme = raw.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  const authority = (withoutScheme.split(/[/?#]/)[0] ?? "").split("@").pop() ?? "";
+  const host = (authority.split(":")[0] ?? "").replace(/^www\./, "").replace(/\.+$/, "");
   if (!host || host.length < 3 || host.length > 253) return null;
   if (IPV4_RE.test(host) || host === "localhost" || host.endsWith(".local")) return null;
   if (!VALID_DOMAIN_RE.test(host)) return null;
@@ -43,19 +44,39 @@ export function normalizeHost(raw: string): string | null {
 }
 
 export function isUrlShortener(host: string): boolean {
-  const h = host.toLowerCase().replace(/^www\./, "");
+  const h = host.toLowerCase().replace(/^www\./, "").replace(/\.+$/, "");
   for (const s of URL_SHORTENERS) {
     if (h === s || h.endsWith("." + s)) return true;
   }
   return false;
 }
 
+/** Normalize a URL path before matching known redirector paths (decode %xx, collapse //, drop /./). */
+function normalizeRedirectPath(rawPath: string): string {
+  const qIdx = rawPath.indexOf("?");
+  let pathPart = qIdx >= 0 ? rawPath.slice(0, qIdx) : rawPath;
+  const queryPart = qIdx >= 0 ? rawPath.slice(qIdx) : "";
+  for (let i = 0; i < 2; i++) {
+    try {
+      const dec = decodeURIComponent(pathPart);
+      if (dec === pathPart) break;
+      pathPart = dec;
+    } catch {
+      break;
+    }
+  }
+  pathPart = pathPart.toLowerCase().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/(?:\.\/)+/g, "/");
+  return pathPart + queryPart;
+}
+
 /** Returns the matched open-redirect pattern if rawUrl is a known redirect wrapper, else null. */
 export function isOpenRedirectUrl(rawUrl: string): string | null {
-  const cleaned = rawUrl.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/^www\./, "");
-  const slashIdx = cleaned.indexOf("/");
-  const host = (slashIdx >= 0 ? cleaned.slice(0, slashIdx) : cleaned).split(":")[0] ?? "";
-  const path = slashIdx >= 0 ? cleaned.slice(slashIdx) : "";
+  const withoutScheme = rawUrl.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  const slashIdx = withoutScheme.indexOf("/");
+  const rawAuth = slashIdx >= 0 ? withoutScheme.slice(0, slashIdx) : withoutScheme;
+  const hostPart = (rawAuth.split("@").pop() ?? "").split(":")[0] ?? "";
+  const host = hostPart.replace(/^www\./, "").replace(/\.+$/, "");
+  const path = slashIdx >= 0 ? normalizeRedirectPath(withoutScheme.slice(slashIdx)) : "";
   if (!host) return null;
 
   for (const rh of OPEN_REDIRECT_HOSTS) {
@@ -84,6 +105,14 @@ export type LinkSafetyResult =
   | { ok: false; reason: "shortener_blocked"; host: string }
   | { ok: false; reason: "redirector_blocked"; host: string };
 
+/** True only for a plain email address (user@host or mailto:user@host), never a URL with userinfo (https://user@host). */
+function isEmailAt(text: string, atIndex: number): boolean {
+  let i = atIndex - 1;
+  while (i >= 0 && !/[\s<>"'()\[\]]/.test(text[i])) i--;
+  const prefix = text.slice(i + 1, atIndex);
+  return !prefix.includes("://");
+}
+
 export function checkLinkSafety(text: string): LinkSafetyResult {
   if (!text) return { ok: true };
   if (HTTP_LINK_RE.test(text)) {
@@ -91,9 +120,10 @@ export function checkLinkSafety(text: string): LinkSafetyResult {
   }
   for (const m of text.matchAll(HOST_IN_TEXT_RE)) {
     const token = m[1] ?? "";
-    // Ignore email addresses (e.g. mailto:help@example.org or plain user@example.org)
+    // Ignore plain email addresses (e.g. mailto:help@example.org or user@example.org),
+    // but still inspect URLs carrying userinfo@ (e.g. https://safe.com@bit.ly/evil).
     const start = m.index ?? 0;
-    if (start > 0 && text[start - 1] === "@") continue;
+    if (start > 0 && text[start - 1] === "@" && isEmailAt(text, start - 1)) continue;
     const host = normalizeHost(token);
     if (host && isUrlShortener(host)) {
       return { ok: false, reason: "shortener_blocked", host };
