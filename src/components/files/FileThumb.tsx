@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import type { FilePost } from "@/lib/types";
 import { isLinksOnlyPost, isYouTubeOnlyPost } from "@/lib/files/link-posts";
 import { assetTypeName } from "@/lib/files/asset-display";
+import { youtubeVideoId } from "@/lib/links/youtube";
 
 // The picture at the top of a file card or file page. A real preview picture is shown;
 // if there is none (or it cannot load), a document icon is shown instead, with the file's
@@ -23,6 +24,23 @@ export function FileThumb({ file, large = false }: { file: Pick<FilePost, "media
         loading="lazy"
         onError={() => setBroken(true)}
         style={large ? { maxWidth: "100%", maxHeight: 360 } : { width: "100%", height: "100%", objectFit: "cover" }}
+      />
+    );
+  }
+  // A File Board card for a post whose links are all YouTube videos shows the same
+  // same-origin preview picture as the post itself (the browser never talks to YouTube).
+  const youtubeId = !large && !image && isYouTubeOnlyPost(file.assets)
+    ? youtubeVideoId((file.assets ?? []).find((a) => a.linkUrl)?.linkUrl)
+    : null;
+  if (youtubeId && !broken) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={"/api/youtube-thumb/" + youtubeId}
+        alt=""
+        loading="lazy"
+        onError={() => setBroken(true)}
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
     );
   }
