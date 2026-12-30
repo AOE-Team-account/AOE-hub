@@ -1,7 +1,7 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { isEmailConfigured, sendEmail } from "@/lib/email/send";
-import { siteUrl } from "@/lib/site-private";
+import { siteUrlForEmail } from "@/lib/site-private";
 
 interface StaffEmailTarget {
   user_id: string;
@@ -37,12 +37,12 @@ export async function notifyUrgentByEmail(
     );
     if (recipients.length === 0) return;
 
-    const base = siteUrl() || "https://aoe.name";
+    const base = siteUrlForEmail("urgent report email");
     const subject = `[AOEhub] Urgent report (${targetType} · ${reason})`;
 
     await Promise.all(
       recipients.map((r) => {
-        const panelUrl = urgentReportPanelUrl(base, r.top_role, targetType, reportId);
+        const panelUrl = base ? urgentReportPanelUrl(base, r.top_role, targetType, reportId) : null;
         const body = [
           "An URGENT report was just filed on AOEhub.",
           "",
@@ -51,7 +51,7 @@ export async function notifyUrgentByEmail(
           `Reason: ${reason}`,
           details ? `Details: ${details.slice(0, 400)}` : null,
           "",
-          `Open the review panel: ${panelUrl}`,
+          panelUrl ? `Open the review panel: ${panelUrl}` : "Sign in to AOEhub and open the review panel.",
         ]
           .filter((l) => l !== null)
           .join("\n");

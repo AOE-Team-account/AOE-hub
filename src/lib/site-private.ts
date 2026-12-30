@@ -24,6 +24,15 @@ export function siteUrl(): string {
   return (env("SITE_URL") || env("NEXT_PUBLIC_SITE_URL")).replace(/\/+$/, "");
 }
 
+// For emails: never guess another website when this site's address is missing.
+export function siteUrlForEmail(context: string): string {
+  const base = siteUrl();
+  if (!base) {
+    console.error("SITE_URL is missing or empty (" + context + "). The email will be sent without a website link.");
+  }
+  return base;
+}
+
 export function siteBotUserAgent(): string {
   const base = siteUrl();
   return base ? `AOEhubBot/1.0 (+${base})` : "AOEhubBot/1.0";

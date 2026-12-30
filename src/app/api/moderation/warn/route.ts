@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { refuseCrossSite } from "@/lib/origin-guard";
 import { isEmailConfigured, sendEmail } from "@/lib/email/send";
-import { siteUrl } from "@/lib/site-private";
+import { siteUrlForEmail } from "@/lib/site-private";
 import { redEquivalentCount } from "@/lib/moderation/warning-counts";
 
 export const runtime = "nodejs";
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
           svc.from("warnings").select("level").eq("user_id", authorId).is("withdrawn_at", null),
         ]);
 
-        const base = siteUrl() || "https://aoe.name";
+        const base = siteUrlForEmail("warning email");
         const level = (reasonRow?.level as string | undefined) ?? "warning";
         const label = (reasonRow?.label as string | undefined) ?? reason;
         const memberEmail = authUser?.user?.email;
@@ -88,7 +88,9 @@ export async function POST(request: Request) {
             "",
             `Reason: ${label}`,
             "",
-            `If you believe this warning was a mistake, you can submit an appeal here: ${base}/appeal`,
+            base
+              ? `If you believe this warning was a mistake, you can submit an appeal here: ${base}/appeal`
+              : "If you believe this warning was a mistake, sign in to AOEhub and open the appeal page to submit an appeal.",
           ].join("\n");
           await sendEmail(memberEmail, subject, text).catch(() => false);
         }
@@ -106,7 +108,7 @@ export async function POST(request: Request) {
               `User ID: ${authorId}`,
               `Red warnings: ${red}`,
               "",
-              `Open the Creator panel: ${base}/creator`,
+              base ? `Open the Creator panel: ${base}/creator` : "Sign in to AOEhub and open the Creator panel.",
             ].join("\n");
             await Promise.all(creators.map((c) => sendEmail(c.email, cSubject, cBody).catch(() => false)));
           }
