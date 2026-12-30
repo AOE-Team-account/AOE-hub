@@ -1875,5 +1875,6 @@
   "file.replace.submitLink": "儲存新連結",
   "onboarding.q1Required": "請為這個問題選擇一個答案。",
   "onboarding.q2Required": "請為這個問題至少選擇一個答案。",
-  "onboarding.q3Required": "請為這個問題選擇一個答案。"
+  "onboarding.q3Required": "請為這個問題選擇一個答案。",
+  "onboarding.saveError": "沒能儲存您的回答。請檢查網路連線後再試一次。"
 }

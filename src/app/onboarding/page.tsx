@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import { ChipRow, MultiChipRow } from "@/components/ui/ChipRow";
@@ -47,6 +46,22 @@ const Q3_KEYS: { value: Referral; label: UiKey }[] = [
   { value: "unspecified", label: "onboarding.q3.unspecified" },
 ];
 
+// Longest waits for the optional steps around saving, so Continue can't hang.
+const KEY_CHECK_TIMEOUT_MS = 20000;
+const REFRESH_TIMEOUT_MS = 4000;
+const DIGEST_TIMEOUT_MS = 4000;
+
+/** Resolves with the promise's value, or "timeout" if it takes longer than ms. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | "timeout"> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve("timeout"), ms);
+    promise.then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      (e) => { clearTimeout(timer); reject(e); }
+    );
+  });
+}
+
 export default function OnboardingPage() {
   const ready = useRequireAuthPage("/");
   const { user, consumePendingReturn, refreshProfile } = useAuth();
@@ -54,7 +69,6 @@ export default function OnboardingPage() {
   const Q1_OPTIONS = Q1_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const Q2_OPTIONS = Q2_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
   const Q3_OPTIONS = Q3_KEYS.map((o) => ({ value: o.value, label: t(o.label) }));
-  const router = useRouter();
   const [situation, setSituation] = useState<Situation | null>(null);
   // All three questions are required (Carita, Dec 30, 2026, 4:34 PM). "Not sure yet" and
   // "Prefer not to say" count as answers. Only the AI key below stays optional.
@@ -63,6 +77,9 @@ export default function OnboardingPage() {
   const [reasons, setReasons] = useState<Reason[]>([]);
   const [referral, setReferral] = useState<Referral | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  // Stops a second Continue click while the first one is still saving.
+  const finishing = useRef(false);
   const keyForm = useRef<AiKeyFormHandle>(null);
   // Unticked opt-in (owner decision, 11 Dec 2026, 3:23 PM): the weekly email box starts empty.
   const [digestOptIn, setDigestOptIn] = useState(DIGEST_OPT_IN_DEFAULT);
@@ -74,36 +91,66 @@ export default function OnboardingPage() {
     const now = { q1: !situation, q2: reasons.length === 0, q3: !referral };
     setMissing(now);
     if (now.q1 || now.q2 || now.q3) return;
+    if (finishing.current) return;
+    finishing.current = true;
+    setSaveError(false);
+    setSaving(true);
+    const stop = () => {
+      finishing.current = false;
+      setSaving(false);
+    };
+
     if (user && situation) {
-      setSaving(true);
       // A typed-in AI key is verified first; if it's wrong, stay here so it
       // can be fixed (the form shows why) rather than silently dropping it.
-      if (!(await keyForm.current?.submitIfFilled())) {
-        setSaving(false);
+      // A key check that never answers must not leave Continue stuck.
+      let keyOk = false;
+      try {
+        keyOk = (await withTimeout(Promise.resolve(keyForm.current?.submitIfFilled() ?? true), KEY_CHECK_TIMEOUT_MS)) === true;
+      } catch {
+        keyOk = false;
+      }
+      if (!keyOk) {
+        stop();
         return;
       }
       const supabase = createClient();
-      await supabase
-        .from("profiles")
-        .update({
-          onboarding_experience: situation,
-          onboarding_reason: reasonForColumn(reasons),
-          referral_source: !referral || referral === "unspecified" ? null : referral,
-          onboarded_at: new Date().toISOString(),
-        })
-        .eq("id", user.id);
-      await refreshProfile();
-      setSaving(false);
+      let saveFailed = false;
+      try {
+        const { error } = await supabase
+          .from("profiles")
+          .update({
+            onboarding_experience: situation,
+            onboarding_reason: reasonForColumn(reasons),
+            referral_source: !referral || referral === "unspecified" ? null : referral,
+            onboarded_at: new Date().toISOString(),
+          })
+          .eq("id", user.id);
+        saveFailed = !!error;
+      } catch {
+        saveFailed = true;
+      }
+      if (saveFailed) {
+        // Don't move on as if it saved: the member would only be sent back here.
+        setSaveError(true);
+        stop();
+        return;
+      }
+      // Refreshing the profile in memory is nice to have; it must not hold up leaving.
+      await withTimeout(refreshProfile().catch(() => undefined), REFRESH_TIMEOUT_MS);
     }
 
     // The weekly email is saved only when the member ticked the box here. An unticked box never switches
     // anything off; left untouched, nothing is written, so a new account stays off (the database default).
     if (digestOptIn) {
-      await fetch("/api/digest/preferences", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ opt_in: true }),
-      }).catch(() => null);
+      await withTimeout(
+        fetch("/api/digest/preferences", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ opt_in: true }),
+        }).catch(() => null),
+        DIGEST_TIMEOUT_MS
+      );
     }
 
     // Sent here by sign-in with ?next=… : carry on to that page (only a safe same-site path is used).
@@ -118,10 +165,15 @@ export default function OnboardingPage() {
     if (situation && target === "/experience") {
       window.localStorage.setItem("aoehub.welcomeSituation", situation);
     }
-    router.push(target);
+    // A full page load, not router.push: a client-side navigation can reuse the
+    // redirect-to-onboarding answer the router cached when this member opened the
+    // board before finishing the questions, which left them sitting on this page.
+    // The button stays on "Saving…" until the next page takes over.
+    window.location.assign(target);
   }
 
-  if (!ready) return null;
+  if (!ready) return <p className="muted">{t("common.loading")}</p>;
+
 
   return (
     <>
@@ -146,6 +198,8 @@ export default function OnboardingPage() {
       <p className="field-label">{t("onboarding.aiTitle")}</p>
       <p className="tiny" style={{ marginBottom: 8 }}>{t("settings.aiBody")}</p>
       <AiKeyForm ref={keyForm} standalone={false} hideRecommend />
+
+      {saveError && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 16 }}>{t("onboarding.saveError")}</p>}
 
       <button
         className="btn primary"

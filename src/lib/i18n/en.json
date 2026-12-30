@@ -1875,5 +1875,6 @@
   "file.replace.submitLink": "Save the new link",
   "onboarding.q1Required": "Please pick an answer for this question.",
   "onboarding.q2Required": "Please pick at least one answer for this question.",
-  "onboarding.q3Required": "Please pick an answer for this question."
+  "onboarding.q3Required": "Please pick an answer for this question.",
+  "onboarding.saveError": "We couldn't save your answers. Please check your connection and try again."
 }
