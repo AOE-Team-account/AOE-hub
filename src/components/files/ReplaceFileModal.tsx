@@ -156,7 +156,7 @@ export function ReplaceFileForm({
       <p className="tiny" style={{ margin: "0 0 10px" }}>{t(linkOnlyPost ? "file.replace.replacingLink" : "file.replace.replacing", { name: assetLabel })}</p>
 
       {isGameOrApp && <p className="tiny" style={{ margin: "0 0 8px" }}>{t("upload.linkOnly")}</p>}
-      <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
+      {!linkOnlyPost && <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
         {!isGameOrApp && <button
           type="button"
           className={`btn small${mode === "file" ? " primary" : ""}`}
@@ -175,7 +175,7 @@ export function ReplaceFileForm({
         >
           {t("file.replace.modeLink")}
         </button>
-      </div>
+      </div>}
 
       {mode === "file" ? (
         <>
