@@ -32,7 +32,7 @@ interface Saved {
 // and the free-key help in their own language. "Add your own" takes any other
 // service that speaks the common (OpenAI-style) format: a name, its https web
 // address and a model name. The key itself is never shown again after saving.
-export function AiKeyForm({ ref, standalone = true }: { ref?: Ref<AiKeyFormHandle>; standalone?: boolean }) {
+export function AiKeyForm({ ref, standalone = true, hideRecommend = false }: { ref?: Ref<AiKeyFormHandle>; standalone?: boolean; hideRecommend?: boolean }) {
   const { t } = useLanguage();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [providerChoice, setProviderChoice] = useState<Choice | null>(null);
