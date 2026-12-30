@@ -66,7 +66,7 @@
   "signup.birthMonth": "Month",
   "signup.birthYear": "Year",
   "signup.ageRefused": "Sorry, we can't create an account for you right now.",
-  "signup.privacyNotice": "[DRAFT] Our <p>Privacy Policy</p> explains how we use your information. You don't need to agree to it.",
+  "signup.privacyNotice": "Our <p>Privacy Policy</p> explains how we use your information. You don't need to agree to it.",
   "signup.submitting": "Signing up…",
   "signup.haveAccount": "Already have an account?",
   "signup.checkEmail": "Check your email",

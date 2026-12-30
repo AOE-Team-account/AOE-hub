@@ -66,7 +66,7 @@
   "signup.birthMonth": "月",
   "signup.birthYear": "年",
   "signup.ageRefused": "抱歉，我们现在无法为您创建账号。",
-  "signup.privacyNotice": "[草稿] 我们的<p>隐私政策</p>说明了我们如何使用您的信息。您无需同意该政策。",
+  "signup.privacyNotice": "我们的<p>隐私政策</p>说明了我们如何使用您的信息。您无需同意该政策。",
   "signup.submitting": "正在注册…",
   "signup.haveAccount": "已有账号？",
   "signup.checkEmail": "请查看您的邮箱",

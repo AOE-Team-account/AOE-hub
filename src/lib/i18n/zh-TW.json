@@ -66,7 +66,7 @@
   "signup.birthMonth": "月",
   "signup.birthYear": "年",
   "signup.ageRefused": "抱歉，我們目前無法為您建立帳號。",
-  "signup.privacyNotice": "[草稿] 我們的<p>隱私政策</p>說明了我們如何使用您的資訊。您無需同意該政策。",
+  "signup.privacyNotice": "我們的<p>隱私政策</p>說明了我們如何使用您的資訊。您無需同意該政策。",
   "signup.submitting": "正在註冊…",
   "signup.haveAccount": "已有帳號？",
   "signup.checkEmail": "請檢視您的電子郵件",
