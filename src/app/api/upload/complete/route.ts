@@ -102,7 +102,6 @@ export async function POST(request: Request) {
         continue;
       }
       stagingKey = sealed.key;
-      sealedOriginals.push(asset.staging_key as string);
       // The sealed copy is recorded together with the fingerprint below, in one write.
 
       // Inspect leading magic bytes so disguised executables, scripts, or SVG/HTML payloads
@@ -136,7 +135,22 @@ export async function POST(request: Request) {
         .from("file_assets")
         .update({ staging_key: sealed.key, staged_etag: sealed.etag, sha256, scan_status: "pending", multipart_upload_id: null })
         .eq("id", asset.id);
-      if (hashError) console.error("Could not save the file fingerprint:", hashError.message);
+      if (hashError) {
+        // The sealed copy was not recorded, so the file is not safe to scan or publish.
+        // Fail it the same way as before: mark it failed and refund the upload allowance.
+        // The original staging copy stays out of the clean-up list, and fail() removes
+        // both copies. Removing the unused sealed copy is best effort only.
+        console.error("Could not save the sealed file:", hashError.message);
+        try {
+          await deleteStaged(sealed.key);
+        } catch (e) {
+          console.error("Could not remove the unused sealed copy:", e instanceof Error ? e.message : e);
+        }
+        await fail("failed", "Could not finish the upload.");
+        continue;
+      }
+      // Only now is the sealed copy safely recorded, so the original can be removed later.
+      sealedOriginals.push(asset.staging_key as string);
       toScan.push(asset.id);
       results.push({ assetId, status: "pending" });
     } catch (err) {
