@@ -30,7 +30,7 @@ Members (people who have an account under the Terms of Use); visitors reading pu
 | Weekly email settings | whether the weekly email is on or off, and the countries you choose for its news, new laws and regulations (countries only, not your precise location; not the IP country used at sign-up) | you |
 | Sign-up country check | the country your IP address points to, used only to block sign-up from the EU/EEA/UK/Switzerland/Guernsey/Jersey/Isle of Man/Gibraltar (if the country cannot be told, sign-up is refused); not stored with your account | automatic |
 | Automatic season and weather | when Automatic is on under Appearance, our server reads your IP address against a local DB-IP City Lite database on our own server to estimate a rough ~25 km area and fetch local weather; not stored in our database or logs, and your IP address is never sent to the weather provider | automatic |
-| Preferences | interface language; your own answer on whether you use AOEhub from mainland China; optional onboarding answers (e.g. homeschool / unschool, how you found us) | you |
+| Preferences | interface language; your own answer on whether you use AOEhub from mainland China; onboarding answers (your situation, e.g. homeschool / unschool; what brought you here; how you found us) | you |
 | Profile and content | profile picture, posts, comments, questions and answers, files, titles, descriptions, authorship labels, remix links, edit and deletion records | you |
 | Community activity | items you view or download (counted at most once a day), follows, notifications; your own history is not public | automatic |
 | Reports, notices and moderation | reports, copyright notices and counter-notices (including names, addresses, phone numbers and statements in them), decisions, warnings, strikes, appeals, flags raised by an automated check of new posts and comments, blocked email addresses on our block list | you or third parties; block list entries are added by the site creator |
@@ -53,7 +53,7 @@ Please do not upload sensitive information (health, ID documents) or anything th
 | Generating Buzzora summaries from public news with third-party AI services | legitimate interest in operating the Site; we do not send members' personal information to those services |
 | Optional cookies or similar tools, if we ever use any | consent, which you may withdraw at any time |
 
-Where we rely on legitimate interests you may object (section 12). Onboarding answers are optional. We may use anonymous, combined statistics to understand how the Site is used.
+Where we rely on legitimate interests you may object (section 12). The three onboarding questions (your situation, what brought you here, and how you found us) must be answered when you first set up your account. "Not sure yet" and "Prefer not to say" are allowed answers. We may use anonymous, combined statistics to understand how the Site is used.
 
 ## 5. What other people can see
 
