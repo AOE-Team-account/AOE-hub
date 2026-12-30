@@ -48,13 +48,9 @@ test("(4) the edit dialog and replace button use link wording for link-only post
   assert.equal(json("src/lib/i18n/en.json")["upload.freeNoticeLink"], "I own the content this link points to, or have the rights to share it under the licence I have chosen (or under CC BY-NC 4.0 if I have not chosen one). I also give AOEhub the licence in section 5.4 to operate the Site.");
 });
 
-test("(5) the Chinese board name keeps the brand AOE", () => {
-  for (const [l, bad] of [["zh-CN", "始终教育经验分享板"], ["zh-TW", "始終教育經驗分享板"]]) {
-    const d = json("src/lib/i18n/" + l + ".json");
-    for (const [k, v] of Object.entries(d)) assert.ok(!String(v).includes(bad), l + " " + k);
-  }
-  assert.equal(json("src/lib/i18n/zh-CN.json")["tabs.experience"], "AOE 经验分享板");
-  assert.equal(json("src/lib/i18n/zh-TW.json")["tabs.experience"], "AOE 經驗分享板");
+test("(5) the Chinese board name stays Carita's chosen name 始终教育 / 始終教育", () => {
+  assert.equal(json("src/lib/i18n/zh-CN.json")["tabs.experience"], "始终教育经验分享板");
+  assert.equal(json("src/lib/i18n/zh-TW.json")["tabs.experience"], "始終教育經驗分享板");
 });
 
 test("(6) File Board link-post cards use the same-origin YouTube picture", () => {
