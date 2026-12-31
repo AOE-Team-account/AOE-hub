@@ -7,6 +7,7 @@ import { ChipRow } from "@/components/ui/ChipRow";
 import { AuthorLink } from "@/components/ui/AuthorLink";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { publicDisplayName } from "@/lib/profile";
+import { DeletedNotice } from "@/components/ui/DeletedNotice";
 import { ItemMenu } from "@/components/ui/ItemMenu";
 import { ClickableCard } from "@/components/ui/ClickableCard";
 import { Badge } from "@/components/ui/Badge";
@@ -51,6 +52,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
 
   return (
     <>
+      <DeletedNotice />
       {!query && (
         <div className="start-here">
           <div>

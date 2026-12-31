@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { EditContentModal, type EditKind } from "@/components/ui/EditContentModal";
+import { rememberDeleted } from "@/components/ui/DeletedNotice";
 import { useSessionUserId } from "@/lib/auth/use-session-user-id";
 
 /** Same id, ignoring letter case and spaces (ids are uuids). */
@@ -46,7 +47,7 @@ export function ItemMenu({ kind, id, authorId, onDeleted, linksOnly = false }: {
         return window.alert(body.error || t("profile.deleteFailed"));
       }
       if (onDeleted) onDeleted();
-      else { router.push(kind === "file" ? "/files" : "/experience"); router.refresh(); }
+      else { rememberDeleted(kind === "file" ? "file" : "post"); router.push(kind === "file" ? "/files" : "/experience"); router.refresh(); }
     } finally {
       setDeleting(false);
     }

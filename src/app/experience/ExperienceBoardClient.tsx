@@ -11,6 +11,7 @@ import { ItemMenu } from "@/components/ui/ItemMenu";
 import { Translated } from "@/components/ui/Translated";
 import { CardPreview } from "@/components/ui/CardPreview";
 import { cardParts, previewText } from "@/lib/text/preview";
+import { DeletedNotice } from "@/components/ui/DeletedNotice";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { ClickableCard } from "@/components/ui/ClickableCard";
@@ -100,6 +101,7 @@ export function ExperienceBoardClient({
 
   return (
     <>
+      <DeletedNotice />
       {pinned && (
         <div className="pin">
           <div className="row" style={{ gap: 6, marginBottom: 6 }}>
