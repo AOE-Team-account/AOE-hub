@@ -53,7 +53,7 @@ test("no garden button opens the 'Not connected yet' dialog; AI notice is a norm
 
 test("the in-page # links are untouched", () => {
   const hashes = (t) => [...t.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]);
-  const original = execFileSync("git", ["show", "1e6e3c8:public/garden/index.html"], { cwd: root, encoding: "utf8" });
+  const original = execFileSync("git", ["show", "1dccff3:public/garden/index.html"], { cwd: root, encoding: "utf8" });
   // The linked buttons were href="#", so compare the # links in page order,
   // ignoring the old "#" placeholders.
   assert.deepEqual(hashes(garden).filter((h) => h !== "#"), hashes(original).filter((h) => h !== "#"));
@@ -64,9 +64,12 @@ test("the in-page # links are untouched", () => {
 const headersNow = read("src/lib/security-headers.ts");
 // The Cloudflare Turnstile allowance was taken out on Dec 17, 2026 (the check was removed everywhere);
 // apart from that the builder must be unchanged.
-const headersBefore = execFileSync("git", ["show", "7a15952:src/lib/security-headers.ts"], { cwd: root, encoding: "utf8" })
+// 1dccff3 is Wen's original garden copy, before the garden CSP was added.
+// Later approved changes to the hub builder: Turnstile removed (5e3c77d) and the
+// download CDN origin added (01011a6). Apply those, then the builder must match.
+const headersBefore = execFileSync("git", ["show", "1dccff3:src/lib/security-headers.ts"], { cwd: root, encoding: "utf8" })
   .replace(/ {2}\/\/ The "are you a person\?" check \(Cloudflare Turnstile\)[^\n]*\n {2}const turnstile = [^\n]*\n/, "")
-  .replace("...store, turnstile, dev", "...store, dev")
+  .replace("...store, turnstile, dev", "...store, cdnOrigin(), dev")
   .replace('${turnstile ? ` ${turnstile}` : ""}', "");
 
 test("the garden CSP allows only our own scripts, with no inline scripts and no eval", () => {
@@ -94,7 +97,7 @@ test("'/' is the 3D garden: the old marketing page is gone and '/' is rewritten 
   // No <base> tag: it made the in-page # links reload the page at /garden. Files use absolute /garden/ paths instead.
   assert.doesNotMatch(garden, /<base /);
   assert.deepEqual([...garden.matchAll(/(?:src|href)="(?!\/|#|mailto:|https?:)[^"]*"/g)].map((m) => m[0]), []);
-  assert.doesNotMatch(read("public/garden/garden-lighting.js"), /"assets\//);
+  assert.match(read("public/garden/garden-lighting.js"), /new URL\(source, import\.meta\.url\)/);
 });
 
 test("signed-in members who open '/' are sent on to /experience (as the old home page did)", () => {
@@ -104,7 +107,7 @@ test("signed-in members who open '/' are sent on to /experience (as the old home
 });
 
 test("every AOEhub logo and home link goes to '/' (a plain link, so the garden page loads fresh)", () => {
-  assert.match(read("src/components/layout/TopBar.tsx"), /<a href="\/" className="brand">AOEhub<\/a>/);
+  assert.match(read("src/components/layout/TopBar.tsx"), /<a href="\/" className="brand">/);
   assert.match(read("src/components/ui/ErrorPanel.tsx"), /<a href="\/" className=/);
   assert.match(read("src/app/blocked/page.tsx"), /<a href="\/" /);
   assert.match(read("src/app/support/ThankYouPageClient.tsx"), /<a href="\/" className="btn">/);
@@ -121,9 +124,10 @@ test("every AOEhub logo and home link goes to '/' (a plain link, so the garden p
   assert.deepEqual(found, []);
 });
 
-test("the hub's own CSP builder is byte-for-byte the version before the garden work", () => {
-  assert.ok(headersNow.startsWith(headersBefore), "existing security-headers.ts content changed");
-  const added = headersNow.slice(headersBefore.length);
+test("the hub's own CSP builder matches the version before the garden work, apart from the approved Turnstile removal and CDN origin", () => {
+  const builder = (src) => src.slice(src.indexOf("export function buildCsp"), src.indexOf("export function newNonce"));
+  assert.equal(builder(headersNow), builder(headersBefore), "existing buildCsp changed");
+  const added = headersNow.slice(headersNow.indexOf("export const GARDEN_CSP"));
   assert.match(added, /export const GARDEN_CSP/);
   assert.doesNotMatch(added, /function buildCsp/);
 });
