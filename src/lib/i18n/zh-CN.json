@@ -1886,6 +1886,6 @@
   "exp.viewsRepliesOneView": "{views} 次浏览 · {replies} 条回复",
   "exp.viewsRepliesOneReply": "{views} 次浏览 · {replies} 条回复",
   "exp.viewsRepliesOneBoth": "{views} 次浏览 · {replies} 条回复",
-  "delete.donePost": "您的贴文已删除。",
+  "delete.donePost": "您的帖子已删除。",
   "delete.doneFile": "您的文件已删除。"
 }
