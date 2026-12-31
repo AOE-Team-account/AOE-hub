@@ -232,6 +232,7 @@ test("retry sends the current pictures after a partial failure without duplicati
 });
 
 test("removing every failed picture finishes the saved post without uploading", async () => {
+  const a = picture("a");
   const attempts = [];
   const f = experienceForm(async (_type, _id, items) => {
     attempts.push(items.map((i) => i.file.name));
