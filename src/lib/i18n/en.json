@@ -1882,5 +1882,10 @@
   "settings.signedInAsName": "Signed in as {name}",
   "settings.accountDeleted": "Your account has been deleted. We're sorry to see you go, and you're welcome back any time.",
   "upload.sendingOverall": "Uploading {done} of {total}… {percent}%",
-  "upload.checkingFiles": "Checking your files…"
+  "upload.checkingFiles": "Checking your files…",
+  "exp.viewsRepliesOneView": "{views} view · {replies} replies",
+  "exp.viewsRepliesOneReply": "{views} views · {replies} reply",
+  "exp.viewsRepliesOneBoth": "{views} view · {replies} reply",
+  "delete.donePost": "Your post has been deleted.",
+  "delete.doneFile": "Your file has been deleted."
 }

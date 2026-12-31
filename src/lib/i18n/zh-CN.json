@@ -1882,5 +1882,10 @@
   "settings.signedInAsName": "当前登录：{name}",
   "settings.accountDeleted": "您的账号已删除。很舍不得您离开，随时欢迎您回来。",
   "upload.sendingOverall": "正在上传第 {done} 个，共 {total} 个……{percent}%",
-  "upload.checkingFiles": "正在检查您的文件……"
+  "upload.checkingFiles": "正在检查您的文件……",
+  "exp.viewsRepliesOneView": "{views} 次浏览 · {replies} 条回复",
+  "exp.viewsRepliesOneReply": "{views} 次浏览 · {replies} 条回复",
+  "exp.viewsRepliesOneBoth": "{views} 次浏览 · {replies} 条回复",
+  "delete.donePost": "您的贴文已删除。",
+  "delete.doneFile": "您的文件已删除。"
 }

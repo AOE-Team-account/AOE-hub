@@ -1882,5 +1882,10 @@
   "settings.signedInAsName": "目前登入：{name}",
   "settings.accountDeleted": "您的帳號已刪除。很捨不得您離開，隨時歡迎您回來。",
   "upload.sendingOverall": "正在上傳第 {done} 個，共 {total} 個……{percent}%",
-  "upload.checkingFiles": "正在檢查您的檔案……"
+  "upload.checkingFiles": "正在檢查您的檔案……",
+  "exp.viewsRepliesOneView": "{views} 次瀏覽 · {replies} 條回覆",
+  "exp.viewsRepliesOneReply": "{views} 次瀏覽 · {replies} 條回覆",
+  "exp.viewsRepliesOneBoth": "{views} 次瀏覽 · {replies} 條回覆",
+  "delete.donePost": "您的貼文已刪除。",
+  "delete.doneFile": "您的檔案已刪除。"
 }

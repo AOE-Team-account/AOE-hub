@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { viewsRepliesKey } from "@/lib/i18n/plural";
 import { pluralKey } from "@/lib/i18n/plural";
 import { isLinksOnlyPost } from "@/lib/files/link-posts";
 import { useEffect, useRef, useState } from "react";
@@ -432,7 +433,7 @@ export default function ProfilePage() {
           </div>
           <CardPreview type="experience-post" id={p.id} title={p.title} body={p.body} words={40} />
           <div className="row between card-foot">
-            <p className="tiny" style={{ margin: 0 }}>{t("exp.viewsReplies", { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
+            <p className="tiny" style={{ margin: 0 }}>{t(viewsRepliesKey(p.views, p.replyCount), { views: p.views.toLocaleString(), replies: p.replyCount })}</p>
             <div className="row" style={{ gap: 6, position: "relative", zIndex: 2 }}>
               <Button size="small" onClick={() => setEditingItem({ kind: "post", id: p.id })}>{t("profile.update")}</Button>
               <Button size="small" variant="danger" onClick={() => deletePost(p.id)}>{t("common.delete")}</Button>
