@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { formatBytes } from "@/lib/format";
 import { IMAGE_ACCEPT, MEDIA_LIMITS, VIDEO_ACCEPT, type MediaPlacement, type SelectedImage } from "@/lib/media";
 import { videoSeconds } from "@/lib/media-client";
+import { PictureTooBigError, PICTURE_ORIGINAL_MAX_BYTES, shrinkPictureForUpload } from "@/lib/picture-shrink";
 
 const PLACEMENTS: MediaPlacement[] = ["left", "center", "right"];
 
@@ -41,27 +42,35 @@ export function PreviewPicker({
     };
   }, [previews]);
 
-  function addImages(list: FileList | null) {
+  async function addImages(list: FileList | null) {
     setError(null);
     if (!list) return;
+    const chosen = Array.from(list);
+    if (imageInput.current) imageInput.current.value = "";
     const next = [...images];
-    for (const f of Array.from(list)) {
-      if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) {
+    for (const original of chosen) {
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(original.type)) {
         setError(t("previews.imageType"));
-        continue;
-      }
-      if (f.size > MEDIA_LIMITS.imageInputBytes) {
-        setError(t("previews.imageTooBig", { size: formatBytes(MEDIA_LIMITS.imageInputBytes) }));
         continue;
       }
       if (next.length >= maxImages) {
         setError(t("previews.tooManyImages", { images: maxImages }));
         break;
       }
+      // Big pictures are shrunk here, before upload, as the note promises.
+      let f = original;
+      try {
+        f = await shrinkPictureForUpload(original);
+      } catch (err) {
+        if (err instanceof PictureTooBigError) {
+          setError(t("previews.imageTooBig", { size: formatBytes(original.size > PICTURE_ORIGINAL_MAX_BYTES ? PICTURE_ORIGINAL_MAX_BYTES : MEDIA_LIMITS.imageInputBytes) }));
+          continue;
+        }
+        throw err;
+      }
       next.push({ file: f, placement: "center" });
     }
     onChange(next, videos);
-    if (imageInput.current) imageInput.current.value = "";
   }
 
   async function addVideo(list: FileList | null) {
