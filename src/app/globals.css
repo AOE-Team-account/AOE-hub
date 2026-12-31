@@ -653,6 +653,20 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 .media-item-center img {
   margin: 0 auto;
 }
+/* Each picture keeps its own shape (a 4:3 photo is never cropped or squashed to
+   the shape of another picture). Width and height come from the picture itself. */
+.media-item-left img,
+.media-item-right img,
+.media-item-center img,
+.just-posted-previews img {
+  object-fit: contain;
+  aspect-ratio: auto;
+}
+.media-item-center img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+}
 @media (max-width: 640px) {
   .media-item-left,
   .media-item-right {
