@@ -1,5 +1,6 @@
 "use client";
 
+import { viewsRepliesKey } from "@/lib/i18n/plural";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChipRow } from "@/components/ui/ChipRow";
@@ -152,7 +153,7 @@ export function ExperienceBoardClient({
               <img src={`/api/media/${post.imageId}`} alt="" loading="lazy" className="card-image" style={{ width: "100%", height: 180, objectFit: "cover", borderRadius: 10, margin: "4px 0 8px", display: "block" }} />
             )}
             {post.linkUrl && post.linkPlatform && <VideoLink url={post.linkUrl} platform={post.linkPlatform} aiPicked={!!post.isAi} />}
-            <p className="tiny card-foot">{t("exp.viewsReplies", { views: post.views, replies: post.replyCount })} · {t("like.count", { n: (post.likesCount ?? 0).toLocaleString() })}</p>
+            <p className="tiny card-foot">{t(viewsRepliesKey(post.views, post.replyCount), { views: post.views, replies: post.replyCount })} · {t("like.count", { n: (post.likesCount ?? 0).toLocaleString() })}</p>
           </ClickableCard>
         );
       })}
