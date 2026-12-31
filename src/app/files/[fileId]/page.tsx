@@ -35,6 +35,7 @@ import { DownloadButton, RemixButton } from "@/components/files/FileDetailAction
 import { ReplaceFileButton } from "@/components/files/ReplaceFileModal";
 import { LocalDate } from "@/components/ui/LocalDate";
 import { FilePreview } from "@/components/files/FilePreview";
+import { videoTypeFor } from "@/lib/video-type";
 import { canPreview } from "@/lib/files/preview";
 import { FileThumb } from "@/components/files/FileThumb";
 import { isLinkOnly } from "@/lib/upload-rules";
@@ -216,6 +217,15 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                   {asset.scanStatus === "error" && t("file.errorNote")}
                 </p>
                 {asset.scanStatus === "clean" && canPreview(asset.label, asset.mimeType) && <FilePreview assetId={asset.id} />}
+                {asset.scanStatus === "clean" && (videoTypeFor(asset.label, asset.mimeType ?? "") || ["MP4", "M4V", "WEBM"].includes(assetTypeName(asset.label, asset.mimeType) ?? "")) && (
+                  <video
+                    src={"/api/video/" + asset.id}
+                    controls
+                    preload="metadata"
+                    playsInline
+                    style={{ display: "block", width: "100%", maxWidth: 640, maxHeight: 360, marginTop: 8, borderRadius: 10, background: "#000" }}
+                  />
+                )}
               </div>
               <div className="row wrap" style={{ gap: 6 }}>
                 {isOwner && asset.scanStatus === "clean" && (

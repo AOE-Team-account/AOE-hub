@@ -63,3 +63,19 @@ export async function deleteFromR2Prefix(prefix: string): Promise<number> {
   } while (token);
   return removed;
 }
+
+/**
+ * A short-lived link for playing a scanned-clean video inside the page.
+ * Unlike the download link, it is served inline with the video's own type, so a
+ * <video> element can play it. Only the video route uses it, and only for MP4/WebM.
+ * Download links keep their forced attachment + application/octet-stream headers.
+ */
+export async function getR2PlaybackUrl(key: string, contentType: "video/mp4" | "video/webm"): Promise<string> {
+  const command = new GetObjectCommand({
+    Bucket: r2BucketName,
+    Key: key,
+    ResponseContentDisposition: "inline",
+    ResponseContentType: contentType,
+  });
+  return getSignedUrl(client, command, { expiresIn: 6 * 60 * 60 });
+}
