@@ -13,7 +13,18 @@ export async function uploadPreviews(
   items: UploadablePreview[],
   onProgress?: (done: number, total: number) => void
 ): Promise<number> {
-  if (items.length === 0) return 0;
+  return (await uploadPreviewsDetailed(ownerType, ownerId, items, onProgress)).failed;
+}
+
+/** Like uploadPreviews, but also says which items failed, so only those can be retried. */
+export async function uploadPreviewsDetailed(
+  ownerType: "file" | "experience",
+  ownerId: string,
+  items: UploadablePreview[],
+  onProgress?: (done: number, total: number) => void
+): Promise<{ failed: number; failedItems: UploadablePreview[] }> {
+  if (items.length === 0) return { failed: 0, failedItems: [] };
+  const failedItems: UploadablePreview[] = [];
   let failed = 0;
   let done = 0;
   onProgress?.(0, items.length);
@@ -30,7 +41,7 @@ export async function uploadPreviews(
         const res = await fetch("/api/media", {
           method: "POST",
           body: form,
-          signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(90_000) : undefined,
+          signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(60_000) : undefined,
         });
         if (res.ok) return true;
         // Do not retry 4xx client errors (too big, invalid image, daily limit, etc.).
@@ -50,13 +61,16 @@ export async function uploadPreviews(
       const file = item instanceof File ? item : item.file;
       const placement: MediaPlacement = item instanceof File ? "center" : item.placement;
       const ok = await uploadOne(file, placement);
-      if (!ok) failed++;
+      if (!ok) {
+        failed++;
+        failedItems.push(item);
+      }
       done++;
       onProgress?.(done, items.length);
     }
   };
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  return failed;
+  return { failed, failedItems };
 }
 
 /** Reads a video's length in seconds in the browser (Infinity/NaN if it cannot be read). */

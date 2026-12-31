@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -9,7 +9,7 @@ import { friendlyWriteMessage } from "@/lib/i18n/friendly-error";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
 import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
-import { uploadPreviews } from "@/lib/media-client";
+import { uploadPreviewsDetailed } from "@/lib/media-client";
 import { rememberJustPostedPreviews } from "@/lib/media-handoff";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
@@ -49,41 +49,77 @@ export default function NewExperiencePostPage() {
   const [previewImages, setPreviewImages] = useState<SelectedImage[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [posted, setPosted] = useState(false);
+  const inFlight = useRef(false);
+  const savedPostId = useRef<string | null>(null);
+  const picturesDone = useRef(false);
+  const pendingPictures = useRef<SelectedImage[] | null>(null);
 
   if (!hydrated) return <p className="muted">{t("common.loading")}</p>;
   if (!ready) return null;
 
   async function submit() {
-    if (!user || !body.trim() || customBad) return;
+    if (!user || !body.trim() || customBad || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setError(null);
+    // The post was already saved on an earlier try whose pictures failed: only retry the pictures.
+    if (savedPostId.current) {
+      await finishWithPictures(savedPostId.current);
+      return;
+    }
     // Saved through the hub's server (Dec 17, 2026), which cleans the formatting first.
     const res = await fetch("/api/experience/post", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ category, customKind: category === "custom" ? customKind : undefined, title: title.trim() || undefined, html: bodyHtml, madeWithAi }),
+      signal: AbortSignal.timeout(60_000),
     }).catch(() => null);
     const answer = res ? ((await res.json().catch(() => ({}))) as { id?: string; error?: string; code?: string }) : { error: "network" };
     const created = res?.ok && answer.id ? { id: answer.id } : null;
     if (!created) {
+      inFlight.current = false;
       setSubmitting(false);
       setError(friendlyWriteMessage(t, { code: answer.code, message: answer.error }, { status: res?.status, writer: user ?? undefined }));
       return;
     }
+    savedPostId.current = created.id;
+    await finishWithPictures(created.id);
+  }
+
+  // Sends the pictures, then opens the new post. Never stays on "Posting…": every
+  // picture upload has a timeout, and a failure shows a message and brings the button back.
+  async function finishWithPictures(postId: string) {
+    let pictureProblem = false;
     try {
-      if (previewImages.length > 0) {
-        const failed = await uploadPreviews("experience", created.id, previewImages);
-        if (failed > 0) window.alert(t("previews.failedSome", { n: failed }));
+      if (previewImages.length > 0 && !picturesDone.current) {
+        const { failed, failedItems } = await uploadPreviewsDetailed("experience", postId, pendingPictures.current ?? previewImages);
+        // Only the pictures that failed are sent again on the next try, so none is added twice.
+        pendingPictures.current = failedItems as SelectedImage[];
+        if (failed > 0) {
+          pictureProblem = true;
+          savedPostId.current = postId;
+          setError(t("previews.failedSome", { n: failed }));
+          return;
+        }
+        picturesDone.current = true;
         // Keep small local copies so the author sees the pictures at once on the new post page,
         // while the virus check is still running (only checked pictures come from the server).
-        if (failed === 0) await rememberJustPostedPreviews(created.id, previewImages);
+        await rememberJustPostedPreviews(postId, previewImages);
       }
       // Answerers and Verified members can pin the new post to the top of the board.
-      if (canPin && pinIt && !(await pinAfterPost("post", created.id as string))) window.alert(t("pins.notPinned"));
+      if (canPin && pinIt && !(await pinAfterPost("post", postId))) window.alert(t("pins.notPinned"));
+      setPosted(true);
+      router.push(`/experience/${postId}`);
+    } catch {
+      pictureProblem = true;
+      setError(t("previews.failedSome", { n: previewImages.length }));
     } finally {
-      setSubmitting(false);
+      if (pictureProblem) {
+        inFlight.current = false;
+        setSubmitting(false);
+      }
     }
-    router.push(`/experience/${created.id}`);
   }
 
   const missingExp: string[] = [];
@@ -147,10 +183,10 @@ export default function NewExperiencePostPage() {
       <Button
         variant="primary"
         style={{ width: "100%", marginTop: 14 }}
-        disabled={!acknowledged || !body.trim() || body.length > 20000 || customBad || submitting}
+        disabled={!acknowledged || !body.trim() || body.length > 20000 || customBad || submitting || posted}
         onClick={submit}
       >
-        {submitting ? t("discussion.posting") : t("xnew.post")}
+        {posted ? t("upload.posted") : submitting ? t("discussion.posting") : t("xnew.post")}
       </Button>
       {!submitting && missingExp.length > 0 && (
         <p className="tiny muted" style={{ marginTop: 6 }}>
