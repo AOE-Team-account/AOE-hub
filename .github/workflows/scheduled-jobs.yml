@@ -35,6 +35,7 @@ jobs:
         run: |
           curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/check-pending-scans"
           curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/index-knowledge"
+          curl -fsS -m 240 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/translate-queue" || echo "translate-queue job failed"
       - name: Erase what is 30 days past deletion
         if: steps.ready.outputs.go == 'yes' && (github.event.schedule == '17 3 * * *' || github.event_name == 'workflow_dispatch')
         run: |

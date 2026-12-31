@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { pretranslateItem } from "@/lib/translate/pretranslate";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { prepareHtml } from "@/lib/html/sanitize";
@@ -46,5 +47,17 @@ export async function POST(request: Request) {
   const { error: htmlError } = await svc.from("experience_posts").update({ body_html: prepared.html, body_format: "html" }).eq("id", id).eq("author_id", user.id);
   // The post is already saved as plain text (lists and line breaks still show), so it is not lost.
   if (htmlError) console.error("Saving the formatting failed:", htmlError.message);
+  const customKind = category === "custom" ? cleanCustomKind(b.customKind) : "";
+  after(() =>
+    pretranslateItem({
+      type: "experience-post",
+      id,
+      fields: [
+        ...(rawTitle ? [{ field: "title", text: rawTitle }] : []),
+        { field: "body", text: prepared.text },
+        ...(customKind ? [{ field: "custom_kind", text: customKind }] : []),
+      ],
+    }).catch((err) => console.error("Post pretranslation failed:", err instanceof Error ? err.message : err)),
+  );
   return NextResponse.json({ id, formatted: !htmlError });
 }

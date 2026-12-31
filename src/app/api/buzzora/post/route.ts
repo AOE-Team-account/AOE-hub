@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { pretranslateItem } from "@/lib/translate/pretranslate";
 import { requireBuzzStaff } from "@/lib/buzzora/guard";
 import { ensureSystemUser } from "@/lib/buzzora/system-user";
 import { cleanFormattedText, cleanText } from "@/lib/buzzora/text";
@@ -44,5 +45,15 @@ export async function POST(request: Request) {
     sources: [{ title: sourceTitle, url: sourceUrl, publisher }],
   }).select("id").single();
   if (error) return NextResponse.json({ error: "Could not save the post." }, { status: 500 });
+  after(() =>
+    pretranslateItem({
+      type: "experience-post",
+      id: data.id,
+      fields: [
+        { field: "title", text: title },
+        { field: "body", text: body },
+      ],
+    }).catch((err) => console.error("Buzzora pretranslation failed:", err instanceof Error ? err.message : err)),
+  );
   return NextResponse.json({ id: data.id });
 }

@@ -6,6 +6,7 @@ import en from "@/lib/i18n/en.json";
 import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget, uiFillCap } from "./budget";
 import { LANG_PATTERN, englishNameOf } from "./languages";
 import { CHUNK, fillMissingStep, normalizeLangCode, readAllPages, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
+import { TRANSLATION_GLOSSARY_RULES } from "./pretranslate-config";
 
 // Languages beyond the three written ones. A visitor names a language; the AI
 // identifies it, then translates every interface string of the hub into it, a
@@ -180,6 +181,7 @@ async function translateChunk(code: string, englishName: string, input: Record<s
             `You translate the interface text of an education community website from English into ${englishName} (${code}).`,
             "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
             "Rules: keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOEhub) and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
+            TRANSLATION_GLOSSARY_RULES,
           ].join("\n"),
         },
         { role: "user", content: JSON.stringify(input) },

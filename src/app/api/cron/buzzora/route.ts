@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { runTranslateQueueBatch } from "@/lib/translate/pretranslate";
 import { runBuzzora } from "@/lib/buzzora/collect";
 import { isCronRequest } from "@/lib/server-secrets";
 
@@ -18,6 +19,13 @@ export async function POST(request: Request) {
     if (report.errors?.length && report.posted.length === 0) {
       console.error("buzzora job: nothing posted because of errors: " + report.errors.join(" | "));
       return NextResponse.json({ ...report, ok: false }, { status: 500 });
+    }
+    if (q.get("dry") !== "1" && report.posted.length > 0) {
+      after(() =>
+        runTranslateQueueBatch({ maxItems: Math.min(report.posted.length, 5), maxUiChunks: 0 }).catch((err) =>
+          console.error("Buzzora cron pretranslation failed:", err instanceof Error ? err.message : err),
+        ),
+      );
     }
     return NextResponse.json(report);
   } catch (err) {

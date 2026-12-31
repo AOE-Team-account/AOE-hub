@@ -1,6 +1,7 @@
 import { cleanLicence, DEFAULT_LICENCE } from "@/lib/files/licences";
 import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { pretranslateItem } from "@/lib/translate/pretranslate";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyWriteError } from "@/lib/errors";
 import { createServiceRoleClient } from "@/lib/supabase/service";
@@ -250,5 +251,17 @@ export async function POST(request: Request) {
   }
 
   // One-time extra size allowance is consumed on /api/upload/complete so a dropped upload never wastes it.
+  if (specs.length === 0) {
+    after(() =>
+      pretranslateItem({
+        type: "file",
+        id: post.id,
+        fields: [
+          ...(title ? [{ field: "title", text: title }] : []),
+          ...(description ? [{ field: "description", text: description }] : []),
+        ],
+      }).catch((err) => console.error("Link-post pretranslation failed:", err instanceof Error ? err.message : err)),
+    );
+  }
   return NextResponse.json({ postId: post.id, files, linksPending: links.filter((l) => l.pending).length });
 }

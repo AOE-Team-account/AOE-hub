@@ -1,3 +1,4 @@
+import { pretranslateItem } from "@/lib/translate/pretranslate";
 import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
   const svc = createServiceRoleClient();
   // Read the post and its waiting files together instead of one after another.
   const [{ data: post }, { data: assetRows }] = await Promise.all([
-    svc.from("file_posts").select("id, author_id, media_type, upload_status, uses_one_time_lift").eq("id", postId).maybeSingle(),
+    svc.from("file_posts").select("id, author_id, title, description, media_type, upload_status, uses_one_time_lift").eq("id", postId).maybeSingle(),
     svc
       .from("file_assets")
       .select("id, file_post_id, label, size_bytes, staging_key, multipart_upload_id, scan_status, original_name, created_at")
@@ -215,6 +216,18 @@ export async function POST(request: Request) {
     await Promise.all([
       ...sealedOriginals.map((key) => deleteStaged(key)),
       ...toScan.map((id) => runScan(id).catch((e) => console.error("Scan failed to run:", e instanceof Error ? e.message : e))),
+      ...(post.title || post.description
+        ? [
+            pretranslateItem({
+              type: "file",
+              id: postId,
+              fields: [
+                ...(post.title ? [{ field: "title", text: post.title as string }] : []),
+                ...(post.description ? [{ field: "description", text: post.description as string }] : []),
+              ],
+            }).catch((e) => console.error("File pretranslation failed:", e instanceof Error ? e.message : e)),
+          ]
+        : []),
     ]);
   });
   return NextResponse.json({ postId, results });
