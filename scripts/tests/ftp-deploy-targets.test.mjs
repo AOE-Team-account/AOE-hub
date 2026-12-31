@@ -32,9 +32,9 @@ function evaluate(value, input = {}) {
   return vm.runInNewContext(match[1], { inputs: input }, { timeout: 1000 });
 }
 
-test("FTP deploy target defaults to aoe-name and offers only the two sites", () => {
+test("FTP deploy target defaults to aoe-ai and offers only the two sites", () => {
   assert.equal(inputs.target.type, "choice");
-  assert.equal(inputs.target.default, "aoe-name");
+  assert.equal(inputs.target.default, "aoe-ai");
   assert.deepEqual(inputs.target.options, ["aoe-name", "aoe-ai"]);
   assert.deepEqual(Object.keys(workflow.jobs), ["deploy", "deploy-aoe-ai"]);
   for (const target of [undefined, "", "aoe-name"]) {

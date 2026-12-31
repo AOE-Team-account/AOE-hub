@@ -2,7 +2,7 @@ name: Scheduled hub jobs
 
 # Runs the hub's housekeeping on a timer by calling its own protected job
 # addresses. It does nothing until the repository has two secrets:
-#   SITE_URL     the hub's address, e.g. https://aoe.ai (test) or https://aoe.name
+#   SITE_URL     the hub's address, e.g. https://aoe.ai (public site) or https://aoe.name (private test site)
 #   CRON_SECRET  the same value as CRON_SECRET in the hub's settings
 # Jobs: finish virus checks that were still waiting, erase what has been in the
 # trash or in a deleted account for 30 days, keep the AI's search data up to date, and

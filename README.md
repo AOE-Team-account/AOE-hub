@@ -2,7 +2,7 @@
 
 **AOE Hub** (Alpha Omega Education) is a free education hub for homeschool, unschool and school families. It is a **Next.js 16** website (React 19, App Router) with **Supabase** (database and sign-in) behind it. Accounts are 18+ only.
 
-- Test site first: `aoe.name` (private, not listed by search engines). Official site later: `aoe.ai`.
+- Public site: `aoe.ai` (official, listed by search engines). Private test site: `aoe.name` (not listed by search engines).
 - The repository is **public**. Never put keys, passwords, `.env` files, database dumps or member data in it (see "Keeping secrets out of git").
 
 ## What is inside
@@ -71,7 +71,7 @@ node scripts/i18n-check.mjs             # every text key exists in all 3 languag
    The server listens on `PORT` (and `HOSTNAME`) if the host sets them, for example `PORT=8080 HOSTNAME=0.0.0.0 node server.js`. cPanel normally sets `PORT` itself.
 6. Restart the app after every change to an environment variable.
 
-Reaching the site: on the test host set `SITE_URL=https://aoe.name` and `SITE_PRIVATE=true`. For the official site later set `SITE_URL=https://aoe.ai` and `SITE_PRIVATE=false`. If `SITE_PRIVATE` is missing, the site is treated as private (safe default). Only `SITE_URL` and `SITE_PRIVATE` change between hosts; no code edit is needed.
+Reaching the site: on the public site (aoe.ai) set `SITE_URL=https://aoe.ai` and `SITE_PRIVATE=false`. On the private test site (aoe.name) set `SITE_URL=https://aoe.name` and `SITE_PRIVATE=true`. If `SITE_PRIVATE` is missing, the site is treated as private (safe default). Only `SITE_URL` and `SITE_PRIVATE` change between hosts; no code edit is needed.
 
 In Supabase also set **Authentication → URL Configuration** (Site URL and Redirect URLs for the host), switch on the **Before User Created** hook (`https://<site>/api/auth-hooks/before-user-created`) and the captcha, otherwise the region and age checks at sign-up do nothing.
 
@@ -95,7 +95,7 @@ Check on the live host which header the proxy really writes, then set **one** of
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project address (Project Settings → API). Baked in at build. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon) key. Baked in at build. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret. Supabase server key that skips row security; server only. |
-| `SITE_URL` | The site's own address, for example `https://aoe.name`. Read at request time. |
+| `SITE_URL` | The site's own address: `https://aoe.ai` on the public site, `https://aoe.name` on the private test site. Read at request time. |
 | `SITE_PRIVATE` | `true` = private test site (noindex); `false` = public. Unset counts as private. |
 | `CRON_SECRET` | Secret. Long random text that protects the `/api/cron/*` job addresses. Also a GitHub secret (see below). |
 | `APP_SIGNING_SECRET` | Secret, 32+ random characters. Signs game links, AI answers and the weekly-email unsubscribe links. Strongly recommended; if missing, a key is derived from the Supabase server key and a warning is logged. |

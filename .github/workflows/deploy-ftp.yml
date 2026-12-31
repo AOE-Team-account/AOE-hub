@@ -1,7 +1,7 @@
 name: Deploy by FTP
 
 # Builds the same package as "Release zip" and uploads it to the host by FTP,
-# into aoe-hub-app (default, aoe-name) or aoe-ai-app (aoe-ai) ONLY.
+# into aoe-ai-app (default, aoe-ai, the public site) or aoe-hub-app (aoe-name, the private test site) ONLY.
 # Each FTP account is locked to its own app folder.
 # Start it by hand: Actions > Deploy by FTP > Run workflow.
 #
@@ -18,7 +18,7 @@ on:
         description: "Which website gets this update"
         required: true
         type: choice
-        default: aoe-name
+        default: aoe-ai
         options:
           - aoe-name
           - aoe-ai
