@@ -9,13 +9,19 @@ import { createClient } from "@/lib/supabase/client";
  * row having loaded.
  */
 export function useSessionUserId(): string | null {
+  return useSessionUser().id;
+}
+
+/** Like useSessionUserId, plus whether the saved session has been checked yet. */
+export function useSessionUser(): { id: string | null; checked: boolean } {
   const [id, setId] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
   useEffect(() => {
     const supabase = createClient();
     let alive = true;
-    supabase.auth.getSession().then(({ data }) => { if (alive) setId(data.session?.user.id ?? null); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => { if (alive) setId(session?.user.id ?? null); });
+    supabase.auth.getSession().then(({ data }) => { if (alive) { setId(data.session?.user.id ?? null); setChecked(true); } }).catch(() => { if (alive) setChecked(true); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => { if (alive) { setId(session?.user.id ?? null); setChecked(true); } });
     return () => { alive = false; sub.subscription.unsubscribe(); };
   }, []);
-  return id;
+  return { id, checked };
 }
