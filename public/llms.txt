@@ -1,0 +1,29 @@
+# AOE Hub
+
+> AOE Hub (始終教育 / 始终教育), also known as Alpha Omega Education, is a free educational community made by the AOE Team, where people share knowledge, experiences, ideas, and resources.
+
+Welcome, we're glad you're here! Whether you homeschool, unschool, go to school, teach, or are simply curious about learning, you're welcome to look around without an account. To post, download, or join the conversation, you can create a free account. The site is available in English, Simplified Chinese, and Traditional Chinese. English is the only official language.
+
+## Explore
+
+- [Home](https://aoe.ai/): Take a walk through our learning garden and find your way around.
+- [AOE Experience Board](https://aoe.ai/experience): Real experiences, questions, and different ways of thinking about learning.
+- [File Board](https://aoe.ai/files): Free curricula, books, worksheets, and other educational resources shared by the community.
+- [Buzzora Board](https://aoe.ai/buzzora): News about homeschooling and unschooling law, policy, and funding around the world. Short AI-written summaries link to the original sources; they can be wrong and aren't legal advice.
+
+## About and contact
+
+- [About AOE Hub](https://aoe.ai/policy/about): Who we are and what you'll find here.
+- [Contact](https://aoe.ai/policy/contact): How to reach us about different kinds of questions.
+- [Email the AOE Team](mailto:info@aoe.name): Write to us at info@aoe.name. A real person reads every message.
+
+## Policies and copyright
+
+- [Terms of Use](https://aoe.ai/policy/terms): The terms for using AOE Hub. The English version is the official one.
+- [Privacy Policy](https://aoe.ai/policy/privacy): How we handle personal information.
+- [Copyright and Takedown Policy](https://aoe.ai/policy/copyright): How copyright and takedown requests work here.
+- [Send a copyright notice](https://aoe.ai/takedown): Copyright owners can report work posted without their permission, with or without an account.
+
+## Optional
+
+- [Sitemap](https://aoe.ai/sitemap.xml): The full list of public pages, including individual posts and files.
