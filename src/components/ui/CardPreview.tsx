@@ -1,7 +1,7 @@
 "use client";
 
 import { Translated } from "@/components/ui/Translated";
-import { cardParts } from "@/lib/text/preview";
+import { cardParts, stripMarks } from "@/lib/text/preview";
 
 // The title line and the clamped preview of a board, profile or pinned card (Dec 17, 2026).
 // Title: the post's own title, or if it has none, the body's first heading. The heading is
@@ -30,6 +30,9 @@ export function CardPreview({
 }) {
   const parts = cardParts(title, body);
   const titleField = parts.titleFromBody ? bodyField : "title";
+  // A preview that only repeats the title adds nothing, so it is hidden.
+  const norm = (v: string) => stripMarks(v).toLowerCase().replace(/[\s…]+$/g, "").trim();
+  const repeatsTitle = Boolean(parts.title) && Boolean(norm(parts.preview)) && norm(parts.preview) === norm(parts.title);
   return (
     <>
       {parts.title ? (
@@ -37,7 +40,11 @@ export function CardPreview({
       ) : reserve ? (
         <p className={titleClass + " card-title-empty"} aria-hidden="true" style={{ margin: "0 0 4px", ...titleStyle }} />
       ) : null}
-      <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} />
+      {repeatsTitle ? (
+        reserve ? <p className={bodyClass} aria-hidden="true" style={bodyStyle}>&nbsp;</p> : null
+      ) : (
+        <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} />
+      )}
     </>
   );
 }
