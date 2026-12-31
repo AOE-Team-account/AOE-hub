@@ -12,35 +12,11 @@ import { ClickableCard } from "@/components/ui/ClickableCard";
 import { Badge } from "@/components/ui/Badge";
 import { FileThumb } from "@/components/files/FileThumb";
 import { isLinksOnlyPost } from "@/lib/files/link-posts";
+import { FILE_BOARD_SECTION_OPTION_KEYS, matchesFileBoardFilter, type FileBoardFilter } from "@/lib/files/board-filter";
 import { Translated } from "@/components/ui/Translated";
 import { cardParts } from "@/lib/text/preview";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { UiKey } from "@/lib/i18n/strings";
-import type { FilePost, FileSection, MediaType, User } from "@/lib/types";
-
-const SECTION_OPTION_KEYS: { value: FileSection | "all"; key: UiKey }[] = [
-  { value: "all", key: "files.section.all" },
-  { value: "curriculum", key: "files.section.curriculum" },
-  { value: "games", key: "files.section.games" },
-  { value: "books", key: "files.section.books" },
-  { value: "cards", key: "files.section.cards" },
-  { value: "songs", key: "files.section.songs" },
-  { value: "art", key: "files.section.art" },
-  { value: "printables", key: "files.section.printables" },
-  { value: "apps", key: "files.section.apps" },
-  { value: "other", key: "files.section.other" },
-];
-
-const MEDIA_TYPE_OPTION_KEYS: { value: MediaType | "all"; key: UiKey }[] = [
-  { value: "all", key: "files.media.all" },
-  { value: "video", key: "files.media.video" },
-  { value: "audio", key: "files.media.audio" },
-  { value: "image", key: "files.media.image" },
-  { value: "document", key: "files.media.document" },
-  { value: "game", key: "files.media.game" },
-  { value: "code", key: "files.media.codeSkill" },
-  { value: "other", key: "files.media.other" },
-];
+import type { FilePost, User } from "@/lib/types";
 
 export function FileBoardClient({ files, authors }: { files: FilePost[]; authors: Record<string, User | undefined> }) {
   return (
@@ -52,22 +28,15 @@ export function FileBoardClient({ files, authors }: { files: FilePost[]; authors
 
 function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Record<string, User | undefined> }) {
   const { t } = useLanguage();
-  const sectionOptions = SECTION_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.key) }));
-  const mediaTypeOptions = MEDIA_TYPE_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.key) }));
+  const sectionOptions = FILE_BOARD_SECTION_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.key) }));
   const searchParams = useSearchParams();
   const query = searchParams.get("q") ?? "";
-  const [section, setSection] = useState<FileSection | "all">("all");
-  const [mediaType, setMediaType] = useState<MediaType | "all">("all");
+  const [section, setSection] = useState<FileBoardFilter>("all");
   const [sortBy, setSortBy] = useState<"relevant" | "newest" | "discussed">("relevant");
 
   const filtered = useMemo(() => {
-    const matching = files.filter((f) => {
-      if (section !== "all" && f.section !== section) return false;
-      if (mediaType !== "all" && f.mediaType !== mediaType && !(mediaType === "game" && (f.mediaType === "app" || f.mediaType === "webapp")) && !(mediaType === "code" && f.mediaType === "skill")) return false;
-      if (query && !`${f.title} ${f.description}`.toLowerCase().includes(query.toLowerCase())) return false;
-      return true;
-    });
-    const list = matching.length > 0 ? matching : (sortBy === "relevant" && !query && section === "all" && mediaType === "all" ? files : []);
+    const matching = files.filter((f) => matchesFileBoardFilter(f, section, query));
+    const list = matching.length > 0 ? matching : (sortBy === "relevant" && !query && section === "all" ? files : []);
     if (sortBy === "newest") {
       return [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }
@@ -78,7 +47,7 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
     const answerer = (f: FilePost) => authors[f.authorId]?.badges.includes("answerer") ?? false;
     const prioritized = [...list.filter(answerer), ...list.filter((f) => !answerer(f))];
     return prioritized.length > 0 ? prioritized : list;
-  }, [files, section, mediaType, query, sortBy, authors]);
+  }, [files, section, query, sortBy, authors]);
 
   return (
     <>
@@ -93,9 +62,6 @@ function FileBoardContent({ files, authors }: { files: FilePost[]; authors: Reco
       )}
 
       <ChipRow options={sectionOptions} value={section} onChange={setSection} />
-
-      <p className="tiny" style={{ marginBottom: 6 }}>{t("files.filterByType")}</p>
-      <ChipRow options={mediaTypeOptions} value={mediaType} onChange={setMediaType} />
 
       <div className="row between" style={{ marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
         <p role="heading" aria-level={2} className="title" style={{ margin: 0, whiteSpace: "nowrap" }}>{query ? t("files.resultsFor", { query }) : t("files.recommended")}</p>
