@@ -9,7 +9,7 @@ import { friendlyWriteMessage } from "@/lib/i18n/friendly-error";
 import { PreviewPicker } from "@/components/ui/PreviewPicker";
 import { PostPreviewToggle } from "@/components/ui/PostPreviewToggle";
 import { MEDIA_LIMITS, type SelectedImage } from "@/lib/media";
-import { uploadPreviewsDetailed } from "@/lib/media-client";
+import { uploadPreviewsDetailed, type UploadablePreview } from "@/lib/media-client";
 import { rememberJustPostedPreviews } from "@/lib/media-handoff";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
@@ -54,6 +54,8 @@ export default function NewExperiencePostPage() {
   const savedPostId = useRef<string | null>(null);
   const picturesDone = useRef(false);
   const pendingPictures = useRef<SelectedImage[] | null>(null);
+  const uploadedPictures = useRef<SelectedImage[]>([]);
+  const currentPictures = useRef<SelectedImage[]>([]);
 
   if (!hydrated) return <p className="muted">{t("common.loading")}</p>;
   if (!ready) return null;
@@ -87,15 +89,45 @@ export default function NewExperiencePostPage() {
     await finishWithPictures(created.id);
   }
 
+  // Current choices that have not been added to the post yet. Changing the placement
+  // keeps the same File, so an already uploaded picture is not sent again.
+  function remainingPictures(images: SelectedImage[]): SelectedImage[] {
+    const uploaded = uploadedPictures.current.map((image) => image.file);
+    return images.filter((image) => {
+      const index = uploaded.indexOf(image.file);
+      if (index === -1) return true;
+      uploaded.splice(index, 1);
+      return false;
+    });
+  }
+
   // Sends the pictures, then opens the new post. Never stays on "Posting…": every
   // picture upload has a timeout, and a failure shows a message and brings the button back.
   async function finishWithPictures(postId: string) {
     let pictureProblem = false;
     try {
       if (previewImages.length > 0 && !picturesDone.current) {
-        const { failed, failedItems } = await uploadPreviewsDetailed("experience", postId, pendingPictures.current ?? previewImages);
+        const toSend = pendingPictures.current !== null ? remainingPictures(previewImages) : previewImages;
+        const { failed, failedItems } = await uploadPreviewsDetailed("experience", postId, toSend);
+        const unmatched: UploadablePreview[] = [...failedItems];
+        for (const item of toSend) {
+          const index = unmatched.indexOf(item);
+          if (index === -1) uploadedPictures.current.push(item);
+          else unmatched.splice(index, 1);
+        }
         // Only the pictures that failed are sent again on the next try, so none is added twice.
         pendingPictures.current = failedItems as SelectedImage[];
+        // Adding a picture can finish after its file has been shrunk, while an upload is running.
+        if (currentPictures.current !== previewImages) {
+          const remaining = remainingPictures(currentPictures.current);
+          pendingPictures.current = remaining;
+          if (remaining.length > 0 || failed > 0) {
+            pictureProblem = true;
+            savedPostId.current = postId;
+            setError(t("previews.failedSome", { n: remaining.length || failed }));
+            return;
+          }
+        }
         if (failed > 0) {
           pictureProblem = true;
           savedPostId.current = postId;
@@ -151,7 +183,15 @@ export default function NewExperiencePostPage() {
       <label className="field-label" id="xnew-story-label">{t("xnew.story")}</label>
       <HtmlEditor labelledBy="xnew-story-label" placeholder={t("xnew.storyPlaceholder")} value={bodyHtml} onChange={(html, text) => { setBodyHtml(html); setBody(text); }} maxChars={20000} />
 
-      <PreviewPicker maxImages={MEDIA_LIMITS.experienceImages} images={previewImages} onChange={(i) => setPreviewImages(i)} />
+      <PreviewPicker
+        maxImages={MEDIA_LIMITS.experienceImages}
+        images={previewImages}
+        onChange={(i) => {
+          currentPictures.current = i;
+          setPreviewImages(i);
+          if (pendingPictures.current !== null) pendingPictures.current = remainingPictures(i);
+        }}
+      />
       <PostPreviewToggle title={title} bodyHtml={bodyHtml} bodyText={body} selectedImages={previewImages} />
 
       <label className="check-item" style={{ alignItems: "flex-start", marginTop: 14 }}>

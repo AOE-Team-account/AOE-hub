@@ -2,6 +2,8 @@
 
 import type { MediaPlacement, SelectedImage } from "@/lib/media";
 
+const UPLOAD_BUDGET_MS = 60_000;
+
 export type UploadablePreview = File | SelectedImage;
 
 // Sends the chosen preview pictures and videos of a new post, one request each
@@ -31,27 +33,61 @@ export async function uploadPreviewsDetailed(
   let next = 0;
   const concurrency = Math.min(2, items.length);
   const uploadOne = async (file: File, placement: MediaPlacement): Promise<boolean> => {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const form = new FormData();
-      form.set("ownerType", ownerType);
-      form.set("ownerId", ownerId);
-      form.set("placement", placement);
-      form.set("file", file);
-      try {
-        const res = await fetch("/api/media", {
-          method: "POST",
-          body: form,
-          signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(60_000) : undefined,
-        });
-        if (res.ok) return true;
-        // Do not retry 4xx client errors (too big, invalid image, daily limit, etc.).
-        if (res.status >= 400 && res.status < 500) return false;
-      } catch {
-        // Transient network error or timeout: retry once.
+    // One time budget per picture, shared by the first try, the pause and the retry.
+    const started = Date.now();
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => {
+        resolve("timeout");
+        controller.abort();
+      }, UPLOAD_BUDGET_MS);
+    });
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (controller.signal.aborted || Date.now() - started >= UPLOAD_BUDGET_MS) return false;
+        const form = new FormData();
+        form.set("ownerType", ownerType);
+        form.set("ownerId", ownerId);
+        form.set("placement", placement);
+        form.set("file", file);
+        try {
+          const res = await Promise.race([
+            fetch("/api/media", {
+              method: "POST",
+              body: form,
+              signal: controller.signal,
+            }),
+            timedOut,
+          ]);
+          if (res === "timeout") return false;
+          if (res.ok) return true;
+          // Do not retry 4xx client errors (too big, invalid image, daily limit, etc.).
+          if (res.status >= 400 && res.status < 500) return false;
+        } catch {
+          // A timeout ends this upload; a transient network error may retry within the budget.
+          if (controller.signal.aborted) return false;
+        }
+        if (attempt === 1) return false;
+        const retryDelay = 800;
+        if (UPLOAD_BUDGET_MS - (Date.now() - started) <= retryDelay) return false;
+        let pause: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const paused = await Promise.race([
+            new Promise<"paused">((resolve) => {
+              pause = setTimeout(() => resolve("paused"), retryDelay);
+            }),
+            timedOut,
+          ]);
+          if (paused === "timeout") return false;
+        } finally {
+          clearTimeout(pause);
+        }
       }
-      if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
+      return false;
+    } finally {
+      clearTimeout(timer);
     }
-    return false;
   };
   const worker = async () => {
     for (;;) {

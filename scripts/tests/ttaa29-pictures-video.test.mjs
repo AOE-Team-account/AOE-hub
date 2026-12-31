@@ -36,7 +36,7 @@ test("experience publish never hangs: timeouts, error shown, only failed picture
   assert.match(page, /pendingPictures\.current = failedItems/);
   assert.match(page, /if \(savedPostId\.current\) \{\s*await finishWithPictures/);
   const client = read("src/lib/media-client.ts");
-  assert.match(client, /AbortSignal\.timeout\(60_000\)/);
+  assert.match(client, /const UPLOAD_BUDGET_MS = 60_000;/);
 });
 
 test("picture display keeps each picture's own aspect ratio", () => {
