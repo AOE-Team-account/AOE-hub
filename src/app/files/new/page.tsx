@@ -161,6 +161,8 @@ export default function UploadFilePage() {
   }
 
   function updateRow(i: number, patch: Partial<FileRow>) {
+    // A changed field means the last submit error may no longer apply.
+    if (!inFlight.current) setError(null);
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
 
@@ -172,9 +174,9 @@ export default function UploadFilePage() {
 
     // Early, friendly check in the browser; the server checks every link again.
     for (const r of linkRows) {
-      const safety = checkLinkSafety(r.url.trim());
-      if (!safety.ok && safety.reason !== "https_required") {
-        setError(t(safety.reason === "shortener_blocked" ? "error.shortenerBlocked" : "error.redirectorBlocked"));
+      const key = linkWarningKey(r.url);
+      if (key) {
+        setError(t(key));
         return;
       }
     }
