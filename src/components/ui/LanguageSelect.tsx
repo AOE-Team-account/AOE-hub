@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useAuth } from "@/contexts/AuthContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { friendlyError } from "@/lib/i18n/friendly-error";
@@ -28,7 +27,6 @@ const ADD_FAIL_KEYS: Record<string, UiKey> = {
  */
 export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
   const { lang, setLang, t, languages, refreshLanguages } = useLanguage();
-  const { requireAuth } = useAuth();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +35,6 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
   const running = useRef(false);
 
   async function add() {
-    if (!requireAuth()) return;
     if (running.current || !name.trim()) return;
     running.current = true;
     setBusy(true);
@@ -106,7 +103,7 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
     <>
       <select
         value={lang}
-        onChange={(e) => (e.target.value === ADD ? (requireAuth() && setOpen(true)) : setLang(e.target.value))}
+        onChange={(e) => (e.target.value === ADD ? setOpen(true) : setLang(e.target.value))}
         aria-label={t("common.language")}
         style={style}
       >
