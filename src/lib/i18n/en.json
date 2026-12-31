@@ -1880,5 +1880,7 @@
   "upload.posted": "Posted! Opening your new post…",
   "settings.signedInAs": "Signed in as {name} ({email})",
   "settings.signedInAsName": "Signed in as {name}",
-  "settings.accountDeleted": "Your account has been deleted. We're sorry to see you go, and you're welcome back any time."
+  "settings.accountDeleted": "Your account has been deleted. We're sorry to see you go, and you're welcome back any time.",
+  "upload.sendingOverall": "Uploading {done} of {total}… {percent}%",
+  "upload.checkingFiles": "Checking your files…"
 }

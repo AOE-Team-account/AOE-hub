@@ -1880,5 +1880,7 @@
   "upload.posted": "已發布！正在開啟您的新貼文…",
   "settings.signedInAs": "目前登入：{name}（{email}）",
   "settings.signedInAsName": "目前登入：{name}",
-  "settings.accountDeleted": "您的帳號已刪除。很捨不得您離開，隨時歡迎您回來。"
+  "settings.accountDeleted": "您的帳號已刪除。很捨不得您離開，隨時歡迎您回來。",
+  "upload.sendingOverall": "正在上傳第 {done} 個，共 {total} 個……{percent}%",
+  "upload.checkingFiles": "正在檢查您的檔案……"
 }

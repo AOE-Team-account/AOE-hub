@@ -1880,5 +1880,7 @@
   "upload.posted": "已发布！正在打开您的新帖子…",
   "settings.signedInAs": "当前登录：{name}（{email}）",
   "settings.signedInAsName": "当前登录：{name}",
-  "settings.accountDeleted": "您的账号已删除。很舍不得您离开，随时欢迎您回来。"
+  "settings.accountDeleted": "您的账号已删除。很舍不得您离开，随时欢迎您回来。",
+  "upload.sendingOverall": "正在上传第 {done} 个，共 {total} 个……{percent}%",
+  "upload.checkingFiles": "正在检查您的文件……"
 }

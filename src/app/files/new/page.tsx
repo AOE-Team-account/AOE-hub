@@ -249,15 +249,33 @@ export default function UploadFilePage() {
       const sentParts: { assetId: string; parts: SentPart[] }[] = new Array(instructions.length);
       let nextFile = 0;
       let sendError: unknown = null;
+      // One steady overall progress for all files together. It never jumps backwards:
+      // a retried part or another file starting cannot lower the shown percentage.
+      const totalBytes = instructions.reduce((n, _ins, i) => n + (fileRows[i].file?.size ?? 0), 0);
+      const sentBytes: number[] = new Array(instructions.length).fill(0);
+      const finished: boolean[] = new Array(instructions.length).fill(false);
+      let shownPercent = 0;
+      const showOverall = () => {
+        const sent = sentBytes.reduce((n, v) => n + v, 0);
+        const percent = totalBytes > 0 ? Math.min(100, Math.floor((sent / totalBytes) * 100)) : 100;
+        shownPercent = Math.max(shownPercent, percent);
+        const done = finished.filter(Boolean).length;
+        setStatusMessage(t("upload.sendingOverall", { done: Math.min(instructions.length, done + (done < instructions.length ? 1 : 0)), total: instructions.length, percent: shownPercent }));
+      };
       const sendWorker = async () => {
         for (;;) {
           const i = nextFile++;
           if (i >= instructions.length || sendError) return;
           const file = fileRows[i].file!;
           try {
-            const parts = await sendFile(file, instructions[i], (bytes) =>
-              setStatusMessage(t("upload.sending", { name: file.name.slice(0, 30), percent: Math.min(100, Math.round((bytes / file.size) * 100)) }))
-            );
+            showOverall();
+            const parts = await sendFile(file, instructions[i], (bytes) => {
+              sentBytes[i] = Math.max(sentBytes[i], Math.min(file.size, bytes));
+              showOverall();
+            });
+            sentBytes[i] = file.size;
+            finished[i] = true;
+            showOverall();
             sentParts[i] = { assetId: instructions[i].assetId, parts };
           } catch (err) {
             sendError = err ?? new Error("send failed");
@@ -270,7 +288,7 @@ export default function UploadFilePage() {
 
       // 3. Say they have all arrived; the hub starts the virus scan.
       if (instructions.length > 0) {
-        setStatusMessage(t("upload.scanning"));
+        setStatusMessage(t("upload.checkingFiles"));
         const done = await fetch("/api/upload/complete", {
           method: "POST",
           headers: { "content-type": "application/json" },
