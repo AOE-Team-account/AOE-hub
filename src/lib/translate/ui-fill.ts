@@ -168,6 +168,21 @@ export function validateTranslations(
  * Keys still to translate: not stored yet and not given up on. Keys never tried
  * come first, then those that failed fewest times; at most `limit` are returned.
  */
+const BADGE_OR_TAG_PREFIXES = [
+  "badge.",
+  "files.badge.",
+  "files.section.",
+  "files.media.",
+  "exp.cat.",
+  "buzz.tab.",
+];
+const BADGE_OR_TAG_EXACT = new Set(["exp.fromAoehub", "exp.pinned", "game.playable"]);
+
+/** True for visible badge, category, and tag UI keys so AI-added languages fill them first. */
+export function isBadgeOrTagKey(key: string): boolean {
+  return BADGE_OR_TAG_EXACT.has(key) || BADGE_OR_TAG_PREFIXES.some((p) => key.startsWith(p));
+}
+
 export function pickMissing(
   keys: readonly string[],
   have: ReadonlySet<string>,
@@ -177,7 +192,11 @@ export function pickMissing(
 ): { pick: string[]; fillable: string[]; givenUp: number } {
   const missing = keys.filter((k) => !have.has(k));
   const fillable = missing.filter((k) => (tries.get(k) ?? 0) < maxTries);
-  const ordered = [...fillable].sort((a, b) => (tries.get(a) ?? 0) - (tries.get(b) ?? 0));
+  const ordered = [...fillable].sort((a, b) => {
+    const td = (tries.get(a) ?? 0) - (tries.get(b) ?? 0);
+    if (td !== 0) return td;
+    return Number(isBadgeOrTagKey(b)) - Number(isBadgeOrTagKey(a));
+  });
   return { pick: ordered.slice(0, limit), fillable, givenUp: missing.length - fillable.length };
 }
 

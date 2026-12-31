@@ -11,6 +11,7 @@ import { BuzzSources } from "@/components/buzzora/BuzzSources";
 import { BuzzComposer } from "@/components/buzzora/StaffTools";
 import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { translateCountryTag } from "@/lib/i18n/country-names";
 import type { UiKey } from "@/lib/i18n/strings";
 import type { BuzzKind, ExperiencePost } from "@/lib/types";
 
@@ -21,7 +22,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
   const [tab, setTab] = useState<BuzzKind | "all">("all");
   const [country, setCountry] = useState("");
 
-  const countries = useMemo(() => [...new Set(posts.map((p) => p.country).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b)), [posts]);
+  const countries = useMemo(() => [...new Set(posts.map((p) => p.country).filter((c): c is string => !!c))].sort((a, b) => translateCountryTag(a, lang).localeCompare(translateCountryTag(b, lang), lang)), [posts, lang]);
   const shown = posts.filter((p) => (tab === "all" || p.buzzKind === tab) && (!country || p.country === country));
   const tabOptions = [
     { value: "all" as const, label: t("exp.cat.all") },
@@ -41,7 +42,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
         <div style={{ margin: "0 0 10px" }}>
           <select aria-label={t("buzz.country.label")} value={country} onChange={(e) => setCountry(e.target.value)} style={{ width: "auto", maxWidth: "100%" }}>
             <option value="">{t("buzz.country.all")}</option>
-            {countries.map((c) => <option key={c} value={c}>{c}</option>)}
+            {countries.map((c) => <option key={c} value={c}>{translateCountryTag(c, lang)}</option>)}
           </select>
         </div>
       )}
@@ -59,7 +60,7 @@ export function BuzzoraBoardClient({ posts }: { posts: ExperiencePost[] }) {
             )}
             <span style={{ fontWeight: 500, fontSize: 13 }}>{!post.isAi && post.posterAvatar ? post.posterAvatar.name : "AOEhub"}</span>
             {post.buzzKind && <Badge>{t(TAB_KEYS[post.buzzKind])}</Badge>}
-            {post.country && <Badge variant="neutral">{post.country}</Badge>}
+            {post.country && <Badge variant="neutral">{translateCountryTag(post.country, lang)}</Badge>}
             <span className="tiny">{new Date(post.createdAt).toLocaleDateString(lang)}</span>
           </div>
           <CardPreview type="experience-post" id={post.id} title={post.title} body={post.body} words={40} />
