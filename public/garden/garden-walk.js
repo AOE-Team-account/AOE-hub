@@ -1,5 +1,5 @@
 import { createGardenPrecipitation } from "./garden-rain.js?v=garden-finish-weather";
-import { createGardenRenderer, gardenStops, chapterStops, journeyLength, walkLength } from "./garden-renderer.js?v=garden-finish-weather";
+import { createGardenRenderer, gardenStops, chapterStops, journeyLength, walkLength } from "./garden-renderer.js?v=garden-winter-sharp";
 import { carouselStart, createSectionCarousel } from "./garden-carousel.js?v=woodland-light";
 import { createGardenClimate } from "./garden-seasons.js?v=garden-finish-weather";
 

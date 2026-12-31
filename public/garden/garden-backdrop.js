@@ -20,8 +20,13 @@ const fragment = `
 
   vec2 forestUV(vec3 ray, float distance, float scale, float inset) {
     vec3 samplePoint = eye + ray * distance;
-    return clamp(vec2(.50 + samplePoint.x * scale + samplePoint.z * .00073,
-      inset - (samplePoint.y - 2.0) * scale * 1.32), vec2(.014), vec2(.986));
+    // Mirror instead of clamping at the picture's edges: clamping stretched the edge
+    // pixels into a smeared, blurry band (most visible on the winter picture behind the
+    // title at the first stop, where the view looks past the left edge of the picture).
+    vec2 uv = vec2(.50 + samplePoint.x * scale + samplePoint.z * .00073,
+      inset - (samplePoint.y - 2.0) * scale * 1.32);
+    uv = 1.0 - abs(1.0 - mod(uv, 2.0));
+    return clamp(uv, vec2(.002), vec2(.998));
   }
 
   void main() {
