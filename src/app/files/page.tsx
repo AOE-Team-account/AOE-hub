@@ -1,8 +1,7 @@
 import { boardMetadata } from "@/lib/seo/page-metadata-server";
 export const dynamic = "force-dynamic";
 import { listFilePosts } from "@/lib/data/files";
-import { getUserById } from "@/lib/data/users";
-import type { User } from "@/lib/types";
+import { getUsersByIds } from "@/lib/data/users";
 import { FileBoardClient } from "./FileBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
@@ -16,17 +15,16 @@ export function generateMetadata() {
 }
 
 export default async function FileBoardPage() {
-  const files = await listFilePosts();
+  // The list and the language don't depend on each other, so load them together.
+  const [files, { t, lang }] = await Promise.all([listFilePosts(), getServerT()]);
 
-  const authorIds = [...new Set(files.map((f) => f.authorId))];
-  const authorEntries = await Promise.all(authorIds.map(async (id) => [id, await getUserById(id)] as const));
-  const authors: Record<string, User | undefined> = Object.fromEntries(authorEntries);
-
-  const { t, lang } = await getServerT();
-  const cached = await getCachedTranslations(lang, files.flatMap((f) => [
+  // One batched lookup for every author on the board (was two queries per author).
+  const [authors, cached] = await Promise.all([
+    getUsersByIds(files.map((f) => f.authorId)),
+    getCachedTranslations(lang, files.flatMap((f) => [
     { type: "file" as const, id: f.id, field: "title", text: f.title },
     { type: "file" as const, id: f.id, field: "description", text: f.description },
-  ])).catch(() => ({}));
+  ])).catch(() => ({}))]);
   return (
     <>
       <div className="board-head">

@@ -92,10 +92,12 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
   }
 
   const commentAuthorIds = [...new Set(collectAuthorIds(comments))];
-  const { data: authorRows } = commentAuthorIds.length
-    ? await supabase.from("profiles").select(PUBLIC_PROFILE_COLUMNS).in("id", commentAuthorIds)
-    : { data: [] as ProfileRow[] };
-  const badgeMap = await getBadgeMap(supabase, commentAuthorIds);
+  const [{ data: authorRows }, badgeMap] = await Promise.all([
+    commentAuthorIds.length
+      ? supabase.from("profiles").select(PUBLIC_PROFILE_COLUMNS).in("id", commentAuthorIds)
+      : Promise.resolve({ data: [] as ProfileRow[] }),
+    getBadgeMap(supabase, commentAuthorIds),
+  ]);
   const authors: Record<string, User | undefined> = Object.fromEntries(
     (authorRows ?? []).map((row) => [row.id, userFromProfileRow(row as ProfileRow, [], undefined, badgeMap[row.id] ?? [])])
   );

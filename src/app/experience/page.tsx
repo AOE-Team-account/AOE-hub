@@ -1,8 +1,7 @@
 import { boardMetadata } from "@/lib/seo/page-metadata-server";
 export const dynamic = "force-dynamic";
 import { listExperiencePosts } from "@/lib/data/experience";
-import { getUserById } from "@/lib/data/users";
-import type { User } from "@/lib/types";
+import { getUsersByIds } from "@/lib/data/users";
 import { ExperienceBoardClient } from "./ExperienceBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
 import { getServerT } from "@/lib/i18n/server";
@@ -16,17 +15,16 @@ export function generateMetadata() {
 }
 
 export default async function ExperienceBoardPage() {
-  const posts = await listExperiencePosts();
+  // The list and the language don't depend on each other, so load them together.
+  const [posts, { t, lang }] = await Promise.all([listExperiencePosts(), getServerT()]);
 
-  const authorIds = [...new Set(posts.map((p) => p.authorId))];
-  const authorEntries = await Promise.all(authorIds.map(async (id) => [id, await getUserById(id)] as const));
-  const authors: Record<string, User | undefined> = Object.fromEntries(authorEntries);
-
-  const { t, lang } = await getServerT();
-  const cached = await getCachedTranslations(lang, posts.flatMap((p) => [
+  // One batched lookup for every author on the board (was two queries per author).
+  const [authors, cached] = await Promise.all([
+    getUsersByIds(posts.map((p) => p.authorId)),
+    getCachedTranslations(lang, posts.flatMap((p) => [
     ...(p.title ? [{ type: "experience-post" as const, id: p.id, field: "title", text: p.title }] : []),
     { type: "experience-post" as const, id: p.id, field: "body", text: p.body },
-  ])).catch(() => ({}));
+  ])).catch(() => ({}))]);
   return (
     <>
       <div className="board-head">
