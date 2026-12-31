@@ -88,7 +88,7 @@ async function translateOneFieldMultiLang(
  */
 export async function pretranslateItem(
   item: PretranslateItemInput,
-  opts: { targetLangs?: readonly string[]; paceMs?: number } = {},
+  opts: { targetLangs?: readonly string[]; paceMs?: number; shouldStop?: () => boolean } = {},
 ): Promise<PretranslateItemSummary> {
   const targetLangs = opts.targetLangs ?? PRETRANSLATED_LANGUAGES;
   const paceMs = opts.paceMs ?? 0;
@@ -99,6 +99,7 @@ export async function pretranslateItem(
   let paused = false;
 
   for (const rawField of item.fields) {
+    if (opts.shouldStop?.()) break;
     const text = rawField.text.trim().slice(0, MAX_TEXT);
     if (!text) continue;
     const hash = hashOf(text);
@@ -161,8 +162,10 @@ export async function pretranslateItem(
       }
     }
 
+    if (opts.shouldStop?.()) break;
     if (needAi.length > 0 && !paused) {
       const cap = await contentCap();
+      if (opts.shouldStop?.()) break;
       const allowed = await takeBudget("content", needAi.length, cap);
       if (!allowed) {
         paused = true;
@@ -172,6 +175,7 @@ export async function pretranslateItem(
         for (let bi = 0; bi < batches.length; bi++) {
           const batch = batches[bi];
           if (bi > 0 && paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
+          if (opts.shouldStop?.()) break;
           try {
             const { source, translations } = await translateOneFieldMultiLang(text, batch);
             for (const lang of batch) {
@@ -236,6 +240,7 @@ export async function runTranslateQueueBatch(opts: {
   maxUiChunks?: number;
   paceMs?: number;
   onlyLang?: string;
+  shouldStop?: () => boolean;
 } = {}): Promise<{
   uiChunksRun: number;
   uiStringsFilled: number;
@@ -273,6 +278,7 @@ export async function runTranslateQueueBatch(opts: {
 
     // Seed any missing pre-translated AI languages as "building" (without burning user daily cap).
     for (const lang of aiTargets) {
+      if (opts.shouldStop?.()) break;
       if (!langMap.has(lang.code)) {
         const { error } = await svc.from("ui_languages").insert({
           code: lang.code,
@@ -289,12 +295,13 @@ export async function runTranslateQueueBatch(opts: {
     }
 
     for (const lang of aiTargets) {
-      if (uiChunksRun >= maxUiChunks || paused) break;
+      if (uiChunksRun >= maxUiChunks || paused || opts.shouldStop?.()) break;
       const row = langMap.get(lang.code);
       if (!row) continue;
 
       if (row.status === "building") {
         if (uiChunksRun > 0 && paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
+        if (opts.shouldStop?.()) break;
         const step = await buildStep(lang.code);
         uiChunksRun++;
         if (step.ok) {
@@ -304,6 +311,7 @@ export async function runTranslateQueueBatch(opts: {
         }
       } else if (row.status === "ready") {
         if (uiChunksRun > 0 && paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
+        if (opts.shouldStop?.()) break;
         const fill = await fillMissing(lang.code);
         if (fill.ok) {
           if (fill.filled > 0) uiChunksRun++;
@@ -318,7 +326,7 @@ export async function runTranslateQueueBatch(opts: {
   }
 
   // 2. Content pre-translation (Experience posts, Buzzora news, custom tags, File posts).
-  if (maxItems > 0 && !paused) {
+  if (maxItems > 0 && !paused && !opts.shouldStop?.()) {
     const targetLangs = opts.onlyLang ? [opts.onlyLang] : PRETRANSLATED_LANGUAGES;
     const expectedCount = targetLangs.length;
 
@@ -354,7 +362,7 @@ export async function runTranslateQueueBatch(opts: {
     }
 
     for (const cand of candidates) {
-      if (itemsProcessed >= maxItems || paused) break;
+      if (itemsProcessed >= maxItems || paused || opts.shouldStop?.()) break;
       const { count } = await svc
         .from("content_translations")
         .select("target_lang", { count: "exact", head: true })
@@ -365,7 +373,8 @@ export async function runTranslateQueueBatch(opts: {
       if ((count ?? 0) >= cand.fields.length * expectedCount) continue;
 
       if (itemsProcessed > 0 && paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
-      const res = await pretranslateItem(cand, { targetLangs, paceMs });
+      if (opts.shouldStop?.()) break;
+      const res = await pretranslateItem(cand, { targetLangs, paceMs, ...(opts.shouldStop ? { shouldStop: opts.shouldStop } : {}) });
       itemsProcessed++;
       translationsSaved += res.saved;
       failed += res.failed;
