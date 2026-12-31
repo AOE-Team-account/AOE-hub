@@ -36,6 +36,7 @@ import { ReplaceFileButton } from "@/components/files/ReplaceFileModal";
 import { LocalDate } from "@/components/ui/LocalDate";
 import { FilePreview } from "@/components/files/FilePreview";
 import { videoTypeFor } from "@/lib/video-type";
+import { loginUrlWithReturn } from "@/lib/safe-return-path";
 import { canPreview } from "@/lib/files/preview";
 import { FileThumb } from "@/components/files/FileThumb";
 import { isLinkOnly } from "@/lib/upload-rules";
@@ -218,13 +219,21 @@ export default async function FileDetailPage({ params }: PageProps<"/files/[file
                 </p>
                 {asset.scanStatus === "clean" && canPreview(asset.label, asset.mimeType) && <FilePreview assetId={asset.id} />}
                 {asset.scanStatus === "clean" && (videoTypeFor(asset.label, asset.mimeType ?? "") || ["MP4", "M4V", "WEBM"].includes(assetTypeName(asset.label, asset.mimeType) ?? "")) && (
-                  <video
-                    src={"/api/video/" + asset.id}
-                    controls
-                    preload="metadata"
-                    playsInline
-                    style={{ display: "block", width: "100%", maxWidth: 640, maxHeight: 360, marginTop: 8, borderRadius: 10, background: "#000" }}
-                  />
+                  viewer ? (
+                    <video
+                      src={"/api/video/" + asset.id}
+                      controls
+                      preload="metadata"
+                      playsInline
+                      style={{ display: "block", width: "100%", maxWidth: 640, maxHeight: 360, marginTop: 8, borderRadius: 10, background: "#000" }}
+                    />
+                  ) : (
+                    <p className="tiny" style={{ margin: "8px 0 0" }}>
+                      <a href={loginUrlWithReturn("/files/" + encodeURIComponent(file.id))} style={{ color: "var(--accent-link)", textDecoration: "underline" }}>
+                        {t("file.signInToWatchVideo")}
+                      </a>
+                    </p>
+                  )
                 )}
               </div>
               <div className="row wrap" style={{ gap: 6 }}>

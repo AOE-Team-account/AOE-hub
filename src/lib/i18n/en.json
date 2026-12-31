@@ -322,6 +322,7 @@
   "file.back": "Back to File Board",
   "exp.back": "Back to AOE Experience Board",
   "file.postedBy": "posted by",
+  "file.signInToWatchVideo": "Sign in to watch this video here.",
   "file.filesInPost": "Files in this post",
   "file.translatedNote": "Titles and descriptions are translated automatically. The files themselves are shown exactly as uploaded — the hub can't translate what's inside them.",
   "file.downloads": "{n} downloads",
