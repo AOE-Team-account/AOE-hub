@@ -89,7 +89,7 @@ test("#7 Async image scan + parallel preview uploads + non-racing redirects on /
   assert.ok(mediaRoute.includes("after(() => runPreviewScan(row.id)"), "Background runPreviewScan scheduled");
   assert.ok(/const concurrency = Math\.min\([23], items\.length\)/.test(mediaClient), "Preview uploads run in parallel");
   assert.ok(!expNew.includes('router.push("/experience");\n    router.refresh()'), "/experience/new does not race router.refresh() after push");
-  assert.ok(expNew.includes('router.push(`/experience/${created.id}`)'), "/experience/new redirects to created post");
+  assert.ok(expNew.includes('router.push(`/experience/${postId}`)'), "/experience/new redirects to created post");
   assert.ok(!filesNew.includes('router.push(`/files/${data.postId}`);\n      router.refresh()'), "/files/new does not race router.refresh() after push");
 });
 

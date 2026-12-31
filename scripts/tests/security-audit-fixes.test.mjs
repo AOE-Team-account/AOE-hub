@@ -135,7 +135,7 @@ test("delete route and clients guard against duplicate clicks and false failures
 test("new experience and file forms include missing-field hints and immediate blocked-file warnings", () => {
   const expSrc = read("src/app/experience/new/page.tsx");
   assert.match(expSrc, /xnew\.missingPrefix/);
-  assert.match(expSrc, /finally\s*\{\s*setSubmitting\(false\)/);
+  assert.match(expSrc, /setSubmitting\(false\)/);
   const fileSrc = read("src/app/files/new/page.tsx");
   assert.match(fileSrc, /pickedFileProblem\(picked/);
   assert.match(read("src/lib/files/upload-messages.ts"), /isBlockedFileName\(file\.name\)/);

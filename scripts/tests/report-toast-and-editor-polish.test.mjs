@@ -33,8 +33,8 @@ test("report sent: text exists in English, Simplified and Traditional Chinese", 
 test("experience post: author sees local copies of just-posted pictures while the virus check runs", () => {
   const form = read("src/app/experience/new/page.tsx");
   // Copies are kept only after every upload succeeded, and before moving to the post page.
-  assert.match(form, /if \(failed === 0\) await rememberJustPostedPreviews\(created\.id, previewImages\);/);
-  assert.ok(form.indexOf("rememberJustPostedPreviews(created.id") < form.indexOf("router.push("));
+  assert.match(form, /picturesDone\.current = true;[\s\S]{0,400}await rememberJustPostedPreviews\(postId, previewImages\);/);
+  assert.ok(form.indexOf("rememberJustPostedPreviews(postId") < form.indexOf("router.push("));
   const page = read("src/app/experience/[postId]/page.tsx");
   // Only the author gets the local copies; other readers still see only checked pictures.
   assert.match(page, /viewer\?\.id === post\.authorId && \(\s*<JustPostedPreviews/);
