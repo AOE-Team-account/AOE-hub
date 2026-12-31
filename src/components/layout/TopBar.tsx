@@ -121,7 +121,9 @@ export function TopBar() {
         read: row.read,
       }));
       setNotifications(list);
-      setUnreadCount(typeof count === "number" ? count : list.filter((n) => !n.read).length);
+      // The badge and the panel use the same list: if the panel has nothing to show,
+      // the badge stays empty too (it used to show a count from a separate query).
+      setUnreadCount(list.length === 0 ? 0 : typeof count === "number" ? count : list.filter((n) => !n.read).length);
     })();
     return () => {
       cancelled = true;
