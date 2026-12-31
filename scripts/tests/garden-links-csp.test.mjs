@@ -70,7 +70,10 @@ const headersNow = read("src/lib/security-headers.ts");
 const headersBefore = execFileSync("git", ["show", "1dccff3:src/lib/security-headers.ts"], { cwd: root, encoding: "utf8" })
   .replace(/ {2}\/\/ The "are you a person\?" check \(Cloudflare Turnstile\)[^\n]*\n {2}const turnstile = [^\n]*\n/, "")
   .replace("...store, turnstile, dev", "...store, cdnOrigin(), dev")
-  .replace('${turnstile ? ` ${turnstile}` : ""}', "");
+  .replace('${turnstile ? ` ${turnstile}` : ""}', "")
+  // Jan 1, 2027: the owner approved adding the exact B2 video origin to media-src only.
+  .replace("  const store = fileStoreOrigins();\n", "  const store = fileStoreOrigins();\n  const b2Video = b2VideoOrigin();\n")
+  .replace("    `media-src 'self' blob: ${store.join(\" \")}`,", "    `media-src 'self' blob: ${store.join(\" \")}${b2Video ? ` ${b2Video}` : \"\"}`,");
 
 test("the garden CSP allows only our own scripts, with no inline scripts and no eval", () => {
   const block = headersNow.match(/export const GARDEN_CSP = \[([\s\S]*?)\]\.join/)[1];

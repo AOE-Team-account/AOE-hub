@@ -4,6 +4,7 @@
 // (Hosted games on the "play." address get their own, separate policy in
 // src/app/play/[assetId]/[[...path]]/route.ts.)
 import { supabaseUrl } from "@/lib/supabase/config";
+import { b2BucketName, b2Endpoint, isB2Configured } from "@/lib/storage/config";
 
 function origin(url: string): string | null {
   try { return new URL(url).origin; } catch { return null; }
@@ -33,6 +34,31 @@ export function cdnOrigin(): string | null {
   }
 }
 
+// The exact host the B2 video redirect uses. The S3 client in storage/b2.ts
+// puts a DNS-compatible bucket name before the endpoint host; for other bucket
+// names or an IP address, it uses the endpoint host itself (path-style).
+function b2VideoOrigin(): string | null {
+  try {
+    const raw = (process.env.B2_FILES_ENDPOINT ?? "").trim();
+    if (!isB2Configured || !raw || !process.env.B2_FILES_BUCKET_NAME) return null;
+    if (/[\s*\\]/.test(raw)) return null;
+    const authority = raw.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
+    if (!isPlainHost(authority)) return null;
+    const u = new URL(b2Endpoint);
+    if (u.protocol !== "https:" || u.username || u.password || !isPlainHost(u.host)) return null;
+    if (b2BucketName.startsWith("arn:")) return null;
+    const isIp = /^\d+\.\d+\.\d+\.\d+$/.test(u.hostname);
+    const virtualHost = !isIp && b2BucketName.length >= 3 && b2BucketName.length <= 63 &&
+      /^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(b2BucketName);
+    const host = virtualHost ? b2BucketName + "." + u.host : u.host;
+    if (!isPlainHost(host)) return null;
+    const result = new URL("https://" + host);
+    return result.host === host && result.origin === "https://" + host ? result.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildCsp(nonce: string, host: string, proto: string): string {
   const dev = process.env.NODE_ENV === "development";
   const sb = origin(supabaseUrl);
@@ -41,6 +67,7 @@ export function buildCsp(nonce: string, host: string, proto: string): string {
   // database/sign-in service, and the private file store (members upload
   // straight into it with a short-lived signed address).
   const store = fileStoreOrigins();
+  const b2Video = b2VideoOrigin();
   const connect = ["'self'", sb, sbWs, ...store, cdnOrigin(), dev ? "ws:" : null].filter(Boolean);
   const directives = [
     "default-src 'self'",
@@ -48,7 +75,7 @@ export function buildCsp(nonce: string, host: string, proto: string): string {
     `style-src 'self' 'nonce-${nonce}'`,
     "style-src-attr 'unsafe-inline'",
     `img-src 'self' data: blob: ${store.join(" ")}`,
-    `media-src 'self' blob: ${store.join(" ")}`,
+    `media-src 'self' blob: ${store.join(" ")}${b2Video ? ` ${b2Video}` : ""}`,
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
     // Hosted games are shown from the separate "play." address.
