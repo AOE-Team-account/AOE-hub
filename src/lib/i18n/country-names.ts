@@ -7,24 +7,54 @@ const WORLDWIDE_BY_LANG: Record<string, string> = {
   en: "Worldwide",
   "zh-CN": "全球",
   "zh-TW": "全球",
-  ja: "世界各国",
+  ja: "全世界",
   ko: "전 세계",
   fr: "Monde entier",
   es: "Todo el mundo",
   nl: "Wereldwijd",
-  pt: "Mundial",
+  pt: "Mundo inteiro",
   de: "Weltweit",
   it: "Tutto il mondo",
-  fi: "Maailmanlaajuinen",
-  nb: "Verden over",
-  no: "Verden over",
-  sv: "Världen över",
-  da: "Verden over",
+  fi: "Koko maailma",
+  nb: "Hele verden",
+  no: "Hele verden",
+  sv: "Hela världen",
+  da: "Hele verden",
   pl: "Cały świat",
   el: "Παγκοσμίως",
   ar: "حول العالم",
   he: "ברחבי העולם",
 };
+
+/** Short names for Hong Kong and Macao, in place of Intl's long "SAR" names. */
+const SHORT_REGION_NAMES: Record<string, { HK: string; MO: string }> = {
+  en: { HK: "Hong Kong", MO: "Macao" },
+  "zh-CN": { HK: "香港", MO: "澳门" },
+  "zh-TW": { HK: "香港", MO: "澳門" },
+  ja: { HK: "香港", MO: "マカオ" },
+  ko: { HK: "홍콩", MO: "마카오" },
+  fr: { HK: "Hong Kong", MO: "Macao" },
+  es: { HK: "Hong Kong", MO: "Macao" },
+  nl: { HK: "Hongkong", MO: "Macau" },
+  pt: { HK: "Hong Kong", MO: "Macau" },
+  de: { HK: "Hongkong", MO: "Macau" },
+  it: { HK: "Hong Kong", MO: "Macao" },
+  fi: { HK: "Hongkong", MO: "Macao" },
+  nb: { HK: "Hongkong", MO: "Macao" },
+  no: { HK: "Hongkong", MO: "Macao" },
+  sv: { HK: "Hongkong", MO: "Macao" },
+  da: { HK: "Hongkong", MO: "Macao" },
+  pl: { HK: "Hongkong", MO: "Makau" },
+  el: { HK: "Χονγκ Κονγκ", MO: "Μακάο" },
+  ar: { HK: "هونغ كونغ", MO: "ماكاو" },
+  he: { HK: "הונג קונג", MO: "מקאו" },
+};
+
+function shortRegionName(code: string, lang: string, baseLang: string): string | null {
+  if (code !== "HK" && code !== "MO") return null;
+  const entry = SHORT_REGION_NAMES[lang] ?? SHORT_REGION_NAMES[baseLang];
+  return entry ? entry[code] : null;
+}
 
 const WORLDWIDE_ALIASES = new Set(["worldwide", "world", "global", "international"]);
 
@@ -235,13 +265,15 @@ export function translateCountryTag(raw: string, lang: string): string {
 
   const code = resolveRegionCode(trimmed);
   if (code) {
+    const short = shortRegionName(code, lang, baseLang);
+    if (short) return short;
     const dn = getDisplayNames(lang);
     const localized = dn?.of(code);
     if (localized && localized !== code) return localized;
   }
 
   // Handle "US - Texas" or "United States - Texas" or "Texas, US"
-  const usSplit = trimmed.match(/^(?:u.?s.?a?.?|united states)s*[-–—:,/]s*(.+)$/i);
+  const usSplit = trimmed.match(/^(?:u\.?s\.?(?:a\.?)?|united states)\s*[-–—:,/]\s*(.+)$/i);
   if (usSplit) {
     const sub = usSplit[1].trim().toLowerCase();
     const sk = US_STATE_ALIASES[sub] ?? (sub in US_STATE_NAMES ? sub : null);
