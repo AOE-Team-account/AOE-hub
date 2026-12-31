@@ -519,6 +519,24 @@ export async function getCachedTranslations(
       out[key] = { text: null, source: "en", status: "same" };
     }
   }
+  // zh-TW and zh-CN are the same script, so a cached "same" or a cached translation
+  // written in the other script can slip through. Convert the shown text to the
+  // reader's script (free, local OpenCC) so zh-TW never shows Simplified.
+  if (lang === "zh-TW" || lang === "zh-CN") {
+    const convert = lang === "zh-TW" ? toTW : toCN;
+    for (const item of valid) {
+      const key = keyOf({ type: item.type, id: item.id, field: item.field });
+      const r = out[key];
+      if (!r) continue;
+      if (r.text) {
+        const fixed = convert(r.text);
+        if (fixed !== r.text) out[key] = { ...r, text: fixed };
+      } else if (r.status === "same") {
+        const fixed = convert(item.text);
+        if (fixed !== item.text) out[key] = { text: fixed, source: lang === "zh-TW" ? "zh-CN" : "zh-TW", status: "translated" };
+      }
+    }
+  }
   return out;
 }
 

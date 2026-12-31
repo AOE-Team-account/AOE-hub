@@ -1,6 +1,7 @@
 "use client";
 
 import { Translated } from "@/components/ui/Translated";
+import { useBoardTranslation } from "@/components/ui/BoardTranslations";
 import { cardParts, stripMarks } from "@/lib/text/preview";
 
 // The title line and the clamped preview of a board, profile or pinned card (Dec 17, 2026).
@@ -29,6 +30,8 @@ export function CardPreview({
   reserve?: boolean;
 }) {
   const parts = cardParts(title, body);
+  const titleSeed = useBoardTranslation(type, id, parts.titleFromBody ? bodyField : "title");
+  const bodySeed = useBoardTranslation(type, id, bodyField);
   const titleField = parts.titleFromBody ? bodyField : "title";
   // A preview that only repeats the title adds nothing, so it is hidden.
   const norm = (v: string) => stripMarks(v).toLowerCase().replace(/[\s…]+$/g, "").trim();
@@ -36,14 +39,14 @@ export function CardPreview({
   return (
     <>
       {parts.title ? (
-        <Translated type={type} id={id} field={titleField} text={parts.title} as={titleAs} marker={marker} toggle={toggle} previewWords={titleWords ?? words} className={titleClass} style={{ margin: "0 0 4px", ...titleStyle }} />
+        <Translated type={type} id={id} field={titleField} text={parts.title} as={titleAs} marker={marker} toggle={toggle} previewWords={titleWords ?? words} initialResult={parts.titleFromBody ? undefined : titleSeed.result} initialLang={parts.titleFromBody ? undefined : titleSeed.lang} className={titleClass} style={{ margin: "0 0 4px", ...titleStyle }} />
       ) : reserve ? (
         <p className={titleClass + " card-title-empty"} aria-hidden="true" style={{ margin: "0 0 4px", ...titleStyle }} />
       ) : null}
       {repeatsTitle ? (
         reserve ? <p className={bodyClass} aria-hidden="true" style={bodyStyle}>&nbsp;</p> : null
       ) : (
-        <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} />
+        <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} initialResult={bodySeed.result} initialLang={bodySeed.lang} />
       )}
     </>
   );

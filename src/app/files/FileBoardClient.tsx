@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { FileThumb } from "@/components/files/FileThumb";
 import { isLinksOnlyPost } from "@/lib/files/link-posts";
 import { FILE_BOARD_SECTION_OPTION_KEYS, matchesFileBoardFilter, type FileBoardFilter } from "@/lib/files/board-filter";
-import { Translated } from "@/components/ui/Translated";
+import { BoardTranslated as Translated } from "@/components/ui/BoardTranslations";
 import { cardParts } from "@/lib/text/preview";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { FilePost, User } from "@/lib/types";
