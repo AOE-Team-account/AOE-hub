@@ -91,3 +91,36 @@ test("very short sources and links do not trigger the minimum length check", () 
   assert.equal(q.minTranslatedContentLength("See this: " + link, "zh-CN"), 0);
   assert.deepEqual(q.judgeAiAnswer(texts.en + " " + link, { source: "en", text: texts["zh-CN"] + " " + link }, "zh-CN"), { kind: "translated" });
 });
+
+test("unchanged names, links, email addresses and very short words are accepted", () => {
+  const samples = [
+    ["Clara", "de"], ["Maria and Tom", "de"], ["New York", "sv"], ["https://aoe.name", "es"],
+    ["Yes", "de"], ["Photos", "it"], ["Contact", "fr"], ["Video", "de"], ["Facebook", "he"],
+    ["hello@aoe.name", "ja"], ["www.aoe.name/about", "ar"], ["aoe.name", "zh-CN"],
+    ["AOE Hub", "he"], ["New York", "he"], ["Maria and Tom", "ja"], ["12345", "ko"],
+  ];
+  for (const [text, lang] of samples) {
+    for (const source of ["en", null, lang]) {
+      const verdict = q.judgeAiAnswer(text, { source, text }, lang);
+      assert.notEqual(verdict.kind, "fail", JSON.stringify({ text, lang, source, verdict }));
+    }
+  }
+});
+
+test("unchanged sentences and Chinese paragraphs are still rejected as echoes", () => {
+  const english = "Our family reads together every evening and talks about the pictures.";
+  const samples = [
+    ...["fr", "de", "ja", "he", "ar", "zh-TW", "ko"].map((lang) => [english, lang]),
+    [texts["zh-CN"], "ja"], [texts["zh-CN"], "he"], [longZh, "ja"], [longZh, "he"],
+    ["Welcome everyone to our home", "de"], ["Contact us today", "fr"],
+    ["Read more at https://aoe.name", "es"],
+    [texts["zh-CN"] + " https://aoe.name", "he"],
+  ];
+  for (const [text, lang] of samples) {
+    assert.deepEqual(q.judgeAiAnswer(text, { source: null, text }, lang), { kind: "fail", reason: "echo" }, lang + ": " + text.slice(0, 60));
+  }
+  assert.deepEqual(
+    q.judgeAiAnswer(english, { source: "en", text: "Our family reads together every evening, and talks about the pictures!" }, "de"),
+    { kind: "fail", reason: "echo" },
+  );
+});

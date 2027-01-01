@@ -379,6 +379,49 @@ export function hasFormalTaiwanPronoun(output: string, targetLang: string): bool
   return targetLang.trim().toLowerCase().replace(/_/g, "-") === "zh-tw" && output.includes("您");
 }
 
+const LINK_OR_EMAIL = /^(?:https?:\/\/\S+|www\.[^\s]+\.[^\s]+|[^\s@]+@[^\s@]+\.[^\s@]+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?)$/i;
+const NAME_CONNECTORS = new Set(["and", "&", "of", "the", "de", "van", "von", "der", "la", "le", "da", "di", "du", "del", "al", "bin", "y"]);
+
+/** Names, links, addresses and very short words may legitimately stay as written. */
+function canRemainUnchanged(source: string, targetLang: string): boolean {
+  const text = source.trim();
+  if (!text) return false;
+  if (!/\p{L}/u.test(translatableRemainder(text))) return true;
+
+  let withoutAddresses = true;
+  for (const token of text.split(/\s+/)) {
+    const address = token.replace(/^[<([]+|[>)\]),;]+$/g, "");
+    if (!LINK_OR_EMAIL.test(address)) { withoutAddresses = false; break; }
+  }
+  if (withoutAddresses) return true;
+
+  const count = scriptCounts(text);
+  const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text);
+  const base = guardBaseLanguage(targetLang);
+  if (!cjk && base && base !== "en" && !isUiSourceFallback(source, source, targetLang)) return true;
+
+  // Shared short Latin-script words are valid for the UI checker in its target scripts.
+  // Content also allows a very short single word.
+  if (!cjk) {
+    const single = text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if (/^[\p{L}\p{M}\p{N}]+(?:[-'’][\p{L}\p{M}]+)*$/u.test(single) && [...single].length <= 16) return true;
+
+    // Personal names and place names, such as "Maria and Tom" or "New York".
+    const words = text.split(/\s+/);
+    if (text.length <= 60 && words.length >= 2 && words.length <= 4 && !/[.!?。！？\n]/.test(text)) {
+      const isNameWord = (w: string) => /^[\p{Script=Latin}]$/u.test([...w][0] ?? "") &&
+        /^[\p{Lu}][\p{L}\p{M}]*(?:[-'’][\p{L}\p{M}]+)*,?$/u.test(w);
+      if (isNameWord(words[0]) && isNameWord(words[words.length - 1]) &&
+          words.every((w, i) => isNameWord(w) || (i > 0 && i < words.length - 1 && NAME_CONNECTORS.has(w)))) {
+        return true;
+      }
+    }
+  } else if (count.letters <= 1 && [...text].length <= 2) {
+    return true;
+  }
+  return false;
+}
+
 export function judgeAiAnswer(
   sourceText: string,
   answer: { source: string | null; text: string } | undefined,
@@ -391,9 +434,12 @@ export function judgeAiAnswer(
   if (languagesMatch(answer.source, targetLang)) {
     if (!contradictsClaimedLanguage(sourceText, targetLang)) return { kind: "same" };
     // The model named the target language for text clearly written in another one.
-    if (echo) return { kind: "fail", reason: "echo" };
+    if (echo && !canRemainUnchanged(sourceText, targetLang)) return { kind: "fail", reason: "echo" };
   }
-  if (echo) return { kind: "fail", reason: "echo" };
+  if (echo) {
+    // Store the unchanged value itself, so the cache keeps this allowed exception.
+    return canRemainUnchanged(sourceText, targetLang) ? { kind: "translated" } : { kind: "fail", reason: "echo" };
+  }
   // Punctuation-only changes do not turn an English source into a translation.
   if (targetBase && targetBase !== "en") {
     const lettersOnly = (v: string) => v.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
