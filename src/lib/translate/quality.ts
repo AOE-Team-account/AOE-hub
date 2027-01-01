@@ -380,7 +380,21 @@ export function hasFormalTaiwanPronoun(output: string, targetLang: string): bool
 }
 
 const LINK_OR_EMAIL = /^(?:https?:\/\/\S+|www\.[^\s]+\.[^\s]+|[^\s@]+@[^\s@]+\.[^\s@]+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?)$/i;
-const NAME_CONNECTORS = new Set(["and", "&", "of", "the", "de", "van", "von", "der", "la", "le", "da", "di", "du", "del", "al", "bin", "y"]);
+const NAME_CONNECTORS = new Set(["and", "&"]);
+const COMMON_ENGLISH_TITLE_WORDS = new Set((
+  "a an the this that these those i me my mine we us our ours you your yours he him his she her hers it its they them their " +
+  "who what when where why how which all every everyone everybody some any more most other another each both " +
+  "am is are was were be been being do does did done have has had can could will would shall should may might must " +
+  "and or but if then than so as of to for from in on at by with without about into out up down over under off " +
+  "here there now today tomorrow yesterday tonight soon again together just very really too not no yes also " +
+  "please read share write contact welcome help learn join start stop open close save send get give go come see look " +
+  "make find tell ask say show add edit delete remove sign log login logout upload download play try use need want " +
+  "love like know think thank thanks hello hi goodbye good great best better happy welcome " +
+  "story stories book books home family families friend friends people child children kids parent parents school " +
+  "day days week weeks time news post posts page pages question questions answer answers comment comments " +
+  "info information details settings account privacy policy rules tips guide ideas idea help support about " +
+  "back next previous first last one two three four five world life work party meeting event events"
+).split(/\s+/));
 
 /** Names, links, addresses and very short words may legitimately stay as written. */
 function canRemainUnchanged(source: string, targetLang: string): boolean {
@@ -398,7 +412,7 @@ function canRemainUnchanged(source: string, targetLang: string): boolean {
   const count = scriptCounts(text);
   const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text);
   const base = guardBaseLanguage(targetLang);
-  if (!cjk && base && base !== "en" && !isUiSourceFallback(source, source, targetLang)) return true;
+  if (!cjk && base && base !== "en" && !/\s/u.test(text) && !isUiSourceFallback(source, source, targetLang)) return true;
 
   // Shared short Latin-script words are valid for the UI checker in its target scripts.
   // Content also allows a very short single word.
@@ -410,9 +424,10 @@ function canRemainUnchanged(source: string, targetLang: string): boolean {
     const words = text.split(/\s+/);
     if (text.length <= 60 && words.length >= 2 && words.length <= 4 && !/[.!?。！？\n]/.test(text)) {
       const isNameWord = (w: string) => /^[\p{Script=Latin}]$/u.test([...w][0] ?? "") &&
-        /^[\p{Lu}][\p{L}\p{M}]*(?:[-'’][\p{L}\p{M}]+)*,?$/u.test(w);
+        /^[\p{Lu}][\p{L}\p{M}]*(?:[-'’][\p{L}\p{M}]+)*,?$/u.test(w) &&
+        w.replace(/,$/, "").split(/[-'’]/).every((piece) => !COMMON_ENGLISH_TITLE_WORDS.has(piece.toLowerCase()));
       if (isNameWord(words[0]) && isNameWord(words[words.length - 1]) &&
-          words.every((w, i) => isNameWord(w) || (i > 0 && i < words.length - 1 && NAME_CONNECTORS.has(w)))) {
+          words.every((w, i) => isNameWord(w) || (i > 0 && i < words.length - 1 && NAME_CONNECTORS.has(w.toLowerCase()) && isNameWord(words[i - 1]) && isNameWord(words[i + 1])))) {
         return true;
       }
     }
@@ -540,6 +555,14 @@ export function translationStructureProblem(sourceText: string, output: string):
   return null;
 }
 
+function isCommonEnglishTitle(source: string): boolean {
+  const words = source.trim().split(/\s+/);
+  if (words.length < 2 || words.length > 4) return false;
+  const capitalized = /^[\p{Lu}][\p{L}]*$/u;
+  if (!words.every((w) => capitalized.test(w) || NAME_CONNECTORS.has(w.toLowerCase()))) return false;
+  return words.some((w) => !NAME_CONNECTORS.has(w.toLowerCase()) && COMMON_ENGLISH_TITLE_WORDS.has(w.toLowerCase()));
+}
+
 export function judgeAiAnswer(
   sourceText: string,
   answer: { source: string | null; text: string } | undefined,
@@ -550,6 +573,7 @@ export function judgeAiAnswer(
   const targetBase = normalizeLang(targetLang).split("-")[0];
   if (!echo && hasFormalTaiwanPronoun(answer.text, targetLang)) return { kind: "fail", reason: "zh-tw-pronoun" };
   if (languagesMatch(answer.source, targetLang)) {
+    if (echo && targetBase && targetBase !== "en" && isCommonEnglishTitle(sourceText)) return { kind: "fail", reason: "echo" };
     if (!contradictsClaimedLanguage(sourceText, targetLang)) return { kind: "same" };
     // The model named the target language for text clearly written in another one.
     if (echo && !canRemainUnchanged(sourceText, targetLang)) return { kind: "fail", reason: "echo" };

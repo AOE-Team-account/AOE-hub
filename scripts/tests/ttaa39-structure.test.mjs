@@ -147,3 +147,17 @@ test("length remains a loose backstop for severe truncation of unpunctuated text
   assert.deepEqual(q.judgeAiAnswer(source, { source: "zh-CN", text: full }, "de"), { kind: "translated" });
   assert.equal(q.judgeAiAnswer(source, { source: "zh-CN", text: full.slice(0, Math.round(full.length * 0.15)) }, "de").reason, "too-short");
 });
+
+test("capitalized English phrases must be translated, while names remain unchanged", () => {
+  const phrases = ["Please Read This", "Read The Books", "Welcome To Everyone", "Share Your Story", "Help Us Learn", "Contact Us Today", "READ THIS"];
+  const names = ["Clara", "Maria and Tom", "Maria & Tom", "New York", "Facebook", "https://aoe.name", "hello@aoe.name", "12345"];
+  for (const lang of ["de", "fr", "ja", "he", "ar", "zh-CN"]) {
+    for (const text of phrases) {
+      assert.deepEqual(q.judgeAiAnswer(text, { source: "en", text }, lang), { kind: "fail", reason: "echo" }, lang + ": " + text);
+    }
+    for (const text of names) {
+      assert.notEqual(q.judgeAiAnswer(text, { source: "en", text }, lang).kind, "fail", lang + ": " + text);
+    }
+  }
+  assert.deepEqual(q.judgeAiAnswer("Please Read This", { source: "en", text: "Please Read This" }, "en"), { kind: "same" });
+});
