@@ -1,7 +1,7 @@
 // "What brought you here?" (onboarding question 2) can have more than one answer.
 // Old data stays readable: an old row holds one plain value, which counts as a list of one.
 
-export const REASONS = ["curriculum", "community", "philosophy", "notsure"] as const;
+export const REASONS = ["curriculum", "community", "philosophy", "other", "notsure"] as const;
 export type Reason = (typeof REASONS)[number];
 
 /** Reads an answer from an array, a comma list ("curriculum,community") or the old single value. Unknown words are dropped. */

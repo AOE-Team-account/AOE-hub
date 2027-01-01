@@ -31,9 +31,9 @@ create table if not exists public.profiles (
   followers_count integer not null default 0,
   following_count integer not null default 0,
   files_count integer not null default 0,
-  onboarding_experience text check (onboarding_experience in ('homeschooling', 'in-school', 'unschooling', 'want-to-know-more', 'new-way-of-learning')),
+  onboarding_experience text check (onboarding_experience in ('homeschooling', 'in-school', 'unschooling', 'want-to-know-more', 'new-way-of-learning', 'other')),
   -- A list of answers (migration 32): "What brought you here?" allows more than one.
-  onboarding_reason text[] check (onboarding_reason is null or onboarding_reason <@ array['curriculum', 'community', 'philosophy', 'notsure']::text[]),
+  onboarding_reason text[] check (onboarding_reason is null or onboarding_reason <@ array['curriculum', 'community', 'philosophy', 'other', 'notsure']::text[]),
   referral_source text check (referral_source is null or referral_source in ('friend', 'web-search', 'social-media', 'youtube', 'other')),
   created_at timestamptz not null default now()
 );
@@ -48,7 +48,7 @@ comment on table public.profiles is 'Public profile data. Row is created automat
 alter table public.profiles add column if not exists referral_source text;
 alter table public.profiles drop constraint if exists profiles_onboarding_experience_check;
 alter table public.profiles add constraint profiles_onboarding_experience_check
-  check (onboarding_experience in ('homeschooling', 'in-school', 'unschooling', 'want-to-know-more', 'new-way-of-learning'));
+  check (onboarding_experience in ('homeschooling', 'in-school', 'unschooling', 'want-to-know-more', 'new-way-of-learning', 'other'));
 -- Upgrade for a project that ran schema.sql before migration 32 (no-op on a fresh install, where the column is already text[]).
 alter table public.profiles drop constraint if exists profiles_onboarding_reason_check;
 do $$

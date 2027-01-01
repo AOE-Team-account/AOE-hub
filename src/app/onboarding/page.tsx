@@ -17,7 +17,7 @@ import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 // unschool/school families alike, not just homeschoolers (2026-09 memory doc
 // update). Which welcome card a newcomer sees on the Experience Board
 // depends on this answer — see finish() below.
-type Situation = "homeschooling" | "in-school" | "unschooling" | "want-to-know-more" | "new-way-of-learning";
+type Situation = "homeschooling" | "in-school" | "unschooling" | "want-to-know-more" | "new-way-of-learning" | "other";
 // "unspecified" (not stored) represents a genuinely skipped answer, the same
 // way Q2 already uses "notsure" as its no-real-answer default.
 type Referral = "friend" | "web-search" | "social-media" | "youtube" | "other" | "unspecified";
@@ -28,12 +28,14 @@ const Q1_KEYS: { value: Situation; label: UiKey }[] = [
   { value: "unschooling", label: "onboarding.q1.unschooling" },
   { value: "want-to-know-more", label: "onboarding.q1.wantToKnow" },
   { value: "new-way-of-learning", label: "onboarding.q1.newWay" },
+  { value: "other", label: "onboarding.q1.other" },
 ];
 
 const Q2_KEYS: { value: Reason; label: UiKey }[] = [
   { value: "curriculum", label: "onboarding.q2.curriculum" },
   { value: "community", label: "onboarding.q2.community" },
   { value: "philosophy", label: "onboarding.q2.philosophy" },
+  { value: "other", label: "onboarding.q2.other" },
   { value: "notsure", label: "onboarding.q2.notSure" },
 ];
 

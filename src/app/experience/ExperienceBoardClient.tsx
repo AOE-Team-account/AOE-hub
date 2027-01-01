@@ -38,8 +38,8 @@ const CATEGORY_OPTION_KEYS: { value: ExperienceCategory | "all"; key: UiKey }[] 
 // plain string union here (rather than a shared import) since this is the
 // one place outside onboarding that needs it, and duplicating a 5-value
 // union is cheaper than adding a shared types module for it.
-type WelcomeSituation = "homeschooling" | "in-school" | "unschooling" | "want-to-know-more" | "new-way-of-learning";
-const WELCOME_SITUATIONS: WelcomeSituation[] = ["homeschooling", "in-school", "unschooling", "want-to-know-more", "new-way-of-learning"];
+type WelcomeSituation = "homeschooling" | "in-school" | "unschooling" | "want-to-know-more" | "new-way-of-learning" | "other";
+const WELCOME_SITUATIONS: WelcomeSituation[] = ["homeschooling", "in-school", "unschooling", "want-to-know-more", "new-way-of-learning", "other"];
 function isWelcomeSituation(v: string | null): v is WelcomeSituation {
   return !!v && (WELCOME_SITUATIONS as string[]).includes(v);
 }
@@ -52,6 +52,7 @@ const WELCOME_KEYS: Record<WelcomeSituation, UiKey> = {
   "in-school": "welcome.inSchool.body",
   homeschooling: "welcome.homeschooling.body",
   unschooling: "welcome.homeschooling.body",
+  other: "welcome.exploring.body",
 };
 
 const CATEGORY_LABEL_KEYS: Record<ExperienceCategory, UiKey> = {
