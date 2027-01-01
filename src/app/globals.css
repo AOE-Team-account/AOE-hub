@@ -757,7 +757,7 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 .topbar .primary-tabs a { position: relative; display: inline-flex; align-items: center; min-height: 42px; padding: 0; border-bottom: 0; font-size: 14px; color: var(--text-secondary); }
 .topbar .primary-tabs a:hover, .topbar .primary-tabs a.active { color: var(--accent-link); }
 .topbar .primary-tabs a.active { font-weight: 680; }
-.topbar .primary-tabs a.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 2px; border-radius: 2px; background: var(--accent); }
+.topbar .primary-tabs a.active::after { content: ""; position: absolute; inset-inline: 0; bottom: 4px; height: 2px; border-radius: 2px; background: var(--accent); }
 .topbar .search-wrap { flex: 1 1 120px; min-width: 110px; max-width: 330px; margin-inline-start: auto; }
 @media (min-width: 1280px) { .topbar .header-actions select, .topbar .loggedout-actions select { max-width: 150px; } }
 .topbar .search-wrap input { background: var(--card); border-radius: 9px; min-height: 40px; }
@@ -774,7 +774,7 @@ input.wysi-picker { width: 40px; height: 32px; padding: 2px; }
 .appearance-btn:hover { background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
 .appearance-caret { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; rotate: 45deg; margin-top: -3px; }
 .appearance-btn[aria-expanded="true"] .appearance-caret { rotate: 225deg; margin-top: 3px; }
-.appearance-panel { position: absolute; right: 0; top: calc(100% + 9px); z-index: 46; width: min(270px, calc(100vw - 24px)); padding: 15px; display: grid; gap: 12px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 13px; box-shadow: 0 10px 25px rgba(23, 34, 28, 0.14); }
+.appearance-panel { position: absolute; inset-inline-end: 0; top: calc(100% + 9px); z-index: 46; width: min(270px, calc(100vw - 24px)); padding: 15px; display: grid; gap: 12px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 13px; box-shadow: 0 10px 25px rgba(23, 34, 28, 0.14); }
 .appearance-field { display: grid; gap: 5px; }
 .appearance-field-label { font-size: 13px; font-weight: 600; }
 .appearance-field .seg { flex-wrap: wrap; }
@@ -1172,6 +1172,13 @@ section.settings-block > p.label { font-weight: 650; }
 
 /* RTL polish for Arabic (ar) and Hebrew (he) */
 [dir="rtl"] .back-link svg { transform: scaleX(-1); }
+
+/* RTL desktop headers: longer translated labels can make the single row too wide.
+   Wrap only when needed and keep the account buttons at the inline end. */
+@media (min-width: 1280px) {
+  [dir="rtl"] .topbar-inner { flex-wrap: wrap; row-gap: 8px; inline-size: 100%; box-sizing: border-box; }
+  [dir="rtl"] .topbar .header-actions { margin-inline-start: auto; margin-inline-end: 0; max-inline-size: 100%; }
+}
 
 /* Navigation loading hint: never blocks clicks. */
 .nav-progress { position: fixed; top: 0; left: 0; right: 0; height: 4px; z-index: 1100; pointer-events: none; overflow: hidden; }
