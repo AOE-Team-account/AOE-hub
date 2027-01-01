@@ -71,9 +71,11 @@ const CATEGORY_LABEL_KEYS: Record<ExperienceCategory, UiKey> = {
 export function ExperienceBoardClient({
   posts,
   authors,
+  initialHasMore = false,
 }: {
   posts: ExperiencePost[];
   authors: Record<string, User | undefined>;
+  initialHasMore?: boolean;
 }) {
   const { t } = useLanguage();
   const categoryOptions = CATEGORY_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.key) }));
@@ -83,6 +85,35 @@ export function ExperienceBoardClient({
   // homeschooling/unschooling is new to the HUB, not the idea, so their
   // card is about sharing experience, not "here's what this is."
   const [welcomeSituation, setWelcomeSituation] = useState<WelcomeSituation | null>(null);
+  const [items, setItems] = useState<ExperiencePost[]>(posts);
+  const [authorMap, setAuthorMap] = useState<Record<string, User | undefined>>(authors);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    setItems(posts);
+    setAuthorMap(authors);
+    setHasMore(initialHasMore);
+  }, [posts, authors, initialHasMore]);
+
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const r = await fetch(`/api/experience/list?offset=${items.length}&limit=20`, { cache: "no-store" });
+      const d = r.ok ? (await r.json()) as { posts?: ExperiencePost[]; authors?: Record<string, User | undefined>; hasMore?: boolean } : null;
+      if (d?.posts) {
+        setItems((cur) => {
+          const seen = new Set(cur.map((p) => p.id));
+          return [...cur, ...d.posts!.filter((p) => !seen.has(p.id))];
+        });
+        if (d.authors) setAuthorMap((cur) => ({ ...cur, ...d.authors }));
+        setHasMore(Boolean(d.hasMore));
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     const situation = window.localStorage.getItem("aoehub.welcomeSituation");
@@ -93,11 +124,11 @@ export function ExperienceBoardClient({
     if (situation) window.localStorage.removeItem("aoehub.welcomeSituation");
   }, []);
 
-  const pinned = posts.find((p) => p.isAnnouncement);
-  const isAnswerer = (authorId: string) => authors[authorId]?.badges.includes("answerer") ?? false;
+  const pinned = items.find((p) => p.isAnnouncement);
+  const isAnswerer = (authorId: string) => authorMap[authorId]?.badges.includes("answerer") ?? false;
   // Answerers' posts are pinned to the top of the board (newest first within
   // each group). Posts arrive newest first, so a stable split keeps that order.
-  const matching = posts.filter((p) => !p.isAnnouncement && (filter === "all" || p.category === filter));
+  const matching = items.filter((p) => !p.isAnnouncement && (filter === "all" || p.category === filter));
   const feed = [...matching.filter((p) => isAnswerer(p.authorId)), ...matching.filter((p) => !isAnswerer(p.authorId))];
 
   return (
@@ -135,7 +166,7 @@ export function ExperienceBoardClient({
 
       <div className="board-grid">
       {feed.map((post) => {
-        const author = authors[post.authorId];
+        const author = authorMap[post.authorId];
         return (
           <ClickableCard key={post.id} href={`/experience/${post.id}`} label={cardParts(post.title, post.body).title || previewText(post.body, 8) || undefined} className="board-card">
             <div className="row wrap card-meta" style={{ gap: 6, marginBottom: 6 }}>
@@ -161,6 +192,13 @@ export function ExperienceBoardClient({
         );
       })}
       </div>
+      {hasMore && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 18 }}>
+          <button type="button" className="btn" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? t("common.loading") : t("discussion.showMore")}
+          </button>
+        </div>
+      )}
     </>
   );
 }

@@ -88,6 +88,30 @@ async function replyCountsFor(postIds: string[]): Promise<Record<string, number>
   return counts;
 }
 
+export const EXPERIENCE_PAGE_SIZE = 20;
+
+export async function listExperiencePostsPage(opts: { limit?: number; offset?: number } = {}): Promise<{ posts: ExperiencePost[]; hasMore: boolean }> {
+  const limit = Math.min(50, Math.max(1, Math.floor(opts.limit ?? EXPERIENCE_PAGE_SIZE)));
+  const offset = Math.max(0, Math.floor(opts.offset ?? 0));
+  const supabase = await createClient();
+  // Ask for one extra row so we know whether another page exists without a count query.
+  const { data } = await supabase
+    .from("experience_posts")
+    .select(POST_COLUMNS)
+    .eq("board", "experience")
+    .order("pinned", { ascending: false })
+    .order("created_at", { ascending: false })
+    .range(offset, offset + limit);
+
+  const all = (data ?? []) as ExperiencePostRow[];
+  const hasMore = all.length > limit;
+  const rows = hasMore ? all.slice(0, limit) : all;
+  const ids = rows.map((r) => r.id);
+  const [counts, media] = await Promise.all([replyCountsFor(ids), mediaFor("experience", ids)]);
+  const posts = rows.map((row) => ({ ...fromRow(row, counts[row.id] ?? 0), imageId: media[row.id]?.find((m) => m.kind === "image")?.id }));
+  return { posts, hasMore };
+}
+
 export async function listExperiencePosts(): Promise<ExperiencePost[]> {
   const supabase = await createClient();
   const { data } = await supabase

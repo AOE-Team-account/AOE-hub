@@ -1,6 +1,6 @@
 import { boardMetadata } from "@/lib/seo/page-metadata-server";
 export const dynamic = "force-dynamic";
-import { listExperiencePosts } from "@/lib/data/experience";
+import { EXPERIENCE_PAGE_SIZE, listExperiencePostsPage } from "@/lib/data/experience";
 import { getUsersByIds } from "@/lib/data/users";
 import { ExperienceBoardClient } from "./ExperienceBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
@@ -16,7 +16,7 @@ export function generateMetadata() {
 
 export default async function ExperienceBoardPage() {
   // The list and the language don't depend on each other, so load them together.
-  const [posts, { t, lang }] = await Promise.all([listExperiencePosts(), getServerT()]);
+  const [{ posts, hasMore }, { t, lang }] = await Promise.all([listExperiencePostsPage({ limit: EXPERIENCE_PAGE_SIZE, offset: 0 }), getServerT()]);
 
   // One batched lookup for every author on the board (was two queries per author).
   const [authors, cached] = await Promise.all([
@@ -32,7 +32,7 @@ export default async function ExperienceBoardPage() {
         <BoardPrimaryAction board="experience" />
       </div>
       <VerifiedVoices board="post" />
-      <BoardTranslations lang={lang} cached={cached}><ExperienceBoardClient posts={posts} authors={authors} /></BoardTranslations>
+      <BoardTranslations lang={lang} cached={cached}><ExperienceBoardClient posts={posts} authors={authors} initialHasMore={hasMore} /></BoardTranslations>
     </>
   );
 }
