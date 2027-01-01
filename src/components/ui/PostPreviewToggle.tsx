@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { cleanHtml } from "@/lib/html/sanitize";
 import type { MediaPlacement, MediaRef, SelectedImage } from "@/lib/media";
 import { YouTubePreview } from "@/components/files/YouTubePreview";
 
@@ -68,7 +67,25 @@ export function PostPreviewToggle({
 
   const floated = allImages.filter((i) => i.placement === "left" || i.placement === "right");
   const centered = allImages.filter((i) => i.placement === "center");
-  const safeHtml = bodyHtml ? cleanHtml(bodyHtml) : "";
+  const [safeHtml, setSafeHtml] = useState("");
+  useEffect(() => {
+    if (!open || !bodyHtml) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSafeHtml("");
+      return;
+    }
+    let cancelled = false;
+    import("@/lib/html/sanitize")
+      .then(({ cleanHtml }) => {
+        if (!cancelled) setSafeHtml(cleanHtml(bodyHtml));
+      })
+      .catch(() => {
+        if (!cancelled) setSafeHtml("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, bodyHtml]);
 
   return (
     <div style={{ marginTop: 14 }}>
