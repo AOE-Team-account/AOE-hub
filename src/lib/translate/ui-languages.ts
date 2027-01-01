@@ -180,7 +180,7 @@ async function translateChunk(code: string, englishName: string, input: Record<s
           content: [
             `You translate the interface text of an education community website from English into ${englishName} (${code}).`,
             "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
-            "Rules: keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOEhub) and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
+            "Rules: translate ONLY what is written (never add extra sentences or explanations); keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOE, Alpha Omega, Alpha Omega Education, AOE Hub, AOEhub, AOE Team, Buzzora) with exact spacing and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
             TRANSLATION_GLOSSARY_RULES,
           ].join("\n"),
         },
@@ -231,7 +231,7 @@ export async function buildStep(code: string): Promise<{ ok: true; language: Lan
   if (!out) return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
 
   // Keys that fail the check keep English for now; they are counted and mended later (see fillMissing).
-  const { good, bad } = validateTranslations(EN, keys, out);
+  const { good, bad } = validateTranslations(EN, keys, out, code);
   if (good.length) {
     const { error } = await svc.from("ui_strings").upsert(good.map((g) => ({ lang: code, key: g.key, value: g.value })), { onConflict: "lang,key" });
     if (error) return { ok: false, error: "Could not save the translation. It will try again." };

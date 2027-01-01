@@ -58,12 +58,19 @@ export const PRETRANSLATED_AI_LANGUAGES: readonly PretranslatedAiLanguage[] = [
  * and user-added languages).
  */
 export const TRANSLATION_GLOSSARY_RULES = [
-  'Glossary (must follow strictly):',
-  '- Keep "AOE Hub" and "AOEhub" unchanged in English.',
+  'Glossary & fidelity rules (must follow strictly):',
+  '- Translate ONLY what is written in the source text. Never add sentences, explanations, examples, or extra details that are not in the original.',
+  '- Keep brand names unchanged with exact spacing: "AOE", "Alpha Omega", "Alpha Omega Education" (always keep the space between Alpha and Omega, never "AlphaOmega"), "AOE Hub", "AOEhub", "AOE Team", and "Buzzora".',
+  '- For board names such as "AOE experience board": keep "AOE" unchanged in Latin letters and translate only the remaining words ("experience board") into the target language. Never leave the whole phrase in English and never duplicate both the English and translated names.',
   '- In Simplified Chinese (zh-CN): translate "AOE" / "Alpha Omega Education" as "始终教育", "AOE Experience Board" as "始终教育经验分享板", and "Bible" as "书集".',
   '- In Traditional Chinese (zh-TW): use natural Taiwan wording (zh-Hant-TW); translate "AOE" / "Alpha Omega Education" as "始終教育", "AOE Experience Board" as "始終教育經驗分享板", and "Bible" as "書集".',
   '- Keep member names, links, numbers, emoji, {placeholders}, and formatting unchanged.',
 ].join("\n");
+
+/** Upper bound on translated length to reject runaway additions or expansions. */
+export function maxContentTranslatedLength(sourceText: string): number {
+  return Math.max(Math.round(sourceText.length * 2.5) + 120, 200);
+}
 
 export interface ParsedMultiLang {
   source: string | null;
@@ -92,7 +99,7 @@ export function parseMultiLangResponse(
     return null;
   }
   const source = typeof parsed.source === "string" && parsed.source.trim() ? parsed.source.trim() : null;
-  const maxLen = sourceText.length * 5 + 300;
+  const maxLen = maxContentTranslatedLength(sourceText);
   const want = new Set(targetLangs);
   const translations = new Map<string, string>();
   for (const [lang, val] of Object.entries(parsed.translations as Record<string, unknown>)) {

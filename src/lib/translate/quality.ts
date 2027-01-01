@@ -9,6 +9,40 @@
 const HAN = /\p{Script=Han}/u;
 const LATIN = /\p{Script=Latin}/u;
 const LETTER = /\p{L}/u;
+const HEBREW = /\p{Script=Hebrew}/u;
+const ARABIC = /\p{Script=Arabic}/u;
+
+/** Upper bound on translated content length (rejects runaway additions/explanations). */
+export function maxTranslatedContentLength(sourceText: string): number {
+  return Math.max(Math.round(sourceText.length * 2.5) + 120, 200);
+}
+
+/**
+ * Cheap RTL cross-script guard: a Hebrew translation must not introduce stray
+ * Arabic-script letters that were not in the source (and vice versa for Arabic).
+ */
+export function hasRtlScriptMix(sourceText: string, output: string, targetLang: string): boolean {
+  const base = normalizeLang(targetLang).split("-")[0];
+  if (base === "he") return ARABIC.test(output) && !ARABIC.test(sourceText);
+  if (base === "ar") return HEBREW.test(output) && !HEBREW.test(sourceText);
+  return false;
+}
+
+/** True if "Alpha Omega" (with a space) was squashed into "AlphaOmega" in the translation. */
+export function hasBrandSpacingSlip(sourceText: string, output: string): boolean {
+  return /\bAlpha Omega\b/.test(sourceText) && /\bAlphaOmega\b/i.test(output);
+}
+
+/**
+ * Guards against board-name UI keys (like "AOE experience board") staying untranslated
+ * in English or duplicating the English phrase alongside a translation.
+ */
+export function isBadBoardNameTranslation(key: string, sourceText: string, output: string, targetLang: string): boolean {
+  if (key !== "tabs.experience") return false;
+  const base = normalizeLang(targetLang).split("-")[0];
+  if (!base || base === "en") return false;
+  return /\bexperience\s+board\b/i.test(sourceText) && /\bexperience\s+board\b/i.test(output);
+}
 
 export interface ScriptCounts {
   han: number;
@@ -90,6 +124,7 @@ export function isCjkSource(text: string): boolean {
  * Returns true when the output looks fine (or the check does not apply).
  */
 export function scriptLooksTranslated(sourceText: string, output: string, targetLang: string): boolean {
+  if (hasRtlScriptMix(sourceText, output, targetLang)) return false;
   const out = scriptCounts(output);
   if (isChineseTarget(targetLang) && isLatinSource(sourceText)) {
     return out.han > 0;
@@ -126,7 +161,7 @@ export function cachedSameIsTrustworthy(sourceLang: string | null | undefined, t
 export type AiVerdict =
   | { kind: "same" }
   | { kind: "translated" }
-  | { kind: "fail"; reason: "echo" | "script" | "missing" };
+  | { kind: "fail"; reason: "echo" | "script" | "missing" | "length" };
 
 /**
  * Judge one AI answer for one text.
@@ -142,6 +177,8 @@ export function judgeAiAnswer(
   const echo = answer.text.trim() === sourceText.trim();
   if (languagesMatch(answer.source, targetLang)) return { kind: "same" };
   if (echo) return { kind: "fail", reason: "echo" };
+  if (answer.text.length > maxTranslatedContentLength(sourceText)) return { kind: "fail", reason: "length" };
+  if (hasBrandSpacingSlip(sourceText, answer.text)) return { kind: "fail", reason: "script" };
   if (!scriptLooksTranslated(sourceText, answer.text, targetLang)) return { kind: "fail", reason: "script" };
   return { kind: "translated" };
 }

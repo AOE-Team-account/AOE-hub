@@ -1,3 +1,4 @@
+import { hasBrandSpacingSlip, hasRtlScriptMix, isBadBoardNameTranslation } from "./quality";
 // The pure part of building and mending an AI-added language: which interface
 // keys the AI covers, how a translated reply is checked, and the "fill in the
 // missing keys" step. It has no database, no AI and no server-only imports of
@@ -139,6 +140,7 @@ export function validateTranslations(
   en: Record<string, string>,
   keys: readonly string[],
   out: Record<string, unknown> | null,
+  targetLang?: string,
 ): { good: { key: string; value: string }[]; bad: string[] } {
   const good: { key: string; value: string }[] = [];
   const bad: string[] = [];
@@ -154,7 +156,9 @@ export function validateTranslations(
       typeof v !== "string" || !v.trim() || v.length > maxTranslatedLength(source) ||
       ODD_TAG.test(v) || (ENTITY.test(v) && !ENTITY.test(source)) ||
       (INVISIBLE.test(v) && !INVISIBLE.test(source)) || hasDisallowedScheme(v, source) ||
-      !sameSet(source, v, PLACEHOLDERS) || !sameSet(source, v, TAGS)
+      !sameSet(source, v, PLACEHOLDERS) || !sameSet(source, v, TAGS) ||
+      hasBrandSpacingSlip(source, v) ||
+      (targetLang ? hasRtlScriptMix(source, v, targetLang) || isBadBoardNameTranslation(key, source, v, targetLang) : false)
     ) {
       bad.push(key);
       continue;
@@ -321,7 +325,7 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
     return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
   }
 
-  const { good, bad } = validateTranslations(en, pick, out);
+  const { good, bad } = validateTranslations(en, pick, out, code);
   if (good.length && !(await deps.save(code, good))) {
     await deps.refundBudget();
     return { ok: false, error: "Could not save the translation. It will try again." };
