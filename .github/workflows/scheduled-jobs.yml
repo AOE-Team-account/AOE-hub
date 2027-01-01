@@ -51,7 +51,7 @@ jobs:
           run_chore "rescan" curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/rescan"
           # Privacy section 10: delete the 1-year records of emails removed from the block list.
           run_chore "purge-blocked-email-records" curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/purge-blocked-email-records"
-          # The Buzzora Board (news, laws, regulations) and the Videos picks. A failure here must not stop the other chores.
+          # The Buzzora Board (news, laws, regulations) and the Videos picks (checked daily, posted once per rolling 7 days by default). A failure here must not stop the other chores.
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/buzzora" || echo "buzzora job failed"
           curl -fsS -m 600 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/video-picks" || echo "video picks job failed"
           # The daily automatic policy check: reports possible breaches in new posts and comments (never deletes or warns).

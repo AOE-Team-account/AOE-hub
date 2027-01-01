@@ -7,7 +7,7 @@ import { ensureSystemUser } from "./system-user";
 import { getSetting } from "./settings";
 import { cleanText, parseJson } from "./text";
 
-// The daily "Videos" job. It asks YouTube (official search service, needs a
+// The weekly "Videos" job (checked by the daily timer). It asks YouTube (official search service, needs a
 // YouTube Data API key in YOUTUBE_API_KEY) for videos whose ideas match the
 // philosophy books in the AI's library (Charlotte Mason, Montessori, the
 // unschooling books...), checks each video's text and top comments against
@@ -23,7 +23,7 @@ import { cleanText, parseJson } from "./text";
 const YT = "https://www.googleapis.com/youtube/v3";
 
 // Searches about homeschooling and unschooling in practice, and about the ideas the library's books share.
-// Three are used each day, in rotation, so the picks stay varied.
+// Three are used each time a post is due, in rotation, so the picks stay varied.
 const YT_QUERIES: { q: string; lang?: string }[] = [
   { q: "how to start unschooling", lang: "en" },
   { q: "child-led learning at home ideas", lang: "en" },
@@ -45,7 +45,7 @@ const PHILOSOPHY_BRIEF = `The library's books are by Charlotte Mason (Home Educa
 The spirit they share (a video does not need to name them or follow any one method): the child is a whole person to be respected, not a container to fill; education is an atmosphere, a discipline and a life; learning through real experience, nature, living books and first-hand contact with ideas; good habits and character formed gently and steadily; a prepared environment and child-led, hands-on activity; trust in children's natural curiosity and drive to learn; respect for how the child's mind and brain develop; learning that is not limited to school.`;
 
 export interface VideoReport {
-  enabled: boolean; keyPresent: boolean; remainingToday: number; found: number; kept: number;
+  enabled: boolean; keyPresent: boolean; remainingThisWeek: number; found: number; kept: number;
   posted: { title: string; url: string; score?: number }[];
   skipped: { title: string; why: string }[];
   /** Dry runs only: every scored video with its closest books. */
@@ -145,18 +145,37 @@ export async function runVideoPicks(opts: { dry?: boolean; maxPosts?: number } =
   const dry = !!opts.dry;
   const db = createServiceRoleClient();
   const key = process.env.YOUTUBE_API_KEY?.trim() ?? "";
-  const report: VideoReport = { enabled: true, keyPresent: !!key, remainingToday: 0, found: 0, kept: 0, posted: [], skipped: [], log: [], dry };
+  const report: VideoReport = { enabled: true, keyPresent: !!key, remainingThisWeek: 0, found: 0, kept: 0, posted: [], skipped: [], log: [], dry };
   report.enabled = (await getSetting("video_picks_enabled", true)) !== false;
   if (!report.enabled) { report.log.push("Switched off in hub_settings (video_picks_enabled)."); return report; }
+  // Rolling 168 hours. The retired video_picks_daily_cap setting is ignored:
+  // only video_picks_weekly_cap applies, defaulting to 1 when no row exists.
+  // Check this before any YouTube request so a run that is not due uses no quota.
+  const week = 7 * 86_400_000;
+  const rawCap = Number(await getSetting("video_picks_weekly_cap", 1));
+  const cap = Number.isFinite(rawCap) ? Math.max(0, Math.floor(rawCap)) : 1;
+  const { data: recent, count, error: countError } = await db.from("experience_posts")
+    .select("created_at", { count: "exact" })
+    .eq("category", "videos").eq("is_ai", true)
+    .gte("created_at", new Date(Date.now() - week).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(Math.max(1, cap));
+  // If the count cannot be read, stop instead of searching or adding another post.
+  if (countError || count === null || count === undefined) throw new Error("Could not count this week's video posts.");
+  report.remainingThisWeek = Math.max(0, Math.min(cap - count, opts.maxPosts ?? cap));
+  if (count >= cap) {
+    // Newest first: the count drops below the cap when this post leaves the window.
+    const frees = cap > 0 ? recent?.[cap - 1] : undefined;
+    const nextDue = frees ? new Date(new Date(frees.created_at as string).getTime() + week).toISOString() : null;
+    const line = `video picks: weekly cap reached (${count}/${cap} in last 7 days), ${nextDue ? `next due ~${nextDue}` : cap === 0 ? "weekly cap is 0, so posting is paused" : "next due after older video posts leave the 7-day window"}`;
+    report.log.push(line);
+    console.log(line);
+    return report;
+  }
+  if (report.remainingThisWeek <= 0) { report.log.push(`video picks: no posts requested this run (${count}/${cap} in last 7 days).`); return report; }
   if (!key) { report.log.push("No YOUTUBE_API_KEY is set, so there is nothing to search with yet."); return report; }
 
-  const cap = Number(await getSetting("video_picks_daily_cap", 3)) || 0;
-  const startOfDay = new Date(); startOfDay.setUTCHours(0, 0, 0, 0);
-  const { count } = await db.from("experience_posts").select("id", { count: "exact", head: true }).eq("category", "videos").eq("is_ai", true).gte("created_at", startOfDay.toISOString());
-  report.remainingToday = Math.max(0, Math.min(cap - (count ?? 0), opts.maxPosts ?? cap));
-  if (report.remainingToday <= 0) { report.log.push(`Daily limit reached (${cap}).`); return report; }
-
-  // 1. search (three of the queries each day, so the daily search allowance is never close to used up)
+  // 1. search (three of the queries per due run, so the daily YouTube search allowance is never close to used up)
   const day = Math.floor(Date.now() / 86_400_000);
   const today = [0, 1, 2].map((k) => YT_QUERIES[(day * 3 + k) % YT_QUERIES.length]);
   const ids = new Set<string>();
@@ -231,7 +250,7 @@ export async function runVideoPicks(opts: { dry?: boolean; maxPosts?: number } =
   const systemId = dry ? "dry-run" : await ensureSystemUser();
   const usedChannels = new Set<string>();
   for (const p of picks) {
-    if (report.posted.length >= report.remainingToday) break;
+    if (report.posted.length >= report.remainingThisWeek) break;
     const v = items.find((x) => x.id === p.id)!;
     // No channel is featured twice in 14 days, so one voice never takes over the tag.
     const chan = cleanText(v.channel, 60);

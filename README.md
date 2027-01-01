@@ -142,7 +142,7 @@ Check on the live host which header the proxy really writes, then set **one** of
 | `AI_MIN_SIMILARITY` | Optional. Minimum match score for a passage to count (default 0.4). |
 | `AI_RATE_LIMIT` | Test only: `off` lifts AI limits for requests to localhost. |
 | `INDEX_TIMING` | Optional. Any value logs how long each indexing step takes. |
-| `YOUTUBE_API_KEY` | Secret. For the Videos picks job (`api/cron/video-picks`). Without it the job just logs that it has nothing to search with. |
+| `YOUTUBE_API_KEY` | Secret. For the weekly Videos picks job (`api/cron/video-picks`). Without it the job just logs that it has nothing to search with. |
 
 ### Email
 
@@ -171,8 +171,14 @@ The job addresses live under `src/app/api/cron/`. Each one is a `POST` that need
 | When (UTC) | Calls | What it does |
 |---|---|---|
 | Every 15 minutes | `check-pending-scans`, `index-knowledge` | Finishes uploads whose virus check was still waiting and retries links waiting for a safety check; updates the AI's search data. |
-| Every day 03:17 | `purge-trash`, `storage-check`, `rescan`, `purge-blocked-email-records`, then `buzzora`, `video-picks`, `auto-check` | Erases what is 30 days past deletion; warns at 8, 9 and 10 GB of R2 storage and at 80 and 90 GB of B2 storage; re-checks every outside link and tells the Creator about new member websites (inside `sync-link-blocklist`, also available as `recheck-links`); re-checks stored files against fresh virus signatures; deletes 1-year blocked-email records; refreshes Buzzora (news and laws) and Videos; runs the daily automatic policy check (reports only, never deletes or warns). The first four run even if an earlier one fails, and then the job fails so it is noticed. |
+| Every day 03:17 | `purge-trash`, `storage-check`, `rescan`, `purge-blocked-email-records`, then `buzzora`, `video-picks`, `auto-check` | Erases what is 30 days past deletion; warns at 8, 9 and 10 GB of R2 storage and at 80 and 90 GB of B2 storage; re-checks every outside link and tells the Creator about new member websites (inside `sync-link-blocklist`, also available as `recheck-links`); re-checks stored files against fresh virus signatures; deletes 1-year blocked-email records; refreshes Buzzora (news and laws) and checks Videos (see Weekly video picks below); runs the daily automatic policy check (reports only, never deletes or warns). The first four run even if an earlier one fails, and then the job fails so it is noticed. |
 | Every Monday 01:41 | `weekly-digest` | Sends the best-posts email to members who opted in (not to those emailed in the last 6 days). Needs `BREVO_API_KEY` in the hub. A manual run does not send real emails. |
+
+## Weekly video picks
+
+The daily timer still calls `video-picks`, but by default the job posts only **one AI-chosen video per rolling 7 days**. It counts `is_ai` posts with category `videos` created in the last 7 days before searching YouTube. When the cap is reached, it logs a skip with the approximate next due date and returns success.
+
+The limit is read from `hub_settings` as `video_picks_weekly_cap`; if that row does not exist, the job uses **1**. The old `video_picks_daily_cap` setting is retired and ignored. `?dry=1` uses the same weekly limit and shows what would be posted without saving anything.
 
 ## Buzzora news from Muse (Pipi) in Slack
 

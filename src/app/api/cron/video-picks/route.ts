@@ -5,7 +5,8 @@ import { isCronRequest } from "@/lib/server-secrets";
 export const runtime = "nodejs";
 export const maxDuration = 600;
 
-// The daily "Videos" job (CRON_SECRET, like the other cron routes). ?dry=1 shows what it WOULD post.
+// The weekly "Videos" job. The daily timer still calls it (CRON_SECRET, like the other cron routes).
+// When this week’s cap is reached it returns success without searching. ?dry=1 shows what it WOULD post.
 export async function POST(request: Request) {
   if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
