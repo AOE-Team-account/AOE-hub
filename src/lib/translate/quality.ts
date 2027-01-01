@@ -25,13 +25,13 @@ export function maxTranslatedContentLength(sourceText: string, targetLang?: stri
 
 type LengthScript = "zh" | "ja" | "ko" | "alpha";
 
-// Conservative lower bounds. Links, addresses and code are the same in every language.
+// Very loose backstop for severe truncation. Links, addresses and code are the same in every language.
 const MIN_LENGTH_RATIOS: Record<LengthScript, Record<LengthScript, number>> = {
   //          zh    ja    ko    alphabetic
-  zh:    { zh: 0.60, ja: 0.65, ko: 0.90, alpha: 1.25 },
-  ja:    { zh: 0.30, ja: 0.50, ko: 0.50, alpha: 0.65 },
-  ko:    { zh: 0.30, ja: 0.45, ko: 0.50, alpha: 0.80 },
-  alpha: { zh: 0.16, ja: 0.25, ko: 0.28, alpha: 0.45 },
+  zh:    { zh: 0.25, ja: 0.30, ko: 0.35, alpha: 0.50 },
+  ja:    { zh: 0.12, ja: 0.20, ko: 0.20, alpha: 0.28 },
+  ko:    { zh: 0.12, ja: 0.18, ko: 0.20, alpha: 0.35 },
+  alpha: { zh: 0.06, ja: 0.10, ko: 0.12, alpha: 0.20 },
 };
 
 function lengthCheckText(text: string): string {
@@ -422,6 +422,124 @@ function canRemainUnchanged(source: string, targetLang: string): boolean {
   return false;
 }
 
+
+const LIST_LINE = /^\s*(?:[-*+•‣◦▪–—]\s+|\d{1,3}[.)]\s+|\d{1,3}[、．]\s*|[（(]\d{1,3}[)）]\s*)/u;
+const SENTENCE_END = /[.!?。！？．؟۔׃।॥…]/u;
+const ABBREVIATIONS = new Set([
+  "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "mt", "vs", "etc", "e.g", "i.e", "no", "nr",
+  "fig", "figs", "approx", "ca", "cf", "al", "inc", "ltd", "co", "dept", "est", "jan", "feb", "mar",
+  "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec", "z.b", "bzw", "usw", "ggf", "evtl",
+  "inkl", "vgl", "hr", "fr", "d.h", "u.a", "mme", "mlle", "pp", "vol", "ed", "a.m", "p.m", "u.s", "u.k",
+]);
+
+function endsWithSentencePunctuation(text: string): boolean {
+  let end = text.trim();
+  // Ignore closing wrappers, formatting and emoji after the actual ending.
+  for (;;) {
+    const next = end.replace(/(?:[\s"'”’»›)\]}>*_~\u061C\u200B-\u200F\u2066-\u2069\uFEFF」』）】》]|[\p{Extended_Pictographic}\uFE0F\u200D])+$/u, "");
+    if (next === end) break;
+    end = next;
+  }
+  return /[.!?。！？．؟۔׃।॥…]$/u.test(end);
+}
+
+export function translationStructure(text: string): { sentences: number; paragraphs: number; lists: number; ended: boolean } {
+  const normalized = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u061C\u200B-\u200F\u2066-\u2069\uFEFF]/gu, "")
+    .replace(/<li\b[^>]*>/gi, "\n- ")
+    .replace(/<\/(?:p|div|li|h[1-6]|ul|ol|blockquote|tr)>|<br\s*\/?>/gi, "\n")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/(?:https?:\/\/|www\.)[^\s<>。！？؟۔׃]+|[^\s@<>。！？؟۔]+@[^\s@<>。！？؟۔]+\.[^\s@<>。！？؟۔]+/gi, (m) => {
+      const tail = m.match(/[.!?]+$/u)?.[0] ?? "";
+      return "URL" + tail;
+    });
+
+  const lines = normalized.split("\n").map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l));
+  let sentences = 0;
+  let lists = 0;
+  for (const raw of lines) {
+    const isList = LIST_LINE.test(raw);
+    if (isList) lists++;
+    const line = isList ? raw.replace(LIST_LINE, "") : raw;
+    const chars = [...line];
+    let current = "";
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      current += ch;
+      if (!SENTENCE_END.test(ch)) continue;
+
+      let j = i + 1;
+      while (j < chars.length && /[.!?。！？．؟۔׃।॥…"”’»›)\]」』）】》]/u.test(chars[j])) j++;
+      const group = chars.slice(i, j).join("");
+      const next = chars[j] ?? "";
+      const before = current.slice(0, -1);
+
+      if (ch === "." && !/[!?。！？．؟۔׃।॥]/u.test(group)) {
+        const prev = chars[i - 1] ?? "";
+        if (/\d/u.test(prev) && /\d/u.test(chars[i + 1] ?? "")) continue;
+        const joinedSentence = /\p{Ll}/u.test(prev) && /\p{Lu}/u.test(next) && /\p{Ll}/u.test(chars[j + 1] ?? "");
+        if (next && !/\s/u.test(next) && !joinedSentence && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(next)) continue;
+        const word = before.match(/([\p{L}\p{M}][\p{L}\p{M}."']*)$/u)?.[1] ?? "";
+        if (next && (ABBREVIATIONS.has(word.toLowerCase()) || /^\p{Lu}$/u.test(word) || /^(?:\p{L}\.)+\p{L}$/u.test(word))) continue;
+        if (next && group === ".") {
+          const rest = chars.slice(j).join("").trimStart();
+          if (/^\p{Ll}/u.test(rest)) continue;
+        }
+      }
+
+      current += chars.slice(i + 1, j).join("");
+      i = j - 1;
+      if (/[\p{L}\p{N}]/u.test(current)) {
+        sentences++;
+        current = "";
+      }
+    }
+    if (/[\p{L}\p{N}]/u.test(current)) sentences++;
+  }
+  return { sentences, paragraphs: lines.length, lists, ended: endsWithSentencePunctuation(lines[lines.length - 1] ?? "") };
+}
+
+/** Describe clearly missing parts of a translation; null when its structure is acceptable. */
+export function translationStructureProblem(sourceText: string, output: string): string | null {
+  const s = translationStructure(sourceText);
+  const o = translationStructure(output);
+  const lostEnd = s.ended && !o.ended;
+
+  if (s.sentences >= 4 && o.sentences / s.sentences <= 0.55) {
+    return "Sentences are missing (" + o.sentences + " of " + s.sentences + ").";
+  }
+  if (lostEnd && s.sentences - o.sentences >= 1 && s.sentences >= 2) {
+    return "Sentences are missing and the output stops before the end (" + o.sentences + " of " + s.sentences + ").";
+  }
+
+  if (s.lists >= 3) {
+    // Plain translated lines can still preserve the content of a bulleted list.
+    const kept = Math.max(o.lists, Math.min(o.paragraphs, s.lists));
+    if (s.lists - kept >= 2 && kept / s.lists <= 0.6) {
+      return "List items are missing (" + o.lists + " of " + s.lists + ").";
+    }
+  }
+
+  if (s.paragraphs >= 3 && s.paragraphs - o.paragraphs >= 2 && o.paragraphs / s.paragraphs <= 0.5) {
+    // Joining paragraphs while keeping their sentences is acceptable.
+    if (lostEnd || o.sentences < s.sentences * 0.75) {
+      return "Paragraphs are missing (" + o.paragraphs + " of " + s.paragraphs + ").";
+    }
+  }
+
+  if (lostEnd) {
+    // A complete translation may omit the final period after a closing bracket,
+    // or end with a web or email address.
+    const trimmed = output.trim();
+    const closed = /[)\]}）】」』"”’»]$/u.test(trimmed);
+    const address = /(?:https?:\/\/\S*|www\.\S+|[^\s@]+@[^\s@]+\.[^\s@]+)$/iu.test(trimmed);
+    if ((closed || address) && o.sentences >= s.sentences) return null;
+    return "The source ends with punctuation, but the output does not; its final sentence may be incomplete.";
+  }
+  return null;
+}
+
 export function judgeAiAnswer(
   sourceText: string,
   answer: { source: string | null; text: string } | undefined,
@@ -470,7 +588,10 @@ export function judgeAiAnswer(
     }
   }
   const minimum = minTranslatedContentLength(sourceText, targetLang, answer.source);
-  if (minimum > 0 && lengthCheckText(answer.text).length < minimum) return { kind: "fail", reason: "too-short" };
+  if (minimum > 0) {
+    if (lengthCheckText(answer.text).length < minimum) return { kind: "fail", reason: "too-short" };
+    if (translationStructureProblem(sourceText, answer.text)) return { kind: "fail", reason: "too-short" };
+  }
   return { kind: "translated" };
 }
 
@@ -485,9 +606,16 @@ export function translationFailureDetail(
     case "length":
       return "Output has " + (answer?.text.length ?? 0) + " characters; limit is " +
         maxTranslatedContentLength(sourceText, targetLang) + " for source length " + sourceText.length + ".";
-    case "too-short":
-      return "Output is too short: " + lengthCheckText(answer?.text ?? "").length + " characters excluding links and code; minimum is " +
-        minTranslatedContentLength(sourceText, targetLang, answer?.source) + " for source length " + sourceText.length + ".";
+    case "too-short": {
+      const minimum = minTranslatedContentLength(sourceText, targetLang, answer?.source);
+      const length = lengthCheckText(answer?.text ?? "").length;
+      if (minimum > 0 && length < minimum) {
+        return "Output is too short: " + length + " characters excluding links and code; minimum is " +
+          minimum + " for source length " + sourceText.length + ".";
+      }
+      const problem = translationStructureProblem(sourceText, answer?.text ?? "");
+      return "Output is too short or incomplete: " + (problem ?? "part of the source is missing.");
+    }
     case "missing": return "The provider response has no translation for this item.";
     case "zh-tw-pronoun": return "The Traditional Chinese (zh-TW) output uses the formal 您; use the friendly 你 instead.";
     case "echo": return "The output is unchanged source text for a different target language.";
