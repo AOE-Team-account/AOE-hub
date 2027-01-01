@@ -266,7 +266,7 @@ export function cachedSameIsTrustworthy(sourceLang: string | null | undefined, t
   return !scriptContradictsLanguage(originalText, targetLang);
 }
 
-export type AiFailReason = "echo" | "script" | "missing" | "length" | "brand-spacing" | "rtl-script-mix" | "japanese" | "refusal";
+export type AiFailReason = "zh-tw-pronoun" | "echo" | "script" | "missing" | "length" | "brand-spacing" | "rtl-script-mix" | "japanese" | "refusal";
 export type AiVerdict =
   | { kind: "same" }
   | { kind: "translated" }
@@ -313,6 +313,11 @@ function guardBaseLanguage(lang: string): string {
   return normalizeLang(lang).split("-")[0];
 }
 
+/** Only Traditional Chinese (Taiwan) uses the friendly second-person rule. */
+export function hasFormalTaiwanPronoun(output: string, targetLang: string): boolean {
+  return targetLang.trim().toLowerCase().replace(/_/g, "-") === "zh-tw" && output.includes("您");
+}
+
 export function judgeAiAnswer(
   sourceText: string,
   answer: { source: string | null; text: string } | undefined,
@@ -321,6 +326,7 @@ export function judgeAiAnswer(
   if (!answer || !answer.text.trim()) return { kind: "fail", reason: "missing" };
   const echo = answer.text.trim() === sourceText.trim();
   const targetBase = normalizeLang(targetLang).split("-")[0];
+  if (!echo && hasFormalTaiwanPronoun(answer.text, targetLang)) return { kind: "fail", reason: "zh-tw-pronoun" };
   if (languagesMatch(answer.source, targetLang)) {
     if (!contradictsClaimedLanguage(sourceText, targetLang)) return { kind: "same" };
     // The model named the target language for text clearly written in another one.
@@ -371,6 +377,7 @@ export function translationFailureDetail(
       return "Output has " + (answer?.text.length ?? 0) + " characters; limit is " +
         maxTranslatedContentLength(sourceText, targetLang) + " for source length " + sourceText.length + ".";
     case "missing": return "The provider response has no translation for this item.";
+    case "zh-tw-pronoun": return "The Traditional Chinese (zh-TW) output uses the formal 您; use the friendly 你 instead.";
     case "echo": return "The output is unchanged source text for a different target language.";
     case "brand-spacing": return "The translated text removed the space in Alpha Omega.";
     case "rtl-script-mix": return "The output introduces Hebrew or Arabic letters that are not in the source.";

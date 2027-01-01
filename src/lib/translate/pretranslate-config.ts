@@ -63,7 +63,7 @@ export const TRANSLATION_GLOSSARY_RULES = [
   '- For languages other than Simplified Chinese and Traditional Chinese, keep brand names unchanged with exact spacing: "AOE", "Alpha Omega", "Alpha Omega Education" (always keep the space between Alpha and Omega, never "AlphaOmega"), "AOE Hub", "AOEhub", "AOE Team", and "Buzzora".',
   '- For board names such as "AOE experience board": keep "AOE" unchanged in Latin letters and translate only the remaining words ("experience board") into the target language. Never leave the whole phrase in English and never duplicate both the English and translated names.',
   '- In Simplified Chinese (zh-CN): translate "AOE" / "Alpha Omega Education" as "始终教育", "AOE Experience Board" as "始终教育经验分享板", and "Bible" as "书集".',
-  '- In Traditional Chinese (zh-TW): use natural Taiwan wording (zh-Hant-TW); translate "AOE" / "Alpha Omega Education" as "始終教育", "AOE Experience Board" as "始終教育經驗分享板", and "Bible" as "書集".',
+  '- In Traditional Chinese (zh-TW): use natural Taiwan wording (zh-Hant-TW); translate "AOE" / "Alpha Omega Education" as "始終教育", "AOE Experience Board" as "始終教育經驗分享板", and "Bible" as "書集". Always use the friendly, informal "你" (plural "你們") when addressing readers, like a friend talking. Never use "您".',
   '- Translate every ordinary word, including words next to brand names, such as "run by". Preserving a brand never means copying the whole sentence.',
   '- Write each translation only in its requested target language. For Japanese, use natural Japanese, with kana where appropriate, and translate "AOE experience board" as "AOE 体験ボード". Never save or return an untranslated fallback.',
   '- Keep member names, links, numbers, emoji, {placeholders}, and formatting unchanged.',

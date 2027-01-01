@@ -283,6 +283,7 @@ function uiFailure(v: unknown, source: string, key: string, targetLang?: string)
   if (!sameSet(source, v, TAGS)) return fail("html", "The HTML tags differ from the source.");
   if (hasBrandSpacingSlip(source, v)) return fail("brand-spacing", "The translated text removed the space in Alpha Omega.");
   if (targetLang) {
+    if (targetLang.trim().toLowerCase().replace(/_/g, "-") === "zh-tw" && v.includes("您")) return fail("zh-tw-pronoun", "The Traditional Chinese (zh-TW) output uses the formal 您; use the friendly 你 instead.");
     if (hasRtlScriptMix(source, v, targetLang)) return fail("rtl-script-mix", "The output introduces Hebrew or Arabic letters that are not in the source.");
     if (isChineseForJapanese(source, v, targetLang)) return fail("japanese", "The output for Japanese appears to be Chinese.");
     if (isBadBoardNameTranslation(key, source, v, targetLang)) return fail("board-name", "The board name still contains the English phrase.");
