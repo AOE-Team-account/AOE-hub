@@ -397,3 +397,10 @@ html:lang(zh-TW) .thankyou-page {
 /* Copy-failure note (Job 3, §1b): under the address box when both copy
    methods fail and the address text has been selected for manual copy. */
 :is(.support-page, .thankyou-page) .copy-failed { font-size: 13.5px; color: var(--pin-text); margin: 8px 0 2px; font-weight: 500; }
+
+/* Sign-in prompt shown to visitors who are not signed in. */
+:is(.support-page, .thankyou-page) .guest-signin { margin-bottom: 48px; }
+:is(.support-page, .thankyou-page) .guest-signin-card { max-width: 600px; margin: 0 auto; padding: 28px 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); text-align: center; line-height: 1.6; }
+:is(.support-page, .thankyou-page) .guest-signin-card h2 { margin-top: 0; }
+:is(.support-page, .thankyou-page) a.guest-signin-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px; padding: 10px 28px; border-radius: 12px; background: var(--accent); color: var(--accent-text); font-weight: 500; text-decoration: none; }
+:is(.support-page, .thankyou-page) a.guest-signin-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

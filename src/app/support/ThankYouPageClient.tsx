@@ -1,6 +1,7 @@
 "use client";
 
-import { useRequireAuthPage } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
+import Link from "next/link";
 import { loginUrlWithReturn } from "@/lib/safe-return-path";
 import { useLanguage } from "@/contexts/LanguageContext";
 import "./support.css";
@@ -109,10 +110,31 @@ function ThankYouScene() {
 }
 
 export default function ThankYouPageClient() {
-  // Signed-in only, same gate as /support.
-  const ready = useRequireAuthPage(loginUrlWithReturn("/support/thank-you"), undefined, { openSignInModal: false });
+  // Signed-in only. Guests see a sign-in prompt instead of the thank-you message.
+  const { hydrated, status } = useAuth();
   const { t } = useLanguage();
-  if (!ready) return null;
+  if (!hydrated) {
+    return (
+      <div className="scene thankyou-page">
+        <p className="muted" role="status">{t("common.loading")}</p>
+      </div>
+    );
+  }
+  if (status !== "authed") {
+    return (
+      <div className="scene thankyou-page">
+        <section className="pick guest-signin" aria-labelledby="thankyou-signin-h">
+          <div className="guest-signin-card">
+            <h1 id="thankyou-signin-h" className="section-h">{t("thankyou.guest.title")}</h1>
+            <p>{t("thankyou.guest.text")}</p>
+            <Link href={loginUrlWithReturn("/support")} className="guest-signin-link">
+              {t("support.guest.button")}
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="scene thankyou-page">

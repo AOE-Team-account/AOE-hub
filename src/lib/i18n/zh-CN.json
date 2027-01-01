@@ -1890,5 +1890,10 @@
   "exp.viewsRepliesOneReply": "{views} 次浏览 · {replies} 条回复",
   "exp.viewsRepliesOneBoth": "{views} 次浏览 · {replies} 条回复",
   "delete.donePost": "您的帖子已删除。",
-  "delete.doneFile": "您的文件已删除。"
+  "delete.doneFile": "您的文件已删除。",
+  "support.guest.title": "想给这颗小种子浇浇水吗？",
+  "support.guest.text": "有你在这里，我们就很开心啦！如果你已满 18 岁，想送上一份小心意，登录后我们会带你回到这里。",
+  "support.guest.button": "登录",
+  "thankyou.guest.title": "这里有一份感谢在等你",
+  "thankyou.guest.text": "登录后就能看到感谢页面啦。"
 }

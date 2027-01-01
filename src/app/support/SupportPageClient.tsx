@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRequireAuthPage } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { loginUrlWithReturn } from "@/lib/safe-return-path";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LOGO_SRC, PAYPAL_ME_URL, SHOW_TRON_ROW, WALLET_ADDRESS, WALLET_HOLDER } from "./placeholders";
@@ -508,9 +508,11 @@ function VineDivider() {
   );
 }
 
-export default function SupportPageClient() {
-  // Signed-in only: guests are redirected to "/" once auth has hydrated.
-  const ready = useRequireAuthPage(loginUrlWithReturn("/support"), undefined, { openSignInModal: false });
+export default function SupportPageClient({ initialSignedIn = false }: { initialSignedIn?: boolean }) {
+  // Everyone can read this page. Only signed-in members can confirm they are 18+
+  // and see the ways to give. The server says only whether there is a session.
+  const { hydrated, status } = useAuth();
+  const member = hydrated ? status === "authed" : initialSignedIn;
   const { t } = useLanguage();
 
   // The 18+ checkbox gates everything below it. Unticked (initial state):
@@ -530,6 +532,7 @@ export default function SupportPageClient() {
   const addrRefs = useRef<Record<string, HTMLSpanElement | null>>({});
 
   function toggleAge() {
+    if (!member) return;
     if (ageOk) {
       // Unticking locks everything again and clears the selection, so the
       // unticked state shows no tile selected, and clears any "Copied" label.
@@ -545,12 +548,12 @@ export default function SupportPageClient() {
   }
 
   function pickTile(n: number) {
-    if (!ageOk) return;
+    if (!member || !ageOk) return;
     setSelected(n);
   }
 
   async function copyAddress(address: string, key: string) {
-    if (!ageOk) return;
+    if (!member || !ageOk) return;
     // 1) Clipboard API. 2) Fallback: hidden textarea + document.execCommand.
     // 3) If both fail, select the address text already shown on the page so
     // the user can copy it by hand (Cmd/Ctrl+C). The address is always
@@ -602,8 +605,6 @@ export default function SupportPageClient() {
       if (copyTimer.current) clearTimeout(copyTimer.current);
     };
   }, []);
-
-  if (!ready) return null;
 
   const goodItems = [
     { title: t("support.good.1.title"), text: t("support.good.1.text") },
@@ -693,8 +694,8 @@ export default function SupportPageClient() {
 
   return (
     <div className="scene support-page">
-      {/* Back control goes to Settings, per the page rules. */}
-      <Link href="/settings" className="back">
+      {/* Members go back to Settings, per the page rules. Guests go to the public board. */}
+      <Link href={member ? "/settings" : "/experience"} className="back">
         <svg
           width="16"
           height="16"
@@ -708,7 +709,7 @@ export default function SupportPageClient() {
         >
           <path d="M15 6l-6 6 6 6" />
         </svg>
-        {t("support.back")}
+        {member ? t("support.back") : t("tabs.experience")}
       </Link>
 
       {/* Logo in the landscape. Plain <img> (not next/image): the replacement
@@ -764,6 +765,8 @@ export default function SupportPageClient() {
 
       <VineDivider />
 
+      {member ? (
+        <>
       {/* ==== Gift picker (Job 2). Unticked: section has .is-locked, tiles get
       aria-disabled="true" and none is selected, CTA gets aria-disabled="true"
       and has no href. Ticked: tiles selectable, CTA is a link to PAYPAL_ME_URL. ==== */}
@@ -860,7 +863,7 @@ export default function SupportPageClient() {
         <a
           className="cta"
           href={
-            ageOk && !PAYPAL_ME_URL.includes("[PLACEHOLDER:")
+            member && ageOk && !PAYPAL_ME_URL.includes("[PLACEHOLDER:")
               ? paypalHref(selected, customAmount, currency)
               : undefined
           }
@@ -869,7 +872,7 @@ export default function SupportPageClient() {
           aria-disabled={ageOk ? undefined : true}
           tabIndex={ageOk ? undefined : -1}
           onClick={
-            ageOk && !PAYPAL_ME_URL.includes("[PLACEHOLDER:")
+            member && ageOk && !PAYPAL_ME_URL.includes("[PLACEHOLDER:")
               ? undefined
               : (e) => e.preventDefault()
           }
@@ -995,6 +998,19 @@ export default function SupportPageClient() {
           </div>
         </div>
       </section>
+
+        </>
+      ) : (
+        <section className="pick guest-signin" aria-labelledby="guest-signin-h">
+          <div className="guest-signin-card">
+            <h2 id="guest-signin-h" className="section-h">{t("support.guest.title")}</h2>
+            <p>{t("support.guest.text")}</p>
+            <Link href={loginUrlWithReturn("/support")} className="guest-signin-link">
+              {t("support.guest.button")}
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* No local footer here: the site's global TopBar / Footer come from the
       app layout and are NOT re-rendered or edited by this page. */}

@@ -1890,5 +1890,10 @@
   "exp.viewsRepliesOneReply": "{views} views · {replies} reply",
   "exp.viewsRepliesOneBoth": "{views} view · {replies} reply",
   "delete.donePost": "Your post has been deleted.",
-  "delete.doneFile": "Your file has been deleted."
+  "delete.doneFile": "Your file has been deleted.",
+  "support.guest.title": "Want to water this little seed?",
+  "support.guest.text": "Just being here means a lot to us! If you're 18 or older and would like to send a gift, sign in and we'll bring you right back here.",
+  "support.guest.button": "Sign in",
+  "thankyou.guest.title": "A little thank-you is waiting",
+  "thankyou.guest.text": "Sign in and we'll show you your thank-you page."
 }

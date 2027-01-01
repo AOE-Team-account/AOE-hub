@@ -1890,5 +1890,10 @@
   "exp.viewsRepliesOneReply": "{views} 次瀏覽 · {replies} 條回覆",
   "exp.viewsRepliesOneBoth": "{views} 次瀏覽 · {replies} 條回覆",
   "delete.donePost": "您的貼文已刪除。",
-  "delete.doneFile": "您的檔案已刪除。"
+  "delete.doneFile": "您的檔案已刪除。",
+  "support.guest.title": "想幫這顆小種子澆澆水嗎？",
+  "support.guest.text": "有你在這裡，我們就很開心啦！如果你已滿 18 歲，想送上一份小心意，登入後我們會帶你回到這裡。",
+  "support.guest.button": "登入",
+  "thankyou.guest.title": "這裡有一份感謝在等你",
+  "thankyou.guest.text": "登入後就能看到感謝頁面啦。"
 }
