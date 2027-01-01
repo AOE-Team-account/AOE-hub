@@ -16,13 +16,9 @@ export function generateMetadata() {
 }
 
 export default async function ExperienceBoardPage() {
-  const pinnedIdsPromise = shownPinnedPostIds();
   // The list and the language don't depend on each other, so load them together.
-  const [pinnedIds, { posts, hasMore }, { t, lang }] = await Promise.all([
-    pinnedIdsPromise,
-    pinnedIdsPromise.then((excludeIds) => listExperiencePostsPage({ limit: EXPERIENCE_PAGE_SIZE, offset: 0, excludeIds })),
-    getServerT(),
-  ]);
+  const [{ posts, hasMore }, { t, lang }] = await Promise.all([listExperiencePostsPage({ limit: EXPERIENCE_PAGE_SIZE, offset: 0, excludeShownPins: true }), getServerT()]);
+  const pinnedIds = await shownPinnedPostIds();
 
   // One batched lookup for every author on the board (was two queries per author).
   const [authors, cached] = await Promise.all([

@@ -2,6 +2,8 @@
 // `experience_posts` and `comments` tables.
 
 import { createClient } from "@/lib/supabase/server";
+import { shownPinnedPostIds } from "./pinned";
+import { PINNED_SHOWN } from "@/lib/pins/rotate";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { PUBLIC_PROFILE_COLUMNS, publicDisplayName, userFromProfileRow, type ProfileRow } from "@/lib/profile";
 import { cleanHtml } from "@/lib/html/sanitize";
@@ -97,10 +99,12 @@ export function parseExcludedIds(raw: string): string[] | null {
   return ids;
 }
 
-export async function listExperiencePostsPage(opts: { limit?: number; offset?: number; excludeIds?: readonly string[] } = {}): Promise<{ posts: ExperiencePost[]; hasMore: boolean }> {
+export async function listExperiencePostsPage(opts: { limit?: number; offset?: number; excludeIds?: readonly string[]; excludeShownPins?: boolean } = {}): Promise<{ posts: ExperiencePost[]; hasMore: boolean }> {
   const limit = Math.min(50, Math.max(1, Math.floor(opts.limit ?? EXPERIENCE_PAGE_SIZE)));
   const offset = Math.max(0, Math.floor(opts.offset ?? 0));
   const supabase = await createClient();
+  // On the first page, read the pinned selection alongside the feed to avoid another wait.
+  const parallelPins = opts.excludeShownPins && offset === 0 ? shownPinnedPostIds() : null;
   // Ask for one extra row so we know whether another page exists without a count query.
   let query = supabase
     .from("experience_posts")
@@ -111,9 +115,13 @@ export async function listExperiencePostsPage(opts: { limit?: number; offset?: n
   const { data } = await query
     .order("pinned", { ascending: false })
     .order("created_at", { ascending: false })
-    .range(offset, offset + limit);
+    .range(offset, offset + limit + (parallelPins ? PINNED_SHOWN : 0));
 
-  const all = (data ?? []) as ExperiencePostRow[];
+  let all = (data ?? []) as ExperiencePostRow[];
+  if (parallelPins) {
+    const excluded = new Set(await parallelPins);
+    all = all.filter((row) => !excluded.has(row.id));
+  }
   const hasMore = all.length > limit;
   const rows = hasMore ? all.slice(0, limit) : all;
   const ids = rows.map((r) => r.id);

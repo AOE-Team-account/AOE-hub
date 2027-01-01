@@ -143,10 +143,22 @@ test("with no visible pinned posts, the whole feed remains available", async () 
   assert.equal(page.posts.length, 46);
 });
 
+test("initial feed excludes current pinned posts and still returns a full page", async () => {
+  for (const pins of [[], [1], [1, 2, 3], [1, 10, 21, 30, 45]]) {
+    const s = feedSetup(pins);
+    const excluded = await s.pins.shownPinnedPostIds();
+    const first = await s.data.listExperiencePostsPage({ limit: 20, offset: 0, excludeShownPins: true });
+    const rest = await s.data.listExperiencePostsPage({ limit: 50, offset: 20, excludeIds: excluded });
+    assert.equal(first.posts.length, 20);
+    assert.equal(first.hasMore, true);
+    assert.deepEqual([...first.posts, ...rest.posts].map((p) => p.id), s.db.experience_posts.map((p) => p.id).filter((id) => !excluded.includes(id)));
+  }
+});
+
 test("the board page and Show more pass the same pinned selection", () => {
   const page = fs.readFileSync(path.join(root, "src/app/experience/page.tsx"), "utf8");
   const client = fs.readFileSync(path.join(root, "src/app/experience/ExperienceBoardClient.tsx"), "utf8");
-  assert.match(page, /excludeIds/);
+  assert.match(page, /excludeShownPins: true/);
   assert.match(page, /pinnedIds=\{pinnedIds\}/);
   assert.match(client, /&exclude=\$\{encodeURIComponent\(pinnedIds\.join\(","\)\)\}/);
 });
