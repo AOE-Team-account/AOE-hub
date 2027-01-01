@@ -15,6 +15,7 @@ import { ChipRow } from "@/components/ui/ChipRow";
 import { CommentBody } from "@/components/discussion/CommentBody";
 import { WarningRulesCard } from "@/components/review/WarningRulesCard";
 import { RemoveWarningModal } from "@/components/review/RemoveWarningModal";
+import { ModerationHistoryCard } from "@/components/review/ModerationHistoryCard";
 import type { ItemKind, ReviewData, ReviewItem, ReviewReport, Summary } from "@/lib/data/review";
 import { friendlyError } from "@/lib/i18n/friendly-error";
 import { creatorLocked } from "@/lib/creator-lock";
@@ -597,6 +598,8 @@ export function ReviewPanel({ data, isCreator, canSuspend }: { data: ReviewData;
           </>
         )}
       </Modal>
+
+      <ModerationHistoryCard />
 
       {isCreator && warnTarget && (
         <RemoveWarningModal

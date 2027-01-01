@@ -250,3 +250,7 @@ public/garden/      the 3D garden home page
 ## Moderation when a suspension is lifted
 
 Migration 74 must be applied before deploying this version. When an account changes from suspended to active, migration 74 ends its active posting restrictions in the same transaction and adds a "restriction cleared on unsuspend" entry to the activity log. The warnings, restrictions, suspensions and their history remain, and warning counts do not change.
+
+## Staff moderation history
+
+Migration 75 must be applied before deploying this version. It lets the unlocked Creator, Watchers and Deacons read an account's moderation history through the shared review panel. The view is read only and does not change what ordinary members can see.
