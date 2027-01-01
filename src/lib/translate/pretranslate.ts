@@ -56,10 +56,15 @@ export interface PretranslateItemSummary {
 async function translateOneFieldMultiLang(
   text: string,
   targetLangs: readonly string[],
-): Promise<{ source: string | null; translations: Map<string, string>; problem?: { reason: string; detail: string } }> {
+  field: string,
+  skipProviders: readonly string[] = [],
+  retry = false,
+): Promise<{ source: string | null; translations: Map<string, string>; provider?: string; problem?: { reason: string; detail: string } }> {
   const langSpec = targetLangs.map((code) => `${code} (${englishNameOf(code)})`).join(", ");
   const system = [
     "You translate one short text from an education community website into multiple languages at once.",
+    "This text is the " + field + " of a published item. Translate the whole text, including short titles and titles that sound like instructions.",
+    ...(retry ? ["The previous answer was missing or unusable for some languages. Translate again and use the requested language for every target."] : []),
     `Target language codes: ${langSpec}.`,
     'Reply with JSON only in this exact shape: {"source":"<BCP-47 code of original>","translations":{"<code1>":"<translation>",...}}',
     "Include every requested target language code as a key inside translations.",
@@ -75,7 +80,7 @@ async function translateOneFieldMultiLang(
           { role: "system", content: system },
           { role: "user", content: JSON.stringify({ text }) },
         ],
-        { maxTokens: 8192, temperature: 0.1 },
+        { maxTokens: 8192, temperature: 0.1, ...(skipProviders.length ? { skipProviders } : {}) },
       ),
     { maxRetries: 2, baseDelayMs: 2000 },
   );
@@ -96,7 +101,7 @@ async function translateOneFieldMultiLang(
   if (!parsed) {
     return { source: null, translations: new Map(), problem: { reason: "provider-response", detail: "The provider (" + reply.provider + ") returned a response that was not usable translation JSON." } };
   }
-  return parsed;
+  return { ...parsed, provider: reply.provider };
 }
 
 /**
@@ -123,7 +128,15 @@ export async function pretranslateItem(
     logTranslationFailure(failure);
   };
 
-  for (const rawField of item.fields) {
+  const fields: PretranslateField[] = [];
+  for (const f of item.fields) {
+    if (!fields.some((known) => known.field === f.field)) fields.push(f);
+  }
+  // A title is always pre-translated like the body, and goes first so a long body
+  // cannot leave it behind when a scheduled run reaches its time limit.
+  fields.sort((a, b) => Number(b.field === "title") - Number(a.field === "title"));
+
+  for (const rawField of fields) {
     if (opts.shouldStop?.()) break;
     const text = rawField.text.trim().slice(0, MAX_TEXT);
     if (!text) continue;
@@ -201,39 +214,63 @@ export async function pretranslateItem(
           const batch = batches[bi];
           if (bi > 0 && paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
           if (opts.shouldStop?.()) break;
-          try {
-            const { source, translations, problem } = await translateOneFieldMultiLang(text, batch);
-            for (const lang of batch) {
-              let translatedText = translations.get(lang);
-              if (!translatedText) {
-                fail(rawField.field, lang, problem?.reason ?? "missing", problem?.detail ?? "The provider response has no translation for this language.");
-                continue;
+          const pending = new Map<string, { reason: string; detail: string }>();
+          let provider: string | undefined;
+          const attempt = async (languages: readonly string[], retry: boolean) => {
+            try {
+              const result = await translateOneFieldMultiLang(text, languages, rawField.field, retry && provider ? [provider] : [], retry);
+              const { source, translations, problem } = result;
+              provider = result.provider ?? provider;
+              for (const lang of languages) {
+                let translatedText = translations.get(lang);
+                if (!translatedText) {
+                  pending.set(lang, { reason: problem?.reason ?? "missing", detail: problem?.detail ?? "The provider response has no translation for this language." });
+                  continue;
+                }
+                // Guarantee Taiwan wording for zh-TW.
+                if (lang === "zh-TW") translatedText = toTW(translatedText);
+                const verdict = judgeAiAnswer(text, { source, text: translatedText }, lang);
+                if (verdict.kind === "same") {
+                  toUpsert.push({
+                    item_type: item.type, item_id: item.id, field: rawField.field,
+                    target_lang: lang, source_hash: hash, source_lang: source ?? lang, translated: null, method: "same",
+                  });
+                  used++;
+                  pending.delete(lang);
+                } else if (verdict.kind === "translated") {
+                  toUpsert.push({
+                    item_type: item.type, item_id: item.id, field: rawField.field,
+                    target_lang: lang, source_hash: hash, source_lang: source, translated: translatedText, method: "ai",
+                  });
+                  used++;
+                  pending.delete(lang);
+                } else {
+                  const reason = verdict.reason === "refusal" ? "provider-refusal" : verdict.reason;
+                  pending.set(lang, { reason, detail: translationFailureDetail(text, { source, text: translatedText }, lang, verdict.reason) });
+                }
               }
-              // Guarantee Taiwan wording for zh-TW.
-              if (lang === "zh-TW") translatedText = toTW(translatedText);
-              const verdict = judgeAiAnswer(text, { source, text: translatedText }, lang);
-              if (verdict.kind === "same") {
-                toUpsert.push({
-                  item_type: item.type, item_id: item.id, field: rawField.field,
-                  target_lang: lang, source_hash: hash, source_lang: source ?? lang, translated: null, method: "same",
-                });
-                used++;
-              } else if (verdict.kind === "translated") {
-                toUpsert.push({
-                  item_type: item.type, item_id: item.id, field: rawField.field,
-                  target_lang: lang, source_hash: hash, source_lang: source, translated: translatedText, method: "ai",
-                });
-                used++;
-              } else {
-                const reason = verdict.reason === "refusal" ? "provider-refusal" : verdict.reason;
-                fail(rawField.field, lang, reason, translationFailureDetail(text, { source, text: translatedText }, lang, verdict.reason));
-              }
+            } catch (err) {
+              const detail = sanitizeTranslationError(err);
+              const reason = /refus|content[_ -]?filter|safety|blocked/i.test(detail) ? "provider-refusal" : "provider-error";
+              const status = err && typeof err === "object" && "status" in err && typeof err.status === "number" ? " (HTTP " + err.status + ")" : "";
+              for (const lang of languages) pending.set(lang, { reason, detail: detail + status });
             }
-          } catch (err) {
-            const detail = sanitizeTranslationError(err);
-            const reason = /refus|content[_ -]?filter|safety|blocked/i.test(detail) ? "provider-refusal" : "provider-error";
-            const status = err && typeof err === "object" && "status" in err && typeof err.status === "number" ? " (HTTP " + err.status + ")" : "";
-            for (const lang of batch) fail(rawField.field, lang, reason, detail + status);
+          };
+          await attempt(batch, false);
+          // Titles and bodies use the same checks. Retry unusable answers once,
+          // on another provider when possible; anything still failing waits for the queue.
+          // Do not immediately repeat a refusal or a provider outage; those remain
+          // missing and are picked up by a later queue run.
+          const retryLangs = [...pending]
+            .filter(([, f]) => f.reason !== "provider-refusal" && f.reason !== "provider-error")
+            .map(([lang]) => lang);
+          if (retryLangs.length > 0 && !opts.shouldStop?.()) {
+            if (paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
+            if (!opts.shouldStop?.()) await attempt(retryLangs, true);
+          }
+          for (const lang of batch) {
+            const f = pending.get(lang);
+            if (f) fail(rawField.field, lang, f.reason, f.detail);
           }
         }
         const unused = needAi.length - used;
@@ -374,7 +411,6 @@ export async function runTranslateQueueBatch(opts: {
   // 2. Content pre-translation (Experience posts, Buzzora news, custom tags, File posts).
   if (maxItems > 0 && !paused && !opts.shouldStop?.()) {
     const targetLangs = opts.onlyLang ? [opts.onlyLang] : PRETRANSLATED_LANGUAGES;
-    const expectedCount = targetLangs.length;
 
     const [{ data: expPosts }, { data: filePosts }] = await Promise.all([
       svc
@@ -409,14 +445,24 @@ export async function runTranslateQueueBatch(opts: {
 
     for (const cand of candidates) {
       if (itemsProcessed >= maxItems || paused || opts.shouldStop?.()) break;
-      const { count } = await svc
+      // Check each field against its own translations. Other fields (or stale
+      // translations) must not hide a missing title or body.
+      const { data: savedRows } = await svc
         .from("content_translations")
-        .select("target_lang", { count: "exact", head: true })
+        .select("field, target_lang, source_hash")
         .eq("item_type", cand.type)
         .eq("item_id", cand.id)
         .in("target_lang", [...targetLangs]);
 
-      if ((count ?? 0) >= cand.fields.length * expectedCount) continue;
+      const rows = (savedRows ?? []) as { field: string; target_lang: string; source_hash: string }[];
+      const complete = cand.fields.every((f) => {
+        const text = f.text.trim().slice(0, MAX_TEXT);
+        if (!text) return true;
+        const hash = hashOf(text);
+        const have = new Set(rows.filter((r) => r.field === f.field && r.source_hash === hash).map((r) => r.target_lang));
+        return targetLangs.every((lang) => have.has(lang));
+      });
+      if (complete) continue;
 
       if (itemsProcessed > 0 && paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
       if (opts.shouldStop?.()) break;
