@@ -46,7 +46,8 @@ test("Step 2A: the pinned box shows at most 3 pins and rotates every 4 hours", (
   for (let k = 0; k < 7; k++) R.rotatePinned(items, (10 + k) * H).forEach((x) => seen.add(x));
   assert.equal(seen.size, 7); // every pin gets a turn
   assert.notDeepEqual(R.rotatePinned(items, 11 * H), b0);
-  assert.match(read("src/components/boards/VerifiedVoices.tsx"), /rotatePinned\(shown\)/);
+  assert.match(read("src/components/boards/VerifiedVoices.tsx"), /loadVerifiedPins\(board\)/);
+  assert.match(read("src/lib/data/pinned.ts"), /rotatePinned\(shown\)/);
 });
 
 test("Step 2A: the shared Buzzora news daily cap default is 2", () => {

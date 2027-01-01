@@ -72,10 +72,12 @@ export function ExperienceBoardClient({
   posts,
   authors,
   initialHasMore = false,
+  pinnedIds = [],
 }: {
   posts: ExperiencePost[];
   authors: Record<string, User | undefined>;
   initialHasMore?: boolean;
+  pinnedIds?: string[];
 }) {
   const { t } = useLanguage();
   const categoryOptions = CATEGORY_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.key) }));
@@ -90,7 +92,8 @@ export function ExperienceBoardClient({
   const [moreLeft, setMoreLeft] = useState<boolean | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  const items = extraPosts.length === 0 ? posts : [...posts, ...extraPosts.filter((p) => !posts.some((b) => b.id === p.id))];
+  const loadedItems = extraPosts.length === 0 ? posts : [...posts, ...extraPosts.filter((p) => !posts.some((b) => b.id === p.id))];
+  const items = pinnedIds.length ? loadedItems.filter((p) => !pinnedIds.includes(p.id)) : loadedItems;
   const authorMap = extraPosts.length === 0 ? authors : { ...authors, ...extraAuthors };
   const hasMore = moreLeft ?? initialHasMore;
 
@@ -98,11 +101,11 @@ export function ExperienceBoardClient({
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
-      const r = await fetch(`/api/experience/list?offset=${items.length}&limit=20`, { cache: "no-store" });
+      const r = await fetch(`/api/experience/list?offset=${loadedItems.length}&limit=20&exclude=${encodeURIComponent(pinnedIds.join(","))}`, { cache: "no-store" });
       const d = r.ok ? (await r.json()) as { posts?: ExperiencePost[]; authors?: Record<string, User | undefined>; hasMore?: boolean } : null;
       if (d?.posts) {
         setExtraPosts((cur) => {
-          const seen = new Set([...posts.map((p) => p.id), ...cur.map((p) => p.id)]);
+          const seen = new Set([...pinnedIds, ...posts.map((p) => p.id), ...cur.map((p) => p.id)]);
           return [...cur, ...d.posts!.filter((p) => !seen.has(p.id))];
         });
         if (d.authors) setExtraAuthors((cur) => ({ ...cur, ...d.authors }));

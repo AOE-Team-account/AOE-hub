@@ -90,15 +90,25 @@ async function replyCountsFor(postIds: string[]): Promise<Record<string, number>
 
 export const EXPERIENCE_PAGE_SIZE = 20;
 
-export async function listExperiencePostsPage(opts: { limit?: number; offset?: number } = {}): Promise<{ posts: ExperiencePost[]; hasMore: boolean }> {
+export function parseExcludedIds(raw: string): string[] | null {
+  if (raw === "") return [];
+  const ids = [...new Set(raw.split(","))];
+  if (ids.length > 3 || ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) return null;
+  return ids;
+}
+
+export async function listExperiencePostsPage(opts: { limit?: number; offset?: number; excludeIds?: readonly string[] } = {}): Promise<{ posts: ExperiencePost[]; hasMore: boolean }> {
   const limit = Math.min(50, Math.max(1, Math.floor(opts.limit ?? EXPERIENCE_PAGE_SIZE)));
   const offset = Math.max(0, Math.floor(opts.offset ?? 0));
   const supabase = await createClient();
   // Ask for one extra row so we know whether another page exists without a count query.
-  const { data } = await supabase
+  let query = supabase
     .from("experience_posts")
     .select(POST_COLUMNS)
-    .eq("board", "experience")
+    .eq("board", "experience");
+  // Exclude in the database, before paging, so every page is full and offsets stay correct.
+  if (opts.excludeIds?.length) query = query.not("id", "in", "(" + opts.excludeIds.join(",") + ")");
+  const { data } = await query
     .order("pinned", { ascending: false })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit);

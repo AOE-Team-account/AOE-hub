@@ -39,7 +39,8 @@ test("Batch 1: the pinned preview never repeats the bold title line", () => {
 test("Batch 1: the pinned area shows up to 5 pinned items, not 1", () => {
   const v = read("src/components/boards/VerifiedVoices.tsx");
   // Step 2A (Dec 18): the pinned box now shows at most 3, rotating every 4 hours.
-  assert.match(v, /rotatePinned\(shown\)/);
+  assert.match(v, /loadVerifiedPins\(board\)/);
+  assert.match(read("src/lib/data/pinned.ts"), /rotatePinned\(shown\)/);
   assert.match(read("src/lib/pins/rotate.ts"), /PINNED_SHOWN = 3;/);
 });
 

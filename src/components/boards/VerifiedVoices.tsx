@@ -1,16 +1,13 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { loadVerifiedPins } from "@/lib/data/pinned";
 import { getBadgeMap } from "@/lib/data/badges";
 import { getServerT } from "@/lib/i18n/server";
 import { RoleBadges } from "@/components/ui/RoleBadges";
 import { CreatorUnpinButton } from "@/components/boards/CreatorUnpinButton";
 import { PinnedLines } from "@/components/boards/PinnedLines";
 import { PinnedByLabel, PinnedTitleLabel } from "@/components/boards/PinnedLabels";
-import { rotatePinned } from "@/lib/pins/rotate";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { initialsFromName } from "@/lib/profile";
-
-const FETCH = 30; // read up to 30 pins, then show 3 of them (rotating every 4 hours)
 
 // The pinned area: self-pinned by Answerers and Verified members (a few items
 // each, newest pin first). Not algorithmic and never part of search. Hidden entirely when
@@ -18,22 +15,8 @@ const FETCH = 30; // read up to 30 pins, then show 3 of them (rotating every 4 h
 // because the pin is cleared (or the row is no longer visible).
 export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
   const { t } = await getServerT();
-  const supabase = await createClient();
-  const { data: pins } = await supabase
-    .from("verified_pins")
-    .select("user_id, item_id, pinned_at")
-    .eq("board", board)
-    .order("pinned_at", { ascending: false })
-    .limit(FETCH);
-  if (!pins || pins.length === 0) return null;
-
-  const ids = pins.map((p) => p.item_id as string);
-  const table = board === "file" ? "file_posts" : "experience_posts";
-  const cols = board === "file" ? "id, title, description, author_id" : "id, title, body, author_id";
-  const { data: items } = await supabase.from(table).select(cols).in("id", ids);
-  const byId = new Map<string, Record<string, string | null>>(
-    ((items ?? []) as unknown as Record<string, string | null>[]).map((i) => [i.id as string, i])
-  );
+  const { supabase, pins, items, shown, picked } = await loadVerifiedPins(board);
+  if (shown.length === 0) return null;
 
   const authorIds = [...new Set((items ?? []).map((i) => (i as unknown as { author_id: string }).author_id))];
   const [{ data: people }, badges] = await Promise.all([
@@ -47,11 +30,6 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
   const names = new Map((people ?? []).map((p) => [p.id as string, (p.display_name as string) || (p.name as string)]));
 
   const pinnerOf = new Map(pins.map((p) => [p.item_id as string, p.user_id as string]));
-  const shown = pins
-    .map((p) => byId.get(p.item_id as string))
-    .filter((i): i is Record<string, string | null> => Boolean(i));
-  const picked = rotatePinned(shown);
-  if (shown.length === 0) return null;
 
   return (
     <div className="card" style={{ background: "var(--pin-bg)", borderColor: "var(--pin-border)" }}>

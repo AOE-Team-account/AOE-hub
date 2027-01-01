@@ -4,6 +4,7 @@ import { EXPERIENCE_PAGE_SIZE, listExperiencePostsPage } from "@/lib/data/experi
 import { getUsersByIds } from "@/lib/data/users";
 import { ExperienceBoardClient } from "./ExperienceBoardClient";
 import { VerifiedVoices } from "@/components/boards/VerifiedVoices";
+import { shownPinnedPostIds } from "@/lib/data/pinned";
 import { getServerT } from "@/lib/i18n/server";
 import { BoardPrimaryAction } from "@/components/boards/BoardPrimaryAction";
 import { getCachedTranslations } from "@/lib/translate/content";
@@ -15,8 +16,13 @@ export function generateMetadata() {
 }
 
 export default async function ExperienceBoardPage() {
+  const pinnedIdsPromise = shownPinnedPostIds();
   // The list and the language don't depend on each other, so load them together.
-  const [{ posts, hasMore }, { t, lang }] = await Promise.all([listExperiencePostsPage({ limit: EXPERIENCE_PAGE_SIZE, offset: 0 }), getServerT()]);
+  const [pinnedIds, { posts, hasMore }, { t, lang }] = await Promise.all([
+    pinnedIdsPromise,
+    pinnedIdsPromise.then((excludeIds) => listExperiencePostsPage({ limit: EXPERIENCE_PAGE_SIZE, offset: 0, excludeIds })),
+    getServerT(),
+  ]);
 
   // One batched lookup for every author on the board (was two queries per author).
   const [authors, cached] = await Promise.all([
@@ -32,7 +38,7 @@ export default async function ExperienceBoardPage() {
         <BoardPrimaryAction board="experience" />
       </div>
       <VerifiedVoices board="post" />
-      <BoardTranslations lang={lang} cached={cached}><ExperienceBoardClient posts={posts} authors={authors} initialHasMore={hasMore} /></BoardTranslations>
+      <BoardTranslations lang={lang} cached={cached}><ExperienceBoardClient posts={posts} authors={authors} initialHasMore={hasMore} pinnedIds={pinnedIds} /></BoardTranslations>
     </>
   );
 }
