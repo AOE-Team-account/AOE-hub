@@ -1,7 +1,8 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { getUiStrings } from "@/lib/translate/ui-languages";
-import { STATIC_TABLES, isStaticLanguage, matchStaticLanguage, translateKey, type StaticLanguage, type TParams, type UiKey } from "./strings";
+import { STATIC_TABLES } from "./server-tables";
+import { isStaticLanguage, matchStaticLanguage, translateKey, type StaticLanguage, type TParams, type UiKey } from "./strings";
 
 export const LANG_COOKIE = "aoehub.lang";
 

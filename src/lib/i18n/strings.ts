@@ -1,36 +1,27 @@
 import en from "./en.json";
-import zhCN from "./zh-CN.json";
-import zhTW from "./zh-TW.json";
 
-// The hub's interface text. English is the master: every key lives in en.json
-// and the two Chinese files must have exactly the same keys (the build fails
-// if one is missing). Values may contain {placeholders} that t() fills in.
-//
-// English, Simplified and Traditional Chinese are the three languages written
-// out here. Traditional is produced from Simplified by the standard OpenCC
-// converter (scripts/sync-zh-tw.mjs) and is meant to be proof-read by a
-// native speaker before launch. Every other language is added automatically
-// by AI and kept in the database (see the i18n API), never in these files.
+// The hub's interface text. English is the master and fallback: every key lives
+// in en.json, and zh-CN / zh-TW are loaded on demand by locale so visitors only
+// download the language they actually use. Every other language is added
+// automatically by AI and kept in the database (see the i18n API).
 
 export type UiKey = keyof typeof en;
-type Table = Record<UiKey, string>;
+export type Table = Record<UiKey, string>;
 
-// Compile-time guard: these assignments fail the build if a key is missing.
-const enTable: Table = en;
-const zhCNTable: Table = zhCN;
-const zhTWTable: Table = zhTW;
+export const EN_TABLE: Table = en;
 
 export const STATIC_LANGUAGES = ["en", "zh-CN", "zh-TW"] as const;
 export type StaticLanguage = (typeof STATIC_LANGUAGES)[number];
 
-export const STATIC_TABLES: Record<StaticLanguage, Table> = {
-  en: enTable,
-  "zh-CN": zhCNTable,
-  "zh-TW": zhTWTable,
-};
-
 export function isStaticLanguage(code: string): code is StaticLanguage {
   return (STATIC_LANGUAGES as readonly string[]).includes(code);
+}
+
+/** Dynamically loads one static locale table (split into its own chunk by the bundler). */
+export async function loadStaticTable(lang: StaticLanguage): Promise<Table> {
+  if (lang === "en") return EN_TABLE;
+  if (lang === "zh-CN") return (await import("./zh-CN.json")).default as Table;
+  return (await import("./zh-TW.json")).default as Table;
 }
 
 export type TParams = Record<string, string | number>;
@@ -42,7 +33,7 @@ export function format(template: string, params?: TParams): string {
 
 /** Looks a key up in a language, falling back to English. */
 export function translateKey(table: Partial<Table> | undefined, key: UiKey, params?: TParams): string {
-  return format(table?.[key] ?? enTable[key], params);
+  return format(table?.[key] ?? EN_TABLE[key], params);
 }
 
 export const LANGUAGE_NAMES: Record<StaticLanguage, string> = {

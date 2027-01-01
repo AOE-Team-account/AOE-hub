@@ -4,7 +4,8 @@ import { sendEmailMessageDetailed, isEmailConfigured } from "@/lib/email/send";
 import { signingKey } from "@/lib/server-secrets";
 import { siteUrl } from "@/lib/site-private";
 import { CONTACT_EMAIL } from "@/lib/site";
-import { STATIC_TABLES, isStaticLanguage, matchStaticLanguage, translateKey, type StaticLanguage, type UiKey } from "@/lib/i18n/strings";
+import { STATIC_TABLES } from "@/lib/i18n/server-tables";
+import { isStaticLanguage, matchStaticLanguage, translateKey, type StaticLanguage, type UiKey } from "@/lib/i18n/strings";
 import {
   DIGEST_MAX_PER_RUN, DIGEST_MIN_DAYS_BETWEEN, DIGEST_NEWS_MAX, DIGEST_NEWS_MAX_AGE_DAYS, DIGEST_OFFICIAL_SITE,
   DIGEST_SENDER_NAME, canReceiveDigest, pickPinnedForMember, postMatchesAnyCountry,

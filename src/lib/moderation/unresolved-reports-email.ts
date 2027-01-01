@@ -1,7 +1,8 @@
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { sendEmailMessageDetailed, isEmailConfigured } from "@/lib/email/send";
 import { siteUrl } from "@/lib/site-private";
-import { STATIC_TABLES, isStaticLanguage, matchStaticLanguage, translateKey, type StaticLanguage, type UiKey } from "@/lib/i18n/strings";
+import { STATIC_TABLES } from "@/lib/i18n/server-tables";
+import { isStaticLanguage, matchStaticLanguage, translateKey, type StaticLanguage, type UiKey } from "@/lib/i18n/strings";
 import { reasonText } from "@/lib/i18n/reasons";
 import { DIGEST_OFFICIAL_SITE } from "@/lib/digest/config";
 

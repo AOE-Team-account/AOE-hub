@@ -68,25 +68,26 @@ export function Translated({
   const req = { type, id, field };
   const seeded = initialResult && (!initialLang || initialLang === lang) ? initialResult : undefined;
   const [trying, setTrying] = useState(false);
-  const [result, setResult] = useState<ContentResult | undefined>(() => seeded ?? peek(lang, req, text));
+  const [resultEntry, setResultEntry] = useState<{ lang: string; res: ContentResult | undefined }>(() => ({ lang, res: seeded ?? peek(lang, req, text) }));
+  const result = resultEntry.lang === lang ? resultEntry.res : (seeded ?? peek(lang, req, text));
   const showOriginal = useShowOriginal(`${type}:${id}`);
 
   useEffect(() => {
     if (seeded) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setResult(seeded);
+      setResultEntry({ lang, res: seeded });
       return;
     }
     // English text read in English needs no call at all.
     if (lang === "en" && guessScript(text) === "latin" && looksEnglish(text)) {
-      setResult({ text: null, source: "en", status: "same" });
+      setResultEntry({ lang, res: { text: null, source: "en", status: "same" } });
       return;
     }
     const known = peek(lang, { type, id, field }, text);
-    if (known) { setResult(known); return; }
-    setResult(undefined);
+    if (known) { setResultEntry({ lang, res: known }); return; }
+    setResultEntry({ lang, res: undefined });
     let cancelled = false;
-    requestTranslation(lang, { type, id, field }, text).then((r) => { if (!cancelled) setResult(r); });
+    requestTranslation(lang, { type, id, field }, text).then((r) => { if (!cancelled) setResultEntry({ lang, res: r }); });
     return () => { cancelled = true; };
   }, [lang, type, id, field, text, seeded]);
 
@@ -101,7 +102,7 @@ export function Translated({
     setTrying(true);
     const r = await requestTranslation(lang, { type, id, field }, text, true);
     setTrying(false);
-    setResult(r);
+    setResultEntry({ lang, res: r });
   }
   // A leading "[LINK](url)" label (also translated "[链接](url)" …) never shows, in the original
   // or in a saved/cached translation (Dec 21, 2026). Previews drop it inside previewText.
