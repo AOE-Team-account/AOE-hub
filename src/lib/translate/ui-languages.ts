@@ -51,9 +51,23 @@ function rowToState(r: Record<string, unknown>): LanguageState {
   };
 }
 
+const READY_LANGUAGES_TTL_MS = 5 * 60 * 1000;
+let readyLanguagesCache: { at: number; list: { code: string; label: string }[] } | null = null;
+
+/** Clears the in-memory ready-languages cache after a language finishes building. */
+export function invalidateReadyLanguagesCache(): void {
+  readyLanguagesCache = null;
+}
+
 export async function listReadyLanguages(): Promise<{ code: string; label: string }[]> {
-  const { data } = await createServiceRoleClient().from("ui_languages").select("code, native_name").eq("status", "ready").order("english_name");
-  return ((data ?? []) as { code: string; native_name: string }[]).map((r) => ({ code: r.code, label: r.native_name }));
+  const now = Date.now();
+  if (readyLanguagesCache && now - readyLanguagesCache.at < READY_LANGUAGES_TTL_MS) {
+    return readyLanguagesCache.list;
+  }
+  const { data, error } = await createServiceRoleClient().from("ui_languages").select("code, native_name").eq("status", "ready").order("english_name");
+  const list = ((data ?? []) as { code: string; native_name: string }[]).map((r) => ({ code: r.code, label: r.native_name }));
+  if (!error) readyLanguagesCache = { at: now, list };
+  return list;
 }
 
 /** Every row of a per-language table, a page at a time. Stops only on an empty page (not a short one). Throws on a read error. */
@@ -217,6 +231,7 @@ export async function buildStep(code: string): Promise<{ ok: true; language: Lan
   const keys = KEYS.slice(start, start + CHUNK);
   if (keys.length === 0) {
     await svc.from("ui_languages").update({ status: "ready" }).eq("code", code);
+    invalidateReadyLanguagesCache();
     return { ok: true, language: { ...rowToState(row), status: "ready" } };
   }
 
@@ -240,6 +255,7 @@ export async function buildStep(code: string): Promise<{ ok: true; language: Lan
   const done = start + keys.length;
   const status = done >= KEYS.length ? "ready" : "building";
   await svc.from("ui_languages").update({ done_keys: Math.max(done, start), status }).eq("code", code);
+  if (status === "ready") invalidateReadyLanguagesCache();
   return { ok: true, language: { ...rowToState(row), done, status } };
 }
 
