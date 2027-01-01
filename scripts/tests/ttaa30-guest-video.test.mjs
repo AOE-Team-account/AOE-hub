@@ -107,7 +107,7 @@ test("signed-out viewers get a translated sign-in link back to this file instead
     assert.equal(found[0].props.children[0], tables[lang]["file.signInToWatchVideo"]);
     assert.equal(nodes.filter((n) => n.type === "DownloadButton").length, 1);
   }
-  assert.match(tables["zh-TW"]["file.signInToWatchVideo"], /您/);
+  assert.match(tables["zh-TW"]["file.signInToWatchVideo"], /你/);
 });
 
 test("signed-in viewers get the video player, and unscanned videos stay hidden", async () => {

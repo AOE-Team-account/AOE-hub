@@ -87,7 +87,9 @@ export function LanguageProvider({
     ...(initialStrings && initialLang !== "en" ? { [initialLang]: initialStrings as Partial<Record<UiKey, string>> } : {}),
   }));
   const tablesRef = useRef(tables);
-  tablesRef.current = tables;
+  useEffect(() => {
+    tablesRef.current = tables;
+  }, [tables]);
   const switchSeq = useRef(0);
 
   const refreshLanguages = useCallback(async () => {

@@ -1,4 +1,23 @@
-import { hasBrandSpacingSlip, hasRtlScriptMix, isBadBoardNameTranslation } from "./quality";
+const HEBREW_SCRIPT = /\p{Script=Hebrew}/u;
+const ARABIC_SCRIPT = /\p{Script=Arabic}/u;
+
+function hasRtlScriptMix(sourceText: string, output: string, targetLang: string): boolean {
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  if (base === "he") return ARABIC_SCRIPT.test(output) && !ARABIC_SCRIPT.test(sourceText);
+  if (base === "ar") return HEBREW_SCRIPT.test(output) && !HEBREW_SCRIPT.test(sourceText);
+  return false;
+}
+
+function hasBrandSpacingSlip(sourceText: string, output: string): boolean {
+  return /\bAlpha Omega\b/.test(sourceText) && /\bAlphaOmega\b/i.test(output);
+}
+
+function isBadBoardNameTranslation(key: string, sourceText: string, output: string, targetLang: string): boolean {
+  if (key !== "tabs.experience") return false;
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  if (!base || base === "en") return false;
+  return /\bexperience\s+board\b/i.test(sourceText) && /\bexperience\s+board\b/i.test(output);
+}
 // The pure part of building and mending an AI-added language: which interface
 // keys the AI covers, how a translated reply is checked, and the "fill in the
 // missing keys" step. It has no database, no AI and no server-only imports of

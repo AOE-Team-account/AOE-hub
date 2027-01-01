@@ -85,16 +85,14 @@ export function ExperienceBoardClient({
   // homeschooling/unschooling is new to the HUB, not the idea, so their
   // card is about sharing experience, not "here's what this is."
   const [welcomeSituation, setWelcomeSituation] = useState<WelcomeSituation | null>(null);
-  const [items, setItems] = useState<ExperiencePost[]>(posts);
-  const [authorMap, setAuthorMap] = useState<Record<string, User | undefined>>(authors);
-  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [extraPosts, setExtraPosts] = useState<ExperiencePost[]>([]);
+  const [extraAuthors, setExtraAuthors] = useState<Record<string, User | undefined>>({});
+  const [moreLeft, setMoreLeft] = useState<boolean | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  useEffect(() => {
-    setItems(posts);
-    setAuthorMap(authors);
-    setHasMore(initialHasMore);
-  }, [posts, authors, initialHasMore]);
+  const items = extraPosts.length === 0 ? posts : [...posts, ...extraPosts.filter((p) => !posts.some((b) => b.id === p.id))];
+  const authorMap = extraPosts.length === 0 ? authors : { ...authors, ...extraAuthors };
+  const hasMore = moreLeft ?? initialHasMore;
 
   async function loadMore() {
     if (loadingMore || !hasMore) return;
@@ -103,12 +101,12 @@ export function ExperienceBoardClient({
       const r = await fetch(`/api/experience/list?offset=${items.length}&limit=20`, { cache: "no-store" });
       const d = r.ok ? (await r.json()) as { posts?: ExperiencePost[]; authors?: Record<string, User | undefined>; hasMore?: boolean } : null;
       if (d?.posts) {
-        setItems((cur) => {
-          const seen = new Set(cur.map((p) => p.id));
+        setExtraPosts((cur) => {
+          const seen = new Set([...posts.map((p) => p.id), ...cur.map((p) => p.id)]);
           return [...cur, ...d.posts!.filter((p) => !seen.has(p.id))];
         });
-        if (d.authors) setAuthorMap((cur) => ({ ...cur, ...d.authors }));
-        setHasMore(Boolean(d.hasMore));
+        if (d.authors) setExtraAuthors((cur) => ({ ...cur, ...d.authors }));
+        setMoreLeft(Boolean(d.hasMore));
       }
     } finally {
       setLoadingMore(false);
