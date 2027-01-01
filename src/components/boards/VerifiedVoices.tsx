@@ -5,6 +5,7 @@ import { getServerT } from "@/lib/i18n/server";
 import { RoleBadges } from "@/components/ui/RoleBadges";
 import { CreatorUnpinButton } from "@/components/boards/CreatorUnpinButton";
 import { PinnedLines } from "@/components/boards/PinnedLines";
+import { PinnedByLabel, PinnedTitleLabel } from "@/components/boards/PinnedLabels";
 import { rotatePinned } from "@/lib/pins/rotate";
 import { AuthorAvatar } from "@/components/ui/AuthorAvatar";
 import { initialsFromName } from "@/lib/profile";
@@ -54,7 +55,7 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
 
   return (
     <div className="card" style={{ background: "var(--pin-bg)", borderColor: "var(--pin-border)" }}>
-      <p className="label" style={{ fontWeight: 500, margin: "0 0 8px" }}>{t("pins.title")}</p>
+      <p className="label" style={{ fontWeight: 500, margin: "0 0 8px" }}><PinnedTitleLabel /></p>
       {picked.map((i) => {
         const href = board === "file" ? `/files/${i.id}` : `/experience/${i.id}`;
         const isFile = board === "file";
@@ -70,12 +71,12 @@ export async function VerifiedVoices({ board }: { board: "file" | "post" }) {
             {authorId ? (
               <Link href={`/u/${authorId}`} className="row" style={{ gap: 6, alignItems: "center", color: "inherit", textDecoration: "none" }}>
                 <AuthorAvatar userId={authorId} name={names.get(authorId) ?? t("verified.aMember")} initials={names.get(authorId) ? initialsFromName(names.get(authorId)!) : "?"} avatarV={avatars.get(authorId)} ringV={rings.get(authorId)} frame={frames.get(authorId)} size={24} />
-                <span className="tiny" style={{ textDecoration: "underline", textUnderlineOffset: 2 }}>{t("verified.by", { name: names.get(authorId) ?? t("verified.aMember") })}</span>
+                <span className="tiny" style={{ textDecoration: "underline", textUnderlineOffset: 2 }}><PinnedByLabel name={names.get(authorId)} /></span>
               </Link>
             ) : (
               <>
                 <AuthorAvatar userId={authorId} name={t("verified.aMember")} initials="?" size={24} />
-                <span className="tiny">{t("verified.by", { name: t("verified.aMember") })}</span>
+                <span className="tiny"><PinnedByLabel /></span>
               </>
             )}
             <RoleBadges roles={badges[authorId]} />
