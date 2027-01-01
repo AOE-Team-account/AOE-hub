@@ -9,6 +9,8 @@ const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const WINDOW = 7 * DAY - 6 * HOUR;
 const NOW = Date.parse("2027-01-08T03:17:00Z");
 
 const video = (age, extra = {}) => ({
@@ -49,7 +51,7 @@ function fixture({ rows = [], settings = { video_picks_daily_cap: 3 }, countFail
       const q = {
         select() { return q; },
         eq(k, v) { keyRead = k === "key" ? v : keyRead; filters.push((r) => r[k] === v); return q; },
-        gte(k, v) { if (k === "created_at" && Date.parse(v) === NOW - 7 * DAY) isWeekly = true; filters.push((r) => Date.parse(r[k]) >= Date.parse(v)); return q; },
+        gte(k, v) { if (k === "created_at" && Date.parse(v) === NOW - WINDOW) isWeekly = true; filters.push((r) => Date.parse(r[k]) >= Date.parse(v)); return q; },
         ilike() { filters.push(() => false); return q; },
         in(k, vs) { filters.push((r) => vs.includes(r[k])); return q; },
         order(k, { ascending }) { ordering = (a, b) => (Date.parse(a[k]) - Date.parse(b[k])) * (ascending ? 1 : -1); return q; },
@@ -121,7 +123,7 @@ test("weekly cap reached: no YouTube search, and the cron route returns success"
   assert.equal(report.remainingThisWeek, 0);
   assert.equal(f.state.youtube, 0);
   assert.equal(f.state.writes, 0);
-  assert.match(report.log.join("\n"), /video picks: weekly cap reached \(1\/1 in last 7 days\), next due ~2027-01-13T03:17:00.000Z/);
+  assert.match(report.log.join("\n"), /video picks: weekly cap reached \(1\/1 in last 7 days minus 6 hours\), next due ~2027-01-12T21:17:00.000Z/);
   assert.equal(f.state.logs.length, 1);
   assert.equal(f.state.settingsRead.includes("video_picks_daily_cap"), false);
 });
@@ -141,20 +143,30 @@ test("when due, exactly one video is posted; unrelated and member posts do not c
   assert.equal(f.state.searches, searches);
 });
 
-test("rolling 7-day window includes exactly 7 days and expires 1 ms later", async () => {
-  for (const age of [7 * DAY - 1, 7 * DAY]) {
+test("daily timer grace: a video from 7 days minus 30 seconds ago is due, one from 6.5 days ago is not", async () => {
+  const due = fixture({ rows: [video(7 * DAY - 30_000)] });
+  assert.equal((await due.run()).posted.length, 1);
+  assert.equal(due.state.searches, 3);
+
+  const early = fixture({ rows: [video(6.5 * DAY)] });
+  assert.equal((await early.run()).posted.length, 0);
+  assert.equal(early.state.youtube, 0);
+});
+
+test("weekly window includes exactly 7 days minus 6 hours and expires 1 ms later", async () => {
+  for (const age of [WINDOW - 1, WINDOW]) {
     const f = fixture({ rows: [video(age)] });
     assert.equal((await f.run()).posted.length, 0);
     assert.equal(f.state.youtube, 0);
   }
-  const due = fixture({ rows: [video(7 * DAY + 1)] });
+  const due = fixture({ rows: [video(WINDOW + 1)] });
   assert.equal((await due.run()).posted.length, 1);
   assert.equal(due.state.searches, 3);
 });
 
 test("a configured weekly cap overrides the default and controls the next due date", async () => {
   const f = fixture({ rows: [video(6 * DAY), video(4 * DAY), video(DAY)], settings: { video_picks_weekly_cap: 2 } });
-  assert.match((await f.run()).log.join("\n"), /weekly cap reached \(3\/2 in last 7 days\), next due ~2027-01-11T03:17:00.000Z/);
+  assert.match((await f.run()).log.join("\n"), /weekly cap reached \(3\/2 in last 7 days minus 6 hours\), next due ~2027-01-10T21:17:00.000Z/);
   const more = fixture({ rows: [video(DAY)], settings: { video_picks_weekly_cap: 2 } });
   assert.equal((await more.run()).posted.length, 1);
 });

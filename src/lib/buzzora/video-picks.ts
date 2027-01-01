@@ -22,6 +22,14 @@ import { cleanText, parseJson } from "./text";
 
 const YT = "https://www.googleapis.com/youtube/v3";
 
+// The daily timer is checked once a day, and the previous video was saved a little
+// after that day's timer started. Without this grace, a run a few seconds "early"
+// seven days later would skip and push videos to every 8 days. Six hours lets the
+// same daily run a week later post reliably; a second run on the same day still skips.
+export const VIDEO_PICKS_WINDOW_GRACE_HOURS = 6;
+const HOUR_MS = 3_600_000;
+const VIDEO_PICKS_WINDOW_MS = (7 * 24 - VIDEO_PICKS_WINDOW_GRACE_HOURS) * HOUR_MS;
+
 // Searches about homeschooling and unschooling in practice, and about the ideas the library's books share.
 // Three are used each time a post is due, in rotation, so the picks stay varied.
 const YT_QUERIES: { q: string; lang?: string }[] = [
@@ -148,10 +156,10 @@ export async function runVideoPicks(opts: { dry?: boolean; maxPosts?: number } =
   const report: VideoReport = { enabled: true, keyPresent: !!key, remainingThisWeek: 0, found: 0, kept: 0, posted: [], skipped: [], log: [], dry };
   report.enabled = (await getSetting("video_picks_enabled", true)) !== false;
   if (!report.enabled) { report.log.push("Switched off in hub_settings (video_picks_enabled)."); return report; }
-  // Rolling 168 hours. The retired video_picks_daily_cap setting is ignored:
+  // Rolling 7 days minus the grace period. The retired video_picks_daily_cap setting is ignored:
   // only video_picks_weekly_cap applies, defaulting to 1 when no row exists.
   // Check this before any YouTube request so a run that is not due uses no quota.
-  const week = 7 * 86_400_000;
+  const week = VIDEO_PICKS_WINDOW_MS;
   const rawCap = Number(await getSetting("video_picks_weekly_cap", 1));
   const cap = Number.isFinite(rawCap) ? Math.max(0, Math.floor(rawCap)) : 1;
   const { data: recent, count, error: countError } = await db.from("experience_posts")
@@ -167,12 +175,12 @@ export async function runVideoPicks(opts: { dry?: boolean; maxPosts?: number } =
     // Newest first: the count drops below the cap when this post leaves the window.
     const frees = cap > 0 ? recent?.[cap - 1] : undefined;
     const nextDue = frees ? new Date(new Date(frees.created_at as string).getTime() + week).toISOString() : null;
-    const line = `video picks: weekly cap reached (${count}/${cap} in last 7 days), ${nextDue ? `next due ~${nextDue}` : cap === 0 ? "weekly cap is 0, so posting is paused" : "next due after older video posts leave the 7-day window"}`;
+    const line = `video picks: weekly cap reached (${count}/${cap} in last 7 days minus 6 hours), ${nextDue ? `next due ~${nextDue}` : cap === 0 ? "weekly cap is 0, so posting is paused" : "next due after older video posts leave the 7-day window"}`;
     report.log.push(line);
     console.log(line);
     return report;
   }
-  if (report.remainingThisWeek <= 0) { report.log.push(`video picks: no posts requested this run (${count}/${cap} in last 7 days).`); return report; }
+  if (report.remainingThisWeek <= 0) { report.log.push(`video picks: no posts requested this run (${count}/${cap} in last 7 days minus 6 hours).`); return report; }
   if (!key) { report.log.push("No YOUTUBE_API_KEY is set, so there is nothing to search with yet."); return report; }
 
   // 1. search (three of the queries per due run, so the daily YouTube search allowance is never close to used up)

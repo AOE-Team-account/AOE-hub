@@ -176,7 +176,7 @@ The job addresses live under `src/app/api/cron/`. Each one is a `POST` that need
 
 ## Weekly video picks
 
-The daily timer still calls `video-picks`, but by default the job posts only **one AI-chosen video per rolling 7 days**. It counts `is_ai` posts with category `videos` created in the last 7 days before searching YouTube. When the cap is reached, it logs a skip with the approximate next due date and returns success.
+The daily timer still calls `video-picks`, but by default the job posts only **one AI-chosen video per rolling 7 days**. It counts `is_ai` posts with category `videos` created in the last 7 days minus 6 hours (`VIDEO_PICKS_WINDOW_GRACE_HOURS`) before searching YouTube. This grace lets the same daily run post reliably a week later even if it starts a little earlier than the previous post was saved. A second run on the same day still skips. When the cap is reached, it logs a skip with the approximate next due date and returns success.
 
 The limit is read from `hub_settings` as `video_picks_weekly_cap`; if that row does not exist, the job uses **1**. The old `video_picks_daily_cap` setting is retired and ignored. `?dry=1` uses the same weekly limit and shows what would be posted without saving anything.
 
