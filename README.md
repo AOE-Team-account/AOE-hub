@@ -254,3 +254,7 @@ Migration 74 must be applied before deploying this version. When an account chan
 ## Staff moderation history
 
 Migration 75 must be applied before deploying this version. It lets the unlocked Creator, Watchers and Deacons read an account's moderation history through the shared review panel. The view is read only and does not change what ordinary members can see.
+
+## Notification after lifting a suspension
+
+Migration 76 updates the database notification to say that past warnings stay on the member's record. The site translates both the new notification and notifications saved before this change.

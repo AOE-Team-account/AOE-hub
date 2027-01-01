@@ -149,6 +149,18 @@ insert into public.experience_posts (author_id, category, title, body)
 values (pg_temp.u(6), 'reflections', 'Post after undo', 'Our family went outside today and looked at the spring flowers.');
 reset role;
 
+-- Every unsuspend path writes the updated notification; restoring a deleted account keeps its own.
+do $$
+declare n integer;
+begin
+  for n in 4..6 loop
+    assert exists (select 1 from public.notifications
+      where user_id = pg_temp.u(n) and kind = 'account-restored'
+        and body = 'Your suspension was lifted. You can use your account again. Past warnings stay on your record.'),
+      'updated notification missing for ' || n;
+  end loop;
+end $$;
+
 -- An archived warning is part of the retained history too.
 insert into public.moderation_archive (source, source_id, subject_user_id, record)
 values ('warnings', 'archived-test', pg_temp.u(4),
@@ -226,6 +238,8 @@ begin
   perform public.set_account_status(pg_temp.u(8), 'deleted', null);
   perform public.set_account_status(pg_temp.u(8), 'active', null);
   assert private.is_restricted(pg_temp.u(8)), 'restoring a deleted account cleared a restriction';
+  assert exists (select 1 from public.notifications where user_id = pg_temp.u(8)
+    and kind = 'account-restored' and body = 'Your account was restored.'), 'deleted-account restoration notification changed';
 end $$;
 
 -- The next warning counts together with the earlier ones.

@@ -1551,7 +1551,7 @@
   "notif.commentReply": "Someone replied to your comment.",
   "notif.urgentReport": "An urgent report needs attention. Open the Creator panel to see it.",
   "notif.restrictionLifted": "Your restriction was lifted.",
-  "notif.accountRestored": "Your suspension was lifted. You can use your account again.",
+  "notif.accountRestored": "Your suspension was lifted. You can use your account again. Past warnings stay on your record.",
   "notif.counterSuit": "The notice sender reported a court action, so your item stays hidden for now.",
   "notif.copyrightAppealDecided": "Your copyright appeal has a decision.",
   "notif.counterForwarded": "Your counter-notice was sent on. The timer to put your item back is running.",

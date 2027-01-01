@@ -30,6 +30,7 @@ const FIXED: Record<string, UiKey> = {
   "Someone replied to your comment.": "notif.commentReply",
   "An urgent report needs attention. Open the Creator panel to see it.": "notif.urgentReport",
   "Your restriction was lifted.": "notif.restrictionLifted",
+  "Your suspension was lifted. You can use your account again. Past warnings stay on your record.": "notif.accountRestored",
   "Your suspension was lifted. You can use your account again.": "notif.accountRestored",
   "The notice sender reported a court action, so your item stays hidden for now.": "notif.counterSuit",
   "Your copyright appeal has a decision.": "notif.copyrightAppealDecided",

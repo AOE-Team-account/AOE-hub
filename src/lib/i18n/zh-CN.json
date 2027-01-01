@@ -1551,7 +1551,7 @@
   "notif.commentReply": "有人回复了你的评论。",
   "notif.urgentReport": "有一个紧急举报需要处理。请打开 Creator 面板查看。",
   "notif.restrictionLifted": "你的限制已解除。",
-  "notif.accountRestored": "你的停用已解除。你可以再次使用你的账号。",
+  "notif.accountRestored": "你的账号已解除暂停，可以再次使用了。过去的警告仍会保留在记录中。",
   "notif.counterSuit": "通知发送人报告已提起诉讼，所以你的内容暂时继续隐藏。",
   "notif.copyrightAppealDecided": "你的版权申诉已有结果。",
   "notif.counterForwarded": "你的反通知已转交。恢复你内容的计时已经开始。",
