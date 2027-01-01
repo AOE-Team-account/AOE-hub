@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth, useRequireAuthPage } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import { ChipRow, MultiChipRow } from "@/components/ui/ChipRow";
-import { toggleReason, reasonForColumn, type Reason } from "@/lib/onboarding-reasons";
+import { toggleReason, reasonForColumn, parseSavedOnboarding, type Reason, type Situation, type Referral } from "@/lib/onboarding-reasons";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { AiKeyForm, type AiKeyFormHandle } from "@/components/ai/AiKeyForm";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -17,10 +17,8 @@ import { DIGEST_OPT_IN_DEFAULT } from "@/lib/digest/config";
 // unschool/school families alike, not just homeschoolers (2026-09 memory doc
 // update). Which welcome card a newcomer sees on the Experience Board
 // depends on this answer — see finish() below.
-type Situation = "homeschooling" | "in-school" | "unschooling" | "want-to-know-more" | "new-way-of-learning" | "other";
 // "unspecified" (not stored) represents a genuinely skipped answer, the same
 // way Q2 already uses "notsure" as its no-real-answer default.
-type Referral = "friend" | "web-search" | "social-media" | "youtube" | "other" | "unspecified";
 
 const Q1_KEYS: { value: Situation; label: UiKey }[] = [
   { value: "homeschooling", label: "onboarding.q1.homeschooling" },
@@ -85,6 +83,28 @@ export default function OnboardingPage() {
   const keyForm = useRef<AiKeyFormHandle>(null);
   // Unticked opt-in (owner decision, 11 Dec 2026, 3:23 PM): the weekly email box starts empty.
   const [digestOptIn, setDigestOptIn] = useState(DIGEST_OPT_IN_DEFAULT);
+  const touched = useRef({ q1: false, q2: false, q3: false });
+
+  // Pre-fill saved onboarding answers when a member reopens /onboarding.
+  useEffect(() => {
+    if (!ready || !user?.id) return;
+    let cancelled = false;
+    const supabase = createClient();
+    (async () => {
+      try {
+        const rpcRes = await supabase.rpc("my_profile");
+        const row = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
+        if (cancelled || !row) return;
+        const saved = parseSavedOnboarding(row as Record<string, unknown>);
+        if (!touched.current.q1 && saved.situation) setSituation(saved.situation);
+        if (!touched.current.q2 && saved.reasons.length > 0) setReasons(saved.reasons);
+        if (!touched.current.q3 && saved.referral) setReferral(saved.referral);
+      } catch {
+        /* leave blank if profile cannot be read */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [ready, user?.id]);
 
   async function finish() {
     // Continue marks the first-time questions as done (onboarded_at), so sign-in stops sending the member
@@ -183,16 +203,16 @@ export default function OnboardingPage() {
       <p className="muted" style={{ marginBottom: 20 }}>{t("onboarding.intro")}</p>
 
       <p className="field-label" style={{ marginTop: 0 }}>{t("onboarding.q1")}</p>
-      <ChipRow radio ariaLabel={t("onboarding.q1")} options={Q1_OPTIONS} value={situation} onChange={(v) => { setSituation(v); setMissing((m) => ({ ...m, q1: false })); }} />
+      <ChipRow radio ariaLabel={t("onboarding.q1")} options={Q1_OPTIONS} value={situation} onChange={(v) => { touched.current.q1 = true; setSituation(v); setMissing((m) => ({ ...m, q1: false })); }} />
       {missing.q1 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q1Required")}</p>}
 
       <p className="field-label">{t("onboarding.q2")}</p>
       <p className="tiny" style={{ margin: "-6px 0 8px" }}>{t("onboarding.q2.hint")}</p>
-      <MultiChipRow options={Q2_OPTIONS} values={reasons} onToggle={(v) => { setReasons((cur) => toggleReason(cur, v)); setMissing((m) => ({ ...m, q2: false })); }} />
+      <MultiChipRow options={Q2_OPTIONS} values={reasons} onToggle={(v) => { touched.current.q2 = true; setReasons((cur) => toggleReason(cur, v)); setMissing((m) => ({ ...m, q2: false })); }} />
       {missing.q2 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q2Required")}</p>}
 
       <p className="field-label">{t("onboarding.q3")}</p>
-      <ChipRow radio ariaLabel={t("onboarding.q3")} options={Q3_OPTIONS} value={referral} onChange={(v) => { setReferral(v); setMissing((m) => ({ ...m, q3: false })); }} />
+      <ChipRow radio ariaLabel={t("onboarding.q3")} options={Q3_OPTIONS} value={referral} onChange={(v) => { touched.current.q3 = true; setReferral(v); setMissing((m) => ({ ...m, q3: false })); }} />
       {missing.q3 && <p className="muted" role="alert" style={{ color: "#b5471f", marginTop: 6 }}>{t("onboarding.q3Required")}</p>}
 
       <DigestOptIn checked={digestOptIn} onChecked={setDigestOptIn} labelKey="digest.optInLabel" />
