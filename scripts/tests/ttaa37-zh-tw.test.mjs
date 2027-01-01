@@ -142,18 +142,7 @@ function quiet(t) {
   return logs;
 }
 
-const item = (text = source) => ({ type: "experience-post", id: "a81c72db-39b3-4199-ab8c-ef4c2dd266c1", fields: [{ field: "body", text }] });
 const answer = (lang, text, src = "zh-CN") => ({ source: src, translations: { [lang]: text } });
-
-function seedUi(db, missing = {}) {
-  for (const { code } of config.PRETRANSLATED_AI_LANGUAGES) {
-    const absent = new Set(missing[code] ?? []);
-    for (const key of ui.uiKeysForAi(en)) {
-      if (!absent.has(key)) db.tables.ui_strings.push({ lang: code, key, value: "stored" });
-    }
-  }
-}
-
 
 const title = "A welcome for you";
 const body = "We hope you enjoy reading together with your family.";

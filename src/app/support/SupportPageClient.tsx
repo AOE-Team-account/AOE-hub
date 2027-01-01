@@ -827,13 +827,15 @@ export default function SupportPageClient({ initialSignedIn = false }: { initial
                 {tile.n === 2 && <SproutArt />}
                 {tile.n === 3 && <TreeArt />}
                 {tile.n === 4 && <CanArt />}
-                <p className="name">{tile.name}</p>
+                <p className="name">{tile.n === 4 ? <label htmlFor="support-custom-amount">{tile.name}</label> : tile.name}</p>
                 {tile.n < 4 ? (
                   <p className="amt">{tile.amount}</p>
                 ) : (
                   <div className="own">
                     <span className="pre">{CURRENCY_SIGN[currency]}</span>
                     <input
+                      id="support-custom-amount"
+                      name="customAmount"
                       className="val"
                       type="text"
                       inputMode="decimal"
