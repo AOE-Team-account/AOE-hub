@@ -246,3 +246,7 @@ scanner/            the ClamAV scanner service
 scripts/            tests (scripts/tests/), i18n tools, scanner deploy, bulk import
 public/garden/      the 3D garden home page
 ```
+
+## Moderation when a suspension is lifted
+
+Migration 74 must be applied before deploying this version. When an account changes from suspended to active, migration 74 ends its active posting restrictions in the same transaction and adds a "restriction cleared on unsuspend" entry to the activity log. The warnings, restrictions, suspensions and their history remain, and warning counts do not change.

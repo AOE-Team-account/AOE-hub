@@ -92,6 +92,7 @@ const ACTION_KEY: Record<string, UiKey> = {
   "blocklist-add": "creator.action.blocklistAdd",
   "blocklist-remove": "creator.action.blocklistRemove",
   "lift-suspension": "creator.action.liftSuspension",
+  "restriction-cleared": "creator.action.restrictionCleared",
 };
 const KIND_KEY: Record<string, UiKey> = { file: "creator.kindWord.file", post: "creator.kindWord.post", comment: "creator.kindWord.comment", user: "creator.kindWord.user", report: "creator.kindWord.report" };
 const UNDOABLE = new Set(["delete", "warn", "notice-set", "notice-removed", "dismiss-report", "suspend", "restrict", "delete-account"]);
