@@ -130,7 +130,8 @@ test("(A7/A8) /support splits info@aoe.name against Cloudflare email-decode and 
   const nwp = read("src/app/support/nowrapPhrases.tsx");
   assert.equal(nwp.includes("info<span>@</span>aoe.name"), true);
   const css = read("src/app/globals.css");
-  assert.equal(css.includes(".site-footer { padding-bottom: calc(76px"), true);
+  assert.equal(css.includes("body .site-footer { padding-bottom: calc(76px"), true);
+  assert.equal(css.includes("body .site-footer { padding-bottom: calc(96px"), true);
 });
 
 test("(A10) parseSavedOnboarding pre-fills saved Q1, Q2, Q3 answers including unspecified referral", () => {
