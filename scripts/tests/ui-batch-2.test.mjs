@@ -49,6 +49,10 @@ test("Step 2A: the pinned box shows at most 3 pins and rotates every 4 hours", (
   assert.match(read("src/components/boards/VerifiedVoices.tsx"), /rotatePinned\(shown\)/);
 });
 
-test("Step 2A: the Buzzora daily cap default is 5", () => {
-  assert.match(read("src/lib/buzzora/collect.ts"), /getSetting\("buzzora_daily_cap", 5\)/);
+test("Step 2A: the shared Buzzora news daily cap default is 2", () => {
+  const shared = read("src/lib/buzzora/news-cap.ts");
+  assert.match(shared, /BUZZORA_NEWS_DAILY_MAX = 2/);
+  assert.match(shared, /getSetting\("buzzora_news_daily_cap", BUZZORA_NEWS_DAILY_MAX\)/);
+  assert.match(read("src/lib/buzzora/collect.ts"), /getBuzzoraNewsCap\(\)/);
+  assert.doesNotMatch(read("src/lib/buzzora/collect.ts"), /getSetting\("buzzora_daily_cap"/);
 });

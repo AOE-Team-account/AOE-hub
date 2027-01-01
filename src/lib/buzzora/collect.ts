@@ -9,6 +9,7 @@ import { getSetting } from "./settings";
 import { canonicalUrl, cleanText, parseJson, sha1 } from "./text";
 import type { BuzzKind } from "@/lib/types";
 import { collectFromPipi, safeErrorText } from "./pipi-slack";
+import { buzzoraNewsCapLine, getBuzzoraNewsCap, withBuzzoraNewsCap } from "./news-cap";
 
 // The daily Buzzora job: find candidate news, keep only the big legal and
 // policy developments from trusted sites, read each article, write a short
@@ -19,7 +20,7 @@ import { collectFromPipi, safeErrorText } from "./pipi-slack";
 //  - only government sites and major news outlets are used (trusted.ts);
 //  - the article text is given to the AI as untrusted data, and its answer is
 //    checked and cleaned before anything is stored;
-//  - no more than the daily limit is posted, and the same story is never posted twice.
+//  - no more than the shared daily limit (2 per UTC day by default) is posted, and the same story is never posted twice.
 
 const KINDS: BuzzKind[] = ["news", "law", "regulation"];
 
@@ -67,12 +68,6 @@ Reply with JSON only:
 kind: "law" = a statute, bill that passed or a court ruling; "regulation" = government rules, guidance, permits, notification, testing or funding-program rules; "news" = proposals, reports, debates and direction of travel.
 Write in English whatever language the article is in.`;
 
-function startOfTodayUtc(): string {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d.toISOString();
-}
-
 export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdeltQueries?: number; days?: number } = {}): Promise<RunReport> {
   const dry = !!opts.dry;
   const db = createServiceRoleClient();
@@ -80,10 +75,17 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
 
   report.enabled = (await getSetting("buzzora_enabled", true)) !== false;
   if (!report.enabled) { report.log.push("Switched off in hub_settings (buzzora_enabled)."); return report; }
-  const cap = Number(await getSetting("buzzora_daily_cap", 5)) || 0;
-  const { count: today } = await db.from("experience_posts").select("id", { count: "exact", head: true }).eq("board", "buzzora").eq("is_ai", true).gte("created_at", startOfTodayUtc());
-  report.remainingToday = Math.max(0, Math.min(cap - (today ?? 0), opts.maxPosts ?? cap));
-  if (report.remainingToday <= 0) { report.log.push(`Daily limit reached (${cap}).`); return report; }
+  // buzzora_news_daily_cap defaults to 2. The old buzzora_daily_cap is ignored.
+  const daily = await getBuzzoraNewsCap();
+  const cap = daily.cap;
+  report.remainingToday = Math.max(0, Math.min(daily.remaining, opts.maxPosts ?? cap));
+  if (daily.remaining <= 0) {
+    const line = buzzoraNewsCapLine(daily);
+    report.log.push(line);
+    console.log(line);
+    return report;
+  }
+  if (report.remainingToday <= 0) { report.log.push("buzzora news: no posts requested this run."); return report; }
 
   // 0. news from Muse (Pipi) in Slack #buzzora-news comes first (Dec 17, 2026). Only when there is no
   //    valid item from Pipi does the job use the GDELT + Bing search below.
@@ -172,7 +174,14 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
   }
   const settled: { hash: string; url: string; verdict: string }[] = [];
   for (const idx of chosen) {
-    if (report.posted.length >= report.remainingToday) break;
+    if (report.posted.length >= report.remainingToday) {
+      const current = await getBuzzoraNewsCap();
+      const combined = dry ? { ...current, count: current.count + report.posted.length } : current;
+      const line = combined.count >= combined.cap ? buzzoraNewsCapLine(combined) : "buzzora news: requested post limit reached for this run; skipping the rest.";
+      report.log.push(line);
+      console.log(line);
+      break;
+    }
     const { c, hash } = fresh[idx];
     const mark = (v: string) => settled.push({ hash, url: canonicalUrl(c.url), verdict: v });
     const url = c.url.replace(/^http:\/\//i, "https://");
@@ -216,12 +225,20 @@ export async function runBuzzora(opts: { dry?: boolean; maxPosts?: number; gdelt
     const published = written.published || (page.published && /^\d{4}-\d{2}-\d{2}/.test(page.published) ? page.published.slice(0, 10) : "");
     const body = `${written.summary}\n\nImportant limits: ${written.limits}\n\nSources: ${publisher}${published ? `, ${published}` : ""}.`;
     const sources = [{ title: cleanText(page.title || c.title, 200), url, publisher, ...(published ? { published } : {}) }];
-    if (!dry) {
-      const { error } = await db.from("experience_posts").insert({
-        author_id: systemId, board: "buzzora", buzz_kind: written.kind, country: written.country, sources, is_ai: true, title: written.title, body,
-      });
-      if (error) { const msg = `Could not save a post: ${safeErrorText(error.message)}`; console.error("buzzora: " + msg); addError(msg); break; }
-    }
+    const saved = await withBuzzoraNewsCap<{ capped: boolean; error: string | null; line?: string }>(
+      async () => {
+        if (dry) return { capped: false, error: null };
+        const { error } = await db.from("experience_posts").insert({
+          author_id: systemId, board: "buzzora", buzz_kind: written.kind, country: written.country, sources, is_ai: true, title: written.title, body,
+        });
+        return { capped: false, error: error ? error.message || "unknown error" : null };
+      },
+      (state) => ({ capped: true, error: null, line: buzzoraNewsCapLine(state) }),
+      getBuzzoraNewsCap,
+      dry ? report.posted.length : 0,
+    );
+    if (saved.capped) { report.log.push(saved.line!); break; }
+    if (saved.error) { const msg = `Could not save a post: ${safeErrorText(saved.error)}`; console.error("buzzora: " + msg); addError(msg); break; }
     report.posted.push({ title: written.title, country: written.country, kind: written.kind, source: url, ...(dry ? { body } : {}) });
     mark("posted");
   }

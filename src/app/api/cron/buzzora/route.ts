@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 export const maxDuration = 600;
 
 // The daily Buzzora job (called by the timer with the CRON_SECRET, like the other cron routes).
+// AI news and Slack imports share a cap of 2 automatic posts per UTC day (src/lib/buzzora/news-cap.ts).
 // Add ?dry=1 to see what it WOULD post without saving anything. ?days=30 looks further back (for a first fill of the board).
 export async function POST(request: Request) {
   if (!isCronRequest(request)) {

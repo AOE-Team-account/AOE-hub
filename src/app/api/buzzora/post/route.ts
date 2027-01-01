@@ -14,6 +14,7 @@ export const runtime = "nodejs";
 
 // The Creator or a Watcher posts to the Buzzora Board by hand. The post is
 // written as AOEhub (so no staff name shows); who wrote it is kept privately in posted_by.
+// Hand-written posts (is_ai = false) are not part of the automatic daily news cap; they keep the hourly limit below.
 export async function POST(request: Request) {
   const cross = refuseCrossSite(request);
   if (cross) return cross;

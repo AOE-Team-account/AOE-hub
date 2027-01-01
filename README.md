@@ -180,6 +180,14 @@ The daily timer still calls `video-picks`, but by default the job posts only **o
 
 The limit is read from `hub_settings` as `video_picks_weekly_cap`; if that row does not exist, the job uses **1**. The old `video_picks_daily_cap` setting is retired and ignored. `?dry=1` uses the same weekly limit and shows what would be posted without saving anything.
 
+## Daily Buzzora news limit
+
+The AI news job and the Pipi **#buzzora-news** Slack import share one limit: **at most 2 automatic Buzzora news posts per day**. Any future automatic importer should use the same helper in `src/lib/buzzora/news-cap.ts`. It counts Buzzora posts with `is_ai = true`, including posts later moved to the trash. A day runs from **00:00 UTC to the next 00:00 UTC**.
+
+The limit is read from `hub_settings` as `buzzora_news_daily_cap`; if that row does not exist, it is **2**, so no database change is needed. The Creator can set it to 1, or to 0 to pause automatic news; values above 2 are treated as 2. The old `buzzora_daily_cap` setting is retired and ignored. When the limit is reached, the job logs a skip. Dry runs preview at most the same number. If the count cannot be read, nothing is posted.
+
+Posts written by hand by the Creator or a Watcher (`is_ai = false`) are outside this daily limit and do not count toward it. They keep their existing rate limit of 20 posts per person per hour. Weekly video picks have their own separate limit.
+
 ## Buzzora news from Muse (Pipi) in Slack
 
 Since Dec 17, 2026 the daily Buzzora job (`/api/cron/buzzora`) first reads the last 26 hours of **#buzzora-news** in the Carita Slack and keeps only messages from Muse (Pipi), user `U0CL0BN0Q8H`. Each item looks like:

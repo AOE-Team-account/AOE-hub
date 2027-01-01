@@ -13,6 +13,14 @@ const src = (f) => fs.readFileSync(new URL(f, root), "utf8");
 fs.writeFileSync(path.join(tmp, "pipi-parse.ts"), src("src/lib/buzzora/pipi-parse.ts"));
 fs.writeFileSync(path.join(tmp, "text.ts"), src("src/lib/buzzora/text.ts"));
 fs.writeFileSync(path.join(tmp, "stubs.ts"), "export const createServiceRoleClient = () => { throw new Error('not in tests'); };\nexport const hubChat = createServiceRoleClient;\nexport const safeFetchText = createServiceRoleClient;\nexport const ensureSystemUser = async () => 'system';\n");
+for (const [file, pairs] of Object.entries({
+  "news-cap.ts": [["@/lib/supabase/service", "./stubs.ts"], ["./settings", "./settings.ts"]],
+  "settings.ts": [["@/lib/supabase/service", "./stubs.ts"]],
+})) {
+  let text = src("src/lib/buzzora/" + file).replace('import "server-only";', "");
+  for (const [from, to] of pairs) text = text.replace('from "' + from + '"', 'from "' + to + '"');
+  fs.writeFileSync(path.join(tmp, file), text);
+}
 fs.writeFileSync(path.join(tmp, "pipi-slack.ts"), src("src/lib/buzzora/pipi-slack.ts")
   .replace('import "server-only";', "")
   .replace('from "@/lib/supabase/service"', 'from "./stubs.ts"')
@@ -20,7 +28,8 @@ fs.writeFileSync(path.join(tmp, "pipi-slack.ts"), src("src/lib/buzzora/pipi-slac
   .replace('from "./safe-fetch"', 'from "./stubs.ts"')
   .replace('from "./system-user"', 'from "./stubs.ts"')
   .replace('from "./text"', 'from "./text.ts"')
-  .replace('from "./pipi-parse"', 'from "./pipi-parse.ts"'));
+  .replace('from "./pipi-parse"', 'from "./pipi-parse.ts"')
+  .replace('from "./news-cap"', 'from "./news-cap.ts"'));
 const S = await import(path.join(tmp, "pipi-slack.ts"));
 
 const PIPI = "U0CL0BN0Q8H";
@@ -88,6 +97,7 @@ function mockDeps({ messages = [], existing = [], opens = true, blocked = false,
     existingPosts: async () => existing,
     blockedLink: async () => blocked,
     moderate: async (items) => { if (modThrows) throw new Error("down"); return items.map(() => modOk); },
+    dailyCap: async () => ({ cap: 2, count: calls.inserted.length, remaining: Math.max(0, 2 - calls.inserted.length) }),
     insertPost: async (row) => { calls.inserted.push(row); return null; },
     now: () => Date.parse("2026-12-17T03:17:00Z"),
   };

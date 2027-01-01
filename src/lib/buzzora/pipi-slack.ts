@@ -5,6 +5,7 @@ import { safeFetchText } from "./safe-fetch";
 import { ensureSystemUser } from "./system-user";
 import { canonicalUrl, parseJson } from "./text";
 import { normTitle, parsePipiMessages, type PipiItem } from "./pipi-parse";
+import { buzzoraNewsCapLine, getBuzzoraNewsCap, withBuzzoraNewsCap, type BuzzoraNewsCap } from "./news-cap";
 
 // The daily Buzzora job first looks for news that Muse (Pipi) posted in the Slack channel
 // #buzzora-news (Dec 17, 2026). Only messages from Pipi's own user are read. Each item is checked
@@ -12,6 +13,7 @@ import { normTitle, parsePipiMessages, type PipiItem } from "./pipi-parse";
 // AOEhub with is_ai = true, so it shows the same "AI-collected summary. Check the source. Not
 // legal advice." label and uses the same translation as the other Buzzora posts.
 // If there is no valid item from Pipi, the job falls back to the usual GDELT + Bing search.
+// Both paths share the same daily cap per UTC day (buzzora_news_daily_cap, default 2; news-cap.ts).
 //
 // Settings (on the hub's server, see README): SLACK_BUZZORA_TOKEN (secret), SLACK_BUZZORA_CHANNEL,
 // SLACK_BUZZORA_USER. Without the token, Slack is skipped quietly.
@@ -37,6 +39,8 @@ export interface PipiDeps {
   moderate: (items: { title: string; summary: string }[]) => Promise<boolean[]>;
   /** Saves one post as AOEhub. Returns an error message or null. */
   insertPost: (row: Record<string, unknown>) => Promise<string | null>;
+  /** Shared daily count for all automatic Buzzora news. */
+  dailyCap?: () => Promise<BuzzoraNewsCap>;
   /** Makes or finds the AOEhub account (ensureSystemUser by default). */
   systemUser?: () => Promise<string>;
   now?: () => number;
@@ -125,6 +129,7 @@ export function realDeps(): PipiDeps {
   return {
     env: process.env,
     fetchImpl: fetch,
+    dailyCap: getBuzzoraNewsCap,
     linkOpens: defaultLinkOpens,
     existingPosts: async () => {
       const { data } = await db().from("experience_posts").select("title, sources").eq("board", "buzzora").order("created_at", { ascending: false }).limit(2000);
@@ -164,6 +169,17 @@ export async function collectFromPipi(opts: { dry: boolean; limit: number }, dep
   };
 
   if (!deps.env.SLACK_BUZZORA_TOKEN?.trim()) { result.log.push("Pipi (Slack): no Slack token set, using the usual search."); return result; }
+  const dailyCap = deps.dailyCap ?? getBuzzoraNewsCap;
+  let capLogged = false;
+  const initialCap = await dailyCap();
+  if (initialCap.remaining <= 0) {
+    const line = buzzoraNewsCapLine(initialCap);
+    console.log(line);
+    result.log.push(line);
+    skip("daily-limit");
+    result.used = true;
+    return done();
+  }
   let messages: SlackMessage[];
   try {
     messages = await readSlackHistory(deps);
@@ -241,22 +257,44 @@ export async function collectFromPipi(opts: { dry: boolean; limit: number }, dep
     }
   }
   for (const it of valid) {
-    if (counts.posted >= opts.limit) { skip("daily-limit"); continue; }
+    if (counts.posted >= opts.limit) {
+      skip("daily-limit");
+      if (!capLogged) {
+        capLogged = true;
+        const current = await dailyCap();
+        const combined = opts.dry ? { ...current, count: current.count + counts.posted } : current;
+        const line = combined.count >= combined.cap ? buzzoraNewsCapLine(combined) : "buzzora news: requested post limit reached for this Slack import; skipping the rest.";
+        console.log(line);
+        result.log.push(line);
+      }
+      continue;
+    }
     let publisher = "";
     try { publisher = new URL(it.link).hostname.replace(/^www\./, ""); } catch { publisher = ""; }
     const body = it.summary + "\n\nSources: " + publisher + (it.date ? ", " + it.date : "") + ".";
     const sources = [{ title: it.title, url: it.link, publisher, ...(it.date ? { published: it.date } : {}) }];
-    if (!opts.dry) {
-      const err = await deps.insertPost({ author_id: systemId, board: "buzzora", buzz_kind: it.kind, country: it.country, sources, is_ai: true, title: it.title, body });
-      if (err) {
-        if (!/block/i.test(err)) {
-          const msg = "Could not save a Pipi post: " + safeErrorText(err);
-          console.error("buzzora pipi: " + msg);
-          result.errors.push(msg);
-        }
-        skip(/block/i.test(err) ? "blocked-link" : "save-failed");
-        continue;
+    let capped = false;
+    const err = await withBuzzoraNewsCap<string | null>(
+      async () => opts.dry ? null : deps.insertPost({ author_id: systemId, board: "buzzora", buzz_kind: it.kind, country: it.country, sources, is_ai: true, title: it.title, body }),
+      (state) => {
+        capped = true;
+        capLogged = true;
+        const line = buzzoraNewsCapLine(state);
+        if (!result.log.includes(line)) result.log.push(line);
+        return null;
+      },
+      dailyCap,
+      opts.dry ? counts.posted : 0,
+    );
+    if (capped) { skip("daily-limit"); continue; }
+    if (err) {
+      if (!/block/i.test(err)) {
+        const msg = "Could not save a Pipi post: " + safeErrorText(err);
+        console.error("buzzora pipi: " + msg);
+        result.errors.push(msg);
       }
+      skip(/block/i.test(err) ? "blocked-link" : "save-failed");
+      continue;
     }
     counts.posted++;
     result.posted.push({ title: it.title, country: it.country, kind: it.kind, source: it.link, ...(opts.dry ? { body } : {}) });
