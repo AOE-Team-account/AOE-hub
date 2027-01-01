@@ -1,10 +1,111 @@
-const HEBREW_SCRIPT = /\p{Script=Hebrew}/u;
-const ARABIC_SCRIPT = /\p{Script=Arabic}/u;
+const ARABIC_LETTERS = /(?=[\p{L}\p{M}])\p{Script=Arabic}/u;
+const HEBREW_LETTERS = /(?=[\p{L}\p{M}])\p{Script=Hebrew}/u;
 
+/**
+ * A Hebrew translation must not introduce stray Arabic letters (and vice versa).
+ * Digits, punctuation and directional marks are not letters.
+ * Words already present in the source, including quotations, may stay.
+ */
 function hasRtlScriptMix(sourceText: string, output: string, targetLang: string): boolean {
   const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
-  if (base === "he") return ARABIC_SCRIPT.test(output) && !ARABIC_SCRIPT.test(sourceText);
-  if (base === "ar") return HEBREW_SCRIPT.test(output) && !HEBREW_SCRIPT.test(sourceText);
+  if (base !== "he" && base !== "ar") return false;
+  const letters = base === "he" ? ARABIC_LETTERS : HEBREW_LETTERS;
+  if (!letters.test(output)) return false;
+  // The source itself contains words in that script, for example a quotation.
+  return !letters.test(sourceText);
+}
+
+// Chinese forms that differ from Japanese kanji. Shared kanji labels remain valid.
+const CHINESE_DISTINCT = new Set(Array.from("专业丛东丝两严丧丰临为丽举么义乌乐乔习乡书买亏亚产亩亲亵亿仅仑仓仪们众优伙伛伞伟传伡伣伤伦伪伫佣佥侣侥侦侧侨侪侬俠俦俨俩俪俭俱倂债值倾偻偿傥储傩兑內兰关兴兹养兽冈军农冯冻净减凑凤凫凯击凿刍划刘则刚创删别刭剀剂剎剑剧劝务动劲劳势勋勻匮华协单卖卢卤卧卫卽厅历厉压厌厕厢县叆叇发变叠叹吓吕吨启吳吴呐呒呓呕呗员呙呜咛响哑哗唤啞啟啧啬啭啮啸喷嗫嘤噓嚙嚣团园围图圆圣圹场块坚坛坞坟坠垄垒垦垩埘埚堑墙壳壶壸处备复头夹夺奁奂奋奖妆妇妈妪姊姬娄娇娴婴婵媪嫔孙宁实宠审宪宫宽宾对寻导尔尘尝尧层屃屿岁岂岖岗岚岛岭峣峥峦崄崭嵘巢巩币帅师帏帐帘帜带帧帼幂庆庐庑库应庙废廪开异张弹强归录彥彻徕徵忆忏忧忾怀态怂怃怅怆总怿恳恶恸恺恻恼恽悫悬悭悯惊惩惫惭惮惯愤慑慭懑懒懔戋戏战戶户戾扑执扩扪扫扬扰抚抟抢护报拟拣拥拨择挚挛挞挠挤挥捞损换捣掷揭揽搁搅搔摄摆摇摈摊摑擊敌敛斋斩时旷旸昙显晓晔晕晖晚暂暧暨曆术杀杂权杨极构枞枣枥枪枫枭柜柠查栀栅标栈栉栋栌栎栏树样栾桠桡桢桤桥桦检棱椠椭榄榅榆榈槛槟槪樯樱橹橼欢欤步歲歷歼殁殇殒殚殡毁毂每毕毙毡汇汉汙污汤汹沟沥沦沧沪泞泷泸泻泼泽泾洁洼浃浆浇浊测济浏浑浒浓浔涂涉涟涡涣涤润涧涨涩淚渍渐渔渖渗渴溃溅溫溼滚满滢滥滨滩潇潋潑澜濑濒灭灵灶灾灿炀炖炼炽烁烂烛烦烧烨烬热焕焘焰爱爷牍牵牺犊犷狀狈狞狮狯狱猎猬獭玛环现玺珐珑珲琏琐琼璎瓯產电畅疗疟疠疡疬疮疯疴痈痉痨痫痹瘘瘦癞癣癫皑皱皲盏盐监盘眾睑睪瞆瞒瞩矫矶矾矿码砖砚砾础硏硕硖硗硙确碛碱祯祸禱离秃秆种积秽稅稳穑穷窍窑窜窝窥窦窭竖竞笃笔笕笺笼筚筛筹签筿简箦箧箫篑篓篮篱籁籴类粜粝粪糉紧絕緣繡繫纠纡红纣纤约级纩纪纬纭纮纯纰纱纲纳纵纶纷纸纹纺纻纽线绀绁练组绅细织终绊绍绎经绐绒结绕绗绘给绚绛络绝绞统绢绣绥绦继绩绪绫续绮绯绰绳维绵绶绷绸绹绻综绽绾绿缀缁缄缅缆缈缉缎缐缒缓缔缕编缗缘缙缚缛缝缟缠缢缤缥缦缧缨缩缪缬缭缮缯缲缽罂罗罚罢罴羁翘耸聂聋职聍联聪肃肠肤肾肿胀胁胜胧胪胫胶脍脐脑脓脔脫脸腊腘腭腳腻腼腽腾膻舆舣舰舱舻艰艺节芜苇苌苍苎苏茏茑茔茕茧荆荔荚荛荞荟荠荡荣荤荦荨荫药莲莳莴获莸莹莺莼菸萊萝萤营萧萨蓝蓟蓣蓦蔣蔥蔷蔺蔼蕰蕴藓藴虏虑虛虽虾蚀蚁蚬蛊蛏蛰蛲蜕蜗蜡蝇蝼蝾蟬蠟衅衔补衬衮袄袅袜袭裆裈褛褴襕见观规觅视觇览觉觊觋觌觎觏觐觞訚誊說计订讣认讥讦讧讨让讫讬训议讯记讱讲讳讴讶讷许讹论讼讽设访诀证诂诃评诅识诈诉诊诋词诏译诒诔试诗诘诙诚诛话诞诟诠诡询诣诤该详诧诨诫诬语诮误诰诱诲诳说诵请诸诹诺读诽课谀谁调谄谅谆谈谊谋谌谍谏谐谑谒谓谔谕谗谘谙谚谛谜谝谟谡谢谣谤谥谦谧谨谩谪谬谭谮谱谲谴谵谶貓贗贝贞负贡财责贤败货质贩贪贫贬购贮贯贰贱贲贳贴贵贷贸费贺贻贼贽贾贿赀赁赂赃资赆赈赉赋赌赍赎赏赐赑赔赖赘赙赚赛赝赞赟赠赡赢赵趋跃跄跸跻踌踬踯蹑蹒躏车轧轨轩转轭轮软轰轲轳轴轶轸轹轻轼载轾轿辂较辄辅辆辇辈辉辍辎辏辐辑输辔辕辖辗辘辙辩辫边辽达迁过迈运还这进远违连迟迳适选逊递逻遗邓邮邹邻郑郸鄉酦酱酿醬醱释鉴銮銳錄錾鍊针钉钊钏钐钓钗钜钝钞钟钢钣钤钥钦钧钩钮钰钱钲钳钴钵钺钻钾钿铁铂铃铄铅铆铇铉铊铍铎铓铔铗铙铛铜铠铢铣铦铨铫铭铮铰铳银铸铺铻链铿销锁锄锅锋锐锖错锚锜锡锢锣锤锥锦锭键锯锱锳锵锷锹锺锻锽锾镀镂镇镊镌镐镒镕镘镛镜镝镞镠镡镢镣镦镫镮镴长閱门闩闪闭问闯闰闲间闵闷闸闹闺闻闼闾阀阁阄阅阇阈阉阋阎阏阐阑阒阔阖阙队阳阴阵阶际陆陇陈陕陨险隐隽难雏雞雠雳雾霁霉霭靥鞑韦韩韬页顶顷项顺须顽顾顿颁颂颃预颅领颇颈颉颍颐频颔颕颖颗题颚颜额颞颠颢颤颦颧风飒飓飘飙飞飨饥饨饫饬饭饮饯饰饱饲饴饵饶饷饺饼饿馀馁馅馆馈馏馑馒馔马驭驯驰驱驳驴驶驷驹驻驼驽驾驿骀骁骂骄骆骇骈骉骊骋验骎骏骐骑骓骖骗骚骞骠骡骤骥骧髅鬓鬭魇魉鱉鱼鲁鲂鲆鲇鲈鲊鲋鲍鲑鲔鲙鲛鲜鲣鲤鲧鲨鲬鲭鲱鲲鲵鲶鲷鲸鲹鲻鲽鳁鳃鳅鳆鳇鳌鳍鳏鳔鳕鳖鳗鳞鳟鳢鷗鸟鸠鸡鸢鸣鸥鸦鸨鸩鸪鸫鸭鸯鸰鸱鸳鸴鸵鸷鸽鸾鸿鹀鹃鹄鹅鹈鹉鹊鹎鹏鹑鹗鹘鹜鹞鹟鹡鹢鹤鹦鹧鹩鹪鹫鹬鹭鹰鹳鹼麴麵麽黃黉黡黩黾齐齑齿龀龃龄龆龈龉龊龋龌龙龛龟經驗們這國學會體讀寫應對轉從訊檔聯傳歡儲隱關檢擇點幫籤顯舉讚廳實輯"));
+const CHINESE_PHRASES = /分享板|经验分享|經驗分享|分享经验|分享經驗|我們|我们|你們|你们|他們|他们|已經|已经|什麼|什么|這個|这个|可以在這裡|無法保存|无法保存/;
+
+/** True when a Japanese translation looks like Chinese. Within reason: short kanji-only Japanese labels pass. */
+function isChineseForJapanese(sourceText: string, output: string, targetLang: string): boolean {
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  if (base !== "ja") return false;
+  let text = output;
+  // A name or quoted phrase copied from a non-Chinese source may keep its original characters.
+  const sourceHan = (sourceText.match(/\p{Script=Han}/gu) ?? []).length;
+  const sourceLetters = (sourceText.match(/\p{L}/gu) ?? []).length;
+  if (sourceHan > 0 && sourceHan / Math.max(1, sourceLetters) < 0.3) {
+    const names = sourceText.match(/\p{Script=Han}+/gu) ?? [];
+    for (const name of names) text = text.split(name).join(" ");
+  }
+  const han = text.match(/\p{Script=Han}/gu) ?? [];
+  if (han.length === 0) return false;
+  const kana = (text.match(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu) ?? []).length;
+  const distinct = han.filter((c) => CHINESE_DISTINCT.has(c)).length;
+  if (kana === 0) {
+    if (distinct > 0 || CHINESE_PHRASES.test(text)) return true;
+    // A long passage with no kana at all is very unlikely to be Japanese.
+    return han.length >= 20;
+  }
+  // Mostly Chinese text with a stray kana character.
+  return distinct >= 4 && distinct > kana * 2;
+}
+
+// Short international words that are spelled the same in some Latin-script languages.
+const SHARED_LATIN_WORDS = new Set(["notifications", "contact", "rose", "olive", "espresso", "caramel", "description", "section", "question", "curriculum", "audio", "image", "document", "original", "remix", "discussion", "suggestion", "urgent", "version", "sources", "zoom", "position", "code", "assistant", "model", "download", "downloads", "printables", "app", "apps", "video", "videos", "amber", "citrus", "aurora", "link", "links", "platform", "email", "e-mail", "account", "computer", "winter", "web-app", "unschooling", "manual"]);
+
+const PRESERVED_UI = /https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+|\{\w+\}|<\/?\w+>|\b(?:Alpha Omega Education|Alpha Omega|AOE ?Hub|AOEhub|AOE Team|AOE|Buzzora|Google AI Studio|Alibaba Cloud Model Studio|YouTube|PayPal|Creator|Watcher|Deacon|Answerer|Verified)\b/gi;
+
+/** Remove brand names and other text that translation should leave unchanged. */
+function translatableRemainder(text: string): string {
+  return text.replace(PRESERVED_UI, " ").replace(/\s+/g, " ").trim();
+}
+
+function normalizedUi(text: string): string {
+  return text.normalize("NFKC").replace(/[\u061C\u200B-\u200F\u2066-\u2069\uFEFF]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+const TARGET_SCRIPT: Record<string, RegExp> = {
+  he: /\p{Script=Hebrew}/u,
+  ar: /\p{Script=Arabic}/u,
+  ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  zh: /\p{Script=Han}/u,
+  ko: /\p{Script=Hangul}/u,
+  el: /\p{Script=Greek}/u,
+  ru: /\p{Script=Cyrillic}/u,
+  uk: /\p{Script=Cyrillic}/u,
+};
+
+/** Interface text from English must not be stored unchanged for another language. */
+const PROPER_UI_NAMES = new Set(["bilibili", "douyin", "facebook", "instagram", "wechat", "xiaohongshu", "groq", "siliconflow", "anthropic", "openai", "ok", "solana"]);
+
+function isUiSourceFallback(source: string, output: string, targetLang: string): boolean {
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  if (!base || base === "en") return false;
+  const rest = translatableRemainder(source);
+  if (!/\p{L}/u.test(rest)) return false;
+  // A single proper name or acronym may stay as written.
+  if (normalizedUi(source) === normalizedUi(output)) {
+    const plain = rest.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+    if (/^[A-Z0-9][A-Z0-9.+/ -]*$/.test(rest) && rest.length <= 12) return false;
+    if (source.trim().startsWith("[PLACEHOLDER:") && source.trim().endsWith("]")) return false;
+    if (PROPER_UI_NAMES.has(plain.toLowerCase())) return false;
+    // Currency notation, for example CA$, is the same in every language.
+    if (/^(?:CA|US|AU|HK|NT|NZ)?[$€£¥]$/.test(source.trim())) return false;
+  }
+  // The glossary tells the model to keep role names in English.
+  if (!/\p{L}/u.test(translatableRemainder(output)) &&
+      /^(?:a |an |the )?(?:Creator|Watcher|Deacon|Answerer|Verified)$/i.test(source.trim())) return false;
+  // French, German and other Latin-script languages share some short labels with English.
+  const nonLatin = ["zh", "ja", "ko", "ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "mn", "tg", "ar", "fa", "ur", "ps", "he", "yi", "hi", "mr", "ne", "bn", "pa", "gu", "ta", "te", "kn", "ml", "si", "th", "lo", "km", "my", "el", "ka", "hy", "am", "dv", "bo", "ug"];
+  if (!nonLatin.includes(base)) {
+    const plainSource = normalizedUi(rest);
+    const plainOutput = normalizedUi(translatableRemainder(output));
+    if (plainSource.replace(/\s/g, "") === plainOutput.replace(/\s/g, "")) {
+      const terms = plainSource.match(/[\p{L}]+(?:-[\p{L}]+)*/gu) ?? [];
+      if (terms.length === 1 && SHARED_LATIN_WORDS.has(terms[0])) return false;
+      // French uses the same licence labels as English.
+      if (base === "fr" && /^licence\s*:\s*(?:cc by(?:-[a-z]+)*\s*[\d.]*)$/i.test(plainSource)) return false;
+    }
+  }
+  if (normalizedUi(source) === normalizedUi(output)) return true;
+  const outRest = translatableRemainder(output);
+  if (normalizedUi(rest).replace(/[^\p{L}\p{N}]/gu, "") === normalizedUi(outRest).replace(/[^\p{L}\p{N}]/gu, "")) return true;
+  const script = TARGET_SCRIPT[base];
+  if (script && !script.test(outRest)) return true;
   return false;
 }
 
@@ -155,36 +256,74 @@ function hasDisallowedScheme(value: string, source: string): boolean {
  * Everything else is "bad" and stays English. Pinned fact keys must keep the
  * exact English value if they are ever sent.
  */
+export interface UiValidationFailure {
+  guard: string;
+  detail: string;
+}
+
+const SAFE_DIRECTION_MARKS = /[\u061C\u200E\u200F\u2066-\u2069]/gu;
+
+// Names and contact facts that commonly remain unchanged.
+function isNamedUiValue(key: string): boolean {
+  return key.startsWith("aiKey.provider.") ||
+    /^contact\.icon\.[^.]+\.label$/.test(key) ||
+    key === "upload.licence.ccBy" || key === "takedown.agentBody" ||
+    /^support\.rows\.\d+\.(?:coin|address)$/.test(key);
+}
+
+function uiFailure(v: unknown, source: string, key: string, targetLang?: string): UiValidationFailure | null {
+  const fail = (guard: string, detail: string) => ({ guard, detail });
+  if (typeof v !== "string" || !v.trim()) return fail("missing", "The provider response has no translation for this key.");
+  if (v.length > maxTranslatedLength(source)) return fail("length", "Output has " + v.length + " characters; limit is " + maxTranslatedLength(source) + ".");
+  if (ODD_TAG.test(v)) return fail("html", "The output contains a disallowed HTML tag.");
+  if (ENTITY.test(v) && !ENTITY.test(source)) return fail("html", "The output introduces an HTML entity.");
+  if (INVISIBLE.test(v) && !INVISIBLE.test(source)) return fail("invisible", "The output introduces invisible characters.");
+  if (hasDisallowedScheme(v, source)) return fail("unsafe-link", "The output contains a disallowed link scheme.");
+  if (!sameSet(source, v, PLACEHOLDERS)) return fail("placeholders", "The placeholders differ from the source.");
+  if (!sameSet(source, v, TAGS)) return fail("html", "The HTML tags differ from the source.");
+  if (hasBrandSpacingSlip(source, v)) return fail("brand-spacing", "The translated text removed the space in Alpha Omega.");
+  if (targetLang) {
+    if (hasRtlScriptMix(source, v, targetLang)) return fail("rtl-script-mix", "The output introduces Hebrew or Arabic letters that are not in the source.");
+    if (isChineseForJapanese(source, v, targetLang)) return fail("japanese", "The output for Japanese appears to be Chinese.");
+    if (isBadBoardNameTranslation(key, source, v, targetLang)) return fail("board-name", "The board name still contains the English phrase.");
+    if (!isNamedUiValue(key) && isUiSourceFallback(source, v, targetLang)) return fail("echo", "The output is untranslated or does not use the target language " + targetLang + ".");
+  }
+  return null;
+}
+
 export function validateTranslations(
   en: Record<string, string>,
   keys: readonly string[],
   out: Record<string, unknown> | null,
   targetLang?: string,
-): { good: { key: string; value: string }[]; bad: string[] } {
+): { good: { key: string; value: string }[]; bad: string[]; failures: Record<string, UiValidationFailure> } {
   const good: { key: string; value: string }[] = [];
   const bad: string[] = [];
+  const failures: Record<string, UiValidationFailure> = {};
   for (const key of keys) {
     const source = en[key] ?? "";
-    const v = out?.[key];
+    let v = out?.[key];
     if (isPinnedFactKey(key, source)) {
-      if (typeof v !== "string" || v !== source) bad.push(key);
-      else good.push({ key, value: v });
+      if (typeof v !== "string" || v !== source) {
+        bad.push(key);
+        failures[key] = { guard: "pinned-fact", detail: "This key must keep its original value." };
+      } else good.push({ key, value: v });
       continue;
     }
-    if (
-      typeof v !== "string" || !v.trim() || v.length > maxTranslatedLength(source) ||
-      ODD_TAG.test(v) || (ENTITY.test(v) && !ENTITY.test(source)) ||
-      (INVISIBLE.test(v) && !INVISIBLE.test(source)) || hasDisallowedScheme(v, source) ||
-      !sameSet(source, v, PLACEHOLDERS) || !sameSet(source, v, TAGS) ||
-      hasBrandSpacingSlip(source, v) ||
-      (targetLang ? hasRtlScriptMix(source, v, targetLang) || isBadBoardNameTranslation(key, source, v, targetLang) : false)
-    ) {
+    // Models often add harmless directional marks to Arabic and Hebrew.
+    // Remove only those marks; other invisible or override characters are still rejected.
+    if (typeof v === "string" && targetLang && ["ar", "he", "fa", "ur"].includes(targetLang.toLowerCase().split(/[-_]/)[0]) && !INVISIBLE.test(source)) {
+      v = v.replace(SAFE_DIRECTION_MARKS, "");
+    }
+    const failure = uiFailure(v, source, key, targetLang);
+    if (failure) {
       bad.push(key);
+      failures[key] = failure;
       continue;
     }
-    good.push({ key, value: v });
+    good.push({ key, value: v as string });
   }
-  return { good, bad };
+  return { good, bad, failures };
 }
 
 /**
@@ -289,9 +428,25 @@ export interface FillDeps {
   refundBudget(): Promise<void>;
 }
 
+export interface UiFailure {
+  key?: string;
+  reason: string;
+  detail: string;
+}
+
 export type FillResult =
-  | { ok: true; filled: number; remaining: number; paused?: boolean }
-  | { ok: false; error: string };
+  | { ok: true; filled: number; remaining: number; paused?: boolean; languageResting?: boolean; failures?: UiFailure[] }
+  | { ok: false; error: string; failures?: UiFailure[] };
+
+function diagnosticError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : "Unknown error";
+  return raw
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/\b(?:sk-|gsk_|AIza)[\w-]+/gi, "[redacted]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\s+/g, " ")
+    .slice(0, 300);
+}
 
 /**
  * Translates the next block of MISSING keys of a language that is already
@@ -308,7 +463,7 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
   // Resting after repeated unusable answers, or the rest table could not be
   // read: no AI call, and the caller stops looping (fail closed).
   try {
-    if (await deps.resting(code)) return { ok: true, filled: 0, remaining: 0, paused: true };
+    if (await deps.resting(code)) return { ok: true, filled: 0, remaining: 0, paused: true, languageResting: true };
   } catch {
     return { ok: true, filled: 0, remaining: 0, paused: true };
   }
@@ -327,30 +482,42 @@ export async function fillMissingStep(deps: FillDeps, code: string, en: Record<s
   try {
     out = await deps.translate(code, row.englishName, input);
   } catch (err) {
+    const detail = diagnosticError(err);
+    const reason = /refus|content[_ -]?filter|safety|blocked/i.test(detail) ? "provider-refusal" : "provider-error";
+    const failures = pick.map((key) => ({ key, reason, detail }));
     if (!isProviderUnreachable(err)) {
       // The provider answered (including an empty body) but not usefully: paid for, so charged.
       await deps.recordFailures(code, pick);
       await deps.noteOutcome(code, false);
-      return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
+      return { ok: false, error: "The translation service gave an unusable answer. It will try again.", failures };
     }
     await deps.refundBudget();
-    return { ok: false, error: "The translation service is busy right now. It will carry on later." };
+    return { ok: false, error: "The translation service is busy right now. It will carry on later.", failures };
   }
   if (!out) {
     // The AI answered but not with usable JSON: the call was paid for, so it keeps
     // counting against the allowance and the keys, and repeated ones rest the language.
     await deps.recordFailures(code, pick);
     await deps.noteOutcome(code, false);
-    return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
+    return {
+      ok: false,
+      error: "The translation service gave an unusable answer. It will try again.",
+      failures: pick.map((key) => ({ key, reason: "provider-response", detail: "The provider returned an empty or unusable answer." })),
+    };
   }
 
-  const { good, bad } = validateTranslations(en, pick, out, code);
+  const { good, bad, failures: rejected } = validateTranslations(en, pick, out, code);
+  const failures: UiFailure[] = bad.map((key) => ({ key, reason: rejected[key].guard, detail: rejected[key].detail }));
   if (good.length && !(await deps.save(code, good))) {
     await deps.refundBudget();
-    return { ok: false, error: "Could not save the translation. It will try again." };
+    return {
+      ok: false,
+      error: "Could not save the translation. It will try again.",
+      failures: [...failures, ...good.map((g) => ({ key: g.key, reason: "database", detail: "Could not save the interface translation." }))],
+    };
   }
   if (bad.length) await deps.recordFailures(code, bad);
   await deps.noteOutcome(code, good.length > 0);
   const done = new Set(pick);
-  return { ok: true, filled: good.length, remaining: untried(fillable.filter((k) => !done.has(k))) };
+  return { ok: true, filled: good.length, remaining: untried(fillable.filter((k) => !done.has(k))), ...(failures.length ? { failures } : {}) };
 }

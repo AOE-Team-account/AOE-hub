@@ -60,16 +60,60 @@ export const PRETRANSLATED_AI_LANGUAGES: readonly PretranslatedAiLanguage[] = [
 export const TRANSLATION_GLOSSARY_RULES = [
   'Glossary & fidelity rules (must follow strictly):',
   '- Translate ONLY what is written in the source text. Never add sentences, explanations, examples, or extra details that are not in the original.',
-  '- Keep brand names unchanged with exact spacing: "AOE", "Alpha Omega", "Alpha Omega Education" (always keep the space between Alpha and Omega, never "AlphaOmega"), "AOE Hub", "AOEhub", "AOE Team", and "Buzzora".',
+  '- For languages other than Simplified Chinese and Traditional Chinese, keep brand names unchanged with exact spacing: "AOE", "Alpha Omega", "Alpha Omega Education" (always keep the space between Alpha and Omega, never "AlphaOmega"), "AOE Hub", "AOEhub", "AOE Team", and "Buzzora".',
   '- For board names such as "AOE experience board": keep "AOE" unchanged in Latin letters and translate only the remaining words ("experience board") into the target language. Never leave the whole phrase in English and never duplicate both the English and translated names.',
   '- In Simplified Chinese (zh-CN): translate "AOE" / "Alpha Omega Education" as "始终教育", "AOE Experience Board" as "始终教育经验分享板", and "Bible" as "书集".',
   '- In Traditional Chinese (zh-TW): use natural Taiwan wording (zh-Hant-TW); translate "AOE" / "Alpha Omega Education" as "始終教育", "AOE Experience Board" as "始終教育經驗分享板", and "Bible" as "書集".',
+  '- Translate every ordinary word, including words next to brand names, such as "run by". Preserving a brand never means copying the whole sentence.',
+  '- Write each translation only in its requested target language. For Japanese, use natural Japanese, with kana where appropriate, and translate "AOE experience board" as "AOE 体験ボード". Never save or return an untranslated fallback.',
   '- Keep member names, links, numbers, emoji, {placeholders}, and formatting unchanged.',
 ].join("\n");
 
-/** Upper bound on translated length to reject runaway additions or expansions. */
-export function maxContentTranslatedLength(sourceText: string): number {
-  return Math.max(Math.round(sourceText.length * 2.5) + 120, 200);
+/** Only include Chinese-specific glossary entries when a requested target is that Chinese language. */
+export function translationGlossaryFor(targetLangs: readonly string[]): string {
+  const normalized = targetLangs.map((l) => l.trim().toLowerCase().replace(/_/g, "-"));
+  return TRANSLATION_GLOSSARY_RULES.split("\n").filter((line) => {
+    if (line.startsWith("- In Simplified Chinese")) return normalized.includes("zh-cn") || normalized.includes("zh");
+    if (line.startsWith("- In Traditional Chinese")) return normalized.includes("zh-tw");
+    return true;
+  }).join("\n");
+}
+
+/** Upper bound on translated content length (rejects runaway additions/explanations). */
+export function maxContentTranslatedLength(sourceText: string, targetLang?: string): number {
+  const base = targetLang ? targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0] : "";
+  // Chinese, Japanese and Korean characters carry more meaning per character than
+  // an alphabet does. Count that expansion, and still reject runaway additions.
+  let extra = 0;
+  if (!["zh", "ja", "ko"].includes(base)) {
+    const dense = sourceText.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu) ?? [];
+    extra = dense.length * 3.5;
+  }
+  return Math.max(Math.round(sourceText.length * 2.5 + extra) + 120, 200);
+}
+
+/** Start each 15-minute period at a different language so later languages are not starved. */
+export function rotateUiLanguages<T>(languages: readonly T[], maxChunks: number, now: number = Date.now()): T[] {
+  if (languages.length <= 1) return [...languages];
+  const period = Math.floor(now / (15 * 60 * 1000));
+  const step = Math.max(1, Math.floor(maxChunks));
+  const start = (period * step) % languages.length;
+  return [...languages.slice(start), ...languages.slice(0, start)];
+}
+
+export interface TranslationFailure {
+  kind: "content" | "ui";
+  itemType?: string;
+  itemId?: string;
+  field?: string;
+  key?: string;
+  lang: string;
+  reason: string;
+  detail: string;
+}
+
+export function logTranslationFailure(failure: TranslationFailure): void {
+  console.warn("Translation queue item failed:", JSON.stringify(failure));
 }
 
 export interface ParsedMultiLang {
@@ -84,7 +128,6 @@ export interface ParsedMultiLang {
 export function parseMultiLangResponse(
   rawText: string,
   targetLangs: readonly string[],
-  sourceText: string,
 ): ParsedMultiLang | null {
   const start = rawText.indexOf("{");
   const end = rawText.lastIndexOf("}");
@@ -99,14 +142,14 @@ export function parseMultiLangResponse(
     return null;
   }
   const source = typeof parsed.source === "string" && parsed.source.trim() ? parsed.source.trim() : null;
-  const maxLen = maxContentTranslatedLength(sourceText);
   const want = new Set(targetLangs);
   const translations = new Map<string, string>();
   for (const [lang, val] of Object.entries(parsed.translations as Record<string, unknown>)) {
     if (!want.has(lang)) continue;
     if (typeof val !== "string") continue;
     const trimmed = val.trim();
-    if (!trimmed || trimmed.length > maxLen) continue;
+    if (!trimmed) continue;
+    // Keep long output here so the quality check can record the exact length failure.
     translations.set(lang, trimmed);
   }
   return { source, translations };

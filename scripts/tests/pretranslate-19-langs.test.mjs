@@ -22,8 +22,8 @@ test("PRETRANSLATED_LANGUAGES has all 19 approved languages and glossary rules",
   }
 
   assert.ok(read("src/lib/translate/content.ts").includes("TRANSLATION_GLOSSARY_RULES"));
-  assert.ok(read("src/lib/translate/ui-languages.ts").includes("TRANSLATION_GLOSSARY_RULES"));
-  assert.ok(read("src/lib/translate/pretranslate.ts").includes("TRANSLATION_GLOSSARY_RULES"));
+  assert.ok(read("src/lib/translate/ui-languages.ts").includes("translationGlossaryFor([code])"));
+  assert.ok(read("src/lib/translate/pretranslate.ts").includes("translationGlossaryFor(targetLangs)"));
 });
 
 test("parseMultiLangResponse and splitLangBatches batch all languages into one call for normal posts", async () => {

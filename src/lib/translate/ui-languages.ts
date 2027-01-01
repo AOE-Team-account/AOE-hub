@@ -6,7 +6,8 @@ import en from "@/lib/i18n/en.json";
 import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget, uiFillCap } from "./budget";
 import { LANG_PATTERN, englishNameOf } from "./languages";
 import { CHUNK, fillMissingStep, normalizeLangCode, readAllPages, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
-import { TRANSLATION_GLOSSARY_RULES } from "./pretranslate-config";
+import { logTranslationFailure, translationGlossaryFor, type TranslationFailure } from "./pretranslate-config";
+import { isTranslationRefusal, sanitizeTranslationError } from "./quality";
 
 // Languages beyond the three written ones. A visitor names a language; the AI
 // identifies it, then translates every interface string of the hub into it, a
@@ -195,7 +196,7 @@ async function translateChunk(code: string, englishName: string, input: Record<s
             `You translate the interface text of an education community website from English into ${englishName} (${code}).`,
             "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
             "Rules: translate ONLY what is written (never add extra sentences or explanations); keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOE, Alpha Omega, Alpha Omega Education, AOE Hub, AOEhub, AOE Team, Buzzora) with exact spacing and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
-            TRANSLATION_GLOSSARY_RULES,
+            translationGlossaryFor([code]),
           ].join("\n"),
         },
         { role: "user", content: JSON.stringify(input) },
@@ -204,9 +205,10 @@ async function translateChunk(code: string, englishName: string, input: Record<s
     );
   } catch (err) {
     // An HTTP 200 with no text is an unusable answer (charged), not a down provider.
-    if (err instanceof Error && /empty answer/i.test(err.message)) return null;
+    if (err instanceof Error && /empty answer/i.test(err.message) && !/refused/i.test(err.message)) return null;
     throw err;
   }
+  if (isTranslationRefusal(reply.text)) throw new Error("The provider refused to translate this interface text.");
   return parseJson(reply.text) as Record<string, unknown> | null;
 }
 
@@ -221,7 +223,10 @@ async function recordFailures(code: string, keys: string[]): Promise<void> {
 }
 
 /** Translates the next block of interface strings. Returns the new state. */
-export async function buildStep(code: string): Promise<{ ok: true; language: LanguageState } | { ok: false; error: string }> {
+export async function buildStep(code: string): Promise<
+  | { ok: true; language: LanguageState; failures?: TranslationFailure[] }
+  | { ok: false; error: string; failures?: TranslationFailure[] }
+> {
   const svc = createServiceRoleClient();
   const { data: row } = await svc.from("ui_languages").select("*").eq("code", code).maybeSingle();
   if (!row) return { ok: false, error: "Unknown language." };
@@ -238,25 +243,41 @@ export async function buildStep(code: string): Promise<{ ok: true; language: Lan
   const input: Record<string, string> = {};
   for (const k of keys) input[k] = EN[k];
   let out: Record<string, unknown> | null = null;
+  const report = (list: string[], reason: string, detail: string): TranslationFailure[] =>
+    list.map((key) => ({ kind: "ui" as const, key, lang: code, reason, detail }));
   try {
     out = await translateChunk(code, row.english_name as string, input);
-  } catch {
-    return { ok: false, error: "The translation service is busy right now. It will carry on in a moment." };
+  } catch (err) {
+    const detail = sanitizeTranslationError(err);
+    const reason = /refus|content[_ -]?filter|safety|blocked/i.test(detail) ? "provider-refusal" : "provider-error";
+    const failures = report(keys, reason, detail);
+    failures.forEach(logTranslationFailure);
+    return { ok: false, error: "The translation service is busy right now. It will carry on in a moment.", failures };
   }
-  if (!out) return { ok: false, error: "The translation service gave an unusable answer. It will try again." };
+  if (!out) {
+    const failures = report(keys, "provider-response", "The provider returned an empty or unusable answer.");
+    failures.forEach(logTranslationFailure);
+    return { ok: false, error: "The translation service gave an unusable answer. It will try again.", failures };
+  }
 
   // Keys that fail the check keep English for now; they are counted and mended later (see fillMissing).
-  const { good, bad } = validateTranslations(EN, keys, out, code);
+  const { good, bad, failures: rejected } = validateTranslations(EN, keys, out, code);
+  const failures: TranslationFailure[] = bad.map((key) => ({ kind: "ui", key, lang: code, reason: rejected[key].guard, detail: rejected[key].detail }));
   if (good.length) {
     const { error } = await svc.from("ui_strings").upsert(good.map((g) => ({ lang: code, key: g.key, value: g.value })), { onConflict: "lang,key" });
-    if (error) return { ok: false, error: "Could not save the translation. It will try again." };
+    if (error) {
+      failures.push(...report(good.map((g) => g.key), "database", sanitizeTranslationError(error.message)));
+      failures.forEach(logTranslationFailure);
+      return { ok: false, error: "Could not save the translation. It will try again.", failures };
+    }
   }
+  failures.forEach(logTranslationFailure);
   await recordFailures(code, bad);
   const done = start + keys.length;
   const status = done >= KEYS.length ? "ready" : "building";
   await svc.from("ui_languages").update({ done_keys: Math.max(done, start), status }).eq("code", code);
   if (status === "ready") invalidateReadyLanguagesCache();
-  return { ok: true, language: { ...rowToState(row), done, status } };
+  return { ok: true, language: { ...rowToState(row), done, status }, ...(failures.length ? { failures } : {}) };
 }
 
 /** The real database and AI behind the fill-in step. */
@@ -306,8 +327,10 @@ function fillDeps(): FillDeps {
  * keys it is missing (new keys added to the hub later, or keys that failed
  * before). Uses the interface allowance (kind "ui") and the same check as the build.
  */
-export function fillMissing(code: string): Promise<FillResult> {
-  return fillMissingStep(fillDeps(), code, EN);
+export async function fillMissing(code: string): Promise<FillResult> {
+  const result = await fillMissingStep(fillDeps(), code, EN);
+  for (const f of result.failures ?? []) logTranslationFailure({ kind: "ui", key: f.key, lang: code, reason: f.reason, detail: f.detail });
+  return result;
 }
 
 export { STATIC_LANGUAGES };

@@ -109,6 +109,7 @@ export async function runBackfillLoop(opts, deps = {}) {
     totalUiFilled += Number(data.uiStringsFilled ?? 0);
     totalContentSaved += Number(data.translationsSaved ?? 0);
     log(`Run ${runs}: uiFilled=${data.uiStringsFilled ?? 0}, contentSaved=${data.translationsSaved ?? 0}, paused=${Boolean(data.paused)}`);
+    if (Array.isArray(data.failures) && data.failures.length) log("Failures: " + JSON.stringify(data.failures));
 
     if (data.paused) {
       return { runs, totalUiFilled, totalContentSaved, stoppedReason: "daily-cap-paused" };

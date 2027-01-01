@@ -149,7 +149,7 @@ test("fill: keys that fail the check are counted, not stored, and the rest are k
     translate: () => ({ "a.hello": "Hola {nombre}", "a.bold": "Pulsa <b>aquí</b>" }), // first breaks the placeholder
   });
   const res = await fillMissingStep(deps, "es", EN);
-  assert.deepEqual(res, { ok: true, filled: 1, remaining: 0 });
+  assert.deepEqual(res, { ok: true, filled: 1, remaining: 0, failures: [{ key: "a.hello", reason: "placeholders", detail: "The placeholders differ from the source." }] });
   assert.deepEqual(calls.failures, [["a.hello"]]);
   assert.ok(stored.has("a.bold") && !stored.has("a.hello"));
 });
@@ -161,7 +161,7 @@ test("fill: a key that already failed MAX_FILL_TRIES times is never asked for ag
   // One try left: it is asked again, fails again and is counted again.
   const second = makeDeps({ have: ["a.plain", "b.other", "a.bold", "creator.didNotWork"], tries: { "a.hello": MAX_FILL_TRIES - 1 }, translate: () => ({ "a.hello": "" }) });
   const res = await fillMissingStep(second.deps, "es", EN);
-  assert.deepEqual(res, { ok: true, filled: 0, remaining: 0 });
+  assert.deepEqual(res, { ok: true, filled: 0, remaining: 0, failures: [{ key: "a.hello", reason: "missing", detail: "The provider response has no translation for this key." }] });
   assert.deepEqual(second.calls.failures, [["a.hello"]]);
 });
 
@@ -201,7 +201,7 @@ test("fill: an empty AI answer (HTTP 200, no text) is charged and can rest the l
   const run = makeDeps({ translate: () => { throw emptyErr; } });
   for (let i = 0; i < 3; i++) await fillMissingStep(run.deps, "es", EN);
   const paused = await fillMissingStep(run.deps, "es", EN);
-  assert.deepEqual(paused, { ok: true, filled: 0, remaining: 0, paused: true });
+  assert.deepEqual(paused, { ok: true, filled: 0, remaining: 0, paused: true, languageResting: true });
   assert.equal(run.calls.translate.length, 3);
   assert.equal(run.calls.taken, 3);
   assert.equal(run.calls.refunded, 0);
@@ -225,7 +225,7 @@ test("fill: three unusable answers in a row rest the language; no AI call or bud
   for (let i = 0; i < 3; i++) await fillMissingStep(deps, "es", EN);
   assert.equal(calls.translate.length, 3);
   const res = await fillMissingStep(deps, "es", EN);
-  assert.deepEqual(res, { ok: true, filled: 0, remaining: 0, paused: true });
+  assert.deepEqual(res, { ok: true, filled: 0, remaining: 0, paused: true, languageResting: true });
   assert.equal(calls.translate.length, 3);
   assert.equal(calls.taken, 3);
   const resting = makeDeps({ resting: true });
@@ -235,7 +235,7 @@ test("fill: three unusable answers in a row rest the language; no AI call or bud
 
 test("fill: a usable answer in between resets the run of unusable ones", async () => {
   let n = 0;
-  const { deps, calls } = makeDeps({ translate: (input) => (++n === 3 ? Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v])) : null) });
+  const { deps, calls } = makeDeps({ translate: (input) => (++n === 3 ? Object.fromEntries(Object.entries(input).map(([k, v]) => [k, "ES:" + v])) : null) });
   for (let i = 0; i < 3; i++) await fillMissingStep(deps, "es", EN);
   assert.deepEqual(calls.outcomes, [false, false, true]);
   assert.equal((await fillMissingStep(deps, "es", EN)).paused, undefined); // not resting

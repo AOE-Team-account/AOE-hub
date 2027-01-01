@@ -46,7 +46,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Please wait a few minutes and try again." }, { status: 429 });
     }
     const step = await buildStep(body.lang);
-    return NextResponse.json(step, { status: step.ok ? 200 : 502 });
+    const publicStep = step.ok ? { ok: true, language: step.language } : { ok: false, error: step.error };
+    return NextResponse.json(publicStep, { status: step.ok ? 200 : 502 });
   }
 
   const name = typeof body.name === "string" ? body.name : "";

@@ -44,7 +44,11 @@ export async function POST(request: Request) {
 
   try {
     const result = await fillMissing(lang);
-    return NextResponse.json(result, { status: result.ok ? 200 : 502 });
+    // Detailed diagnostics are for the protected cron endpoint and server logs.
+    const publicResult = result.ok
+      ? { ok: true, filled: result.filled, remaining: result.remaining, ...(result.paused !== undefined ? { paused: result.paused } : {}) }
+      : { ok: false, error: result.error };
+    return NextResponse.json(publicResult, { status: result.ok ? 200 : 502 });
   } catch {
     return NextResponse.json({ ok: false, error: "Could not fill in the translation. It will try again later." }, { status: 500 });
   }

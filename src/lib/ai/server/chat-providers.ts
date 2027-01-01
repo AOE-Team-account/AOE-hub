@@ -89,6 +89,7 @@ export async function chatComplete(
       }
     );
     const text = (data?.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
+    if (!text && data?.stop_reason === "refusal") throw new AIProviderError("The AI service refused the request and returned an empty answer.");
     if (!text) throw new AIProviderError("The AI service returned an empty answer.");
     return text.trim();
   }
@@ -100,6 +101,10 @@ export async function chatComplete(
     target.memberUrl === true
   );
   const text = data?.choices?.[0]?.message?.content;
+  if ((typeof text !== "string" || !text.trim()) &&
+      (data?.choices?.[0]?.message?.refusal || ["content_filter", "safety", "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST"].includes(data?.choices?.[0]?.finish_reason))) {
+    throw new AIProviderError("The AI service refused the request and returned an empty answer.");
+  }
   if (typeof text !== "string" || !text.trim()) throw new AIProviderError("The AI service returned an empty answer.");
   return text.trim();
 }

@@ -9,24 +9,131 @@
 const HAN = /\p{Script=Han}/u;
 const LATIN = /\p{Script=Latin}/u;
 const LETTER = /\p{L}/u;
-const HEBREW = /\p{Script=Hebrew}/u;
-const ARABIC = /\p{Script=Arabic}/u;
 
 /** Upper bound on translated content length (rejects runaway additions/explanations). */
-export function maxTranslatedContentLength(sourceText: string): number {
-  return Math.max(Math.round(sourceText.length * 2.5) + 120, 200);
+export function maxTranslatedContentLength(sourceText: string, targetLang?: string): number {
+  const base = targetLang ? targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0] : "";
+  // Chinese, Japanese and Korean characters carry more meaning per character than
+  // an alphabet does. Count that expansion, and still reject runaway additions.
+  let extra = 0;
+  if (!["zh", "ja", "ko"].includes(base)) {
+    const dense = sourceText.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu) ?? [];
+    extra = dense.length * 3.5;
+  }
+  return Math.max(Math.round(sourceText.length * 2.5 + extra) + 120, 200);
 }
 
+const ARABIC_LETTERS = /(?=[\p{L}\p{M}])\p{Script=Arabic}/u;
+const HEBREW_LETTERS = /(?=[\p{L}\p{M}])\p{Script=Hebrew}/u;
+
 /**
- * Cheap RTL cross-script guard: a Hebrew translation must not introduce stray
- * Arabic-script letters that were not in the source (and vice versa for Arabic).
+ * A Hebrew translation must not introduce stray Arabic letters (and vice versa).
+ * Digits, punctuation and directional marks are not letters.
+ * Words already present in the source, including quotations, may stay.
  */
 export function hasRtlScriptMix(sourceText: string, output: string, targetLang: string): boolean {
-  const base = normalizeLang(targetLang).split("-")[0];
-  if (base === "he") return ARABIC.test(output) && !ARABIC.test(sourceText);
-  if (base === "ar") return HEBREW.test(output) && !HEBREW.test(sourceText);
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  if (base !== "he" && base !== "ar") return false;
+  const letters = base === "he" ? ARABIC_LETTERS : HEBREW_LETTERS;
+  if (!letters.test(output)) return false;
+  // The source itself contains words in that script, for example a quotation.
+  return !letters.test(sourceText);
+}
+
+// Chinese forms that differ from Japanese kanji. Shared kanji labels remain valid.
+const CHINESE_DISTINCT = new Set(Array.from("专业丛东丝两严丧丰临为丽举么义乌乐乔习乡书买亏亚产亩亲亵亿仅仑仓仪们众优伙伛伞伟传伡伣伤伦伪伫佣佥侣侥侦侧侨侪侬俠俦俨俩俪俭俱倂债值倾偻偿傥储傩兑內兰关兴兹养兽冈军农冯冻净减凑凤凫凯击凿刍划刘则刚创删别刭剀剂剎剑剧劝务动劲劳势勋勻匮华协单卖卢卤卧卫卽厅历厉压厌厕厢县叆叇发变叠叹吓吕吨启吳吴呐呒呓呕呗员呙呜咛响哑哗唤啞啟啧啬啭啮啸喷嗫嘤噓嚙嚣团园围图圆圣圹场块坚坛坞坟坠垄垒垦垩埘埚堑墙壳壶壸处备复头夹夺奁奂奋奖妆妇妈妪姊姬娄娇娴婴婵媪嫔孙宁实宠审宪宫宽宾对寻导尔尘尝尧层屃屿岁岂岖岗岚岛岭峣峥峦崄崭嵘巢巩币帅师帏帐帘帜带帧帼幂庆庐庑库应庙废廪开异张弹强归录彥彻徕徵忆忏忧忾怀态怂怃怅怆总怿恳恶恸恺恻恼恽悫悬悭悯惊惩惫惭惮惯愤慑慭懑懒懔戋戏战戶户戾扑执扩扪扫扬扰抚抟抢护报拟拣拥拨择挚挛挞挠挤挥捞损换捣掷揭揽搁搅搔摄摆摇摈摊摑擊敌敛斋斩时旷旸昙显晓晔晕晖晚暂暧暨曆术杀杂权杨极构枞枣枥枪枫枭柜柠查栀栅标栈栉栋栌栎栏树样栾桠桡桢桤桥桦检棱椠椭榄榅榆榈槛槟槪樯樱橹橼欢欤步歲歷歼殁殇殒殚殡毁毂每毕毙毡汇汉汙污汤汹沟沥沦沧沪泞泷泸泻泼泽泾洁洼浃浆浇浊测济浏浑浒浓浔涂涉涟涡涣涤润涧涨涩淚渍渐渔渖渗渴溃溅溫溼滚满滢滥滨滩潇潋潑澜濑濒灭灵灶灾灿炀炖炼炽烁烂烛烦烧烨烬热焕焘焰爱爷牍牵牺犊犷狀狈狞狮狯狱猎猬獭玛环现玺珐珑珲琏琐琼璎瓯產电畅疗疟疠疡疬疮疯疴痈痉痨痫痹瘘瘦癞癣癫皑皱皲盏盐监盘眾睑睪瞆瞒瞩矫矶矾矿码砖砚砾础硏硕硖硗硙确碛碱祯祸禱离秃秆种积秽稅稳穑穷窍窑窜窝窥窦窭竖竞笃笔笕笺笼筚筛筹签筿简箦箧箫篑篓篮篱籁籴类粜粝粪糉紧絕緣繡繫纠纡红纣纤约级纩纪纬纭纮纯纰纱纲纳纵纶纷纸纹纺纻纽线绀绁练组绅细织终绊绍绎经绐绒结绕绗绘给绚绛络绝绞统绢绣绥绦继绩绪绫续绮绯绰绳维绵绶绷绸绹绻综绽绾绿缀缁缄缅缆缈缉缎缐缒缓缔缕编缗缘缙缚缛缝缟缠缢缤缥缦缧缨缩缪缬缭缮缯缲缽罂罗罚罢罴羁翘耸聂聋职聍联聪肃肠肤肾肿胀胁胜胧胪胫胶脍脐脑脓脔脫脸腊腘腭腳腻腼腽腾膻舆舣舰舱舻艰艺节芜苇苌苍苎苏茏茑茔茕茧荆荔荚荛荞荟荠荡荣荤荦荨荫药莲莳莴获莸莹莺莼菸萊萝萤营萧萨蓝蓟蓣蓦蔣蔥蔷蔺蔼蕰蕴藓藴虏虑虛虽虾蚀蚁蚬蛊蛏蛰蛲蜕蜗蜡蝇蝼蝾蟬蠟衅衔补衬衮袄袅袜袭裆裈褛褴襕见观规觅视觇览觉觊觋觌觎觏觐觞訚誊說计订讣认讥讦讧讨让讫讬训议讯记讱讲讳讴讶讷许讹论讼讽设访诀证诂诃评诅识诈诉诊诋词诏译诒诔试诗诘诙诚诛话诞诟诠诡询诣诤该详诧诨诫诬语诮误诰诱诲诳说诵请诸诹诺读诽课谀谁调谄谅谆谈谊谋谌谍谏谐谑谒谓谔谕谗谘谙谚谛谜谝谟谡谢谣谤谥谦谧谨谩谪谬谭谮谱谲谴谵谶貓贗贝贞负贡财责贤败货质贩贪贫贬购贮贯贰贱贲贳贴贵贷贸费贺贻贼贽贾贿赀赁赂赃资赆赈赉赋赌赍赎赏赐赑赔赖赘赙赚赛赝赞赟赠赡赢赵趋跃跄跸跻踌踬踯蹑蹒躏车轧轨轩转轭轮软轰轲轳轴轶轸轹轻轼载轾轿辂较辄辅辆辇辈辉辍辎辏辐辑输辔辕辖辗辘辙辩辫边辽达迁过迈运还这进远违连迟迳适选逊递逻遗邓邮邹邻郑郸鄉酦酱酿醬醱释鉴銮銳錄錾鍊针钉钊钏钐钓钗钜钝钞钟钢钣钤钥钦钧钩钮钰钱钲钳钴钵钺钻钾钿铁铂铃铄铅铆铇铉铊铍铎铓铔铗铙铛铜铠铢铣铦铨铫铭铮铰铳银铸铺铻链铿销锁锄锅锋锐锖错锚锜锡锢锣锤锥锦锭键锯锱锳锵锷锹锺锻锽锾镀镂镇镊镌镐镒镕镘镛镜镝镞镠镡镢镣镦镫镮镴长閱门闩闪闭问闯闰闲间闵闷闸闹闺闻闼闾阀阁阄阅阇阈阉阋阎阏阐阑阒阔阖阙队阳阴阵阶际陆陇陈陕陨险隐隽难雏雞雠雳雾霁霉霭靥鞑韦韩韬页顶顷项顺须顽顾顿颁颂颃预颅领颇颈颉颍颐频颔颕颖颗题颚颜额颞颠颢颤颦颧风飒飓飘飙飞飨饥饨饫饬饭饮饯饰饱饲饴饵饶饷饺饼饿馀馁馅馆馈馏馑馒馔马驭驯驰驱驳驴驶驷驹驻驼驽驾驿骀骁骂骄骆骇骈骉骊骋验骎骏骐骑骓骖骗骚骞骠骡骤骥骧髅鬓鬭魇魉鱉鱼鲁鲂鲆鲇鲈鲊鲋鲍鲑鲔鲙鲛鲜鲣鲤鲧鲨鲬鲭鲱鲲鲵鲶鲷鲸鲹鲻鲽鳁鳃鳅鳆鳇鳌鳍鳏鳔鳕鳖鳗鳞鳟鳢鷗鸟鸠鸡鸢鸣鸥鸦鸨鸩鸪鸫鸭鸯鸰鸱鸳鸴鸵鸷鸽鸾鸿鹀鹃鹄鹅鹈鹉鹊鹎鹏鹑鹗鹘鹜鹞鹟鹡鹢鹤鹦鹧鹩鹪鹫鹬鹭鹰鹳鹼麴麵麽黃黉黡黩黾齐齑齿龀龃龄龆龈龉龊龋龌龙龛龟經驗們這國學會體讀寫應對轉從訊檔聯傳歡儲隱關檢擇點幫籤顯舉讚廳實輯"));
+const CHINESE_PHRASES = /分享板|经验分享|經驗分享|分享经验|分享經驗|我們|我们|你們|你们|他們|他们|已經|已经|什麼|什么|這個|这个|可以在這裡|無法保存|无法保存/;
+
+/** True when a Japanese translation looks like Chinese. Within reason: short kanji-only Japanese labels pass. */
+export function isChineseForJapanese(sourceText: string, output: string, targetLang: string): boolean {
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  if (base !== "ja") return false;
+  let text = output;
+  // A name or quoted phrase copied from a non-Chinese source may keep its original characters.
+  const sourceHan = (sourceText.match(/\p{Script=Han}/gu) ?? []).length;
+  const sourceLetters = (sourceText.match(/\p{L}/gu) ?? []).length;
+  if (sourceHan > 0 && sourceHan / Math.max(1, sourceLetters) < 0.3) {
+    const names = sourceText.match(/\p{Script=Han}+/gu) ?? [];
+    for (const name of names) text = text.split(name).join(" ");
+  }
+  const han = text.match(/\p{Script=Han}/gu) ?? [];
+  if (han.length === 0) return false;
+  const kana = (text.match(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu) ?? []).length;
+  const distinct = han.filter((c) => CHINESE_DISTINCT.has(c)).length;
+  if (kana === 0) {
+    if (distinct > 0 || CHINESE_PHRASES.test(text)) return true;
+    // A long passage with no kana at all is very unlikely to be Japanese.
+    return han.length >= 20;
+  }
+  // Mostly Chinese text with a stray kana character.
+  return distinct >= 4 && distinct > kana * 2;
+}
+
+// Short international words that are spelled the same in some Latin-script languages.
+const SHARED_LATIN_WORDS = new Set(["notifications", "contact", "rose", "olive", "espresso", "caramel", "description", "section", "question", "curriculum", "audio", "image", "document", "original", "remix", "discussion", "suggestion", "urgent", "version", "sources", "zoom", "position", "code", "assistant", "model", "download", "downloads", "printables", "app", "apps", "video", "videos", "amber", "citrus", "aurora", "link", "links", "platform", "email", "e-mail", "account", "computer", "winter", "web-app", "unschooling", "manual"]);
+
+const PRESERVED_UI = /https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+|\{\w+\}|<\/?\w+>|\b(?:Alpha Omega Education|Alpha Omega|AOE ?Hub|AOEhub|AOE Team|AOE|Buzzora|Google AI Studio|Alibaba Cloud Model Studio|YouTube|PayPal|Creator|Watcher|Deacon|Answerer|Verified)\b/gi;
+
+/** Remove brand names and other text that translation should leave unchanged. */
+export function translatableRemainder(text: string): string {
+  return text.replace(PRESERVED_UI, " ").replace(/\s+/g, " ").trim();
+}
+
+function normalizedUi(text: string): string {
+  return text.normalize("NFKC").replace(/[\u061C\u200B-\u200F\u2066-\u2069\uFEFF]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+const TARGET_SCRIPT: Record<string, RegExp> = {
+  he: /\p{Script=Hebrew}/u,
+  ar: /\p{Script=Arabic}/u,
+  ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  zh: /\p{Script=Han}/u,
+  ko: /\p{Script=Hangul}/u,
+  el: /\p{Script=Greek}/u,
+  ru: /\p{Script=Cyrillic}/u,
+  uk: /\p{Script=Cyrillic}/u,
+};
+
+/** Interface text from English must not be stored unchanged for another language. */
+const PROPER_UI_NAMES = new Set(["bilibili", "douyin", "facebook", "instagram", "wechat", "xiaohongshu", "groq", "siliconflow", "anthropic", "openai", "ok", "solana"]);
+
+export function isUiSourceFallback(source: string, output: string, targetLang: string): boolean {
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  if (!base || base === "en") return false;
+  const rest = translatableRemainder(source);
+  if (!/\p{L}/u.test(rest)) return false;
+  // A single proper name or acronym may stay as written.
+  if (normalizedUi(source) === normalizedUi(output)) {
+    const plain = rest.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+    if (/^[A-Z0-9][A-Z0-9.+/ -]*$/.test(rest) && rest.length <= 12) return false;
+    if (source.trim().startsWith("[PLACEHOLDER:") && source.trim().endsWith("]")) return false;
+    if (PROPER_UI_NAMES.has(plain.toLowerCase())) return false;
+    // Currency notation, for example CA$, is the same in every language.
+    if (/^(?:CA|US|AU|HK|NT|NZ)?[$€£¥]$/.test(source.trim())) return false;
+  }
+  // The glossary tells the model to keep role names in English.
+  if (!/\p{L}/u.test(translatableRemainder(output)) &&
+      /^(?:a |an |the )?(?:Creator|Watcher|Deacon|Answerer|Verified)$/i.test(source.trim())) return false;
+  // French, German and other Latin-script languages share some short labels with English.
+  const nonLatin = ["zh", "ja", "ko", "ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "mn", "tg", "ar", "fa", "ur", "ps", "he", "yi", "hi", "mr", "ne", "bn", "pa", "gu", "ta", "te", "kn", "ml", "si", "th", "lo", "km", "my", "el", "ka", "hy", "am", "dv", "bo", "ug"];
+  if (!nonLatin.includes(base)) {
+    const plainSource = normalizedUi(rest);
+    const plainOutput = normalizedUi(translatableRemainder(output));
+    if (plainSource.replace(/\s/g, "") === plainOutput.replace(/\s/g, "")) {
+      const terms = plainSource.match(/[\p{L}]+(?:-[\p{L}]+)*/gu) ?? [];
+      if (terms.length === 1 && SHARED_LATIN_WORDS.has(terms[0])) return false;
+      // French uses the same licence labels as English.
+      if (base === "fr" && /^licence\s*:\s*(?:cc by(?:-[a-z]+)*\s*[\d.]*)$/i.test(plainSource)) return false;
+    }
+  }
+  if (normalizedUi(source) === normalizedUi(output)) return true;
+  const outRest = translatableRemainder(output);
+  if (normalizedUi(rest).replace(/[^\p{L}\p{N}]/gu, "") === normalizedUi(outRest).replace(/[^\p{L}\p{N}]/gu, "")) return true;
+  const script = TARGET_SCRIPT[base];
+  if (script && !script.test(outRest)) return true;
   return false;
 }
+// ---- End of shared language checks ----
 
 /** True if "Alpha Omega" (with a space) was squashed into "AlphaOmega" in the translation. */
 export function hasBrandSpacingSlip(sourceText: string, output: string): boolean {
@@ -125,6 +232,7 @@ export function isCjkSource(text: string): boolean {
  */
 export function scriptLooksTranslated(sourceText: string, output: string, targetLang: string): boolean {
   if (hasRtlScriptMix(sourceText, output, targetLang)) return false;
+  if (isChineseForJapanese(sourceText, output, targetLang)) return false;
   const out = scriptCounts(output);
   if (isChineseTarget(targetLang) && isLatinSource(sourceText)) {
     return out.han > 0;
@@ -158,16 +266,53 @@ export function cachedSameIsTrustworthy(sourceLang: string | null | undefined, t
   return !scriptContradictsLanguage(originalText, targetLang);
 }
 
+export type AiFailReason = "echo" | "script" | "missing" | "length" | "brand-spacing" | "rtl-script-mix" | "japanese" | "refusal";
 export type AiVerdict =
   | { kind: "same" }
   | { kind: "translated" }
-  | { kind: "fail"; reason: "echo" | "script" | "missing" | "length" };
+  | { kind: "fail"; reason: AiFailReason };
 
 /**
  * Judge one AI answer for one text.
  * "same" only when the AI says the original is already in the target language.
  * An unchanged echo whose source language is not (or not known to be) the target language is a failure.
  */
+export function isTranslationRefusal(text: string): boolean {
+  const t = text.trim();
+  if (!t || t.length > 600) return false;
+  return /^(?:(?:i'm|i am) sorry[,.]?\s*)?(?:sorry[,.]?\s*)?(?:i (?:can't|cannot|can’t|won't|will not|am unable to|am not able to)|we (?:can't|cannot|are unable to))\s+(?:help|assist|translate|provide|comply|fulfill|process)/i.test(t)
+    || /^(?:content_filter|safety|refused|refusal)[.!]?$/i.test(t);
+}
+
+/** Whether unchanged text is a legitimate "already in this language" answer for this script. */
+function contradictsClaimedLanguage(sourceText: string, targetLang: string): boolean {
+  const base = guardBaseLanguage(targetLang);
+  if (!base || base === "en") return false;
+  const rest = translatableRemainder(sourceText);
+  const count = scriptCounts(rest);
+  if (count.letters === 0) return false;
+  const script = TARGET_SCRIPT[base];
+  if (script) {
+    if (!script.test(rest)) return true;
+    return base === "ja" && isChineseForJapanese("", rest, "ja");
+  }
+  if (isLatinScriptLanguage(base) && count.han / count.letters >= 0.3) return true;
+  if (isLatinScriptLanguage(base) && clearlyEnglish(rest)) return true;
+  return false;
+}
+
+/** Clear English sentences; short or ambiguous Latin-language text is left to the model. */
+function clearlyEnglish(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  if (words.length < 4) return false;
+  const strong = new Set(["the", "this", "that", "these", "those", "with", "your", "our", "you", "are", "were", "have", "has", "please", "from", "about", "welcome", "everyone", "there", "their", "they", "would", "should", "could"]);
+  return new Set(words.filter((w) => strong.has(w))).size >= 2;
+}
+
+function guardBaseLanguage(lang: string): string {
+  return normalizeLang(lang).split("-")[0];
+}
+
 export function judgeAiAnswer(
   sourceText: string,
   answer: { source: string | null; text: string } | undefined,
@@ -175,10 +320,73 @@ export function judgeAiAnswer(
 ): AiVerdict {
   if (!answer || !answer.text.trim()) return { kind: "fail", reason: "missing" };
   const echo = answer.text.trim() === sourceText.trim();
-  if (languagesMatch(answer.source, targetLang)) return { kind: "same" };
+  const targetBase = normalizeLang(targetLang).split("-")[0];
+  if (languagesMatch(answer.source, targetLang)) {
+    if (!contradictsClaimedLanguage(sourceText, targetLang)) return { kind: "same" };
+    // The model named the target language for text clearly written in another one.
+    if (echo) return { kind: "fail", reason: "echo" };
+  }
   if (echo) return { kind: "fail", reason: "echo" };
-  if (answer.text.length > maxTranslatedContentLength(sourceText)) return { kind: "fail", reason: "length" };
-  if (hasBrandSpacingSlip(sourceText, answer.text)) return { kind: "fail", reason: "script" };
+  // Punctuation-only changes do not turn an English source into a translation.
+  if (targetBase && targetBase !== "en") {
+    const lettersOnly = (v: string) => v.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const srcLetters = lettersOnly(sourceText);
+    if (srcLetters && srcLetters === lettersOnly(answer.text) && sourceText.trim().split(/\s+/).length >= 3) {
+      return { kind: "fail", reason: "echo" };
+    }
+  }
+  if (isTranslationRefusal(answer.text) && !isTranslationRefusal(sourceText)) return { kind: "fail", reason: "refusal" };
+  if (answer.text.length > maxTranslatedContentLength(sourceText, targetLang)) return { kind: "fail", reason: "length" };
+  if (hasBrandSpacingSlip(sourceText, answer.text)) return { kind: "fail", reason: "brand-spacing" };
+  if (hasRtlScriptMix(sourceText, answer.text, targetLang)) return { kind: "fail", reason: "rtl-script-mix" };
+  if (isChineseForJapanese(sourceText, answer.text, targetLang)) return { kind: "fail", reason: "japanese" };
   if (!scriptLooksTranslated(sourceText, answer.text, targetLang)) return { kind: "fail", reason: "script" };
+  if (targetBase && targetBase !== "en" && isLatinScriptLanguage(targetBase)) {
+    const out = translatableRemainder(answer.text);
+    if (clearlyEnglish(out) && (clearlyEnglish(sourceText) || isCjkSource(sourceText))) {
+      return { kind: "fail", reason: "echo" };
+    }
+  }
+  if (targetBase && targetBase !== "en") {
+    const rest = translatableRemainder(sourceText);
+    const out = translatableRemainder(answer.text);
+    const script = TARGET_SCRIPT[targetBase];
+    if (script && scriptCounts(rest).letters > 0 && !script.test(out)) {
+      // A short name or identifier may legitimately stay in Latin letters.
+      if (/\p{L}{2,}\s+\p{L}{2,}/u.test(rest) || isCjkSource(rest)) return { kind: "fail", reason: "script" };
+    }
+  }
   return { kind: "translated" };
+}
+
+/** Diagnostic detail without including the member's text or the model's full answer. */
+export function translationFailureDetail(
+  sourceText: string,
+  answer: { source: string | null; text: string } | undefined,
+  targetLang: string,
+  reason: string
+): string {
+  switch (reason) {
+    case "length":
+      return "Output has " + (answer?.text.length ?? 0) + " characters; limit is " +
+        maxTranslatedContentLength(sourceText, targetLang) + " for source length " + sourceText.length + ".";
+    case "missing": return "The provider response has no translation for this item.";
+    case "echo": return "The output is unchanged source text for a different target language.";
+    case "brand-spacing": return "The translated text removed the space in Alpha Omega.";
+    case "rtl-script-mix": return "The output introduces Hebrew or Arabic letters that are not in the source.";
+    case "japanese": return "The output for Japanese appears to be Chinese.";
+    case "refusal": return "The provider refused to translate this item.";
+    case "script": return "The output does not use the expected writing system for " + targetLang + ".";
+    default: return "Translation failed.";
+  }
+}
+
+export function sanitizeTranslationError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "Unknown error";
+  return raw
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/\b(?:bearer\s+)?(?:sk-|gsk_|AIza)[\w-]+/gi, "[redacted]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\s+/g, " ")
+    .slice(0, 300);
 }
