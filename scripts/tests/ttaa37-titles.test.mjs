@@ -9,7 +9,6 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const en = JSON.parse(fs.readFileSync(path.join(root, "src/lib/i18n/en.json"), "utf8"));
 
 function loader(mocks = {}) {
   const cache = new Map();
@@ -41,9 +40,7 @@ function loader(mocks = {}) {
 }
 
 const pure = loader();
-const quality = pure("src/lib/translate/quality.ts");
 const config = pure("src/lib/translate/pretranslate-config.ts");
-const ui = pure("src/lib/translate/ui-fill.ts");
 
 
 function database(options = {}) {
@@ -141,19 +138,6 @@ function quiet(t) {
   t.mock.method(console, "warn", (...args) => logs.push(args.map(String).join(" ")));
   return logs;
 }
-
-const item = (text = source) => ({ type: "experience-post", id: "a81c72db-39b3-4199-ab8c-ef4c2dd266c1", fields: [{ field: "body", text }] });
-const answer = (lang, text, src = "zh-CN") => ({ source: src, translations: { [lang]: text } });
-
-function seedUi(db, missing = {}) {
-  for (const { code } of config.PRETRANSLATED_AI_LANGUAGES) {
-    const absent = new Set(missing[code] ?? []);
-    for (const key of ui.uiKeysForAi(en)) {
-      if (!absent.has(key)) db.tables.ui_strings.push({ lang: code, key, value: "stored" });
-    }
-  }
-}
-
 
 const title = "Planting beans with our family";
 const body = "This week our family planted beans and measured them every morning.";
