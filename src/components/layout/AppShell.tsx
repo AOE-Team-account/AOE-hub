@@ -13,6 +13,7 @@ import { LanguageSync } from "./LanguageSync";
 import { UiLanguageFill } from "./UiLanguageFill";
 import { StandingBanner } from "./StandingBanner";
 import { Footer } from "./Footer";
+import { NavigationProgress } from "./NavigationProgress";
 import { CookieNotice } from "./CookieNotice";
 import { PolicyGate } from "./PolicyGate";
 import { A11yFixes } from "./A11yFixes";
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div id="app-root" className="app">
+      <NavigationProgress />
       {/* Text-size scaling is scoped to this wrapper only — see the note in
           globals.css on why it must not reach the AI FAB / modals below. */}
       <a href="#main-content" className="skip-link">{t("a11y.skip")}</a>

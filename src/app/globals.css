@@ -1169,3 +1169,14 @@ section.settings-block > p.label { font-weight: 650; }
 
 /* RTL polish for Arabic (ar) and Hebrew (he) */
 [dir="rtl"] .back-link svg { transform: scaleX(-1); }
+
+/* Navigation loading hint: never blocks clicks. */
+.nav-progress { position: fixed; top: 0; left: 0; right: 0; height: 4px; z-index: 1100; pointer-events: none; overflow: hidden; }
+.nav-progress-bar { display: block; width: 40%; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent, #3F6B4F); animation: nav-progress-move 1.1s ease-in-out infinite; }
+.nav-progress-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@keyframes nav-progress-move { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .nav-progress-bar { width: 100%; animation: none; } }
+
+.page-loading { max-width: 600px; margin: 48px auto; padding: 24px 16px; color: var(--text-secondary, #6B6D63); }
+.page-loading-line { height: 16px; margin-top: 16px; border-radius: 8px; background: var(--border, #E1E3D9); }
+.page-loading-line.short { width: 60%; }

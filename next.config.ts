@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
           // Leaving the hub tells the next site only that it came from the hub, never which page.
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Camera, microphone, location and the like are never used here, so switch them off.
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), accelerometer=(), gyroscope=(), magnetometer=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Cross-Origin-Resource-Policy", value: "same-site" },
           { key: "X-Permitted-Cross-Domain-Policies", value: "none" },

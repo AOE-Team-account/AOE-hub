@@ -59,11 +59,12 @@ test("(6) File Board link-post cards use the same-origin YouTube picture", () =>
   assert.doesNotMatch(f, /ytimg|youtube\.com\/vi/);
 });
 
-test("(7b) Permissions-Policy no longer lists bluetooth and keeps the other entries", () => {
+test("(7b) Permissions-Policy no longer lists bluetooth or interest-cohort and keeps the other entries", () => {
   const c = read("next.config.ts");
   const line = c.split("\n").find((l) => l.includes('"Permissions-Policy"'));
   assert.ok(line && !line.includes("bluetooth"));
-  for (const f of ["camera=()", "microphone=()", "geolocation=()", "payment=()", "usb=()", "serial=()", "accelerometer=()", "gyroscope=()", "magnetometer=()", "interest-cohort=()"]) assert.ok(line.includes(f), f);
+  for (const f of ["camera=()", "microphone=()", "geolocation=()", "payment=()", "usb=()", "serial=()", "accelerometer=()", "gyroscope=()", "magnetometer=()"]) assert.ok(line.includes(f), f);
+  assert.ok(!line.includes("interest-cohort"), "interest-cohort is not recognized by Chrome");
 });
 
 test("(8) login, sign-up, settings and policy tab titles follow the language", () => {
