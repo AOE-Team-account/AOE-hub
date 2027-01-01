@@ -53,6 +53,16 @@ const LEVEL: Record<string, UiKey> = { green: "modHistory.green", yellow: "modHi
 const ROLE: Record<string, UiKey> = { creator: "notice.tier.creator", watcher: "notice.tier.watcher", deacon: "notice.tier.deacon" };
 const ACCOUNT: Record<string, UiKey> = { active: "staff.status.active", suspended: "staff.status.suspended", deleted: "staff.status.deleted" };
 
+function normalizeHistoryText(text: string): string {
+  return text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase().replace(/[.。!！?？]+$/u, "").trim();
+}
+
+function HistoryNote({ note, heading, actionLabel }: { note: string; heading: string; actionLabel: string }) {
+  const normalized = normalizeHistoryText(note);
+  if (normalized === normalizeHistoryText(heading) || normalized === normalizeHistoryText(actionLabel)) return null;
+  return <div className="tiny">{note}</div>;
+}
+
 // Read-only moderation history for the Creator, Watchers and Deacons.
 // The database checks the viewer's role on every read. This view changes nothing.
 export function ModerationHistoryCard() {
@@ -151,7 +161,13 @@ export function ModerationHistoryCard() {
                       </div>
                       {(e.reason || e.reason_code) && <div className="tiny">{e.reason_code ? reasonText(t, e.reason_code, e.reason ?? e.reason_code) : e.reason}</div>}
                       {e.undid_action && <div className="tiny">{label(e.undid_action)}</div>}
-                      {e.note && <div className="tiny">{e.note === "restriction cleared on unsuspend" ? t("creator.action.restrictionCleared") : e.note}</div>}
+                      {e.note && (
+                        <HistoryNote
+                          note={e.note === "restriction cleared on unsuspend" ? t("creator.action.restrictionCleared") : e.note}
+                          actionLabel={label(e.action)}
+                          heading={label(e.action) + (e.level && LEVEL[e.level] ? " · " + t(LEVEL[e.level]) : "") + (e.status && STATUS[e.status] ? " · " + t(STATUS[e.status]) : "")}
+                        />
+                      )}
                       {e.ended_at ? <div className="tiny">{t("modHistory.endedAt", { date: date(e.ended_at) })}</div>
                         : e.ends_at ? <div className="tiny">{t("modHistory.ends", { date: date(e.ends_at) })}</div> : null}
                     </li>
