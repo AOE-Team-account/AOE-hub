@@ -197,6 +197,11 @@ export function ExperienceBoardClient({
           </button>
         </div>
       )}
+      {moreLeft === false && (
+        <p className="muted tiny" role="status" style={{ textAlign: "center", margin: "18px 0 0" }}>
+          {t("exp.endOfFeed")}
+        </p>
+      )}
     </>
   );
 }
