@@ -263,3 +263,40 @@ export function pinnedParts(title: string | null | undefined, body: string | nul
   if (!lead) return parts;
   return { title: lead, preview: previewAfterTitle(lead, plain), titleFromBody: true };
 }
+
+/**
+ * Splits a translated whole-body string into a card title and body preview so
+ * translated cards with titleFromBody never fold the full body into the title
+ * or repeat the title in the body.
+ */
+export function translatedCardTitle(translatedBody: string): string {
+  const p = cardParts("", translatedBody);
+  if (p.title) return p.title;
+  // If the translator dropped heading markers or line breaks, take only the
+  // first line/sentence rather than dumping the whole body into the title.
+  const firstLine = (translatedBody ?? "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+  return stripMarks(firstLine).slice(0, 120);
+}
+
+export function translatedCardBody(translatedBody: string, titleFromBody: boolean, explicitTitle?: string | null): string {
+  if (titleFromBody) {
+    const p = cardParts("", translatedBody);
+    const title = p.title || translatedCardTitle(translatedBody);
+    const preview = p.title ? p.preview : (translatedBody ?? "").replace(/\r\n?/g, "\n").split("\n").slice(1).join("\n").trim();
+    const norm = (v: string) => stripMarks(v).toLowerCase().replace(/[\s…]+$/g, "").trim();
+    if (title && preview && norm(preview) === norm(title)) return "";
+    return preview;
+  }
+  const body = translatedBody ?? "";
+  if (explicitTitle) {
+    const lines = body.replace(/\r\n?/g, "\n").split("\n");
+    const firstIdx = lines.findIndex((l) => l.trim().length > 0);
+    if (firstIdx >= 0) {
+      const norm = (v: string) => stripMarks(v).toLowerCase().replace(/[\s…]+$/g, "").trim();
+      if (norm(lines[firstIdx]) === norm(explicitTitle)) {
+        return lines.slice(firstIdx + 1).join("\n").trim();
+      }
+    }
+  }
+  return body;
+}

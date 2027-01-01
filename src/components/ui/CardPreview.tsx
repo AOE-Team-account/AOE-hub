@@ -2,7 +2,7 @@
 
 import { Translated } from "@/components/ui/Translated";
 import { useBoardTranslation } from "@/components/ui/BoardTranslations";
-import { cardParts, stripMarks } from "@/lib/text/preview";
+import { cardParts, stripMarks, translatedCardBody, translatedCardTitle } from "@/lib/text/preview";
 
 // The title line and the clamped preview of a board, profile or pinned card (Dec 17, 2026).
 // Title: the post's own title, or if it has none, the body's first heading. The heading is
@@ -39,14 +39,14 @@ export function CardPreview({
   return (
     <>
       {parts.title ? (
-        <Translated type={type} id={id} field={titleField} text={parts.title} as={titleAs} marker={marker} toggle={toggle} previewWords={titleWords ?? words} initialResult={parts.titleFromBody ? undefined : titleSeed.result} initialLang={parts.titleFromBody ? undefined : titleSeed.lang} className={titleClass} style={{ margin: "0 0 4px", ...titleStyle }} />
+        <Translated type={type} id={id} field={titleField} text={parts.title} as={titleAs} marker={marker} toggle={toggle} previewWords={titleWords ?? words} initialResult={titleSeed.result} initialLang={titleSeed.lang} transform={parts.titleFromBody ? translatedCardTitle : undefined} className={titleClass} style={{ margin: "0 0 4px", ...titleStyle }} />
       ) : reserve ? (
         <p className={titleClass + " card-title-empty"} aria-hidden="true" style={{ margin: "0 0 4px", ...titleStyle }} />
       ) : null}
       {repeatsTitle ? (
         reserve ? <p className={bodyClass} aria-hidden="true" style={bodyStyle}>&nbsp;</p> : null
       ) : (
-        <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} initialResult={bodySeed.result} initialLang={bodySeed.lang} />
+        <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} initialResult={bodySeed.result} initialLang={bodySeed.lang} transform={(tr) => translatedCardBody(tr, parts.titleFromBody, parts.title)} />
       )}
     </>
   );

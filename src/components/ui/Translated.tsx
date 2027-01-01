@@ -31,7 +31,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html, wrapBody, initialResult, initialLang,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html, wrapBody, initialResult, initialLang, transform,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -60,6 +60,8 @@ export function Translated({
   initialResult?: ContentResult;
   /** Language that initialResult was preloaded for. */
   initialLang?: string;
+  /** Optional transform applied to a machine-translated string before rendering (e.g. splitting title/body). */
+  transform?: (translated: string) => string;
 }) {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
@@ -104,7 +106,7 @@ export function Translated({
   // A leading "[LINK](url)" label (also translated "[链接](url)" …) never shows, in the original
   // or in a saved/cached translation (Dec 21, 2026). Previews drop it inside previewText.
   const hideLabel = rich || Boolean(html);
-  const full = translated && !showOriginal ? translated : text;
+  const full = translated && !showOriginal ? (transform ? transform(translated) : translated) : text;
   const shown = previewWords ? previewText(full, previewWords) : hideLabel ? stripLeadingLinkLabel(full) : full;
   const shownHtml = html && hideLabel ? stripLeadingLinkLabel(html) : html;
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
