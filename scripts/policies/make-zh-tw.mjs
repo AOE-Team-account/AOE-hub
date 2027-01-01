@@ -161,6 +161,8 @@ const POLICY_TW_FIXES = [
 export function toZhTWPolicy(zhCnText, root) {
   let out = taiwanizePolicy(toZhTW(zhCnText, root));
   for (const [from, to] of POLICY_TW_FIXES) out = out.split(from).join(to);
+  // Carita (1 Jan 2027): zh-TW uses the friendly 你, never 您, in policies too.
+  out = out.replace(/您/g, "你");
   return out;
 }
 
