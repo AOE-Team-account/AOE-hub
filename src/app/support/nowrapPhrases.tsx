@@ -17,13 +17,22 @@ const KEEP = new Set([
 /** Keep the group name, aoe.ai, the Chinese refund close, and the contact
  *  letter closes on one line, as the design does. */
 export function nowrapPhrases(text: string): ReactNode {
-  return text.split(PHRASES).map((part, i) =>
-    KEEP.has(part) ? (
+  return text.split(PHRASES).map((part, i) => {
+    if (part === "info@aoe.name") {
+      // Split the "@" in its own span so Cloudflare Email Address Obfuscation
+      // does not rewrite it or inject /cdn-cgi/.../email-decode.min.js under CSP.
+      return (
+        <span key={i} style={{ whiteSpace: "nowrap" }}>
+          info<span>@</span>aoe.name
+        </span>
+      );
+    }
+    return KEEP.has(part) ? (
       <span key={i} style={{ whiteSpace: "nowrap" }}>
         {part}
       </span>
     ) : (
       <span key={i}>{part}</span>
-    ),
-  );
+    );
+  });
 }
