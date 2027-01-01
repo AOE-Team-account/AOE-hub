@@ -23,6 +23,67 @@ export function maxTranslatedContentLength(sourceText: string, targetLang?: stri
   return Math.max(Math.round(sourceText.length * 2.5 + extra) + 120, 200);
 }
 
+type LengthScript = "zh" | "ja" | "ko" | "alpha";
+
+// Conservative lower bounds. Links, addresses and code are the same in every language.
+const MIN_LENGTH_RATIOS: Record<LengthScript, Record<LengthScript, number>> = {
+  //          zh    ja    ko    alphabetic
+  zh:    { zh: 0.60, ja: 0.65, ko: 0.90, alpha: 1.25 },
+  ja:    { zh: 0.30, ja: 0.50, ko: 0.50, alpha: 0.65 },
+  ko:    { zh: 0.30, ja: 0.45, ko: 0.50, alpha: 0.80 },
+  alpha: { zh: 0.16, ja: 0.25, ko: 0.28, alpha: 0.45 },
+};
+
+function lengthCheckText(text: string): string {
+  return text
+    .replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60|\x60[^\x60\n]+\x60/g, " ")
+    .replace(/https?:\/\/[^\s)\]>]+|[^\s@]+@[^\s@]+\.[^\s@]+/gi, " ")
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const HAN_CHAR = /\p{Script=Han}/u;
+const KANA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\u30FC]/u;
+const HANGUL_CHAR = /\p{Script=Hangul}/u;
+const CJK_PUNCTUATION = /[\u3000-\u303F\uFF00-\uFFEF]/u;
+
+/** Lower bound for a complete translation; 0 means the source is too short to judge. */
+export function minTranslatedContentLength(sourceText: string, targetLang: string, sourceLang?: string | null): number {
+  const text = lengthCheckText(sourceText);
+  if (!text) return 0;
+  const targetBase = (targetLang ?? "").trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  const target: LengthScript = targetBase === "zh" || targetBase === "ja" || targetBase === "ko" ? targetBase : "alpha";
+  const sourceBase = (sourceLang ?? "").trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  const japanese = sourceBase === "ja" || [...text].some((ch) => /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(ch));
+
+  let han = 0, kana = 0, hangul = 0, other = 0, letters = 0;
+  let punctuation = 0;
+  for (const ch of text) {
+    if (/\p{L}/u.test(ch)) letters++;
+    if (HAN_CHAR.test(ch)) han++;
+    else if (KANA_CHAR.test(ch)) kana++;
+    else if (HANGUL_CHAR.test(ch)) hangul++;
+    else if (CJK_PUNCTUATION.test(ch)) punctuation++;
+    else other++;
+  }
+  const hanScript: LengthScript = japanese ? "ja" : "zh";
+  const dense = han + kana + hangul;
+  const denseScript: LengthScript = kana > 0 || (japanese && han > 0) ? "ja" : hangul > han ? "ko" : hanScript;
+
+  // Skip very short sources: under about 20 Chinese characters or 50 alphabetic letters.
+  const letterInfo = dense + Math.max(0, letters - dense) * 0.4;
+  if (letters === 0 || letterInfo < 20) return 0;
+
+  return Math.floor(
+    han * MIN_LENGTH_RATIOS[hanScript][target] +
+    kana * MIN_LENGTH_RATIOS.ja[target] +
+    hangul * MIN_LENGTH_RATIOS.ko[target] +
+    punctuation * MIN_LENGTH_RATIOS[dense ? denseScript : "alpha"][target] +
+    other * MIN_LENGTH_RATIOS.alpha[target]
+  );
+}
+
 const ARABIC_LETTERS = /(?=[\p{L}\p{M}])\p{Script=Arabic}/u;
 const HEBREW_LETTERS = /(?=[\p{L}\p{M}])\p{Script=Hebrew}/u;
 
@@ -266,7 +327,7 @@ export function cachedSameIsTrustworthy(sourceLang: string | null | undefined, t
   return !scriptContradictsLanguage(originalText, targetLang);
 }
 
-export type AiFailReason = "zh-tw-pronoun" | "echo" | "script" | "missing" | "length" | "brand-spacing" | "rtl-script-mix" | "japanese" | "refusal";
+export type AiFailReason = "too-short" | "zh-tw-pronoun" | "echo" | "script" | "missing" | "length" | "brand-spacing" | "rtl-script-mix" | "japanese" | "refusal";
 export type AiVerdict =
   | { kind: "same" }
   | { kind: "translated" }
@@ -362,6 +423,8 @@ export function judgeAiAnswer(
       if (/\p{L}{2,}\s+\p{L}{2,}/u.test(rest) || isCjkSource(rest)) return { kind: "fail", reason: "script" };
     }
   }
+  const minimum = minTranslatedContentLength(sourceText, targetLang, answer.source);
+  if (minimum > 0 && lengthCheckText(answer.text).length < minimum) return { kind: "fail", reason: "too-short" };
   return { kind: "translated" };
 }
 
@@ -376,6 +439,9 @@ export function translationFailureDetail(
     case "length":
       return "Output has " + (answer?.text.length ?? 0) + " characters; limit is " +
         maxTranslatedContentLength(sourceText, targetLang) + " for source length " + sourceText.length + ".";
+    case "too-short":
+      return "Output is too short: " + lengthCheckText(answer?.text ?? "").length + " characters excluding links and code; minimum is " +
+        minTranslatedContentLength(sourceText, targetLang, answer?.source) + " for source length " + sourceText.length + ".";
     case "missing": return "The provider response has no translation for this item.";
     case "zh-tw-pronoun": return "The Traditional Chinese (zh-TW) output uses the formal 您; use the friendly 你 instead.";
     case "echo": return "The output is unchanged source text for a different target language.";
