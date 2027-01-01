@@ -201,6 +201,23 @@ test("guest render contains no member data and is not blank on the server", asyn
   assert.doesNotMatch(read("src/app/support/SupportPageClient.tsx"), /useRequireAuthPage|if \(!ready\) return null/);
 });
 
+test("guest thank-you sign-in returns to the thank-you page through safe-next validation", () => {
+  const f = fixture({ hydrated: true, status: "guest" });
+  const guest = renderToStaticMarkup(React.createElement(f.load("src/app/support/ThankYouPageClient.tsx").default));
+  assert.match(guest, /href="\/login\?next=%2Fsupport%2Fthank-you"/);
+  const { safeReturnPath, DEFAULT_RETURN_PATH } = f.load("src/lib/safe-return-path.ts");
+  assert.equal(safeReturnPath("/support/thank-you"), "/support/thank-you");
+  const href = guest.match(/href="(\/login\?next=[^"]+)"/)[1];
+  const next = new URL(href, "https://aoe.ai").searchParams.get("next");
+  assert.equal(safeReturnPath(next), "/support/thank-you");
+  for (const unsafe of ["https://example.com/support/thank-you", "//example.com/support", "/support/../settings", "javascript:alert(1)", "/support/thank-you?next=evil"]) {
+    assert.equal(safeReturnPath(unsafe), DEFAULT_RETURN_PATH, unsafe);
+  }
+  const member = fixture({ hydrated: true, status: "authed" });
+  const html = renderToStaticMarkup(React.createElement(member.load("src/app/support/ThankYouPageClient.tsx").default));
+  assert.ok(html.includes(tables.en["thankyou.lead"]));
+});
+
 test("Permissions-Policy has no interest-cohort and keeps the other protections", () => {
   const files = ["next.config.ts", "src/lib/security-headers.ts", "src/proxy.ts"];
   for (const f of files) {

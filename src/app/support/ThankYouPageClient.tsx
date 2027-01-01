@@ -127,7 +127,7 @@ export default function ThankYouPageClient() {
           <div className="guest-signin-card">
             <h1 id="thankyou-signin-h" className="section-h">{t("thankyou.guest.title")}</h1>
             <p>{t("thankyou.guest.text")}</p>
-            <Link href={loginUrlWithReturn("/support")} className="guest-signin-link">
+            <Link href={loginUrlWithReturn("/support/thank-you")} className="guest-signin-link">
               {t("support.guest.button")}
             </Link>
           </div>
