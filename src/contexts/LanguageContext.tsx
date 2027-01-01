@@ -14,6 +14,7 @@ import {
   type UiKey,
 } from "@/lib/i18n/strings";
 import { markLanguageChosen } from "@/lib/i18n/language-choice";
+import { hasLanguageSwitchLoaders, preloadLanguageSwitch } from "@/lib/i18n/language-switch";
 
 export interface LanguageOption {
   code: string;
@@ -152,12 +153,13 @@ export function LanguageProvider({
     };
 
     // Load the new language's strings BEFORE swapping so the page doesn't flash English/mixed text.
-    if (tablesRef.current[next]) {
+    if (tablesRef.current[next] && !hasLanguageSwitchLoaders()) {
       commit();
       return;
     }
     setSwitching(true);
-    fetchLocaleTable(next).then((loaded) => {
+    const strings = tablesRef.current[next] ? Promise.resolve(null) : fetchLocaleTable(next);
+    Promise.all([strings, preloadLanguageSwitch(next)]).then(([loaded]) => {
       if (seq !== switchSeq.current) return;
       if (loaded) {
         tablesRef.current = { ...tablesRef.current, [next]: loaded };

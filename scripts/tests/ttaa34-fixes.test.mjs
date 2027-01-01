@@ -122,7 +122,7 @@ test("(A5/B1) UI strings are split by locale (only en.json statically imported) 
   assert.equal(stringsSrc.includes('import("./zh-TW.json")'), true);
 
   const ctxSrc = read("src/contexts/LanguageContext.tsx");
-  assert.equal(ctxSrc.includes("fetchLocaleTable(next).then"), true);
+  assert.equal(ctxSrc.includes("Promise.all([strings, preloadLanguageSwitch(next)])"), true);
   assert.equal(ctxSrc.includes("STATIC_TABLES"), false);
 });
 
