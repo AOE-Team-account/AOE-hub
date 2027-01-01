@@ -169,7 +169,7 @@ test("(B2/B3/B4) sanitize-html is lazy-loaded, ready languages are cached with i
   const expData = read("src/lib/data/experience.ts");
   assert.match(expData, /EXPERIENCE_PAGE_SIZE = 20/);
   assert.equal(expData.includes('.order("pinned", { ascending: false })'), true);
-  assert.equal(expData.includes(".range(offset, offset + limit)"), true);
+  assert.equal(expData.includes(".range(offset, offset + limit + (parallelPins ? PINNED_SHOWN : 0))"), true);
 
   const expApi = read("src/app/api/experience/list/route.ts");
   assert.match(expApi, /"cache-control": "no-store"/);
