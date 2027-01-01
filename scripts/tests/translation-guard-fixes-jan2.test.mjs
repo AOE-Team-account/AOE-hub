@@ -159,7 +159,8 @@ function seedUi(db, missing = {}) {
 test("Hebrew: a long translation of dense Chinese text is saved, runaway additions are rejected", async (t) => {
   quiet(t);
   assert.equal(Math.max(Math.round(source.length * 2.5) + 120, 200), 4103);
-  const output = hebrew(4500);
+  const output = ("ילדים לומדים בבית ומשתפים את מה שלמדו היום. ".repeat(102)).trim();
+  assert.ok(output.length > 4103);
   const s = setup(() => answer("he", output));
   const res = await s.queue.pretranslateItem(item(), { targetLangs: ["he"] });
   assert.equal(res.saved, 1);
