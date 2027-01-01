@@ -12,7 +12,7 @@ for (const page of ["src/app/experience/page.tsx", "src/app/files/page.tsx"]) {
     const src = read(page);
     assert.match(src, /getUsersByIds\(/, "uses the batched author lookup");
     assert.doesNotMatch(src, /getUserById\(/, "does not look up authors one at a time");
-    assert.match(src, /Promise\.all\(\[list(ExperiencePosts|FilePosts)\(\), getServerT\(\)\]\)/, "list and language load together");
+    assert.match(src, /Promise\.all\(\[list(ExperiencePostsPage\([^)]*\)|ExperiencePosts\(\)|FilePosts\(\)), getServerT\(\)\]\)/, "list and language load together");
   });
 }
 

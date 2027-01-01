@@ -80,7 +80,7 @@ test("en and zh-CN are exactly Leo's text; zh-TW is the make-zh-tw conversion of
     assert.equal(J.en[k], en[k], `en ${k}`);
     assert.equal(J["zh-CN"][k], cn[k], `zh-CN ${k}`);
     // Dec 17, 2026: the approved zh-TW age wording uses Taiwan's 網路 where the conversion gives 網絡.
-    assert.equal(J["zh-TW"][k], uiTaiwan(toZhTW(cn[k]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務")), `zh-TW ${k}`);
+    assert.equal(J["zh-TW"][k], uiTaiwan(toZhTW(cn[k]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務")).replaceAll("您", "你"), `zh-TW ${k}`);
   }
 });
 
@@ -88,5 +88,5 @@ test("the zh-TW summary says members choose a licence for each upload, default C
   const s = J["zh-TW"]["policyUpdate.summary"];
   assert.ok(s.includes("從現在起，會員為每次上傳選擇一種許可；如未選擇，則適用 CC BY-NC 4.0。"));
   assert.ok(!s.includes("均按") && !s.includes("共享"));
-  assert.equal(uiTaiwan(toZhTW(J["zh-CN"]["policyUpdate.summary"]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務")), s);
+  assert.equal(uiTaiwan(toZhTW(J["zh-CN"]["policyUpdate.summary"]).replace(/可自行同意使用網絡服務/g, "可自行同意使用網路服務")).replaceAll("您", "你"), s);
 });

@@ -97,7 +97,7 @@ test("onboarding Q1 and Q2 offer 'Other' as a plain choice in the right place", 
   assert.deepEqual(q1.at(-1), ["other", "onboarding.q1.other"]);
   assert.deepEqual(q2.at(-2), ["other", "onboarding.q2.other"]);
   assert.deepEqual(q2.at(-1), ["notsure", "onboarding.q2.notSure"]);
-  assert.match(page, /type Situation = [^;]*"other";/);
+  assert.match(read("src/lib/onboarding-reasons.ts"), /export const SITUATIONS = \[[^\]]*"other"\] as const;/);
   assert.deepEqual(options("Q3_KEYS").map((o) => o[0]), ["friend", "web-search", "social-media", "youtube", "other", "unspecified"]);
   assert.doesNotMatch(page, /<textarea|otherText|other_text/);
 });

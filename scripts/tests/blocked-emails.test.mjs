@@ -148,7 +148,7 @@ test("zh-CN and zh-TW UI use the policy's name for the list (封禁名单 / 封�
   assert.ok(cn["creator.block.title"].includes("封禁名单"));
   assert.ok(tw["creator.block.title"].includes("封禁名單"));
   assert.ok(cn["signup.emailBlocked"].includes("如您认为这是误加"));
-  assert.ok(tw["signup.emailBlocked"].includes("如您認為這是誤加"));
+  assert.ok(tw["signup.emailBlocked"].includes("如你認為這是誤加"));
 });
 
 // One word for "block" in each Chinese UI language. If Leo picks another word, change these two lines and the JSON values.
