@@ -117,6 +117,9 @@ export function pinnedTranslatedParts(
   const title = orig.titleFromBody ? "" : tr.title ?? origTitle ?? "";
   const body = tr.body ?? origBody ?? "";
   const p = pinnedParts(title, body);
+  if (tr.body && (origTitle ?? "").trim() && !orig.titleFromBody) {
+    return { title: p.title, preview: translatedCardBody(p.preview, false, origTitle, tr.title) };
+  }
   return { title: p.title, preview: p.preview };
 }
 
@@ -278,7 +281,12 @@ export function translatedCardTitle(translatedBody: string): string {
   return stripMarks(firstLine).slice(0, 120);
 }
 
-export function translatedCardBody(translatedBody: string, titleFromBody: boolean, explicitTitle?: string | null): string {
+// Compare titles regardless of case, repeated spaces and punctuation in any language.
+function duplicateTitleKey(v: string): string {
+  return stripMarks(v).normalize("NFKC").toLowerCase().replace(/[\p{P}\s\u200B-\u200F\uFEFF]+/gu, "");
+}
+
+export function translatedCardBody(translatedBody: string, titleFromBody: boolean, explicitTitle?: string | null, translatedTitle?: string | null): string {
   if (titleFromBody) {
     const p = cardParts("", translatedBody);
     const title = p.title || translatedCardTitle(translatedBody);
@@ -288,13 +296,28 @@ export function translatedCardBody(translatedBody: string, titleFromBody: boolea
     return preview;
   }
   const body = translatedBody ?? "";
-  if (explicitTitle) {
-    const lines = body.replace(/\r\n?/g, "\n").split("\n");
+  const titles = [translatedTitle, explicitTitle]
+    .map((t) => duplicateTitleKey(t ?? ""))
+    .filter(Boolean);
+  if (titles.length) {
+    const converted = body.replace(/\r\n?/g, "\n");
+    const lines = converted.split("\n");
     const firstIdx = lines.findIndex((l) => l.trim().length > 0);
     if (firstIdx >= 0) {
-      const norm = (v: string) => stripMarks(v).toLowerCase().replace(/[\s…]+$/g, "").trim();
-      if (norm(lines[firstIdx]) === norm(explicitTitle)) {
-        return lines.slice(firstIdx + 1).join("\n").trim();
+      const first = lines[firstIdx];
+      const rest = lines.slice(firstIdx + 1).join("\n").trim();
+      const joinRest = (tail: string) => [tail, rest].filter(Boolean).join("\n");
+      if (titles.includes(duplicateTitleKey(first))) return rest;
+
+      // The translator may put the repeated title and the following text on one line.
+      const plain = stripMarks(first);
+      const chars = [...plain];
+      for (let i = 1; i < chars.length; i++) {
+        const next = chars[i], prev = chars[i - 1];
+        if (!/[\p{P}\s]/u.test(next) && !/\p{P}/u.test(prev)) continue;
+        const tail = chars.slice(i).join("").replace(/^[\s\p{P}]+/u, "").trim();
+        if (!tail || /^[\p{L}\p{N}\p{M}]/u.test(next) && !/\p{P}/u.test(prev)) continue;
+        if (titles.includes(duplicateTitleKey(chars.slice(0, i).join("")))) return joinRest(tail);
       }
     }
   }

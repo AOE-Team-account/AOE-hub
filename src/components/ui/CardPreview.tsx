@@ -1,5 +1,8 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { peek } from "@/lib/i18n/content-client";
 import { Translated } from "@/components/ui/Translated";
 import { useBoardTranslation } from "@/components/ui/BoardTranslations";
 import { cardParts, stripMarks, translatedCardBody, translatedCardTitle } from "@/lib/text/preview";
@@ -30,23 +33,36 @@ export function CardPreview({
   reserve?: boolean;
 }) {
   const parts = cardParts(title, body);
+  const { lang } = useLanguage();
+  const titleKey = type + ":" + id + ":" + lang + ":" + parts.title;
+  const [receivedTitle, setReceivedTitle] = useState<{ key: string; text: string | null } | null>(null);
+  const onTranslatedTitle = useCallback((language: string, text: string | null) => {
+    const key = type + ":" + id + ":" + language + ":" + parts.title;
+    setReceivedTitle((old) => old?.key === key && old.text === text ? old : { key, text });
+  }, [type, id, parts.title]);
   const titleSeed = useBoardTranslation(type, id, parts.titleFromBody ? bodyField : "title");
   const bodySeed = useBoardTranslation(type, id, bodyField);
   const titleField = parts.titleFromBody ? bodyField : "title";
+  const titleResult = titleSeed.result && (!titleSeed.lang || titleSeed.lang === lang)
+    ? titleSeed.result
+    : (!parts.titleFromBody && parts.title ? peek(lang, { type, id, field: "title" }, parts.title) : undefined);
+  const translatedTitle = receivedTitle?.key === titleKey
+    ? receivedTitle.text
+    : titleResult?.status === "translated" ? titleResult.text : null;
   // A preview that only repeats the title adds nothing, so it is hidden.
   const norm = (v: string) => stripMarks(v).toLowerCase().replace(/[\s…]+$/g, "").trim();
   const repeatsTitle = Boolean(parts.title) && Boolean(norm(parts.preview)) && norm(parts.preview) === norm(parts.title);
   return (
     <>
       {parts.title ? (
-        <Translated type={type} id={id} field={titleField} text={parts.title} as={titleAs} marker={marker} toggle={toggle} previewWords={titleWords ?? words} initialResult={titleSeed.result} initialLang={titleSeed.lang} transform={parts.titleFromBody ? translatedCardTitle : undefined} className={titleClass} style={{ margin: "0 0 4px", ...titleStyle }} />
+        <Translated type={type} id={id} field={titleField} text={parts.title} as={titleAs} marker={marker} toggle={toggle} previewWords={titleWords ?? words} initialResult={titleSeed.result} initialLang={titleSeed.lang} transform={parts.titleFromBody ? translatedCardTitle : undefined} onTranslated={parts.titleFromBody ? undefined : onTranslatedTitle} className={titleClass} style={{ margin: "0 0 4px", ...titleStyle }} />
       ) : reserve ? (
         <p className={titleClass + " card-title-empty"} aria-hidden="true" style={{ margin: "0 0 4px", ...titleStyle }} />
       ) : null}
       {repeatsTitle ? (
         reserve ? <p className={bodyClass} aria-hidden="true" style={bodyStyle}>&nbsp;</p> : null
       ) : (
-        <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} initialResult={bodySeed.result} initialLang={bodySeed.lang} transform={(tr) => translatedCardBody(tr, parts.titleFromBody, parts.title)} />
+        <Translated type={type} id={id} field={bodyField} text={parts.preview || " "} className={bodyClass} previewWords={words} style={bodyStyle} initialResult={bodySeed.result} initialLang={bodySeed.lang} transform={(tr) => translatedCardBody(tr, parts.titleFromBody, parts.title, translatedTitle)} />
       )}
     </>
   );

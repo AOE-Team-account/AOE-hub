@@ -31,7 +31,7 @@ function languageLabel(code: string, ui: string): string {
  * line can ask for a small `marker` instead.
  */
 export function Translated({
-  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html, wrapBody, initialResult, initialLang, transform,
+  type, id, field, text, as: Tag = "p", className, style, note = false, marker = false, rich = false, toggle = false, previewWords, html, wrapBody, initialResult, initialLang, transform, onTranslated,
 }: {
   type: "experience-post" | "file" | "comment" | "notice" | "notification" | "appeal" | "key-help";
   id: string;
@@ -62,6 +62,8 @@ export function Translated({
   initialLang?: string;
   /** Optional transform applied to a machine-translated string before rendering (e.g. splitting title/body). */
   transform?: (translated: string) => string;
+  /** Tells the card which translated title is shown, so its body preview can drop a repeated title. */
+  onTranslated?: (lang: string, translated: string | null) => void;
 }) {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
@@ -104,6 +106,10 @@ export function Translated({
     setTrying(false);
     setResultEntry({ lang, res: r });
   }
+  useEffect(() => {
+    onTranslated?.(lang, translated);
+  }, [onTranslated, lang, translated]);
+
   // A leading "[LINK](url)" label (also translated "[链接](url)" …) never shows, in the original
   // or in a saved/cached translation (Dec 21, 2026). Previews drop it inside previewText.
   const hideLabel = rich || Boolean(html);
