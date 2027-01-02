@@ -1,0 +1,122 @@
+{
+  "source": "src/lib/i18n for en, zh-CN and zh-TW; public.ui_strings for the other languages (2027-01-02)",
+  "notes": {
+    "fi": "The garden uses the corrected Finnish name AOE-kokemusalusta. The live app still contains the typo AOE-kokemuslautauta, which will be corrected separately.",
+    "de": "German board1 and board2 intentionally keep the garden wording, which differs from the app by more than capitalization."
+  },
+  "names": {
+    "ar": {
+      "tabs.experience": "لوحة تجارب AOE",
+      "tabs.files": "لوحة الملفات",
+      "tabs.buzzora": "منتدى بوزورا"
+    },
+    "da": {
+      "tabs.experience": "AOE oplevelses-tavle",
+      "tabs.files": "Filforum",
+      "tabs.buzzora": "Buzzora-tavle"
+    },
+    "de": {
+      "tabs.experience": "AOE-Erfahrungstafel",
+      "tabs.files": "Dateitafel",
+      "tabs.buzzora": "Buzzora-Pinnwand"
+    },
+    "el": {
+      "tabs.experience": "Πίνακας εμπειρίας AOE",
+      "tabs.files": "Πίνακας αρχείων",
+      "tabs.buzzora": "Πίνακας Buzzora"
+    },
+    "en": {
+      "tabs.experience": "AOE experience board",
+      "tabs.files": "File board",
+      "tabs.buzzora": "Buzzora Board"
+    },
+    "es": {
+      "tabs.experience": "Tablero de experiencias de AOE",
+      "tabs.files": "Tablero de archivos",
+      "tabs.buzzora": "Tablero Buzzora"
+    },
+    "fi": {
+      "tabs.experience": "AOE-kokemuslautauta",
+      "tabs.files": "Tiedostoalusta",
+      "tabs.buzzora": "Buzzora-alusta"
+    },
+    "fr": {
+      "tabs.experience": "Tableau d'expériences AOE",
+      "tabs.files": "Tableau de fichiers",
+      "tabs.buzzora": "Tableau Buzzora"
+    },
+    "he": {
+      "tabs.experience": "לוח החוויות של AOEhub",
+      "tabs.files": "לוח קבצים",
+      "tabs.buzzora": "לוח באזורה (Buzzora)"
+    },
+    "it": {
+      "tabs.experience": "Bacheca delle esperienze AOE",
+      "tabs.files": "Bacheca file",
+      "tabs.buzzora": "Bacheca Buzzora"
+    },
+    "ja": {
+      "tabs.experience": "AOE 体験ボード",
+      "tabs.files": "ファイルボード",
+      "tabs.buzzora": "Buzzoraボード"
+    },
+    "ko": {
+      "tabs.experience": "AOE 체험 게시판",
+      "tabs.files": "자료실",
+      "tabs.buzzora": "버조라 게시판"
+    },
+    "nb": {
+      "tabs.experience": "AOE-erfaringstavle",
+      "tabs.files": "Filoversikt",
+      "tabs.buzzora": "Buzzora-tavle"
+    },
+    "nl": {
+      "tabs.experience": "AOE ervaringenbord",
+      "tabs.files": "Bestandenbord",
+      "tabs.buzzora": "Buzzora-bord"
+    },
+    "pl": {
+      "tabs.experience": "Tablica doświadczeń AOE",
+      "tabs.files": "Tablica plików",
+      "tabs.buzzora": "Tablica Buzzora"
+    },
+    "pt": {
+      "tabs.experience": "Quadro de experiências AOE",
+      "tabs.files": "Quadro de arquivos",
+      "tabs.buzzora": "Quadro Buzzora"
+    },
+    "sv": {
+      "tabs.experience": "AOE-erfarenhetsplatta",
+      "tabs.files": "Filplatta",
+      "tabs.buzzora": "Buzzora-anslagstavla"
+    },
+    "zh-CN": {
+      "tabs.experience": "始终教育经验分享板",
+      "tabs.files": "资源板",
+      "tabs.buzzora": "Buzzora 板"
+    },
+    "zh-TW": {
+      "tabs.experience": "始終教育經驗分享板",
+      "tabs.files": "資源板",
+      "tabs.buzzora": "Buzzora 板"
+    }
+  },
+  "exceptions": {
+    "fi": {
+      "board1": {
+        "app": "AOE-kokemuslautauta",
+        "garden": "AOE-kokemusalusta"
+      }
+    },
+    "de": {
+      "board1": {
+        "app": "AOE-Erfahrungstafel",
+        "garden": "AOE Erfahrungs-Board"
+      },
+      "board2": {
+        "app": "Dateitafel",
+        "garden": "Datei-Board"
+      }
+    }
+  }
+}

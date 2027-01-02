@@ -79,6 +79,41 @@ export function maxTranslationLength(source, lang) {
   return limit;
 }
 
+const APP_BOARDS = JSON.parse(fs.readFileSync(path.join(root, "scripts/tests/fixtures/app-board-names.json"), "utf8"));
+const BOARD_TABS = { board1: "tabs.experience", board2: "tabs.files", board3: "tabs.buzzora" };
+const BOARD_SOURCES = {
+  board1: { pattern: /\bAOE\s+experience\s+board\b/iu, canonical: "AOE" },
+  board3: { pattern: /\bBuzzora\s+Board\b/iu, canonical: "Buzzora" },
+};
+
+export function checkAppBoardNames(lang, dictionary) {
+  const errors = [];
+  for (const [key, tab] of Object.entries(BOARD_TABS)) {
+    // Documented exceptions, including the corrected Finnish name, are in the snapshot.
+    const exception = APP_BOARDS.exceptions?.[lang]?.[key];
+    const expected = exception ? exception.garden : APP_BOARDS.names?.[lang]?.[tab];
+    if (typeof expected !== "string" || !expected) {
+      errors.push(key + ": app board name is missing from the snapshot");
+    } else if (dictionary?.[key] !== expected) {
+      errors.push(key + ": board name differs from the app (" + JSON.stringify(dictionary?.[key]) + " != " + JSON.stringify(expected) + ")");
+    }
+  }
+  return errors;
+}
+
+// Some app board names spell a brand differently. Allow only those exact app names.
+function brandTextWithAppBoards(lang, value, source) {
+  let result = value;
+  for (const [key, board] of Object.entries(BOARD_SOURCES)) {
+    if (!board.pattern.test(source)) continue;
+    const name = APP_BOARDS.names?.[lang]?.[BOARD_TABS[key]];
+    if (!name) continue;
+    const found = brands(name, lang);
+    if ((found.get(board.canonical) ?? 0) !== 1 || found.size !== 1) result = result.split(name).join(board.canonical);
+  }
+  return result;
+}
+
 export function validateDictionary(lang, dictionary, english, options = {}) {
   const errors = [];
   const add = (key, reason) => errors.push({ key, reason });
@@ -112,7 +147,7 @@ export function validateString(lang, key, value, source) {
   if (!same(tokens(source, MARKUP), tokens(value, MARKUP))) errors.push("markup changed");
 
   const expected = brands(source);
-  const actual = brands(value, lang);
+  const actual = brands(brandTextWithAppBoards(lang, value, source), lang);
   for (const [brand, count] of expected) {
     let found = actual.get(brand) ?? 0;
     if (lang === "zh-CN" || lang === "zh-TW") {
@@ -217,6 +252,16 @@ export function checkDirectory(dir = DEFAULT_DIR) {
       }
     } catch (err) {
       errors.push(file + ": " + err.message);
+    }
+  }
+  if (path.resolve(dir) === path.resolve(DEFAULT_DIR)) {
+    for (const lang of LANGUAGES) {
+      try {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(dir, lang + ".json"), "utf8"));
+        for (const error of checkAppBoardNames(lang, dictionary)) errors.push(lang + ".json: " + error);
+      } catch (err) {
+        errors.push(lang + ".json: " + err.message);
+      }
     }
   }
   return { errors, files };
