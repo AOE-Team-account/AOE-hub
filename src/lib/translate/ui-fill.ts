@@ -72,9 +72,55 @@ const TARGET_SCRIPT: Record<string, RegExp> = {
 /** Interface text from English must not be stored unchanged for another language. */
 const PROPER_UI_NAMES = new Set(["bilibili", "douyin", "facebook", "instagram", "wechat", "xiaohongshu", "groq", "siliconflow", "anthropic", "openai", "ok", "solana"]);
 
+const UI_INVARIANT_TERMS = [
+  "IP Geolocation by DB-IP", "Weather data by Open-Meteo.com",
+  "Alpha Omega Education", "Alpha Omega", "AOE Hub", "AOEhub", "AOE Team", "AOE", "Buzzora",
+  "Google AI Studio", "Alibaba Cloud Model Studio", "YouTube", "PayPal",
+  "Creator", "Watcher", "Deacon", "Answerer", "Verified",
+  "DB-IP", "Open-Meteo.com", "Open-Meteo", "IP", "AI", "IA", "KI",
+];
+
+/** Labels made entirely of glossary names, attribution credits, or AI markers may stay as written. */
+function isInvariantUiLabel(text: string, source = text): boolean {
+  const normal = normalizedUi(text);
+  let rest = normal;
+  const format = source.normalize("NFKC").match(/https?:\/\/\S+|\{\w+\}|<\/?\w+>/g) ?? [];
+  for (const part of format) rest = rest.split(normalizedUi(part)).join(" ");
+  if (!/\p{L}/u.test(rest)) return false;
+  const terms = UI_INVARIANT_TERMS.slice().sort((a, b) => b.length - a.length);
+  for (const term of terms) {
+    const escaped = term.toLowerCase().replace(/[.*+?^$\{}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+    const pattern = new RegExp("(?<![\\p{L}\\p{M}\\p{N}])" + escaped + "(?![\\p{L}\\p{M}\\p{N}])", "giu");
+    rest = rest.replace(pattern, " ");
+  }
+  return !/[\p{L}\p{M}\p{N}]/u.test(rest);
+}
+
+function allowsInvariantUiLabel(source: string, output: string): boolean {
+  if (/\bAlpha Omega\b/i.test(source) && /\bAlphaOmega\b/i.test(output)) return false;
+  // Both labels must consist only of known terms; preserve the original brand names.
+  if (!isInvariantUiLabel(source) || !isInvariantUiLabel(output, source)) return false;
+  const a = normalizedUi(source), b = normalizedUi(output);
+  const brands = UI_INVARIANT_TERMS.filter((t) => !["IP", "AI", "IA", "KI", "Creator", "Watcher", "Deacon", "Answerer", "Verified", ...UI_INVARIANT_TERMS.slice(0, 2)].includes(t));
+  let remainingSource = a;
+  for (const term of brands.slice().sort((x, y) => y.length - x.length)) {
+    const t = term.toLowerCase();
+    if (remainingSource.includes(t)) {
+      if (!b.includes(t)) return false;
+      remainingSource = remainingSource.split(t).join(" ");
+    }
+    if (b.includes(t) && !a.includes(t)) {
+      // Overlapping names such as AOE Hub and AOE were checked above.
+      if (!(t === "aoe" && a.includes("aoe"))) return false;
+    }
+  }
+  return true;
+}
+
 function isUiSourceFallback(source: string, output: string, targetLang: string): boolean {
   const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
   if (!base || base === "en") return false;
+  if (allowsInvariantUiLabel(source, output)) return false;
   const rest = translatableRemainder(source);
   if (!/\p{L}/u.test(rest)) return false;
   // A single proper name or acronym may stay as written.
@@ -271,6 +317,15 @@ function isNamedUiValue(key: string): boolean {
     /^support\.rows\.\d+\.(?:coin|address)$/.test(key);
 }
 
+function rtlMismatchDetail(sourceText: string, output: string, targetLang: string): string {
+  const base = targetLang.trim().toLowerCase().replace(/_/g, "-").split("-")[0];
+  const pattern = base === "he" ? ARABIC_LETTERS : HEBREW_LETTERS;
+  const points = [...new Set([...output].filter((c) => pattern.test(c) && !sourceText.includes(c))
+    .map((c) => "U+" + (c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")))];
+  const general = "The output introduces Hebrew or Arabic letters that are not in the source.";
+  return points.length ? general + " Characters: " + points.slice(0, 8).join(", ") + "." : general;
+}
+
 function uiFailure(v: unknown, source: string, key: string, targetLang?: string): UiValidationFailure | null {
   const fail = (guard: string, detail: string) => ({ guard, detail });
   if (typeof v !== "string" || !v.trim()) return fail("missing", "The provider response has no translation for this key.");
@@ -284,7 +339,7 @@ function uiFailure(v: unknown, source: string, key: string, targetLang?: string)
   if (hasBrandSpacingSlip(source, v)) return fail("brand-spacing", "The translated text removed the space in Alpha Omega.");
   if (targetLang) {
     if (targetLang.trim().toLowerCase().replace(/_/g, "-") === "zh-tw" && v.includes("您")) return fail("zh-tw-pronoun", "The Traditional Chinese (zh-TW) output uses the formal 您; use the friendly 你 instead.");
-    if (hasRtlScriptMix(source, v, targetLang)) return fail("rtl-script-mix", "The output introduces Hebrew or Arabic letters that are not in the source.");
+    if (hasRtlScriptMix(source, v, targetLang)) return fail("rtl-script-mix", rtlMismatchDetail(source, v, targetLang));
     if (isChineseForJapanese(source, v, targetLang)) return fail("japanese", "The output for Japanese appears to be Chinese.");
     if (isBadBoardNameTranslation(key, source, v, targetLang)) return fail("board-name", "The board name still contains the English phrase.");
     if (!isNamedUiValue(key) && isUiSourceFallback(source, v, targetLang)) return fail("echo", "The output is untranslated or does not use the target language " + targetLang + ".");

@@ -6,8 +6,8 @@ import en from "@/lib/i18n/en.json";
 import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget, uiFillCap } from "./budget";
 import { LANG_PATTERN, englishNameOf } from "./languages";
 import { CHUNK, fillMissingStep, normalizeLangCode, readAllPages, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
-import { logTranslationFailure, translationGlossaryFor, type TranslationFailure } from "./pretranslate-config";
-import { isTranslationRefusal, sanitizeTranslationError } from "./quality";
+import { extractTranslationObject, logTranslationFailure, rtlRetryHint, STRICT_JSON_RETRY, translationGlossaryFor, type TranslationFailure } from "./pretranslate-config";
+import { hasRtlScriptMix, isTranslationRefusal, sanitizeTranslationError } from "./quality";
 
 // Languages beyond the three written ones. A visitor names a language; the AI
 // identifies it, then translates every interface string of the hub into it, a
@@ -31,14 +31,7 @@ export interface LanguageState {
 }
 
 function parseJson(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return null;
-  }
+  return extractTranslationObject(text);
 }
 
 function rowToState(r: Record<string, unknown>): LanguageState {
@@ -185,8 +178,8 @@ export async function addLanguage(rawName: string): Promise<AddResult> {
 }
 
 /** One AI call translating the given English strings. Throws when the service fails; null for an unusable answer. */
-async function translateChunk(code: string, englishName: string, input: Record<string, string>): Promise<Record<string, unknown> | null> {
-  let reply: { text: string };
+async function requestChunk(code: string, englishName: string, input: Record<string, string>, retry?: { mixed: boolean; skipProviders: string[] }): Promise<{ output: Record<string, unknown> | null; provider?: string }> {
+  let reply: { text: string; provider?: string };
   try {
     reply = await hubChat(
       [
@@ -197,19 +190,54 @@ async function translateChunk(code: string, englishName: string, input: Record<s
             "The user message is a JSON object of key to English text. Reply with JSON only: the same keys, each with its translation.",
             "Rules: translate ONLY what is written (never add extra sentences or explanations); keep every {placeholder} exactly as written (do not translate or move the braces' contents); keep <b>...</b>-style tags and their text order sensible; keep brand names (AOE, Alpha Omega, Alpha Omega Education, AOE Hub, AOEhub, AOE Team, Buzzora) with exact spacing and the role names Creator, Watcher, Deacon, Answerer, Verified in English; keep emoji, symbols and the ellipsis; use a warm, plain, respectful tone for parents and families.",
             translationGlossaryFor([code]),
+            ...(retry ? [STRICT_JSON_RETRY] : []),
+            ...(retry?.mixed ? [rtlRetryHint([code])] : []),
           ].join("\n"),
         },
         { role: "user", content: JSON.stringify(input) },
       ],
-      { maxTokens: 6000, temperature: 0.2 },
+      { maxTokens: 6000, temperature: retry ? 0.1 : 0.2, ...(retry?.skipProviders.length ? { skipProviders: retry.skipProviders } : {}) },
     );
   } catch (err) {
     // An HTTP 200 with no text is an unusable answer (charged), not a down provider.
-    if (err instanceof Error && /empty answer/i.test(err.message) && !/refused/i.test(err.message)) return null;
+    if (err instanceof Error && /empty answer/i.test(err.message) && !/refused/i.test(err.message)) return { output: null };
     throw err;
   }
   if (isTranslationRefusal(reply.text)) throw new Error("The provider refused to translate this interface text.");
-  return parseJson(reply.text) as Record<string, unknown> | null;
+  const parsed = extractTranslationObject(reply.text);
+  if (parsed && (parsed.refusal || parsed.refused === true)) throw new Error("The provider refused to translate this interface text.");
+  return { output: parsed && !parsed.error ? parsed : null, provider: reply.provider };
+}
+
+async function translateChunk(code: string, englishName: string, input: Record<string, string>): Promise<Record<string, unknown> | null> {
+  const first = await requestChunk(code, englishName, input);
+  const original = first.output;
+  const retryInput: Record<string, string> = {};
+  let mixed = false;
+  for (const [key, source] of Object.entries(input)) {
+    const value = original?.[key];
+    if (!original) retryInput[key] = source;
+    else if (typeof value === "string" && hasRtlScriptMix(source, value, code)) {
+      retryInput[key] = source;
+      mixed = true;
+    }
+  }
+  if (Object.keys(retryInput).length === 0) return original;
+  try {
+    const again = await requestChunk(code, englishName, retryInput, {
+      mixed,
+      skipProviders: first.provider ? [first.provider] : [],
+    });
+    if (!original) return again.output;
+    const combined = { ...original };
+    for (const key of Object.keys(retryInput)) {
+      if (again.output && Object.hasOwn(again.output, key)) combined[key] = again.output[key];
+    }
+    return combined;
+  } catch {
+    // Earlier valid translations remain usable; final validation rejects the rest.
+    return original;
+  }
 }
 
 /** Counts one more failed check for each key (a key given up on is left in English). One atomic SQL step. */

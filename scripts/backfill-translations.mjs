@@ -75,6 +75,11 @@ export async function runBackfillLoop(opts, deps = {}) {
   let runs = 0;
   let totalUiFilled = 0;
   let totalContentSaved = 0;
+  let totalPossiblyIncomplete = 0;
+  const finish = (stoppedReason) => {
+    log("Possibly incomplete warnings: " + totalPossiblyIncomplete);
+    return { runs, totalUiFilled, totalContentSaved, totalPossiblyIncomplete, stoppedReason };
+  };
   let consecutiveErrors = 0;
 
   while (runs < opts.maxRuns) {
@@ -87,20 +92,20 @@ export async function runBackfillLoop(opts, deps = {}) {
       });
     } catch (err) {
       consecutiveErrors++;
-      if (consecutiveErrors > 4) return { runs, totalUiFilled, totalContentSaved, stoppedReason: "network-error" };
+      if (consecutiveErrors > 4) return finish("network-error");
       await sleep(computeBackoffMs(consecutiveErrors - 1));
       continue;
     }
 
     if (res.status === 429 || res.status >= 500) {
       consecutiveErrors++;
-      if (consecutiveErrors > 4) return { runs, totalUiFilled, totalContentSaved, stoppedReason: `http-${res.status}` };
+      if (consecutiveErrors > 4) return finish(`http-${res.status}`);
       await sleep(computeBackoffMs(consecutiveErrors - 1));
       continue;
     }
 
     if (!res.ok) {
-      return { runs, totalUiFilled, totalContentSaved, stoppedReason: `http-${res.status}` };
+      return finish(`http-${res.status}`);
     }
 
     consecutiveErrors = 0;
@@ -110,16 +115,26 @@ export async function runBackfillLoop(opts, deps = {}) {
     totalContentSaved += Number(data.translationsSaved ?? 0);
     log(`Run ${runs}: uiFilled=${data.uiStringsFilled ?? 0}, contentSaved=${data.translationsSaved ?? 0}, paused=${Boolean(data.paused)}`);
     if (Array.isArray(data.failures) && data.failures.length) log("Failures: " + JSON.stringify(data.failures));
+    const warnings = Array.isArray(data.warnings)
+      ? data.warnings.filter((w) => w && typeof w === "object" && w.reason === "possibly_incomplete")
+      : [];
+    for (const w of warnings) {
+      const id = w.id ?? w.itemId ?? w.key ?? "unknown";
+      const field = w.field ?? w.key ?? "unknown";
+      log("Warning: " + JSON.stringify({ id, lang: w.lang ?? "unknown", field, reason: w.reason }));
+    }
+    totalPossiblyIncomplete += warnings.length;
+    log("Run " + runs + " possibly_incomplete=" + warnings.length);
 
     if (data.paused) {
-      return { runs, totalUiFilled, totalContentSaved, stoppedReason: "daily-cap-paused" };
+      return finish("daily-cap-paused");
     }
     if ((data.uiChunksRun ?? 0) === 0 && (data.itemsProcessed ?? 0) === 0) {
-      return { runs, totalUiFilled, totalContentSaved, stoppedReason: "complete" };
+      return finish("complete");
     }
   }
 
-  return { runs, totalUiFilled, totalContentSaved, stoppedReason: "max-runs" };
+  return finish("max-runs");
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;

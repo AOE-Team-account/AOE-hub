@@ -66,6 +66,8 @@ export const TRANSLATION_GLOSSARY_RULES = [
   '- In Traditional Chinese (zh-TW): use natural Taiwan wording (zh-Hant-TW); translate "AOE" / "Alpha Omega Education" as "始終教育", "AOE Experience Board" as "始終教育經驗分享板", and "Bible" as "書集". Always use the friendly, informal "你" (plural "你們") when addressing readers, like a friend talking. Never use "您".',
   '- Translate every ordinary word, including words next to brand names, such as "run by". Preserving a brand never means copying the whole sentence.',
   '- Write each translation only in its requested target language. For Japanese, use natural Japanese, with kana where appropriate, and translate "AOE experience board" as "AOE 体験ボード". Never save or return an untranslated fallback.',
+  '- Keep the data providers "DB-IP" and "Open-Meteo.com" unchanged. "IP" and the "(AI)" marker may remain unchanged; the AI marker may also be written as "(IA)" or "(KI)" according to the target language.',
+  '- The attribution credits "IP Geolocation by DB-IP" and "Weather data by Open-Meteo.com" may be translated or kept exactly as written.',
   '- Keep member names, links, numbers, emoji, {placeholders}, and formatting unchanged.',
 ].join("\n");
 
@@ -135,6 +137,111 @@ export interface ParsedMultiLang {
   translations: Map<string, string>;
 }
 
+export function rtlRetryHint(targetLangs: readonly string[]): string {
+  const bases = new Set(targetLangs.map((l) => l.trim().toLowerCase().replace(/_/g, "-").split("-")[0]));
+  const hints: string[] = [];
+  if (bases.has("he")) hints.push("The Hebrew translation (he) must use only Hebrew script. Do not mix in any Arabic letters, except words already present in the source. Check every word before answering.");
+  if (bases.has("ar")) hints.push("The Arabic translation (ar) must use only Arabic script. Do not mix in any Hebrew letters, except words already present in the source. Check every word before answering.");
+  return hints.join("\n");
+}
+
+export const STRICT_JSON_RETRY = "Return exactly one valid JSON object in the requested shape. Do not use Markdown code fences, plain text, explanations, or any text before or after the JSON. Escape all quotation marks and line breaks inside JSON strings.";
+
+function balancedObjectEnd(text: string, start: number): number {
+  let depth = 0;
+  let quoted = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+function responseBody(rawText: string): string {
+  let text = rawText.replace(/^\uFEFF/, "").trim();
+  const fence = text.match(/^```(?:json|text|plaintext)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+  if (fence) text = fence[1].trim();
+  return text;
+}
+
+/** Extract one complete object; never recover a nested fragment from a truncated reply. */
+export function extractTranslationObject(rawText: string): Record<string, unknown> | null {
+  if (typeof rawText !== "string") return null;
+  const text = responseBody(rawText);
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  const arrayStart = text.indexOf("[");
+  if (arrayStart >= 0 && arrayStart < start) return null;
+  const end = balancedObjectEnd(text, start);
+  if (end < 0) return null;
+  try {
+    const value: unknown = JSON.parse(text.slice(start, end + 1));
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    for (let i = text.indexOf("{", end + 1); i >= 0; i = text.indexOf("{", i + 1)) {
+      const nextEnd = balancedObjectEnd(text, i);
+      if (nextEnd < 0) continue;
+      try {
+        const other: unknown = JSON.parse(text.slice(i, nextEnd + 1));
+        if (other && typeof other === "object" && Object.keys(other).length > 1) return null;
+        if (other && typeof other === "object" && Object.keys(other).some((k) =>
+          ["translations", "items", "source", "title", "translation", "refusal", "refused", "error"].includes(k) ||
+          /^[a-z]{2,3}(?:-[A-Za-z0-9]+)?$/.test(k))) return null;
+      } catch {
+        // Other trailing commentary does not change the first complete response.
+      }
+    }
+    return value as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+const PLAIN_TITLE_SCRIPT: Record<string, RegExp> = {
+  he: /\p{Script=Hebrew}/u,
+  ar: /\p{Script=Arabic}/u,
+  ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  zh: /\p{Script=Han}/u,
+  ko: /\p{Script=Hangul}/u,
+  el: /\p{Script=Greek}/u,
+  ru: /\p{Script=Cyrillic}/u,
+};
+
+/** A plain-text answer is usable only for one title in one requested language. */
+export function plainTranslatedTitle(rawText: string, lang: string): string | null {
+  let text = responseBody(rawText);
+  if (!text || text.length > 1000) return null;
+  if ([...text].some((c) => {
+    const n = c.codePointAt(0) ?? 0;
+    return n < 32 || n === 127 || n === 0xfffd || (n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069);
+  })) return null;
+  if (/[\r\n{}\[\]<>]/.test(text) || text.includes(String.fromCharCode(96))) return null;
+  if (!/\p{L}/u.test(text)) return null;
+  if (/^(?:null|undefined|nan|none|n\/a|error|failed|failure|ok|not json|internal server error|bad request|too many requests|service unavailable)[.!]?$/i.test(text)) return null;
+  if (/^(?:as an ai\b|sorry\b|i(?:'m| am) sorry\b|i (?:cannot|can't|can’t|am unable)\b|we (?:cannot|can't)\b|here is\b|here's\b|error\s*:|translation\s*:|translated title\s*:|title\s*:)/i.test(text)) return null;
+  if (/^["']?[\w.-]+["']?\s*:\s*["']/.test(text)) return null;
+  if (text.startsWith('"') && text.endsWith('"') && text.length > 2) {
+    try {
+      const decoded: unknown = JSON.parse(text);
+      if (typeof decoded !== "string") return null;
+      return plainTranslatedTitle(decoded, lang);
+    } catch { return null; }
+  }
+  if (text.startsWith("“") && text.endsWith("”")) {
+    text = text.slice(1, -1).trim();
+  }
+  if (/["“”]/.test(text[0] ?? "") || /["“”]$/.test(text)) return null;
+  const script = PLAIN_TITLE_SCRIPT[lang.toLowerCase().split(/[-_]/)[0]];
+  if (!text || (script && !script.test(text))) return null;
+  return text;
+}
+
 /**
  * Parses a batched multi-language JSON reply of the form:
  * {"source":"en","translations":{"ja":"...","fr":"...",...}}
@@ -142,23 +249,28 @@ export interface ParsedMultiLang {
 export function parseMultiLangResponse(
   rawText: string,
   targetLangs: readonly string[],
+  options?: { field?: string } | string,
 ): ParsedMultiLang | null {
-  const start = rawText.indexOf("{");
-  const end = rawText.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  let parsed: { source?: unknown; translations?: unknown } | null = null;
-  try {
-    parsed = JSON.parse(rawText.slice(start, end + 1)) as { source?: unknown; translations?: unknown };
-  } catch {
-    return null;
+  const singleTitle = typeof options === "object" && options?.field === "title" && targetLangs.length === 1;
+  const parsed = extractTranslationObject(rawText);
+  if (parsed && (parsed.refusal || parsed.refused === true || parsed.error)) return null;
+
+  let values: unknown = parsed?.translations;
+  if (singleTitle && parsed && values === undefined) {
+    const keys = Object.keys(parsed).filter((k) => k !== "source");
+    if (keys.length === 1 && [targetLangs[0], "title", "translation"].includes(keys[0])) {
+      values = { [targetLangs[0]]: parsed[keys[0]] };
+    }
   }
-  if (!parsed || typeof parsed !== "object" || !parsed.translations || typeof parsed.translations !== "object") {
-    return null;
+  if (singleTitle && !parsed) {
+    const title = plainTranslatedTitle(rawText, targetLangs[0]);
+    return title ? { source: null, translations: new Map([[targetLangs[0], title]]) } : null;
   }
+  if (!parsed || !values || typeof values !== "object" || Array.isArray(values)) return null;
   const source = typeof parsed.source === "string" && parsed.source.trim() ? parsed.source.trim() : null;
   const want = new Set(targetLangs);
   const translations = new Map<string, string>();
-  for (const [lang, val] of Object.entries(parsed.translations as Record<string, unknown>)) {
+  for (const [lang, val] of Object.entries(values as Record<string, unknown>)) {
     if (!want.has(lang)) continue;
     if (typeof val !== "string") continue;
     const trimmed = val.trim();
