@@ -103,7 +103,16 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
     <>
       <select
         value={lang}
-        onChange={(e) => (e.target.value === ADD ? setOpen(true) : setLang(e.target.value))}
+        onChange={(e) => {
+          const next = e.currentTarget.value;
+          if (next === ADD) {
+            setOpen(true);
+          } else if (languages.some((language) => language.code === next)) {
+            setLang(next);
+          }
+          // The select continues to show the active language until the switch completes.
+          e.currentTarget.value = lang;
+        }}
         aria-label={t("common.language")}
         style={style}
       >
