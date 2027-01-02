@@ -322,20 +322,108 @@ for (const option of languageSelect.options) {
   GARDEN_CODE.set(option.value, option.value);
 }
 
+const originalContentAttributes = new Map();
+function markFallbackContent(element, fallback) {
+  if (!element) return;
+  if (!originalContentAttributes.has(element)) {
+    if (!fallback) return;
+    originalContentAttributes.set(element, {
+      lang: element.getAttribute("lang"),
+      dir: element.getAttribute("dir"),
+    });
+  }
+  const values = fallback
+    ? { lang: "en", dir: "ltr" }
+    : originalContentAttributes.get(element);
+  for (const name of ["lang", "dir"]) {
+    if (values[name] === null) {
+      if (element.hasAttribute(name)) element.removeAttribute(name);
+    } else if (element.getAttribute(name) !== values[name]) {
+      element.setAttribute(name, values[name]);
+    }
+  }
+  if (!fallback) originalContentAttributes.delete(element);
+}
+
+function appLanguageCode(language) {
+  return Object.hasOwn(APP_CODE, language) ? APP_CODE[language] : language;
+}
+
+function saveLanguageCookie(language) {
+  document.cookie = LANGUAGE_KEY + "=" + encodeURIComponent(appLanguageCode(language)) + "; path=/; max-age=31536000; samesite=lax";
+}
+
+let currentContentLanguage = "en";
+const walkTitle = document.querySelector("#walk-dialog-title");
+const walkMotionLabel = document.querySelector(".walk-motion");
+
+function hasGardenTranslation(language, key) {
+  return Object.hasOwn(translations, language)
+    && Object.hasOwn(translations[language], key)
+    && typeof translations[language][key] === "string";
+}
+
+function isEnglishFallback(key) {
+  return currentContentLanguage !== "en" && !hasGardenTranslation(currentContentLanguage, key);
+}
+
+function gardenText(key) {
+  return hasGardenTranslation(currentContentLanguage, key)
+    ? translations[currentContentLanguage][key]
+    : english[key];
+}
+
+function updateDynamicDirections() {
+  const dialogDetail = activeCopy[activeDialog + "Detail"] !== undefined && activeCopy[activeDialog + "Detail"] !== null
+    ? activeDialog + "Detail"
+    : "destinationDetail";
+  const dialogFallback = activeDialog ? isEnglishFallback(activeDialog) : currentContentLanguage !== "en" && !Object.hasOwn(translations, currentContentLanguage);
+  markFallbackContent(dialogTitle, dialogFallback);
+  markFallbackContent(dialogCopy, activeDialog ? isEnglishFallback(dialogDetail) : dialogFallback);
+  const motionKey = motionPaused || reducedMotion.matches ? "motionResume" : "motionPause";
+  markFallbackContent(motionLabel, isEnglishFallback(motionKey));
+  markFallbackContent(walkMotionLabel, isEnglishFallback(motionKey));
+  markFallbackContent(gardenCaption, isEnglishFallback(gardenMessage));
+  if (walkTitle) {
+    const journalEntry = [...document.querySelectorAll("[data-journal-note] [data-copy]")]
+      .find((element) => element.textContent.trim() === walkTitle.textContent.trim());
+    markFallbackContent(walkTitle, journalEntry
+      ? isEnglishFallback(journalEntry.dataset.copy)
+      : currentContentLanguage !== "en" && !Object.hasOwn(translations, currentContentLanguage));
+  }
+}
+
 function setLanguage(language, persist = true) {
-  activeCopy = Object.hasOwn(translations, language) ? translations[language] : english;
-  const appLanguage = Object.hasOwn(APP_CODE, language) ? APP_CODE[language] : language;
+  language = GARDEN_CODE.has(language) ? GARDEN_CODE.get(language) : "en";
+  currentContentLanguage = language;
+  const translated = Object.hasOwn(translations, language);
+  activeCopy = translated ? Object.assign({}, english, translations[language]) : english;
+  const appLanguage = appLanguageCode(language);
   document.documentElement.lang = language;
   document.documentElement.dir = RTL_LANGUAGES.has(appLanguage.toLowerCase().split("-")[0]) ? "rtl" : "ltr";
   // The garden has its own text only for English and the two Chinese languages.
-  const contentLanguage = Object.hasOwn(translations, language) ? language : "en";
-  document.title = contentLanguage === "en" ? "AOEhub · 始終教育" : "始終教育 · AOEhub";
-  languageSelect.value = GARDEN_CODE.has(language) ? GARDEN_CODE.get(language) : "";
-  for (const element of textElements) element.textContent = activeCopy[element.dataset.copy];
-  for (const element of labelElements) element.setAttribute("aria-label", activeCopy[element.dataset.label]);
+  document.title = translated ? "始終教育 · AOEhub" : "AOEhub · 始終教育";
+  languageSelect.value = language;
+  for (const element of textElements) {
+    const key = element.dataset.copy;
+    element.textContent = gardenText(key);
+    markFallbackContent(element, isEnglishFallback(key));
+  }
+  // Keep sentences split across inline elements in their English reading order.
+  for (const holder of document.querySelectorAll(".hero-browse, .cookie-notice p")) {
+    const pieces = [...holder.querySelectorAll("[data-copy]")];
+    markFallbackContent(holder, pieces.length > 0 && pieces.every((element) => isEnglishFallback(element.dataset.copy)));
+  }
+  for (const credit of document.querySelectorAll(".geo-credit")) {
+    markFallbackContent(credit, document.documentElement.dir === "rtl");
+  }
+  for (const element of labelElements) {
+    element.setAttribute("aria-label", gardenText(element.dataset.label));
+  }
   if (dialog.open) updateDialog();
   updatePlayfulCopy();
   syncMotion();
+  updateDynamicDirections();
   if (!persist) return;
   try {
     localStorage.setItem(LANGUAGE_KEY, appLanguage);
@@ -344,44 +432,60 @@ function setLanguage(language, persist = true) {
   }
 }
 
-let savedLanguage = null;
-try {
-  // "aoehub.language" is the old key (garden only); read it so saved choices are not lost.
-  savedLanguage = localStorage.getItem(LANGUAGE_KEY);
-} catch {
-  // The cookie can still provide the saved language.
-}
-try {
-  if (savedLanguage === null) {
-    const cookie = document.cookie.split("; ").find((part) => part.startsWith(LANGUAGE_KEY + "="));
-    if (cookie) savedLanguage = decodeURIComponent(cookie.slice(LANGUAGE_KEY.length + 1));
+if (typeof MutationObserver !== "undefined") {
+  const dynamicContent = new MutationObserver(updateDynamicDirections);
+  for (const element of [dialogTitle, dialogCopy, motionLabel, gardenCaption, walkTitle, walkMotionLabel]) {
+    if (element) dynamicContent.observe(element, { childList: true, characterData: true, subtree: true });
   }
-} catch {
-  // Try the old preference below.
-}
-try {
-  if (savedLanguage === null) savedLanguage = localStorage.getItem("aoehub.language");
-} catch {
-  // English is the default when no saved language is available.
 }
 
-if (savedLanguage && GARDEN_CODE.has(savedLanguage)) {
-  setLanguage(GARDEN_CODE.get(savedLanguage));
-} else if (savedLanguage && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(savedLanguage)) {
-  // A language added later in the app: show English here, but keep that choice.
-  setLanguage(savedLanguage, false);
+function readSavedLanguage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+let hadLanguageCookie = false;
+let savedCookie = null;
+try {
+  const cookie = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(LANGUAGE_KEY + "="));
+  if (cookie) {
+    hadLanguageCookie = true;
+    try {
+      savedCookie = decodeURIComponent(cookie.slice(LANGUAGE_KEY.length + 1));
+    } catch {
+      savedCookie = "";
+    }
+  }
+} catch {
+  // The saved local preference can still be used.
+}
+
+let savedLanguage = readSavedLanguage(LANGUAGE_KEY);
+if (savedLanguage === null && hadLanguageCookie) savedLanguage = savedCookie;
+// "aoehub.language" is the old key (garden only); read it so saved choices are not lost.
+if (savedLanguage === null) savedLanguage = readSavedLanguage("aoehub.language");
+
+if (savedLanguage !== null) {
+  const language = GARDEN_CODE.has(savedLanguage) ? GARDEN_CODE.get(savedLanguage) : "en";
+  setLanguage(language);
+  if (!hadLanguageCookie || savedCookie === null || !GARDEN_CODE.has(savedCookie)
+      || GARDEN_CODE.get(savedCookie) !== language) {
+    saveLanguageCookie(language);
+  }
 } else {
   // Showing the default must not save a preference the visitor did not choose.
   setLanguage("en", false);
 }
 
 languageSelect.addEventListener("change", () => {
-  const language = languageSelect.value;
-  if (!GARDEN_CODE.has(language)) return;
+  const selected = languageSelect.value;
+  const language = GARDEN_CODE.has(selected) ? GARDEN_CODE.get(selected) : "en";
   setLanguage(language);
-  // Only on a real choice (not on first load, so the browser-language detection still works):
-  // the app reads this cookie on the server, so the choice carries over to the app pages.
-  document.cookie = LANGUAGE_KEY + "=" + encodeURIComponent(Object.hasOwn(APP_CODE, language) ? APP_CODE[language] : language) + "; path=/; max-age=31536000; samesite=lax";
+  // The app reads this cookie on the server, so the choice carries over to the app pages.
+  saveLanguageCookie(language);
 });
 
 for (const trigger of document.querySelectorAll("[data-dialog]")) {

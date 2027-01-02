@@ -64,6 +64,17 @@ test("garden language menu matches the app's 19 languages, order and names", () 
   for (const o of options) assert.equal(o.lang, o.value);
 });
 
+function element(dataset = {}, textContent = "") {
+  const attrs = new Map();
+  return {
+    dataset, textContent,
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    hasAttribute(k) { return attrs.has(k); },
+    removeAttribute(k) { attrs.delete(k); },
+  };
+}
+
 function page({ stored = {}, blocked = false, cookie = "" } = {}) {
   const site = read("public/garden/site.js");
   const start = site.indexOf("// One key for the whole site");
@@ -75,9 +86,17 @@ function page({ stored = {}, blocked = false, cookie = "" } = {}) {
 
   const storage = new Map(Object.entries(stored));
   const listeners = {};
-  const text = { dataset: { copy: "skip" }, textContent: "Skip to content" };
-  const attr = { "aria-label": "Language" };
-  const label = { dataset: { label: "language" }, setAttribute(k, v) { attr[k] = v; }, getAttribute(k) { return attr[k]; } };
+  const text = element({ copy: "skip" }, "Skip to content");
+  const second = element({ copy: "detail" }, "Explore together.");
+  const labelElement = element({ label: "language" });
+  labelElement.setAttribute("aria-label", "Language");
+  const attr = new Proxy({}, {
+    get(_, k) { return labelElement.getAttribute(String(k)); },
+    set(_, k, v) { labelElement.setAttribute(String(k), v); return true; },
+  });
+  const dynamic = element();
+  const holder = element();
+  holder.querySelectorAll = () => [text, second];
   const select = {
     options: gardenOptions(),
     value: "en",
@@ -86,6 +105,8 @@ function page({ stored = {}, blocked = false, cookie = "" } = {}) {
   const document = {
     documentElement: {},
     title: "",
+    querySelector(selector) { return selector === "#walk-dialog-title" ? dynamic : null; },
+    querySelectorAll(selector) { return selector === ".hero-browse, .cookie-notice p" ? [holder] : []; },
     cookie,
     cookieWrites: [],
   };
@@ -96,8 +117,10 @@ function page({ stored = {}, blocked = false, cookie = "" } = {}) {
   });
   const context = {
     document, languageSelect: select,
-    textElements: [text], labelElements: [label],
-    english: { skip: "Skip to content", language: "Language" },
+    textElements: [text, second], labelElements: [labelElement],
+    english: { skip: "Skip to content", detail: "Explore together.", language: "Language" },
+    dialogTitle: null, dialogCopy: null, motionLabel: null, gardenCaption: null,
+    activeDialog: "", motionPaused: false, reducedMotion: { matches: false }, gardenMessage: "skip",
     dialog: { open: false },
     updateDialog() {}, updatePlayfulCopy() {}, syncMotion() {},
     localStorage: {
@@ -108,7 +131,12 @@ function page({ stored = {}, blocked = false, cookie = "" } = {}) {
   vm.createContext(context);
   vm.runInContext(site.slice(translationsStart, translationsEnd) + "\n" + site.slice(start, end), context);
   return {
-    document, storage, text, label: attr, select,
+    document, storage, text, second, dynamic, holder, context, label: attr, select,
+    apply(code) { vm.runInContext("setLanguage(" + JSON.stringify(code) + ", false)", context); },
+    translate(code, values) {
+      context.extraTranslations = values;
+      vm.runInContext("translations[" + JSON.stringify(code) + "] = extraTranslations", context);
+    },
     choose(code) {
       const option = select.options.find((o) => appCode(o.value) === code);
       assert.ok(option, code);
@@ -147,7 +175,7 @@ test("every garden language is remembered and survives a reload", () => {
   assert.equal(p.document.documentElement.lang, "en");
 });
 
-test("garden restores cookie and old preferences and preserves other saved languages", () => {
+test("garden restores cookie and old preferences", () => {
   const cookieOnly = page({ cookie: "aoehub.lang=ar" });
   assert.equal(cookieOnly.select.value, "ar");
   assert.equal(cookieOnly.document.documentElement.dir, "rtl");
@@ -161,11 +189,6 @@ test("garden restores cookie and old preferences and preserves other saved langu
 
   assert.equal(page({ stored: { "aoehub.language": "zh-Hant" } }).select.value, "zh-Hant");
 
-  const added = page({ stored: { "aoehub.lang": "fa" } });
-  assert.equal(added.storage.get("aoehub.lang"), "fa");
-  assert.equal(added.document.documentElement.lang, "fa");
-  assert.equal(added.document.documentElement.dir, "rtl");
-  assert.equal(added.text.textContent, "Skip to content");
 });
 
 test("garden language menu uses no inline scripts or styles", () => {
@@ -175,4 +198,112 @@ test("garden language menu uses no inline scripts or styles", () => {
     assert.equal(m[2].trim(), "");
   }
   assert.doesNotMatch(html, /<style\b|\sstyle\s*=|\son[a-z]+\s*=/i);
+});
+
+test("English fallback content is left to right while Hebrew and Arabic translations stay right to left", () => {
+  const p = page();
+  for (const code of ["he", "ar"]) {
+    p.choose(code);
+    assert.equal(p.document.documentElement.dir, "rtl");
+    for (const e of [p.text, p.second, p.holder, p.dynamic]) {
+      assert.equal(e.getAttribute("lang"), "en");
+      assert.equal(e.getAttribute("dir"), "ltr");
+    }
+    assert.equal(p.label["dir"], null, "navigation labels must not reverse the page layout");
+
+    const translation = code === "he" ? "דלג לתוכן." : "انتقل إلى المحتوى.";
+    p.translate(code, { skip: translation });
+    p.apply(code);
+    assert.equal(p.document.documentElement.lang, code);
+    assert.equal(p.document.documentElement.dir, "rtl");
+    assert.equal(p.text.textContent, translation);
+    assert.equal(p.text.hasAttribute("lang"), false);
+    assert.equal(p.text.hasAttribute("dir"), false);
+    assert.equal(p.second.getAttribute("dir"), "ltr");
+    assert.equal(p.second.textContent, "Explore together.");
+
+    p.choose("zh-CN");
+    assert.equal(p.text.hasAttribute("lang"), false);
+    assert.equal(p.text.hasAttribute("dir"), false);
+    p.choose("en");
+    for (const e of [p.text, p.second, p.holder, p.dynamic]) {
+      assert.equal(e.hasAttribute("lang"), false);
+      assert.equal(e.hasAttribute("dir"), false);
+    }
+  }
+
+  // Any attributes that already belonged to an element are restored.
+  const original = page();
+  original.text.setAttribute("lang", "en");
+  original.text.setAttribute("dir", "auto");
+  original.choose("he");
+  original.choose("en");
+  assert.equal(original.text.getAttribute("lang"), "en");
+  assert.equal(original.text.getAttribute("dir"), "auto");
+});
+
+test("small phone language menu has enough width for the full language names", () => {
+  const css = read("public/garden/style.css");
+  const html = read("public/garden/index.html");
+  const block = css.match(/@media \(max-width: 360px\) \{\s*\.site-header \.header-inner[\s\S]*?\n\}/);
+  assert.ok(block);
+  const width = Number(block[0].match(/\.site-header \.language-picker select\s*\{\s*width:\s*(\d+)px/)?.[1]);
+  // At 360 px the longest name needs about 78 px, plus padding, borders and the arrow.
+  assert.ok(width >= 78 + 7 + 22 + 2 + 4, "closed language menu width: " + width);
+  const narrow = css.match(/@media \(max-width: 359px\) \{([\s\S]*?)\n\}/);
+  assert.ok(narrow, "narrow phones use a separate row for the controls");
+  assert.match(narrow[1], /\.site-header \.header-controls\s*\{[^}]*grid-row:\s*2/);
+  assert.match(narrow[1], /\.site-header \.main-nav\s*\{[^}]*grid-row:\s*3/);
+  assert.doesNotMatch(html, /\sstyle\s*=/i);
+});
+
+test("a language saved only in local storage is copied to the app language cookie", () => {
+  const expected = (code) => "aoehub.lang=" + encodeURIComponent(code) + "; path=/; max-age=31536000; samesite=lax";
+  assert.match(read("src/contexts/LanguageContext.tsx"), /path=\/; max-age=\$\{60 \* 60 \* 24 \* 365\}; samesite=lax/);
+  for (const { code } of appLanguages()) {
+    const p = page({ stored: { "aoehub.lang": code } });
+    assert.deepEqual(p.document.cookieWrites, [expected(code)]);
+    assert.equal(appCode(p.select.value), code);
+  }
+  const legacy = page({ stored: { "aoehub.language": "zh-Hant" } });
+  assert.deepEqual(legacy.document.cookieWrites, [expected("zh-TW")]);
+  assert.equal(legacy.storage.get("aoehub.lang"), "zh-TW");
+
+  const same = page({ stored: { "aoehub.lang": "he" }, cookie: "aoehub.lang=he" });
+  assert.equal(same.document.cookieWrites.length, 0);
+  const fresh = page();
+  assert.equal(fresh.document.cookieWrites.length, 0);
+  assert.equal(fresh.storage.size, 0);
+});
+
+test("unknown or invalid saved languages show English and correct storage and cookie", () => {
+  for (const value of ["xx", "uk", "fa", "", "not a language", "__proto__", "constructor", "toString"]) {
+    const cases = [
+      { stored: { "aoehub.lang": value } },
+      { stored: { "aoehub.lang": value }, cookie: "aoehub.lang=" + encodeURIComponent(value) },
+      { cookie: "aoehub.lang=" + encodeURIComponent(value), blocked: false },
+      { stored: { "aoehub.language": value } },
+    ];
+    for (const options of cases) {
+      const p = page(options);
+      assert.equal(p.select.value, "en", value);
+      assert.equal(p.document.documentElement.lang, "en", value);
+      assert.equal(p.document.documentElement.dir, "ltr", value);
+      assert.equal(p.text.textContent, "Skip to content");
+      assert.equal(p.storage.get("aoehub.lang"), "en", value);
+      assert.equal(p.document.cookie, "aoehub.lang=en", value);
+    }
+  }
+  for (const options of [
+    { cookie: "aoehub.lang=%E0%A4%A" },
+    { stored: { "aoehub.lang": "xx" }, cookie: "aoehub.lang=zh-CN" },
+  ]) {
+    const p = page(options);
+    assert.equal(p.select.value, "en");
+    assert.equal(p.storage.get("aoehub.lang"), "en");
+    assert.equal(p.document.cookie, "aoehub.lang=en");
+  }
+  const blocked = page({ blocked: true, cookie: "aoehub.lang=xx" });
+  assert.equal(blocked.select.value, "en");
+  assert.equal(blocked.document.cookie, "aoehub.lang=en");
 });
