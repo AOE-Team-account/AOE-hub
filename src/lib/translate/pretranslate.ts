@@ -6,7 +6,7 @@ import { hubChat } from "@/lib/ai/server/hub-ai";
 import { contentCap, refundBudget, takeBudget } from "./budget";
 import { guessScript, looksEnglish, primaryLanguage } from "./detect";
 import { englishNameOf } from "./languages";
-import { isTranslationRefusal, judgeAiAnswer, sanitizeTranslationError, translationFailureDetail } from "./quality";
+import { isTranslationRefusal, judgeAiAnswer, translationCompletenessWarning, sanitizeTranslationError, translationFailureDetail } from "./quality";
 import { buildStep, fillMissing } from "./ui-languages";
 import { uiKeysForAi } from "./ui-fill";
 import type { ItemType } from "./content";
@@ -16,7 +16,9 @@ import {
   PRETRANSLATED_LANGUAGES,
   translationGlossaryFor,
   logTranslationFailure,
+  logTranslationWarning,
   type TranslationFailure,
+  type TranslationWarning,
   parseMultiLangResponse,
   retryWithBackoff,
   rotateUiLanguages,
@@ -47,6 +49,7 @@ export interface PretranslateItemSummary {
   failed: number;
   paused: boolean;
   failures?: TranslationFailure[];
+  warnings?: TranslationWarning[];
 }
 
 /**
@@ -121,6 +124,7 @@ export async function pretranslateItem(
   let failed = 0;
   let paused = false;
   const failures: TranslationFailure[] = [];
+  const warnings: TranslationWarning[] = [];
   const fail = (field: string, lang: string, reason: string, detail: string) => {
     failed++;
     const failure: TranslationFailure = { kind: "content", itemType: item.type, itemId: item.id, field, lang, reason, detail };
@@ -174,6 +178,7 @@ export async function pretranslateItem(
 
     const script = guessScript(text);
     const needAi: string[] = [];
+    const fieldWarnings: TranslationWarning[] = [];
 
     for (const lang of missing) {
       if (primaryLanguage(lang) === "zh" && script === "han") {
@@ -242,6 +247,8 @@ export async function pretranslateItem(
                     item_type: item.type, item_id: item.id, field: rawField.field,
                     target_lang: lang, source_hash: hash, source_lang: source, translated: translatedText, method: "ai",
                   });
+                  const warning = translationCompletenessWarning(text, { source, text: translatedText }, lang);
+                  if (warning) fieldWarnings.push({ id: item.id, lang, field: rawField.field, reason: warning });
                   used++;
                   pending.delete(lang);
                 } else {
@@ -286,11 +293,19 @@ export async function pretranslateItem(
         for (const row of toUpsert) fail(row.field, row.target_lang, "database", sanitizeTranslationError(error.message));
       } else {
         saved += toUpsert.length;
+        for (const warning of fieldWarnings) {
+          warnings.push(warning);
+          logTranslationWarning(warning);
+        }
       }
     }
   }
 
-  return { saved, skipped, failed, paused, ...(failures.length ? { failures } : {}) };
+  return {
+    saved, skipped, failed, paused,
+    ...(failures.length ? { failures } : {}),
+    ...(warnings.length ? { warnings } : {}),
+  };
 }
 
 /**
@@ -313,6 +328,7 @@ export async function runTranslateQueueBatch(opts: {
   failed: number;
   paused: boolean;
   failures: TranslationFailure[];
+  warnings: TranslationWarning[];
 }> {
   const maxItems = opts.maxItems ?? 3;
   const maxUiChunks = opts.maxUiChunks ?? 3;
@@ -326,6 +342,7 @@ export async function runTranslateQueueBatch(opts: {
   let failed = 0;
   let paused = false;
   const failures: TranslationFailure[] = [];
+  const warnings: TranslationWarning[] = [];
 
   // 1. UI strings for the 16 pre-translated AI languages.
   if (maxUiChunks > 0) {
@@ -471,9 +488,10 @@ export async function runTranslateQueueBatch(opts: {
       translationsSaved += res.saved;
       failed += res.failed;
       if (res.failures?.length) failures.push(...res.failures);
+      if (res.warnings?.length) warnings.push(...res.warnings);
       if (res.paused) paused = true;
     }
   }
 
-  return { uiChunksRun, uiStringsFilled, itemsProcessed, translationsSaved, failed, paused, failures };
+  return { uiChunksRun, uiStringsFilled, itemsProcessed, translationsSaved, failed, paused, failures, warnings };
 }

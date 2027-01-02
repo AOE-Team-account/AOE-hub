@@ -112,6 +112,20 @@ export interface TranslationFailure {
   detail: string;
 }
 
+export interface TranslationWarning {
+  id: string;
+  lang: string;
+  field: string;
+  reason: "possibly_incomplete";
+}
+
+/** Record saved translations that may be incomplete, without logging any content. */
+export function logTranslationWarning(warning: TranslationWarning): void {
+  console.warn("Translation possibly incomplete:", JSON.stringify({
+    id: warning.id, lang: warning.lang, field: warning.field, reason: warning.reason,
+  }));
+}
+
 export function logTranslationFailure(failure: TranslationFailure): void {
   console.warn("Translation queue item failed:", JSON.stringify(failure));
 }

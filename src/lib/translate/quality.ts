@@ -25,13 +25,26 @@ export function maxTranslatedContentLength(sourceText: string, targetLang?: stri
 
 type LengthScript = "zh" | "ja" | "ko" | "alpha";
 
-// Very loose backstop for severe truncation. Links, addresses and code are the same in every language.
-const MIN_LENGTH_RATIOS: Record<LengthScript, Record<LengthScript, number>> = {
+// Approximate full translation lengths for each pair of scripts.
+// These are based on the per-pair limits used for the previous length checks.
+type LengthRatios = Record<LengthScript, Record<LengthScript, number>>;
+const EXPECTED_LENGTH_RATIOS: LengthRatios = {
   //          zh    ja    ko    alphabetic
-  zh:    { zh: 0.25, ja: 0.30, ko: 0.35, alpha: 0.50 },
-  ja:    { zh: 0.12, ja: 0.20, ko: 0.20, alpha: 0.28 },
-  ko:    { zh: 0.12, ja: 0.18, ko: 0.20, alpha: 0.35 },
-  alpha: { zh: 0.06, ja: 0.10, ko: 0.12, alpha: 0.20 },
+  zh:    { zh: 1.25, ja: 1.50, ko: 1.75, alpha: 2.50 },
+  ja:    { zh: 0.60, ja: 1.00, ko: 1.00, alpha: 1.40 },
+  ko:    { zh: 0.60, ja: 0.90, ko: 1.00, alpha: 1.75 },
+  alpha: { zh: 0.30, ja: 0.50, ko: 0.60, alpha: 1.05 },
+};
+// Reject only extremely short output. Shorter, but still usable, translations
+// are saved and recorded as possibly incomplete.
+const HARD_LENGTH_FRACTION = 0.20;
+
+// Moderate length limits, based on the earlier per-pair checks. Warnings only.
+const SOFT_LENGTH_RATIOS: LengthRatios = {
+  zh:    { zh: 0.65, ja: 0.80, ko: 0.95, alpha: 1.50 },
+  ja:    { zh: 0.33, ja: 0.55, ko: 0.55, alpha: 0.77 },
+  ko:    { zh: 0.33, ja: 0.50, ko: 0.55, alpha: 0.96 },
+  alpha: { zh: 0.17, ja: 0.28, ko: 0.33, alpha: 0.55 },
 };
 
 function lengthCheckText(text: string): string {
@@ -48,8 +61,13 @@ const KANA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\u30FC]/u;
 const HANGUL_CHAR = /\p{Script=Hangul}/u;
 const CJK_PUNCTUATION = /[\u3000-\u303F\uFF00-\uFFEF]/u;
 
-/** Lower bound for a complete translation; 0 means the source is too short to judge. */
+/** Hard lower bound; 0 means the source is too short to judge. */
 export function minTranslatedContentLength(sourceText: string, targetLang: string, sourceLang?: string | null): number {
+  return Math.floor(weightedLength(sourceText, targetLang, sourceLang, EXPECTED_LENGTH_RATIOS) * HARD_LENGTH_FRACTION + 1e-9);
+}
+
+/** Links, addresses and code are the same in every language and are not counted. */
+function weightedLength(sourceText: string, targetLang: string, sourceLang: string | null | undefined, ratios: LengthRatios): number {
   const text = lengthCheckText(sourceText);
   if (!text) return 0;
   const targetBase = (targetLang ?? "").trim().toLowerCase().replace(/_/g, "-").split("-")[0];
@@ -75,12 +93,14 @@ export function minTranslatedContentLength(sourceText: string, targetLang: strin
   const letterInfo = dense + Math.max(0, letters - dense) * 0.4;
   if (letters === 0 || letterInfo < 20) return 0;
 
-  return Math.floor(
-    han * MIN_LENGTH_RATIOS[hanScript][target] +
-    kana * MIN_LENGTH_RATIOS.ja[target] +
-    hangul * MIN_LENGTH_RATIOS.ko[target] +
-    punctuation * MIN_LENGTH_RATIOS[dense ? denseScript : "alpha"][target] +
-    other * MIN_LENGTH_RATIOS.alpha[target]
+  // CJK text usually expands more into English than into Hebrew or Arabic.
+  const english = targetBase === "en" ? 1.35 : 1;
+  return (
+    (han * ratios[hanScript][target] +
+      kana * ratios.ja[target] +
+      hangul * ratios.ko[target]) * english +
+    punctuation * (dense ? ratios[denseScript][target] * english : ratios.alpha[target]) +
+    other * ratios.alpha[target]
   );
 }
 
@@ -447,11 +467,20 @@ const ABBREVIATIONS = new Set([
   "inkl", "vgl", "hr", "fr", "d.h", "u.a", "mme", "mlle", "pp", "vol", "ed", "a.m", "p.m", "u.s", "u.k",
 ]);
 
+const DECORATIVE_EMOJI = /(?:[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\uFE0E\uFE0F\u200D\u20E3])/gu;
+
+function hasSentenceContent(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text.replace(DECORATIVE_EMOJI, ""));
+}
+
 function endsWithSentencePunctuation(text: string): boolean {
   let end = text.trim();
   // Ignore closing wrappers, formatting and emoji after the actual ending.
   for (;;) {
-    const next = end.replace(/(?:[\s"'”’»›)\]}>*_~\u061C\u200B-\u200F\u2066-\u2069\uFEFF」』）】》]|[\p{Extended_Pictographic}\uFE0F\u200D])+$/u, "");
+    const next = end
+      .replace(/(?:(?:[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\uFE0E\uFE0F\u200D\u20E3]))+$/u, "")
+      .replace(/[\s"'”’»›)\]}>*_~\u061C\u200B-\u200F\u2066-\u2069\uFEFF」』）】》]+$/u, "")
+      .trimEnd();
     if (next === end) break;
     end = next;
   }
@@ -470,13 +499,16 @@ export function translationStructure(text: string): { sentences: number; paragra
       return "URL" + tail;
     });
 
-  const lines = normalized.split("\n").map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l));
+  const lines = normalized.split("\n").map((l) => l.trim()).filter((l) => hasSentenceContent(l));
   let sentences = 0;
   let lists = 0;
   for (const raw of lines) {
-    const isList = LIST_LINE.test(raw);
-    if (isList) lists++;
-    const line = isList ? raw.replace(LIST_LINE, "") : raw;
+    if (LIST_LINE.test(raw)) {
+      // List items are counted separately; a translation may turn them into prose.
+      lists++;
+      continue;
+    }
+    const line = raw;
     const chars = [...line];
     let current = "";
     for (let i = 0; i < chars.length; i++) {
@@ -489,12 +521,13 @@ export function translationStructure(text: string): { sentences: number; paragra
       const group = chars.slice(i, j).join("");
       const next = chars[j] ?? "";
       const before = current.slice(0, -1);
+      const nextIsEmoji = Boolean(next && /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(next));
 
       if (ch === "." && !/[!?。！？．؟۔׃।॥]/u.test(group)) {
         const prev = chars[i - 1] ?? "";
         if (/\d/u.test(prev) && /\d/u.test(chars[i + 1] ?? "")) continue;
         const joinedSentence = /\p{Ll}/u.test(prev) && /\p{Lu}/u.test(next) && /\p{Ll}/u.test(chars[j + 1] ?? "");
-        if (next && !/\s/u.test(next) && !joinedSentence && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(next)) continue;
+        if (next && !/\s/u.test(next) && !joinedSentence && !nextIsEmoji && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(next)) continue;
         const word = before.match(/([\p{L}\p{M}][\p{L}\p{M}."']*)$/u)?.[1] ?? "";
         if (next && (ABBREVIATIONS.has(word.toLowerCase()) || /^\p{Lu}$/u.test(word) || /^(?:\p{L}\.)+\p{L}$/u.test(word))) continue;
         if (next && group === ".") {
@@ -505,53 +538,101 @@ export function translationStructure(text: string): { sentences: number; paragra
 
       current += chars.slice(i + 1, j).join("");
       i = j - 1;
-      if (/[\p{L}\p{N}]/u.test(current)) {
+      if (hasSentenceContent(current)) {
         sentences++;
         current = "";
       }
     }
-    if (/[\p{L}\p{N}]/u.test(current)) sentences++;
+    if (hasSentenceContent(current)) sentences++;
   }
-  return { sentences, paragraphs: lines.length, lists, ended: endsWithSentencePunctuation(lines[lines.length - 1] ?? "") };
+  const last = lines[lines.length - 1] ?? "";
+  const emojiEnding = /(?:[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\uFE0E\uFE0F\u200D\u20E3])$/u.test(last);
+  return { sentences, paragraphs: lines.length - lists, lists, ended: emojiEnding || endsWithSentencePunctuation(last) };
 }
 
-/** Describe clearly missing parts of a translation; null when its structure is acceptable. */
+/** Describe structural changes that may mean a translation is incomplete. These are warnings only. */
 export function translationStructureProblem(sourceText: string, output: string): string | null {
   const s = translationStructure(sourceText);
   const o = translationStructure(output);
   const lostEnd = s.ended && !o.ended;
 
-  if (s.sentences >= 4 && o.sentences / s.sentences <= 0.55) {
-    return "Sentences are missing (" + o.sentences + " of " + s.sentences + ").";
+  // A prose source translated as a list still carries its content in list items.
+  const outputSentences = s.lists === 0 && o.lists > 0 ? o.sentences + o.lists : o.sentences;
+  if (s.sentences >= 4 && outputSentences / s.sentences <= 0.55) {
+    return "Sentences are missing or merged (" + outputSentences + " of " + s.sentences + ").";
   }
-  if (lostEnd && s.sentences - o.sentences >= 1 && s.sentences >= 2) {
-    return "Sentences are missing and the output stops before the end (" + o.sentences + " of " + s.sentences + ").";
+  if (lostEnd && s.sentences - outputSentences >= 1 && s.sentences >= 2) {
+    return "Sentences are missing and the output stops before the end (" + outputSentences + " of " + s.sentences + ").";
   }
 
-  if (s.lists >= 3) {
-    // Plain translated lines can still preserve the content of a bulleted list.
-    const kept = Math.max(o.lists, Math.min(o.paragraphs, s.lists));
-    if (s.lists - kept >= 2 && kept / s.lists <= 0.6) {
+  if (s.lists >= 3 && o.lists > 0) {
+    if (s.lists - o.lists >= 2 && o.lists / s.lists <= 0.6) {
       return "List items are missing (" + o.lists + " of " + s.lists + ").";
+    }
+  } else if (s.lists >= 3 && o.paragraphs >= 3 && o.paragraphs < s.paragraphs) {
+    // A plain set of lines can still preserve list items.
+    if (s.lists - o.paragraphs >= 2 && o.paragraphs / s.lists <= 0.6) {
+      return "List items are missing (" + o.paragraphs + " of " + s.lists + ").";
     }
   }
 
   if (s.paragraphs >= 3 && s.paragraphs - o.paragraphs >= 2 && o.paragraphs / s.paragraphs <= 0.5) {
-    // Joining paragraphs while keeping their sentences is acceptable.
-    if (lostEnd || o.sentences < s.sentences * 0.75) {
-      return "Paragraphs are missing (" + o.paragraphs + " of " + s.paragraphs + ").";
+    if (lostEnd || outputSentences < s.sentences * 0.75) {
+      return "Paragraphs are missing or merged (" + o.paragraphs + " of " + s.paragraphs + ").";
     }
   }
 
   if (lostEnd) {
-    // A complete translation may omit the final period after a closing bracket,
-    // or end with a web or email address.
     const trimmed = output.trim();
     const closed = /[)\]}）】」』"”’»]$/u.test(trimmed);
     const address = /(?:https?:\/\/\S*|www\.\S+|[^\s@]+@[^\s@]+\.[^\s@]+)$/iu.test(trimmed);
-    if ((closed || address) && o.sentences >= s.sentences) return null;
+    if ((closed || address) && outputSentences >= s.sentences) return null;
     return "The source ends with punctuation, but the output does not; its final sentence may be incomplete.";
   }
+  return null;
+}
+
+/** Warning for a usable translation. It never prevents saving or causes another AI call. */
+export function translationCompletenessWarning(
+  sourceText: string,
+  answer: { source: string | null; text: string },
+  targetLang: string
+): "possibly_incomplete" | null {
+  const expected = weightedLength(sourceText, targetLang, answer.source, EXPECTED_LENGTH_RATIOS);
+  if (expected <= 0) return null;
+  const length = lengthCheckText(answer.text).length;
+  if (length < Math.floor(weightedLength(sourceText, targetLang, answer.source, SOFT_LENGTH_RATIOS))) {
+    return "possibly_incomplete";
+  }
+
+  const s = translationStructure(sourceText);
+  const o = translationStructure(answer.text);
+  const ratio = length / expected;
+  const lostEnd = s.ended && !o.ended;
+  const problem = translationStructureProblem(sourceText, answer.text);
+  if (!problem && !lostEnd) return null;
+
+  // A retained list that lost several items is suspicious even if other text remains.
+  if (s.lists >= 3 && o.lists > 0 && o.lists <= s.lists * 0.6 && s.lists - o.lists >= 2) {
+    return "possibly_incomplete";
+  }
+  const outputSentences = s.lists === 0 && o.lists > 0 ? o.sentences + o.lists : o.sentences;
+  if (lostEnd) {
+    const trimmed = answer.text.trim();
+    const dangling = /[,，、;；:：\-–—(（\[「『]$/u.test(trimmed);
+    if (dangling) return "possibly_incomplete";
+    const closed = /[)\]}）】」』"”’»]$/u.test(trimmed);
+    const address = /(?:https?:\/\/\S*|www\.\S+|[^\s@]+@[^\s@]+\.[^\s@]+)$/iu.test(trimmed);
+    if ((closed || address) && outputSentences >= s.sentences) return null;
+
+    // Leaving off final punctuation is normal when all sentences remain.
+    // If sentences are also missing, flag a wider range of shortened output.
+    const threshold = outputSentences < s.sentences ? 0.90 : 0.70;
+    return ratio < threshold ? "possibly_incomplete" : null;
+  }
+
+  // Natural merging is acceptable at a normal length.
+  if (problem && ratio < 0.88) return "possibly_incomplete";
   return null;
 }
 
@@ -612,10 +693,7 @@ export function judgeAiAnswer(
     }
   }
   const minimum = minTranslatedContentLength(sourceText, targetLang, answer.source);
-  if (minimum > 0) {
-    if (lengthCheckText(answer.text).length < minimum) return { kind: "fail", reason: "too-short" };
-    if (translationStructureProblem(sourceText, answer.text)) return { kind: "fail", reason: "too-short" };
-  }
+  if (minimum > 0 && lengthCheckText(answer.text).length < minimum) return { kind: "fail", reason: "too-short" };
   return { kind: "translated" };
 }
 

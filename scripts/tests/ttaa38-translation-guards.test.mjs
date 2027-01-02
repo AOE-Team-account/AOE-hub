@@ -51,7 +51,7 @@ const texts = {
 };
 /** @typedef {'zh-CN' | 'he' | 'ar' | 'en' | 'ja' | 'ko' | 'zh-TW'} Lang */
 
-test("full Hebrew translation of a long Chinese post passes, but 15% and 50% cuts are rejected", () => {
+test("full Hebrew translation of a long Chinese post passes; 15% cuts fail and 50% cuts are flagged", () => {
   const unit = "בכל ערב אנחנו קוראים יחד כמשפחה ומדברים על התמונות בספר. הילדים אוהבים את הזמן השקט הזה ומבקשים עוד סיפור. ";
   let he = "";
   while (he.length < longZh.length * 2.2) he += unit;
@@ -59,8 +59,13 @@ test("full Hebrew translation of a long Chinese post passes, but 15% and 50% cut
   for (const part of [0.15, 0.5]) {
     const text = he.slice(0, Math.round(he.length * part));
     const verdict = q.judgeAiAnswer(longZh, { source: "zh-CN", text }, "he");
-    assert.deepEqual(verdict, { kind: "fail", reason: "too-short" });
-    assert.match(q.translationFailureDetail(longZh, { source: "zh-CN", text }, "he", verdict.reason), /too short/);
+    if (part === 0.15) {
+      assert.deepEqual(verdict, { kind: "fail", reason: "too-short" });
+      assert.match(q.translationFailureDetail(longZh, { source: "zh-CN", text }, "he", verdict.reason), /too short/);
+    } else {
+      assert.equal(verdict.kind, "translated");
+      assert.equal(q.translationCompletenessWarning(longZh, { source: "zh-CN", text }, "he"), "possibly_incomplete");
+    }
   }
 });
 
@@ -78,7 +83,10 @@ test("full translations pass from Chinese to Hebrew, Arabic, English, Japanese a
       assert.deepEqual(q.judgeAiAnswer(source, { source: from, text }, to), { kind: "translated" }, from + " -> " + to);
     }
     const cut = texts[to].slice(0, 12);
-    assert.equal(q.judgeAiAnswer(texts[from], { source: from, text: cut }, to).kind, "fail", from + " -> " + to + " cut");
+    const verdict = q.judgeAiAnswer(texts[from], { source: from, text: cut }, to);
+    if (verdict.kind !== "fail") {
+      assert.equal(q.translationCompletenessWarning(texts[from], { source: from, text: cut }, to), "possibly_incomplete", from + " -> " + to + " cut");
+    }
   }
 });
 

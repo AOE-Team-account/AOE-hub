@@ -8,10 +8,10 @@ import { AIProviderError } from "@/lib/ai/server/chat-providers";
 import { contentCap, refundBudget, takeBudget } from "./budget";
 import { guessScript, looksEnglish, primaryLanguage } from "./detect";
 import { englishNameOf } from "./languages";
-import { cachedSameIsTrustworthy, judgeAiAnswer, translationFailureDetail } from "./quality";
+import { cachedSameIsTrustworthy, judgeAiAnswer, translationCompletenessWarning, translationFailureDetail } from "./quality";
 import { KEY_HELP_ID, keyHelpId, keyHelpText, type KeyHelpRow } from "@/lib/ai/key-help-text";
 import { stripLeadingLinkLabel } from "@/lib/text/preview";
-import { TRANSLATION_GLOSSARY_RULES, translationGlossaryFor } from "./pretranslate-config";
+import { logTranslationWarning, TRANSLATION_GLOSSARY_RULES, translationGlossaryFor, type TranslationWarning } from "./pretranslate-config";
 
 // Translation of what members write (posts, file descriptions, comments,
 // reviewer notices, notifications). The text is always read from the database
@@ -319,7 +319,15 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
   const [sources, cache] = await Promise.all([loadSources(viewer, reqs), loadCache(reqs, lang)]);
 
   const toCache: Parameters<typeof saveCache>[0] = [];
-  const accept = acceptFactory(results, toCache, lang);
+  const warnings: TranslationWarning[] = [];
+  const acceptSaved = acceptFactory(results, toCache, lang);
+  const accept: typeof acceptSaved = (b, kind, r) => {
+    acceptSaved(b, kind, r);
+    if (kind === "translated") {
+      const warning = translationCompletenessWarning(b.text, r, lang);
+      if (warning) warnings.push({ id: b.req.id, lang, field: b.req.field, reason: warning });
+    }
+  };
   const needAi: { req: ItemRequest; hash: string; text: string }[] = [];
 
   for (const req of reqs) {
@@ -450,6 +458,7 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
     if (r.text && /:(?:body|description)$/.test(key)) r.text = stripLeadingLinkLabel(r.text);
   }
   await saveCache(toCache);
+  for (const warning of warnings) logTranslationWarning(warning);
   return results;
 }
 

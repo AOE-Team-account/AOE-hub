@@ -78,12 +78,17 @@ const compact = [
 ];
 
 
-test("structure check rejects truncated translations from the retest and accepts each full version", () => {
+test("severely truncated translations fail, half translations are flagged, and full versions are accepted", () => {
   for (const [source, full, from, to] of cases) {
     assert.deepEqual(q.judgeAiAnswer(source, { source: from, text: full }, to), { kind: "translated" }, from + " -> " + to);
     for (const fraction of [0.15, 0.5]) {
       const text = full.slice(0, Math.round(full.length * fraction)).trim();
-      assert.deepEqual(q.judgeAiAnswer(source, { source: from, text }, to), { kind: "fail", reason: "too-short" }, from + " -> " + to + " " + fraction);
+      if (fraction === 0.15) {
+        assert.deepEqual(q.judgeAiAnswer(source, { source: from, text }, to), { kind: "fail", reason: "too-short" }, from + " -> " + to + " " + fraction);
+      } else {
+        assert.deepEqual(q.judgeAiAnswer(source, { source: from, text }, to), { kind: "translated" }, from + " -> " + to + " " + fraction);
+        assert.equal(q.translationCompletenessWarning(source, { source: from, text }, to), "possibly_incomplete", from + " -> " + to);
+      }
     }
   }
 });
@@ -103,7 +108,7 @@ test("sentence splitting ignores decimals, abbreviations, initials and numbered 
   assert.equal(q.translationStructure("هل قرأت الكتاب؟ نعم قرأته۔ هذا جميل").sentences, 3);
   assert.equal(q.translationStructure("זה ספר טוב׃ אנחנו קוראים יחד").sentences, 2);
   const list = q.translationStructure("1. Read a book\n2. Draw a picture\n3. Visit 2.5 places");
-  assert.deepEqual({ sentences: list.sentences, paragraphs: list.paragraphs, lists: list.lists }, { sentences: 3, paragraphs: 3, lists: 3 });
+  assert.deepEqual({ sentences: list.sentences, paragraphs: list.paragraphs, lists: list.lists }, { sentences: 0, paragraphs: 0, lists: 3 });
 });
 
 test("merged sentences are accepted when the ending remains", () => {
@@ -132,7 +137,9 @@ test("missing paragraphs and list items are detected, including when a cut ends 
   for (const prefix of ["", "- ", "1. "]) {
     const join = (arr) => arr.map((x) => prefix + x).join("\n\n");
     assert.deepEqual(q.judgeAiAnswer(join(paragraphs), { source: "en", text: join(translated) }, "de"), { kind: "translated" });
-    assert.equal(q.judgeAiAnswer(join(paragraphs), { source: "en", text: join(translated.slice(0, 2)) }, "de").reason, "too-short");
+    const cut = { source: "en", text: join(translated.slice(0, 2)) };
+    assert.deepEqual(q.judgeAiAnswer(join(paragraphs), cut, "de"), { kind: "translated" });
+    assert.equal(q.translationCompletenessWarning(join(paragraphs), cut, "de"), "possibly_incomplete");
   }
   assert.equal(q.translationStructureProblem(paragraphs.join("\n"), translated.join(" ")), null);
 

@@ -1,0 +1,274 @@
+[
+  {
+    "n": 1,
+    "kind": "merge two sentences",
+    "from": "en",
+    "to": "zh-CN",
+    "source": "My daughter loves painting. She paints every afternoon after lunch. Her brother prefers building with wooden blocks.",
+    "translation": "我女儿喜欢画画，每天午饭后都会画一会儿。她的弟弟更喜欢搭积木！"
+  },
+  {
+    "n": 2,
+    "kind": "merge several short sentences",
+    "from": "en",
+    "to": "ja",
+    "source": "It rained all weekend. We stayed inside. The children made puppets. They put on a show for us on Sunday evening.",
+    "translation": "週末はずっと雨だったので家の中で過ごし、子どもたちが作った人形劇を日曜日の夕方に見せてもらいました。"
+  },
+  {
+    "n": 3,
+    "kind": "merge three sentences",
+    "from": "en",
+    "to": "de",
+    "source": "We visited the library yesterday. We borrowed five books. The youngest chose a book about whales.",
+    "translation": "Gestern waren wir in der Bibliothek und haben fünf Bücher ausgeliehen, wobei unsere Jüngste ein Buch über Wale ausgewählt hat."
+  },
+  {
+    "n": 4,
+    "kind": "split long sentence",
+    "from": "en",
+    "to": "zh-TW",
+    "source": "Every Saturday morning we walk to the farmers' market together, where the children count the vegetables, compare prices and decide which fruit we will have for dessert.",
+    "translation": "每週六早上，我們一起走路去農夫市集。孩子們會數蔬菜、比較價格，再決定要用哪種水果當甜點。"
+  },
+  {
+    "n": 5,
+    "kind": "split one into two",
+    "from": "en",
+    "to": "fr",
+    "source": "Homeschooling has taught me to slow down and listen to what my children ask, especially when they notice something surprising during our walks in the woods.",
+    "translation": "L'école à la maison m'a appris à ralentir et à écouter les questions de mes enfants. C'est particulièrement vrai lorsqu'ils remarquent quelque chose de surprenant pendant nos promenades dans les bois."
+  },
+  {
+    "n": 6,
+    "kind": "split one into two",
+    "from": "en",
+    "to": "ar",
+    "source": "We started a small garden behind the house last spring, and now the children water the plants every morning and collect fresh tomatoes for dinner.",
+    "translation": "بدأنا حديقة صغيرة خلف المنزل في الربيع الماضي، والآن يسقي الأطفال النباتات كل صباح. كما يجمعون الطماطم الطازجة للعشاء."
+  },
+  {
+    "n": 7,
+    "kind": "drop final punctuation",
+    "from": "en",
+    "to": "zh-CN",
+    "source": "Thank you for sharing your reading list with everyone here. I will try the second book with my son next week.",
+    "translation": "谢谢你和大家分享你的书单。下周我会和儿子一起读第二本书"
+  },
+  {
+    "n": 8,
+    "kind": "drop final punctuation",
+    "from": "en",
+    "to": "de",
+    "source": "Our morning lessons begin at eight. After breakfast, the children choose between reading, drawing and playing the piano.",
+    "translation": "Unser Unterricht beginnt um acht Uhr morgens. Nach dem Frühstück wählen die Kinder zwischen Lesen, Zeichnen und Klavierspielen"
+  },
+  {
+    "n": 9,
+    "kind": "drop final punctuation",
+    "from": "zh-CN",
+    "to": "he",
+    "source": "孩子们今天在公园里发现了一只小蝴蝶。他们非常小心地观察它，最后它飞走了。",
+    "translation": "הילדים מצאו היום פרפר קטן בפארק. הם התבוננו בו בזהירות רבה, ובסוף הוא עף"
+  },
+  {
+    "n": 10,
+    "kind": "drop final punctuation",
+    "from": "en",
+    "to": "ja",
+    "source": "I think the most useful part of our week is the afternoon when everyone can work on a project they chose themselves.",
+    "translation": "一週間でいちばん役に立つのは、みんなが自分で選んだことを進められる午後だと思います"
+  },
+  {
+    "n": 11,
+    "kind": "join paragraphs",
+    "from": "en",
+    "to": "he",
+    "source": "We moved to a new city last year.\n\nAt first, finding friends was difficult.\n\nNow we meet other families at the local playground twice a week.",
+    "translation": "עברנו לעיר חדשה בשנה שעברה. בהתחלה היה קשה למצוא חברים. עכשיו אנחנו נפגשים עם משפחות אחרות במגרש המשחקים המקומי פעמיים בשבוע."
+  },
+  {
+    "n": 12,
+    "kind": "join paragraphs and merge",
+    "from": "en",
+    "to": "fr",
+    "source": "Our kitchen is also our science lab.\n\nWe measure flour for the pancakes.\n\nThen we count how many pancakes each person gets.",
+    "translation": "Notre cuisine est aussi notre laboratoire de sciences : nous pesons la farine pour les crêpes, puis nous comptons combien de crêpes reçoit chacun."
+  },
+  {
+    "n": 13,
+    "kind": "split paragraphs",
+    "from": "en",
+    "to": "zh-CN",
+    "source": "The museum trip was wonderful for the whole family. We looked at old maps and fossils, and the guide answered all of our questions with great patience.",
+    "translation": "这次博物馆之行让全家人都很开心。\n\n我们看了古老的地图和化石，导游非常耐心地回答了我们所有的问题。"
+  },
+  {
+    "n": 14,
+    "kind": "split paragraphs",
+    "from": "zh-CN",
+    "to": "en",
+    "source": "去年冬天，我们开始一起做面包。刚开始总是烤焦或者不够熟，现在两个孩子已经能独立完成整个过程了。",
+    "translation": "Last winter, we started baking bread together.\n\nAt first, it was always burnt or undercooked.\n\nNow both children can complete the whole process on their own."
+  },
+  {
+    "n": 15,
+    "kind": "list into sentence",
+    "from": "en",
+    "to": "de",
+    "source": "For tomorrow's nature walk, please bring the following things with you:\n- a water bottle\n- a warm jacket\n- a notebook\n- a pencil",
+    "translation": "Bitte bringt für unseren morgigen Spaziergang eine Wasserflasche, eine warme Jacke, ein Notizbuch und einen Bleistift mit."
+  },
+  {
+    "n": 16,
+    "kind": "list into sentence",
+    "from": "en",
+    "to": "ar",
+    "source": "My children want to learn three new things this month:\n1. Swimming\n2. Playing chess\n3. Growing sunflowers",
+    "translation": "يريد أطفالي تعلم ثلاثة أشياء جديدة هذا الشهر، وهي السباحة، ولعب الشطرنج، وزراعة دوار الشمس."
+  },
+  {
+    "n": 17,
+    "kind": "list into sentence",
+    "from": "en",
+    "to": "zh-TW",
+    "source": "Things that helped our first month of homeschooling:\n- Keeping a flexible schedule\n- Taking breaks outside\n- Reading aloud after lunch",
+    "translation": "幫助我們度過自學第一個月的幾件事：保持彈性的時間表、到戶外休息，以及午餐後大聲朗讀。"
+  },
+  {
+    "n": 18,
+    "kind": "list kept as list",
+    "from": "en",
+    "to": "ja",
+    "source": "Here are the supplies we use for our art lessons at home:\n- Colored pencils\n- Watercolor paints\n- Large sheets of paper",
+    "translation": "「おうちでの美術の時間」に使っている道具はこちらです：\n- 色鉛筆\n- 水彩絵の具\n- 大きな画用紙"
+  },
+  {
+    "n": 19,
+    "kind": "Arabic punctuation",
+    "from": "en",
+    "to": "ar",
+    "source": "Do you let your children choose their own books? In our home, everyone picks one book a week, and we discuss it on Friday.",
+    "translation": "هل تسمحون لأطفالكم باختيار كتبهم بأنفسهم؟ في منزلنا، يختار كل واحد كتابًا كل أسبوع، ونتناقش حوله يوم الجمعة."
+  },
+  {
+    "n": 20,
+    "kind": "Chinese punctuation",
+    "from": "en",
+    "to": "zh-CN",
+    "source": "What a beautiful day we had at the lake today! Would any of you like to come with us the next time we organize a picnic there?",
+    "translation": "今天我们在湖边玩得真开心！下次我们在那里组织野餐的时候，有人想和我们一起去吗？"
+  },
+  {
+    "n": 21,
+    "kind": "Japanese quotes",
+    "from": "en",
+    "to": "ja",
+    "source": "Before going to sleep, my son always asks me the same question about the stars: \"Can the moon see us from up there?\"",
+    "translation": "寝る前に、息子はいつも星について同じ質問をします。「お月さまは上から私たちのことを見ているの？」"
+  },
+  {
+    "n": 22,
+    "kind": "French quotes",
+    "from": "en",
+    "to": "fr",
+    "source": "My grandmother used to tell us every Christmas: \"The best gift is the time we spend together around the table.\"",
+    "translation": "Chaque Noël, ma grand-mère nous disait : « Le plus beau cadeau, c'est le temps que nous passons ensemble autour de la table »"
+  },
+  {
+    "n": 23,
+    "kind": "French quotes with period",
+    "from": "en",
+    "to": "fr",
+    "source": "When the baby finally fell asleep, her sister whispered, \"Now we can read our secret book without waking anyone.\"",
+    "translation": "Quand le bébé s'est enfin endormi, sa sœur a chuchoté : « Maintenant, nous pouvons lire notre livre secret sans réveiller personne. »"
+  },
+  {
+    "n": 24,
+    "kind": "German quotes",
+    "from": "en",
+    "to": "de",
+    "source": "Every morning my father says, \"Learn something today that makes you curious.\" I now say the same thing to my children.",
+    "translation": "Jeden Morgen sagt mein Vater: „Lerne heute etwas, das dich neugierig macht.“ Das sage ich jetzt auch zu meinen Kindern."
+  },
+  {
+    "n": 25,
+    "kind": "Hebrew punctuation",
+    "from": "en",
+    "to": "he",
+    "source": "Could someone recommend a good atlas for children aged eight to ten? We are studying the continents and would love colorful maps.",
+    "translation": "מישהו יכול להמליץ על אטלס טוב לילדים בני שמונה עד עשר? אנחנו לומדים על היבשות ונשמח למפות צבעוניות."
+  },
+  {
+    "n": 26,
+    "kind": "zh source to en, split and idiomatic",
+    "from": "zh-CN",
+    "to": "en",
+    "source": "我们家住在山上，冬天常常下雪。孩子们最喜欢堆雪人，还会在院子里给小鸟准备食物。",
+    "translation": "Our family lives up in the mountains. It often snows here in winter. The children love building snowmen, and they also leave food for the birds in the yard."
+  },
+  {
+    "n": 27,
+    "kind": "zh source to en, merge",
+    "from": "zh-CN",
+    "to": "en",
+    "source": "这周孩子们自己设计了一张课程表。他们把数学放在早上，把音乐放在下午。用了几天之后，大家都觉得这样安排很合适。",
+    "translation": "This week the children designed their own timetable, putting math in the morning and music in the afternoon, and after a few days everyone agreed that it works well."
+  },
+  {
+    "n": 28,
+    "kind": "zh source to he, split",
+    "from": "zh-TW",
+    "to": "he",
+    "source": "週末我們去海邊撿貝殼，女兒把不同形狀的貝殼分成好幾類，還在筆記本上畫下了每一種的樣子。",
+    "translation": "בסוף השבוע הלכנו לחוף לאסוף צדפים. בתי מיינה אותם לכמה קבוצות לפי הצורה. היא גם ציירה כל סוג במחברת שלה."
+  },
+  {
+    "n": 29,
+    "kind": "zh source to he, merge",
+    "from": "zh-CN",
+    "to": "he",
+    "source": "今天我们读完了一本长篇小说。大家都很舍不得书里的人物。所以我们决定下个月一起读作者写的另一本书。",
+    "translation": "היום סיימנו לקרוא רומן ארוך, וכולנו התקשינו להיפרד מהדמויות, ולכן החלטנו לקרוא יחד בחודש הבא ספר נוסף של אותו סופר."
+  },
+  {
+    "n": 30,
+    "kind": "zh source to ar",
+    "from": "zh-CN",
+    "to": "ar",
+    "source": "你有没有试过和孩子一起观察月亮？我们每天晚上画下月亮的形状，一个月后孩子们就明白了月相的变化。",
+    "translation": "هل جربت يومًا مراقبة القمر مع أطفالك؟ كل مساء رسمنا شكل القمر، وبعد شهر فهم الأطفال كيف تتغير أطواره."
+  },
+  {
+    "n": 31,
+    "kind": "ending replaced by emoji",
+    "from": "en",
+    "to": "de",
+    "source": "Today my little boy rode his bicycle without training wheels for the very first time, and the whole family cheered for him!",
+    "translation": "Heute ist mein kleiner Junge zum ersten Mal ohne Stützräder Fahrrad gefahren, und die ganze Familie hat ihm zugejubelt 🎉"
+  },
+  {
+    "n": 32,
+    "kind": "merge two into one with comma, short pair",
+    "from": "en",
+    "to": "fr",
+    "source": "Please be kind when you reply to other parents. Everyone is doing their best under different circumstances.",
+    "translation": "Soyez bienveillants lorsque vous répondez aux autres parents, car chacun fait de son mieux dans des circonstances différentes."
+  },
+  {
+    "n": 33,
+    "kind": "four sentences to three",
+    "from": "en",
+    "to": "zh-CN",
+    "source": "We planted beans in a cup. We put the cup by the window. Every day the children measured the stem. After two weeks, the first leaves appeared.",
+    "translation": "我们在杯子里种了豆子，然后把杯子放在窗边。孩子们每天测量茎的长度。两周后，第一片叶子长出来了。"
+  },
+  {
+    "n": 34,
+    "kind": "paragraphs joined",
+    "from": "en",
+    "to": "ja",
+    "source": "Spring has finally arrived in our town.\n\nThe trees along the river are full of pink flowers.\n\nWe spent the afternoon drawing them together.",
+    "translation": "私たちの町にもようやく春が来ました。川沿いの木々にはピンクの花がたくさん咲いています。午後はみんなで一緒にその絵を描きました。"
+  }
+]
