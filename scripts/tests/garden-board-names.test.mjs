@@ -27,6 +27,9 @@ test("garden board names match the app board tabs in every language", () => {
       }
     }
   }
+  assert.deepEqual(Object.keys(snapshot.exceptions), ["fi"], "Finnish is the only board-name exception");
+  const german = json(path.join(DEFAULT_DIR, "de.json"));
+  assert.match(checkAppBoardNames("de", { ...german, board1: "AOE Erfahrungs-Board" }).join(), /board1/);
   // Finnish keeps the corrected spelling until the live app typo is fixed.
   assert.equal(json(path.join(DEFAULT_DIR, "fi.json")).board1, "AOE-kokemusalusta");
 

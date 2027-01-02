@@ -1,8 +1,7 @@
 {
   "source": "src/lib/i18n for en, zh-CN and zh-TW; public.ui_strings for the other languages (2027-01-02)",
   "notes": {
-    "fi": "The garden uses the corrected Finnish name AOE-kokemusalusta. The live app still contains the typo AOE-kokemuslautauta, which will be corrected separately.",
-    "de": "German board1 and board2 intentionally keep the garden wording, which differs from the app by more than capitalization."
+    "fi": "The garden uses the corrected Finnish name AOE-kokemusalusta. The live app still contains the typo AOE-kokemuslautauta, which will be corrected separately."
   },
   "names": {
     "ar": {
@@ -106,16 +105,6 @@
       "board1": {
         "app": "AOE-kokemuslautauta",
         "garden": "AOE-kokemusalusta"
-      }
-    },
-    "de": {
-      "board1": {
-        "app": "AOE-Erfahrungstafel",
-        "garden": "AOE Erfahrungs-Board"
-      },
-      "board2": {
-        "app": "Dateitafel",
-        "garden": "Datei-Board"
       }
     }
   }
