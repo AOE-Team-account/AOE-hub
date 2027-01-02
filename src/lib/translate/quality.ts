@@ -37,7 +37,7 @@ const EXPECTED_LENGTH_RATIOS: LengthRatios = {
 };
 // Reject only extremely short output. Shorter, but still usable, translations
 // are saved and recorded as possibly incomplete.
-const HARD_LENGTH_FRACTION = 0.20;
+const HARD_LENGTH_FRACTION = 0.21;
 
 // Moderate length limits, based on the earlier per-pair checks. Warnings only.
 const SOFT_LENGTH_RATIOS: LengthRatios = {
@@ -61,13 +61,33 @@ const KANA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\u30FC]/u;
 const HANGUL_CHAR = /\p{Script=Hangul}/u;
 const CJK_PUNCTUATION = /[\u3000-\u303F\uFF00-\uFFEF]/u;
 
+// Typical character lengths relative to English. Hebrew and Arabic are more
+// compact than Latin-script languages, which also differ among themselves.
+const TYPICAL_LANGUAGE_LENGTH: Record<string, number> = {
+  zh: 0.285,
+  ja: 0.385,
+  ko: 0.49,
+  en: 1,
+  de: 1.07,
+  fr: 1.12,
+  he: 0.75,
+  ar: 0.81,
+};
+const DEFAULT_LATIN_LENGTH = 1.05;
+
+function languageLength(lang: string, fallback: number): number {
+  return Object.hasOwn(TYPICAL_LANGUAGE_LENGTH, lang) ? TYPICAL_LANGUAGE_LENGTH[lang] : fallback;
+}
+
 /** Hard lower bound; 0 means the source is too short to judge. */
 export function minTranslatedContentLength(sourceText: string, targetLang: string, sourceLang?: string | null): number {
-  return Math.floor(weightedLength(sourceText, targetLang, sourceLang, EXPECTED_LENGTH_RATIOS) * HARD_LENGTH_FRACTION + 1e-9);
+  const previous = weightedLength(sourceText, targetLang, sourceLang, EXPECTED_LENGTH_RATIOS);
+  const adjusted = weightedLength(sourceText, targetLang, sourceLang, "hard");
+  return Math.floor(Math.max(previous, adjusted) * HARD_LENGTH_FRACTION + 1e-9);
 }
 
 /** Links, addresses and code are the same in every language and are not counted. */
-function weightedLength(sourceText: string, targetLang: string, sourceLang: string | null | undefined, ratios: LengthRatios): number {
+function weightedLength(sourceText: string, targetLang: string, sourceLang: string | null | undefined, ratios: LengthRatios | "hard"): number {
   const text = lengthCheckText(sourceText);
   if (!text) return 0;
   const targetBase = (targetLang ?? "").trim().toLowerCase().replace(/_/g, "-").split("-")[0];
@@ -77,13 +97,21 @@ function weightedLength(sourceText: string, targetLang: string, sourceLang: stri
 
   let han = 0, kana = 0, hangul = 0, other = 0, letters = 0;
   let punctuation = 0;
+  let hebrew = 0, arabic = 0, latin = 0;
   for (const ch of text) {
     if (/\p{L}/u.test(ch)) letters++;
     if (HAN_CHAR.test(ch)) han++;
     else if (KANA_CHAR.test(ch)) kana++;
     else if (HANGUL_CHAR.test(ch)) hangul++;
     else if (CJK_PUNCTUATION.test(ch)) punctuation++;
-    else other++;
+    else {
+      other++;
+      if (/\p{L}/u.test(ch)) {
+        if (/\p{Script=Hebrew}/u.test(ch)) hebrew++;
+        else if (/\p{Script=Arabic}/u.test(ch)) arabic++;
+        else latin++;
+      }
+    }
   }
   const hanScript: LengthScript = japanese ? "ja" : "zh";
   const dense = han + kana + hangul;
@@ -92,6 +120,32 @@ function weightedLength(sourceText: string, targetLang: string, sourceLang: stri
   // Skip very short sources: under about 20 Chinese characters or 50 alphabetic letters.
   const letterInfo = dense + Math.max(0, letters - dense) * 0.4;
   if (letters === 0 || letterInfo < 20) return 0;
+
+  if (ratios === "hard") {
+    const targetLength = target === "alpha"
+      ? languageLength(targetBase, DEFAULT_LATIN_LENGTH)
+      : TYPICAL_LANGUAGE_LENGTH[target];
+    const alphabetLetters = hebrew + arabic + latin;
+    let alphabet = 0;
+    // Share spaces and punctuation among the alphabetic scripts in the source.
+    const sourceLatin = languageLength(sourceBase, DEFAULT_LATIN_LENGTH);
+    const latinLength = ["zh", "ja", "ko", "he", "ar"].includes(sourceBase) ? DEFAULT_LATIN_LENGTH : sourceLatin;
+    if (alphabetLetters > 0) {
+      const inverse =
+        hebrew / TYPICAL_LANGUAGE_LENGTH.he +
+        arabic / TYPICAL_LANGUAGE_LENGTH.ar +
+        latin / latinLength;
+      alphabet = other * inverse / alphabetLetters;
+    } else {
+      alphabet = other / latinLength;
+    }
+    const cjk =
+      han / TYPICAL_LANGUAGE_LENGTH[hanScript] +
+      kana / TYPICAL_LANGUAGE_LENGTH.ja +
+      hangul / TYPICAL_LANGUAGE_LENGTH.ko +
+      punctuation / (dense ? TYPICAL_LANGUAGE_LENGTH[denseScript] : latinLength);
+    return (alphabet + cjk) * targetLength;
+  }
 
   // CJK text usually expands more into English than into Hebrew or Arabic.
   const english = targetBase === "en" ? 1.35 : 1;
@@ -600,6 +654,13 @@ export function translationCompletenessWarning(
 ): "possibly_incomplete" | null {
   const expected = weightedLength(sourceText, targetLang, answer.source, EXPECTED_LENGTH_RATIOS);
   if (expected <= 0) return null;
+  // Use the more detailed language lengths for the middle-range warning when
+  // the older script groups underestimated the expansion into this language.
+  const adjusted = weightedLength(sourceText, targetLang, answer.source, "hard");
+  const lengthNow = lengthCheckText(answer.text).length;
+  if (adjusted > expected * 1.15 && lengthNow < Math.floor(adjusted * 0.60)) {
+    return "possibly_incomplete";
+  }
   const length = lengthCheckText(answer.text).length;
   if (length < Math.floor(weightedLength(sourceText, targetLang, answer.source, SOFT_LENGTH_RATIOS))) {
     return "possibly_incomplete";

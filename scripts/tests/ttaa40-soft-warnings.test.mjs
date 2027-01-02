@@ -288,3 +288,38 @@ test("hard failures remain rejected even when the output would also be incomplet
     if (reason) assert.equal(verdict.reason, reason, JSON.stringify({ text, to, verdict }));
   }
 });
+
+test("15% cuts are rejected for every pair among the nine common languages", () => {
+  const langs = ["zh-CN", "zh-TW", "ja", "ko", "en", "de", "fr", "he", "ar"];
+  const sets = JSON.parse(fs.readFileSync(path.join(root, "scripts/tests/fixtures/ttaa40-language-matrix.json"), "utf8"));
+  const combined = Object.fromEntries(langs.map((l) => [l, sets.map((set) => set[l]).join(" ")]));
+  const repeated = Object.fromEntries(langs.map((l) => [l, Array(4).fill(sets[0][l]).join(" ")]));
+  let pairs = 0;
+  for (const from of langs) {
+    for (const to of langs) {
+      if (from === to) continue;
+      pairs++;
+      for (const [index, set] of [...sets, combined, repeated].entries()) {
+        const source = set[from];
+        const full = set[to];
+        const label = from + " -> " + to + " sample " + (index + 1);
+        const answer = (text) => ({ source: from, text });
+
+        assert.deepEqual(q.judgeAiAnswer(source, answer(cut(full, 0.15)), to), { kind: "fail", reason: "too-short" }, label + " 15%");
+        assert.deepEqual(q.judgeAiAnswer(source, answer(full), to), { kind: "translated" }, label + " full");
+        assert.equal(q.translationCompletenessWarning(source, answer(full), to), null, label + " full warning");
+
+        const half = cut(full, 0.5);
+        assert.deepEqual(q.judgeAiAnswer(source, answer(half), to), { kind: "translated" }, label + " 50%");
+        assert.equal(q.translationCompletenessWarning(source, answer(half), to), "possibly_incomplete", label + " 50% warning");
+      }
+    }
+  }
+  assert.equal(pairs, 72);
+});
+
+test("all 34 good translations from the ttaa40 report have no completeness warning", () => {
+  for (const c of cases) {
+    assert.equal(q.translationCompletenessWarning(c.source, { source: c.from, text: c.translation }, c.to), null, "case " + c.n);
+  }
+});
