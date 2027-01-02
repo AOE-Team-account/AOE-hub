@@ -1811,3 +1811,11 @@ body:has(.cookie-notice:not([hidden])) .site-footer { padding-bottom: 112px; }
   outline: 2px solid #fff5cb;
   outline-offset: 3px;
 }
+
+/* Keep the language menu arrow on the opposite side of right-to-left text. */
+html[dir="rtl"] .language-picker::after { right: auto; left: 14px; }
+html[dir="rtl"] .language-picker select { padding-left: 33px; padding-right: 13px; }
+@media (max-width: 520px) {
+  html[dir="rtl"] .language-picker::after { left: 9px; }
+  html[dir="rtl"] .language-picker select { padding-left: 22px; padding-right: 7px; }
+}

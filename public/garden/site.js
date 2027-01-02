@@ -316,40 +316,72 @@ function syncMotion() {
 // languages zh-CN / zh-TW; the garden calls them zh-Hans / zh-Hant.
 const LANGUAGE_KEY = "aoehub.lang";
 const APP_CODE = { en: "en", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW" };
-const GARDEN_CODE = { en: "en", "zh-CN": "zh-Hans", "zh-TW": "zh-Hant", "zh-Hans": "zh-Hans", "zh-Hant": "zh-Hant" };
+const GARDEN_CODE = new Map([["zh-CN", "zh-Hans"], ["zh-TW", "zh-Hant"]]);
+const RTL_LANGUAGES = new Set(["ar", "he", "fa", "ur", "ps", "sd", "yi", "dv", "ug"]);
+for (const option of languageSelect.options) {
+  GARDEN_CODE.set(option.value, option.value);
+}
 
-function setLanguage(language) {
-  activeCopy = translations[language] ?? english;
+function setLanguage(language, persist = true) {
+  activeCopy = Object.hasOwn(translations, language) ? translations[language] : english;
+  const appLanguage = Object.hasOwn(APP_CODE, language) ? APP_CODE[language] : language;
   document.documentElement.lang = language;
-  document.title = language === "en" ? "AOEhub · 始終教育" : "始終教育 · AOEhub";
-  languageSelect.value = language;
+  document.documentElement.dir = RTL_LANGUAGES.has(appLanguage.toLowerCase().split("-")[0]) ? "rtl" : "ltr";
+  // The garden has its own text only for English and the two Chinese languages.
+  const contentLanguage = Object.hasOwn(translations, language) ? language : "en";
+  document.title = contentLanguage === "en" ? "AOEhub · 始終教育" : "始終教育 · AOEhub";
+  languageSelect.value = GARDEN_CODE.has(language) ? GARDEN_CODE.get(language) : "";
   for (const element of textElements) element.textContent = activeCopy[element.dataset.copy];
   for (const element of labelElements) element.setAttribute("aria-label", activeCopy[element.dataset.label]);
   if (dialog.open) updateDialog();
   updatePlayfulCopy();
   syncMotion();
+  if (!persist) return;
   try {
-    localStorage.setItem(LANGUAGE_KEY, APP_CODE[language] ?? language);
+    localStorage.setItem(LANGUAGE_KEY, appLanguage);
   } catch {
     // The language still works when browser storage is unavailable.
   }
 }
 
-let preferredLanguage;
+let savedLanguage = null;
 try {
   // "aoehub.language" is the old key (garden only); read it so saved choices are not lost.
-  const saved = localStorage.getItem(LANGUAGE_KEY) ?? localStorage.getItem("aoehub.language");
-  preferredLanguage = GARDEN_CODE[saved] ?? saved;
+  savedLanguage = localStorage.getItem(LANGUAGE_KEY);
 } catch {
-  // English is the default when browser storage is unavailable.
+  // The cookie can still provide the saved language.
 }
-setLanguage(Object.hasOwn(translations, preferredLanguage) ? preferredLanguage : "en");
+try {
+  if (savedLanguage === null) {
+    const cookie = document.cookie.split("; ").find((part) => part.startsWith(LANGUAGE_KEY + "="));
+    if (cookie) savedLanguage = decodeURIComponent(cookie.slice(LANGUAGE_KEY.length + 1));
+  }
+} catch {
+  // Try the old preference below.
+}
+try {
+  if (savedLanguage === null) savedLanguage = localStorage.getItem("aoehub.language");
+} catch {
+  // English is the default when no saved language is available.
+}
+
+if (savedLanguage && GARDEN_CODE.has(savedLanguage)) {
+  setLanguage(GARDEN_CODE.get(savedLanguage));
+} else if (savedLanguage && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(savedLanguage)) {
+  // A language added later in the app: show English here, but keep that choice.
+  setLanguage(savedLanguage, false);
+} else {
+  // Showing the default must not save a preference the visitor did not choose.
+  setLanguage("en", false);
+}
 
 languageSelect.addEventListener("change", () => {
-  setLanguage(languageSelect.value);
+  const language = languageSelect.value;
+  if (!GARDEN_CODE.has(language)) return;
+  setLanguage(language);
   // Only on a real choice (not on first load, so the browser-language detection still works):
   // the app reads this cookie on the server, so the choice carries over to the app pages.
-  document.cookie = LANGUAGE_KEY + "=" + encodeURIComponent(APP_CODE[languageSelect.value] ?? languageSelect.value) + "; path=/; max-age=31536000; samesite=lax";
+  document.cookie = LANGUAGE_KEY + "=" + encodeURIComponent(Object.hasOwn(APP_CODE, language) ? APP_CODE[language] : language) + "; path=/; max-age=31536000; samesite=lax";
 });
 
 for (const trigger of document.querySelectorAll("[data-dialog]")) {
