@@ -75,7 +75,9 @@ function element(dataset = {}, textContent = "") {
   };
 }
 
-function page({ stored = {}, blocked = false, cookie = "" } = {}) {
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+async function page({ stored = {}, blocked = false, cookie = "" } = {}) {
   const site = read("public/garden/site.js");
   const start = site.indexOf("// One key for the whole site");
   const end = site.indexOf("for (const trigger of document.querySelectorAll", start);
@@ -119,6 +121,14 @@ function page({ stored = {}, blocked = false, cookie = "" } = {}) {
     document, languageSelect: select,
     textElements: [text, second], labelElements: [labelElement],
     english: { skip: "Skip to content", detail: "Explore together.", language: "Language" },
+    geoCredits: [], descriptionElements: [],
+    fetch: async (url) => {
+      const match = /^\/garden\/i18n\/([A-Za-z-]+)\.json$/.exec(url);
+      assert.ok(match, url);
+      const file = root + "public" + url;
+      if (!fs.existsSync(file)) return { ok: false, status: 404 };
+      return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(file, "utf8")) };
+    },
     dialogTitle: null, dialogCopy: null, motionLabel: null, gardenCaption: null,
     activeDialog: "", motionPaused: false, reducedMotion: { matches: false }, gardenMessage: "skip",
     dialog: { open: false },
@@ -130,28 +140,31 @@ function page({ stored = {}, blocked = false, cookie = "" } = {}) {
   };
   vm.createContext(context);
   vm.runInContext(site.slice(translationsStart, translationsEnd) + "\n" + site.slice(start, end), context);
+  await settle();
   return {
     document, storage, text, second, dynamic, holder, context, label: attr, select,
-    apply(code) { vm.runInContext("setLanguage(" + JSON.stringify(code) + ", false)", context); },
+    async apply(code) { await vm.runInContext("setLanguage(" + JSON.stringify(code) + ", false)", context); },
     translate(code, values) {
       context.extraTranslations = values;
       vm.runInContext("translations[" + JSON.stringify(code) + "] = extraTranslations", context);
+      vm.runInContext("dictionaryCache.set(" + JSON.stringify(appCode(code)) + ", Promise.resolve(extraTranslations))", context);
     },
-    choose(code) {
+    async choose(code) {
       const option = select.options.find((o) => appCode(o.value) === code);
       assert.ok(option, code);
       select.value = option.value;
       listeners.change();
+      await settle();
     },
   };
 }
 
-test("every garden language is remembered and survives a reload", () => {
-  const p = page();
+test("every garden language is remembered and survives a reload", async () => {
+  const p = await page();
   assert.equal(p.storage.has("aoehub.lang"), false);
   assert.equal(p.document.cookieWrites.length, 0);
   for (const { code } of appLanguages()) {
-    p.choose(code);
+    await p.choose(code);
     const rtl = code === "he" || code === "ar";
     assert.equal(p.storage.get("aoehub.lang"), code);
     assert.equal(p.document.cookie, "aoehub.lang=" + encodeURIComponent(code));
@@ -159,35 +172,35 @@ test("every garden language is remembered and survives a reload", () => {
     assert.equal(appCode(p.document.documentElement.lang), code);
     assert.equal(p.document.documentElement.dir, rtl ? "rtl" : "ltr", code);
     assert.equal(appCode(p.select.value), code);
-    const chinese = code === "zh-CN" || code === "zh-TW";
-    if (chinese) assert.notEqual(p.text.textContent, "Skip to content", code);
-    else assert.equal(p.text.textContent, "Skip to content", code);
+    const file = root + "public/garden/i18n/" + code + ".json";
+    const dictionary = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+    assert.equal(p.text.textContent, code === "en" ? "Skip to content" : (dictionary.skip ?? "Skip to content"), code);
 
-    const reloaded = page({ stored: Object.fromEntries(p.storage), cookie: p.document.cookie });
+    const reloaded = await page({ stored: Object.fromEntries(p.storage), cookie: p.document.cookie });
     assert.equal(reloaded.storage.get("aoehub.lang"), code);
     assert.equal(appCode(reloaded.select.value), code);
     assert.equal(reloaded.document.documentElement.dir, rtl ? "rtl" : "ltr");
     assert.equal(reloaded.document.cookieWrites.length, 0);
   }
-  p.choose("he");
-  p.choose("en");
+  await p.choose("he");
+  await p.choose("en");
   assert.equal(p.document.documentElement.dir, "ltr");
   assert.equal(p.document.documentElement.lang, "en");
 });
 
-test("garden restores cookie and old preferences", () => {
-  const cookieOnly = page({ cookie: "aoehub.lang=ar" });
+test("garden restores cookie and old preferences", async () => {
+  const cookieOnly = await page({ cookie: "aoehub.lang=ar" });
   assert.equal(cookieOnly.select.value, "ar");
   assert.equal(cookieOnly.document.documentElement.dir, "rtl");
   assert.equal(cookieOnly.storage.get("aoehub.lang"), "ar");
 
-  const blocked = page({ blocked: true, cookie: "aoehub.lang=he" });
+  const blocked = await page({ blocked: true, cookie: "aoehub.lang=he" });
   assert.equal(blocked.select.value, "he");
-  blocked.choose("fr");
+  await blocked.choose("fr");
   assert.equal(blocked.document.cookie, "aoehub.lang=fr");
   assert.equal(blocked.document.documentElement.dir, "ltr");
 
-  assert.equal(page({ stored: { "aoehub.language": "zh-Hant" } }).select.value, "zh-Hant");
+  assert.equal((await page({ stored: { "aoehub.language": "zh-Hant" } })).select.value, "zh-Hant");
 
 });
 
@@ -200,10 +213,10 @@ test("garden language menu uses no inline scripts or styles", () => {
   assert.doesNotMatch(html, /<style\b|\sstyle\s*=|\son[a-z]+\s*=/i);
 });
 
-test("English fallback content is left to right while Hebrew and Arabic translations stay right to left", () => {
-  const p = page();
+test("English fallback content is left to right while Hebrew and Arabic translations stay right to left", async () => {
+  const p = await page();
   for (const code of ["he", "ar"]) {
-    p.choose(code);
+    await p.choose(code);
     assert.equal(p.document.documentElement.dir, "rtl");
     for (const e of [p.text, p.second, p.holder, p.dynamic]) {
       assert.equal(e.getAttribute("lang"), "en");
@@ -213,19 +226,19 @@ test("English fallback content is left to right while Hebrew and Arabic translat
 
     const translation = code === "he" ? "דלג לתוכן." : "انتقل إلى المحتوى.";
     p.translate(code, { skip: translation });
-    p.apply(code);
+    await p.apply(code);
     assert.equal(p.document.documentElement.lang, code);
     assert.equal(p.document.documentElement.dir, "rtl");
     assert.equal(p.text.textContent, translation);
-    assert.equal(p.text.hasAttribute("lang"), false);
-    assert.equal(p.text.hasAttribute("dir"), false);
+    assert.equal(p.text.getAttribute("lang"), code);
+    assert.equal(p.text.getAttribute("dir"), "rtl");
     assert.equal(p.second.getAttribute("dir"), "ltr");
     assert.equal(p.second.textContent, "Explore together.");
 
-    p.choose("zh-CN");
-    assert.equal(p.text.hasAttribute("lang"), false);
-    assert.equal(p.text.hasAttribute("dir"), false);
-    p.choose("en");
+    await p.choose("zh-CN");
+    assert.equal(p.text.getAttribute("lang"), "zh-Hans");
+    assert.equal(p.text.getAttribute("dir"), "ltr");
+    await p.choose("en");
     for (const e of [p.text, p.second, p.holder, p.dynamic]) {
       assert.equal(e.hasAttribute("lang"), false);
       assert.equal(e.hasAttribute("dir"), false);
@@ -233,11 +246,11 @@ test("English fallback content is left to right while Hebrew and Arabic translat
   }
 
   // Any attributes that already belonged to an element are restored.
-  const original = page();
+  const original = await page();
   original.text.setAttribute("lang", "en");
   original.text.setAttribute("dir", "auto");
-  original.choose("he");
-  original.choose("en");
+  await original.choose("he");
+  await original.choose("en");
   assert.equal(original.text.getAttribute("lang"), "en");
   assert.equal(original.text.getAttribute("dir"), "auto");
 });
@@ -257,26 +270,26 @@ test("small phone language menu has enough width for the full language names", (
   assert.doesNotMatch(html, /\sstyle\s*=/i);
 });
 
-test("a language saved only in local storage is copied to the app language cookie", () => {
+test("a language saved only in local storage is copied to the app language cookie", async () => {
   const expected = (code) => "aoehub.lang=" + encodeURIComponent(code) + "; path=/; max-age=31536000; samesite=lax";
   assert.match(read("src/contexts/LanguageContext.tsx"), /path=\/; max-age=\$\{60 \* 60 \* 24 \* 365\}; samesite=lax/);
   for (const { code } of appLanguages()) {
-    const p = page({ stored: { "aoehub.lang": code } });
+    const p = await page({ stored: { "aoehub.lang": code } });
     assert.deepEqual(p.document.cookieWrites, [expected(code)]);
     assert.equal(appCode(p.select.value), code);
   }
-  const legacy = page({ stored: { "aoehub.language": "zh-Hant" } });
+  const legacy = await page({ stored: { "aoehub.language": "zh-Hant" } });
   assert.deepEqual(legacy.document.cookieWrites, [expected("zh-TW")]);
   assert.equal(legacy.storage.get("aoehub.lang"), "zh-TW");
 
-  const same = page({ stored: { "aoehub.lang": "he" }, cookie: "aoehub.lang=he" });
+  const same = await page({ stored: { "aoehub.lang": "he" }, cookie: "aoehub.lang=he" });
   assert.equal(same.document.cookieWrites.length, 0);
-  const fresh = page();
+  const fresh = await page();
   assert.equal(fresh.document.cookieWrites.length, 0);
   assert.equal(fresh.storage.size, 0);
 });
 
-test("unknown or invalid saved languages show English and correct storage and cookie", () => {
+test("unknown or invalid saved languages show English and correct storage and cookie", async () => {
   for (const value of ["xx", "uk", "fa", "", "not a language", "__proto__", "constructor", "toString"]) {
     const cases = [
       { stored: { "aoehub.lang": value } },
@@ -285,7 +298,7 @@ test("unknown or invalid saved languages show English and correct storage and co
       { stored: { "aoehub.language": value } },
     ];
     for (const options of cases) {
-      const p = page(options);
+      const p = await page(options);
       assert.equal(p.select.value, "en", value);
       assert.equal(p.document.documentElement.lang, "en", value);
       assert.equal(p.document.documentElement.dir, "ltr", value);
@@ -298,12 +311,54 @@ test("unknown or invalid saved languages show English and correct storage and co
     { cookie: "aoehub.lang=%E0%A4%A" },
     { stored: { "aoehub.lang": "xx" }, cookie: "aoehub.lang=zh-CN" },
   ]) {
-    const p = page(options);
+    const p = await page(options);
     assert.equal(p.select.value, "en");
     assert.equal(p.storage.get("aoehub.lang"), "en");
     assert.equal(p.document.cookie, "aoehub.lang=en");
   }
-  const blocked = page({ blocked: true, cookie: "aoehub.lang=xx" });
+  const blocked = await page({ blocked: true, cookie: "aoehub.lang=xx" });
   assert.equal(blocked.select.value, "en");
   assert.equal(blocked.document.cookie, "aoehub.lang=en");
+});
+
+test("garden dictionaries are cached and a slower earlier language cannot replace a newer choice", async () => {
+  const p = await page();
+  const requests = [];
+  const original = p.context.fetch;
+  let release;
+  p.context.fetch = async (url, options) => {
+    requests.push({ url, options });
+    if (url.endsWith("/zh-CN.json")) await new Promise((resolve) => { release = resolve; });
+    if (url.endsWith("/fr.json")) {
+      return { ok: true, status: 200, json: async () => ({ skip: "<img src=x onerror=alert(1)>" }) };
+    }
+    return original(url, options);
+  };
+  const slow = p.apply("zh-CN");
+  await settle();
+  await p.apply("fr");
+  assert.equal(p.text.textContent, "<img src=x onerror=alert(1)>");
+  assert.equal(p.text.getAttribute("lang"), "fr");
+  assert.equal(p.second.textContent, "Explore together.");
+  assert.equal(p.second.getAttribute("lang"), "en");
+  release();
+  await slow;
+  assert.equal(p.document.documentElement.lang, "fr");
+  assert.equal(p.text.getAttribute("lang"), "fr");
+  await p.apply("en");
+  await p.apply("fr");
+  await p.apply("zh-CN");
+  await p.apply("he");
+  await p.apply("en");
+  await p.apply("he");
+  const urls = requests.map((r) => r.url);
+  assert.deepEqual(urls, [
+    "/garden/i18n/zh-CN.json",
+    "/garden/i18n/fr.json",
+    "/garden/i18n/he.json",
+  ]);
+  for (const r of requests) {
+    assert.equal(r.options.mode, "same-origin");
+    assert.equal(r.options.credentials, "same-origin");
+  }
 });

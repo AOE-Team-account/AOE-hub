@@ -12,10 +12,11 @@ test("1. Garden hint matches the real initial stops (book, lantern, seedling) in
 
   assert.doesNotMatch(html, /sunstone/i);
   assert.doesNotMatch(site, /sunstone|太阳石|太陽石/i);
-
-  assert.match(site, /gardenPrompt:\s*"[^"]*book[^"]*lantern[^"]*seedling/i);
-  assert.match(site, /gardenPrompt:\s*"[^"]*小书[^"]*灯笼[^"]*小苗/);
-  assert.match(site, /gardenPrompt:\s*"[^"]*小書[^"]*燈籠[^"]*小苗/);
+  const dictionaries = Object.fromEntries(["en", "zh-CN", "zh-TW"].map((lang) => [lang, read("public/garden/i18n/" + lang + ".json")]));
+  for (const content of Object.values(dictionaries)) assert.doesNotMatch(content, /sunstone|太阳石|太陽石/i);
+  assert.match(JSON.parse(dictionaries.en).gardenPrompt, /book.*lantern.*seedling/i);
+  assert.match(JSON.parse(dictionaries["zh-CN"]).gardenPrompt, /小书.*灯笼.*小苗/);
+  assert.match(JSON.parse(dictionaries["zh-TW"]).gardenPrompt, /小書.*燈籠.*小苗/);
 });
 
 test("1b. All 9 garden stops (0..8) have panels, journal entries, triggers, and reliable chapter scroll", () => {

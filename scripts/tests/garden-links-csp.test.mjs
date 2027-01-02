@@ -45,10 +45,9 @@ test("no garden button opens the 'Not connected yet' dialog; AI notice is a norm
     assert.ok(read("content/policies/privacy." + lang + ".md").includes("\n## 7. " + title + "\n"), lang);
   }
   assert.match(read("src/components/policy/Markdown.tsx"), /id=\{num \? .section-\$\{num\}. : undefined\}/);
-  // Labels: English is the link text itself; zh-Hans and zh-Hant are in site.js.
-  const site = read("public/garden/site.js");
-  assert.match(site, /aiNotice: "AI 使用说明"/);
-  assert.match(site, /aiNotice: "AI 使用說明"/);
+  // Labels: English is the link text itself; both Chinese labels are in the garden dictionaries.
+  assert.equal(JSON.parse(read("public/garden/i18n/zh-CN.json")).aiNotice, "AI 使用说明");
+  assert.equal(JSON.parse(read("public/garden/i18n/zh-TW.json")).aiNotice, "AI 使用說明");
 });
 
 test("the in-page # links are untouched", () => {

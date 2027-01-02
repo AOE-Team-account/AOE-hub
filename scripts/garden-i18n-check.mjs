@@ -1,0 +1,195 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+export const DEFAULT_DIR = path.join(root, "public/garden/i18n");
+export const NEW_LANGUAGES = ["ar", "da", "nl", "fi", "fr", "de", "el", "he", "it", "ja", "ko", "nb", "pl", "pt", "es", "sv"];
+export const LANGUAGES = ["en", "zh-CN", "zh-TW", ...NEW_LANGUAGES];
+
+// Both original Chinese dictionaries contain this unused entry, which never had an English key.
+const LEGACY_COPYRIGHT = { "zh-CN": "版权表单", "zh-TW": "版權表單" };
+
+export const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const BRANDS = /(?:Alpha Omega Education|Alpha Omega|AOE Hub|AOE Team|AOEhub|AOE|Buzzora|DB-IP|Open-Meteo\.com|Open-Meteo)(?![A-Za-z0-9_])/g;
+const PLACEHOLDERS = /\{\{\s*[\w.-]+\s*\}\}|\$?\{\s*[\w.-]+\s*\}|%(?:\d+\$)?[sdif]|%\([\w]+\)[sdif]/g;
+const MARKUP = /<\/?[A-Za-z][^<>]*>/g;
+
+const SCRIPTS = {
+  ar: [/[\p{Script=Arabic}]/u, "Arabic"],
+  he: [/[\p{Script=Hebrew}]/u, "Hebrew"],
+  el: [/[\p{Script=Greek}]/u, "Greek"],
+  ja: [/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u, "Japanese"],
+  ko: [/[\p{Script=Hangul}]/u, "Korean"],
+  "zh-CN": [/[\p{Script=Han}]/u, "Chinese"],
+  "zh-TW": [/[\p{Script=Han}]/u, "Chinese"],
+};
+
+function brands(text) {
+  const counts = new Map();
+  for (const m of text.matchAll(BRANDS)) {
+    if (m.index > 0 && /[A-Za-z0-9_]/.test(text[m.index - 1])) continue;
+    counts.set(m[0], (counts.get(m[0]) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function tokens(text, regex) {
+  return [...text.matchAll(regex)].map((m) => m[0]).sort();
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function stripInvariant(text) {
+  return text
+    .replace(BRANDS, " ")
+    .replace(PLACEHOLDERS, " ")
+    .replace(MARKUP, " ")
+    .replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, " ")
+    .replace(/\b(?:IP|AI)\b/g, " ");
+}
+
+export function maxTranslationLength(source) {
+  const length = [...source].length;
+  return Math.ceil(Math.max(length * 2, length + 24));
+}
+
+export function validateDictionary(lang, dictionary, english, options = {}) {
+  const errors = [];
+  const add = (key, reason) => errors.push({ key, reason });
+  if (!LANGUAGES.includes(lang)) {
+    add("(file)", "unknown language " + lang);
+    return errors;
+  }
+  if (!isObject(dictionary)) {
+    add("(file)", "dictionary must be a JSON object");
+    return errors;
+  }
+  for (const [key, value] of Object.entries(dictionary)) {
+    if (!own(english, key)) {
+      if (options.allowLegacy && key === "copyright" && own(LEGACY_COPYRIGHT, lang) && value === LEGACY_COPYRIGHT[lang]) continue;
+      add(key, "unknown key");
+      continue;
+    }
+    for (const reason of validateString(lang, key, value, english[key])) add(key, reason);
+  }
+  return errors;
+}
+
+export function validateString(lang, key, value, source) {
+  const errors = [];
+  if (typeof value !== "string" || !value.trim()) return ["translation must be a non-empty string"];
+  if (lang === "en") return value === source ? [] : ["English value differs from the source"];
+
+  if (!same(tokens(source, PLACEHOLDERS), tokens(value, PLACEHOLDERS))) errors.push("placeholders changed");
+  if (!same(tokens(source, MARKUP), tokens(value, MARKUP))) errors.push("markup changed");
+
+  const expected = brands(source);
+  const actual = brands(value);
+  for (const [brand, count] of expected) {
+    let found = actual.get(brand) ?? 0;
+    if (lang === "zh-CN" || lang === "zh-TW") {
+      const chinese = lang === "zh-CN" ? "始终教育" : "始終教育";
+      if (brand === "AOE" || brand === "AOEhub" || brand === "Alpha Omega Education") {
+        found += value.split(chinese).length - 1;
+      }
+    }
+    if (found < count) errors.push("brand name missing or changed: " + brand);
+  }
+  for (const [brand, count] of actual) {
+    if (count > (expected.get(brand) ?? 0)) errors.push("unexpected or duplicated brand name: " + brand);
+  }
+  if (/AlphaOmega/.test(value)) errors.push("Alpha Omega must keep its space");
+
+  if (lang === "zh-TW" && value.includes("您")) errors.push("zh-TW must use 你 instead of 您");
+  if (lang === "zh-CN" && value.includes("您")) errors.push("Chinese must use 你 instead of 您");
+  if (lang === "ja" && /AOE\s+experience\s+board/i.test(source) && !value.includes("AOE 体験ボード")) {
+    errors.push("Japanese board name must be AOE 体験ボード");
+  }
+
+  const limit = maxTranslationLength(source);
+  if ([...value].length > limit) errors.push("translation is too long (" + [...value].length + " > " + limit + " characters)");
+
+  const sourceRest = stripInvariant(source);
+  const valueRest = stripInvariant(value);
+  const letters = valueRest.match(/\p{L}/gu) ?? [];
+  const sourceLetters = sourceRest.match(/\p{L}/gu) ?? [];
+
+  if (SCRIPTS[lang]) {
+    const [script, name] = SCRIPTS[lang];
+    if (letters.length) {
+      const matching = letters.filter((c) => script.test(c)).length;
+      const other = letters.length - matching;
+      const weight = ["ja", "ko", "zh-CN", "zh-TW"].includes(lang) ? 4 : 1;
+      if (matching === 0 || matching * weight < other * 0.8) errors.push("text is not written in " + name);
+    } else if (sourceLetters.length) {
+      errors.push("text is not written in " + name);
+    }
+    if (lang === "he" && /[\p{Script=Arabic}\p{Script=Han}]/u.test(valueRest)) errors.push("Hebrew text contains another script");
+    if (lang === "ar" && /[\p{Script=Hebrew}\p{Script=Han}]/u.test(valueRest)) errors.push("Arabic text contains another script");
+    if (lang === "ja" && /[\p{Script=Hangul}\p{Script=Arabic}\p{Script=Hebrew}]/u.test(valueRest)) errors.push("Japanese text contains another script");
+    if (["zh-CN", "zh-TW"].includes(lang) && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(valueRest)) {
+      errors.push("Chinese text contains another script");
+    }
+  } else {
+    const latin = letters.filter((c) => /\p{Script=Latin}/u.test(c)).length;
+    if (latin < letters.length) errors.push("text contains a script that " + lang + " does not use");
+    if (!letters.length && sourceLetters.length) errors.push("translation contains no letters");
+  }
+
+  const normalized = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const words = normalized(sourceRest).split(" ").filter(Boolean);
+  if (words.length >= 2 && normalized(sourceRest) === normalized(valueRest)) {
+    errors.push("text is still the English source");
+  }
+  return errors;
+}
+
+export function checkDirectory(dir = DEFAULT_DIR) {
+  const errors = [];
+  let english;
+  try {
+    english = JSON.parse(fs.readFileSync(path.join(dir, "en.json"), "utf8"));
+  } catch (err) {
+    return { errors: ["en.json: " + err.message], files: 0 };
+  }
+  if (!isObject(english)) return { errors: ["en.json: dictionary must be a JSON object"], files: 0 };
+  for (const [key, value] of Object.entries(english)) {
+    if (typeof value !== "string" || !value.trim()) errors.push("en.json: " + key + ": source must be a non-empty string");
+  }
+  let files = 0;
+  for (const file of fs.readdirSync(dir).sort()) {
+    if (file.startsWith("._") || file === ".DS_Store") continue;
+    if (!file.endsWith(".json")) {
+      errors.push(file + ": unexpected file");
+      continue;
+    }
+    const lang = file.slice(0, -5);
+    if (!LANGUAGES.includes(lang)) {
+      errors.push(file + ": unknown language");
+      continue;
+    }
+    files++;
+    if (lang === "en") continue;
+    try {
+      const dictionary = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+      for (const e of validateDictionary(lang, dictionary, english, { allowLegacy: true })) {
+        errors.push(file + ": " + e.key + ": " + e.reason);
+      }
+    } catch (err) {
+      errors.push(file + ": " + err.message);
+    }
+  }
+  return { errors, files };
+}
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  const result = checkDirectory();
+  if (result.errors.length) {
+    for (const error of result.errors) console.error(error);
+    console.error("garden-i18n: " + result.errors.length + " error(s)");
+    process.exitCode = 1;
+  } else {
+    console.log("garden-i18n ok: " + result.files + " language file(s)");
+  }
+}
