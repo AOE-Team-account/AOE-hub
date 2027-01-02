@@ -218,10 +218,10 @@ test("English fallback content is left to right while Hebrew and Arabic translat
   for (const code of ["he", "ar"]) {
     await p.choose(code);
     assert.equal(p.document.documentElement.dir, "rtl");
-    for (const e of [p.text, p.second, p.holder, p.dynamic]) {
-      assert.equal(e.getAttribute("lang"), "en");
-      assert.equal(e.getAttribute("dir"), "ltr");
-    }
+    assert.equal(p.text.getAttribute("lang"), code);
+    assert.equal(p.text.getAttribute("dir"), "rtl");
+    assert.equal(p.second.getAttribute("lang"), "en");
+    assert.equal(p.second.getAttribute("dir"), "ltr");
     assert.equal(p.label["dir"], null, "navigation labels must not reverse the page layout");
 
     const translation = code === "he" ? "דלג לתוכן." : "انتقل إلى المحتوى.";

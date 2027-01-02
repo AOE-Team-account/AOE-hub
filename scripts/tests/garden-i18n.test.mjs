@@ -143,3 +143,27 @@ test("garden importer command line reads a file or standard input", (t) => {
   const source = fs.readFileSync(script, "utf8");
   assert.doesNotMatch(source, /\bfetch\s*\(|node:(?:https?|net|tls|dgram)/);
 });
+
+test("garden checker accepts brand titles and inflected brands but rejects English board names", () => {
+  for (const lang of NEW_LANGUAGES) {
+    assert.deepEqual(validateString(lang, "pageTitle", "AOEhub · 始終教育", english.pageTitle), [], lang);
+  }
+  assert.notDeepEqual(validateString("da", "pageTitle", "AOEhub · 始終教育 mere", english.pageTitle), []);
+
+  assert.deepEqual(validateString("fi", "carouselTitle", "Tutki AOEhubissa", english.carouselTitle), []);
+  assert.deepEqual(validateString("da", "carouselTitle", "Udforsk AOEhubs", english.carouselTitle), []);
+  assert.match(validateString("fi", "carouselTitle", "Tutki AOEhubXYZ", english.carouselTitle).join(), /brand name missing/);
+  assert.match(validateString("fr", "carouselTitle", "Découvrir AOEhubissa", english.carouselTitle).join(), /brand name missing/);
+
+  assert.match(validateString("da", "board3", "Buzzora Board", english.board3).join(), /English word Board/);
+  assert.match(validateString("nl", "exploreBuzz", "Verken het Buzzora Board", english.exploreBuzz).join(), /English word Board/);
+  assert.deepEqual(validateString("da", "board3", "Buzzora-tavle", english.board3), []);
+
+  assert.deepEqual(validateString("fr", "filesTitle", "Des connaissances qui valent la peine d'être partagées.", english.filesTitle), []);
+  assert.match(validateString("fr", "filesTitle", "Des connaissances qui valent la peine d'être partagées avec tous vos amis.", english.filesTitle).join(), /too long/);
+
+  for (const lang of NEW_LANGUAGES) {
+    const dictionary = json(path.join(DEFAULT_DIR, lang + ".json"));
+    assert.deepEqual(Object.keys(dictionary).sort(), Object.keys(english).sort(), lang);
+  }
+});

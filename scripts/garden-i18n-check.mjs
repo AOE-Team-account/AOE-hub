@@ -26,11 +26,31 @@ const SCRIPTS = {
   "zh-TW": [/[\p{Script=Han}]/u, "Chinese"],
 };
 
-function brands(text) {
+// Languages that attach grammatical endings directly to a brand name.
+const BRAND_SUFFIXES = {
+  fi: "n|a|ä|ta|tä|ia|iä|iin|in|seen|ssa|ssä|sta|stä|lla|llä|lta|ltä|lle|na|nä|ksi|tta|ttä|ineen|inensa|ni|si|nsa|nsä",
+  da: "s",
+  nb: "s|en|et",
+  sv: "s|en|et|ets",
+  de: "s",
+  nl: "s",
+  pl: "a|u|owi|em|ie|y|i|ą|ę|o|ów|om|ami|ach",
+};
+
+function brandPattern(lang) {
+  const suffixes = own(BRAND_SUFFIXES, lang ?? "") ? BRAND_SUFFIXES[lang] : null;
+  if (!suffixes) return BRANDS;
+  const base = BRANDS.source.replace("(?![A-Za-z0-9_])", "");
+  const ending = lang === "fi" ? "i?(?:" + suffixes + ")" : "(?:" + suffixes + ")";
+  return new RegExp(base + "(?:" + ending + ")?(?![A-Za-z0-9_])", "g");
+}
+
+function brands(text, lang) {
   const counts = new Map();
-  for (const m of text.matchAll(BRANDS)) {
+  for (const m of text.matchAll(brandPattern(lang))) {
     if (m.index > 0 && /[A-Za-z0-9_]/.test(text[m.index - 1])) continue;
-    counts.set(m[0], (counts.get(m[0]) ?? 0) + 1);
+    const base = m[0].match(new RegExp(BRANDS.source.replace("(?![A-Za-z0-9_])", "")))[0];
+    counts.set(base, (counts.get(base) ?? 0) + 1);
   }
   return counts;
 }
@@ -40,18 +60,23 @@ function tokens(text, regex) {
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-function stripInvariant(text) {
+function stripInvariant(text, lang) {
   return text
-    .replace(BRANDS, " ")
+    .replace(brandPattern(lang), " ")
     .replace(PLACEHOLDERS, " ")
     .replace(MARKUP, " ")
     .replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, " ")
     .replace(/\b(?:IP|AI)\b/g, " ");
 }
 
-export function maxTranslationLength(source) {
+export function maxTranslationLength(source, lang) {
   const length = [...source].length;
-  return Math.ceil(Math.max(length * 2, length + 24));
+  const limit = Math.ceil(Math.max(length * 2, length + 24));
+  // Romance languages often need a few more words for short headings.
+  if (length <= 40 && ["fr", "es", "it", "pt"].includes(lang)) {
+    return Math.max(limit, length + 32);
+  }
+  return limit;
 }
 
 export function validateDictionary(lang, dictionary, english, options = {}) {
@@ -80,12 +105,14 @@ export function validateString(lang, key, value, source) {
   const errors = [];
   if (typeof value !== "string" || !value.trim()) return ["translation must be a non-empty string"];
   if (lang === "en") return value === source ? [] : ["English value differs from the source"];
+  // The page title is the site's bilingual brand name and may stay exactly as written.
+  if (key === "pageTitle" && source === "AOEhub · 始終教育" && value === source) return [];
 
   if (!same(tokens(source, PLACEHOLDERS), tokens(value, PLACEHOLDERS))) errors.push("placeholders changed");
   if (!same(tokens(source, MARKUP), tokens(value, MARKUP))) errors.push("markup changed");
 
   const expected = brands(source);
-  const actual = brands(value);
+  const actual = brands(value, lang);
   for (const [brand, count] of expected) {
     let found = actual.get(brand) ?? 0;
     if (lang === "zh-CN" || lang === "zh-TW") {
@@ -107,11 +134,11 @@ export function validateString(lang, key, value, source) {
     errors.push("Japanese board name must be AOE 体験ボード");
   }
 
-  const limit = maxTranslationLength(source);
+  const limit = maxTranslationLength(source, lang);
   if ([...value].length > limit) errors.push("translation is too long (" + [...value].length + " > " + limit + " characters)");
 
   const sourceRest = stripInvariant(source);
-  const valueRest = stripInvariant(value);
+  const valueRest = stripInvariant(value, lang);
   const letters = valueRest.match(/\p{L}/gu) ?? [];
   const sourceLetters = sourceRest.match(/\p{L}/gu) ?? [];
 
@@ -135,6 +162,18 @@ export function validateString(lang, key, value, source) {
     const latin = letters.filter((c) => /\p{Script=Latin}/u.test(c)).length;
     if (latin < letters.length) errors.push("text contains a script that " + lang + " does not use");
     if (!letters.length && sourceLetters.length) errors.push("translation contains no letters");
+  }
+
+  if (/\bboard\b/i.test(source)) {
+    // German and similar compounds such as "Datei-Board" translate the preceding word.
+    // A separate English "Board", or an unchanged English board name, is not translated.
+    const separate = /(?:^|[^\p{L}\p{N}-])board(?:s)?(?![\p{L}\p{N}-])/iu;
+    const englishName = /\b(?:experience|file|buzzora|aoe|aoehub)[\s-]+boards?\b/iu;
+    const capitalized = [...value.matchAll(/(?:^|[^\p{L}\p{N}-])Boards?(?![\p{L}\p{N}-])/gu)].length > 0;
+    const lowercase = [...value.matchAll(new RegExp(separate.source, "giu"))].length > 0;
+    if (capitalized || lowercase || englishName.test(value)) {
+      errors.push("board name still contains the English word Board");
+    }
   }
 
   const normalized = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
