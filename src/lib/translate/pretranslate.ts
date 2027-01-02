@@ -19,11 +19,14 @@ import {
   rtlRetryHint,
   STRICT_JSON_RETRY,
   logTranslationFailure,
+  newTranslationAttempts,
+  type TranslationAttempts,
   logTranslationWarning,
   type TranslationFailure,
   type TranslationWarning,
   parseMultiLangResponse,
   retryWithBackoff,
+  isRetryableAiError,
   rotateUiLanguages,
   splitLangBatches,
 } from "./pretranslate-config";
@@ -66,6 +69,7 @@ async function translateOneFieldMultiLang(
   skipProviders: readonly string[] = [],
   retry = false,
   mixedLanguages: readonly string[] = [],
+  attempts: TranslationAttempts = newTranslationAttempts(),
 ): Promise<{ source: string | null; translations: Map<string, string>; provider?: string; problem?: { reason: string; detail: string } }> {
   const langSpec = targetLangs.map((code) => `${code} (${englishNameOf(code)})`).join(", ");
   const system = [
@@ -89,9 +93,9 @@ async function translateOneFieldMultiLang(
           { role: "system", content: system },
           { role: "user", content: JSON.stringify({ text }) },
         ],
-        { maxTokens: 8192, temperature: 0.1, ...(skipProviders.length ? { skipProviders } : {}) },
+        { maxTokens: 8192, temperature: 0.1, ...(skipProviders.length ? { skipProviders } : {}), translationAttempts: attempts },
       ),
-    { maxRetries: 2, baseDelayMs: 2000 },
+    { maxRetries: 2, baseDelayMs: 2000, shouldRetry: (err) => !attempts.exhausted && attempts.calls < attempts.maxCalls && isRetryableAiError(err) },
   );
 
   const parsed = parseMultiLangResponse(reply.text, targetLangs, { field });
@@ -220,10 +224,11 @@ export async function pretranslateItem(
           if (opts.shouldStop?.()) break;
           const pending = new Map<string, { reason: string; detail: string }>();
           let provider: string | undefined;
+          const attempts = newTranslationAttempts();
           const attempt = async (languages: readonly string[], retry: boolean) => {
             try {
               const mixed = retry ? languages.filter((lang) => pending.get(lang)?.reason === "rtl-script-mix") : [];
-              const result = await translateOneFieldMultiLang(text, languages, rawField.field, retry && provider ? [provider] : [], retry, mixed);
+              const result = await translateOneFieldMultiLang(text, languages, rawField.field, retry && provider ? [provider] : [], retry, mixed, attempts);
               const { source, translations, problem } = result;
               provider = result.provider ?? provider;
               for (const lang of languages) {
@@ -271,7 +276,7 @@ export async function pretranslateItem(
           const retryLangs = [...pending]
             .filter(([, f]) => f.reason !== "provider-refusal" && f.reason !== "provider-error")
             .map(([lang]) => lang);
-          if (retryLangs.length > 0 && !opts.shouldStop?.()) {
+          if (retryLangs.length > 0 && !attempts.exhausted && attempts.calls < attempts.maxCalls && !opts.shouldStop?.()) {
             if (paceMs > 0) await new Promise((r) => setTimeout(r, paceMs));
             if (!opts.shouldStop?.()) await attempt(retryLangs, true);
           }

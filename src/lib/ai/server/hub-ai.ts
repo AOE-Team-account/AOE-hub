@@ -1,4 +1,5 @@
 import "server-only";
+import type { TranslationAttempts } from "@/lib/translate/pretranslate-config";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { AIProviderError, chatComplete, type ChatMessage } from "./chat-providers";
 import { getHubChatTarget, type ChatTarget } from "./config";
@@ -133,21 +134,30 @@ function isProviderFailure(err: unknown): err is AIProviderError {
 
 export async function hubChat(
   messages: ChatMessage[],
-  opts: { maxTokens?: number; temperature?: number; skipProviders?: readonly string[] } = {}
+  opts: { maxTokens?: number; temperature?: number; skipProviders?: readonly string[]; translationAttempts?: TranslationAttempts } = {}
 ): Promise<{ text: string; provider: HubProviderId }> {
   const providers = await hubProviders();
   const states = await loadStates();
   const now = Date.now();
   let lastError: AIProviderError | null = null;
-  // When every provider was already tried, try them all again rather than give up.
-  const skip = opts.skipProviders ?? [];
-  const allSkipped = providers.length > 0 && providers.every((p) => skip.includes(p.id));
+  // Other callers may retry every provider; tracked translations never cycle back.
+  const attempts = opts.translationAttempts;
+  const skip = attempts ? [...new Set([...(opts.skipProviders ?? []), ...attempts.providers])] : (opts.skipProviders ?? []);
+  const allSkipped = !attempts && providers.length > 0 && providers.every((p) => skip.includes(p.id));
 
   for (const p of providers) {
     // Translation retries can ask for a provider that has not answered this text yet.
     if (!allSkipped && skip.includes(p.id)) continue;
     const st = states.get(p.id);
     if (st?.rested_until && new Date(st.rested_until).getTime() > now && providers.length > 1) continue;
+    if (attempts) {
+      if (attempts.exhausted || attempts.calls >= attempts.maxCalls) {
+        attempts.exhausted = true;
+        break;
+      }
+      attempts.calls++;
+      attempts.providers.push(p.id);
+    }
     try {
       const text = await chatComplete(p.target, messages, opts);
       await markWorking(p.id, st);
@@ -158,6 +168,7 @@ export async function hubChat(
       await rest(p.id, st, err);
     }
   }
+  if (attempts) attempts.exhausted = true;
   throw new AIProviderError(
     lastError?.status === 401 || lastError?.status === 403
       ? "The hub's AI service is not set up correctly right now. Please try again later."

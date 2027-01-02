@@ -6,7 +6,7 @@ import en from "@/lib/i18n/en.json";
 import { maxAiLanguages, newLanguageCap, refundBudget, takeBudget, uiFillCap } from "./budget";
 import { LANG_PATTERN, englishNameOf } from "./languages";
 import { CHUNK, fillMissingStep, normalizeLangCode, readAllPages, uiKeysForAi, validateTranslations, type FillDeps, type FillResult } from "./ui-fill";
-import { extractTranslationObject, logTranslationFailure, rtlRetryHint, STRICT_JSON_RETRY, translationGlossaryFor, type TranslationFailure } from "./pretranslate-config";
+import { extractTranslationObject, newTranslationAttempts, type TranslationAttempts, logTranslationFailure, rtlRetryHint, STRICT_JSON_RETRY, translationGlossaryFor, type TranslationFailure } from "./pretranslate-config";
 import { hasRtlScriptMix, isTranslationRefusal, sanitizeTranslationError } from "./quality";
 
 // Languages beyond the three written ones. A visitor names a language; the AI
@@ -178,7 +178,7 @@ export async function addLanguage(rawName: string): Promise<AddResult> {
 }
 
 /** One AI call translating the given English strings. Throws when the service fails; null for an unusable answer. */
-async function requestChunk(code: string, englishName: string, input: Record<string, string>, retry?: { mixed: boolean; skipProviders: string[] }): Promise<{ output: Record<string, unknown> | null; provider?: string }> {
+async function requestChunk(code: string, englishName: string, input: Record<string, string>, retry: { mixed: boolean; skipProviders: string[] } | undefined, attempts: TranslationAttempts): Promise<{ output: Record<string, unknown> | null; provider?: string }> {
   let reply: { text: string; provider?: string };
   try {
     reply = await hubChat(
@@ -196,7 +196,7 @@ async function requestChunk(code: string, englishName: string, input: Record<str
         },
         { role: "user", content: JSON.stringify(input) },
       ],
-      { maxTokens: 6000, temperature: retry ? 0.1 : 0.2, ...(retry?.skipProviders.length ? { skipProviders: retry.skipProviders } : {}) },
+      { maxTokens: 6000, temperature: retry ? 0.1 : 0.2, ...(retry?.skipProviders.length ? { skipProviders: retry.skipProviders } : {}), translationAttempts: attempts },
     );
   } catch (err) {
     // An HTTP 200 with no text is an unusable answer (charged), not a down provider.
@@ -210,7 +210,8 @@ async function requestChunk(code: string, englishName: string, input: Record<str
 }
 
 async function translateChunk(code: string, englishName: string, input: Record<string, string>): Promise<Record<string, unknown> | null> {
-  const first = await requestChunk(code, englishName, input);
+  const attempts = newTranslationAttempts();
+  const first = await requestChunk(code, englishName, input, undefined, attempts);
   const original = first.output;
   const retryInput: Record<string, string> = {};
   let mixed = false;
@@ -223,11 +224,12 @@ async function translateChunk(code: string, englishName: string, input: Record<s
     }
   }
   if (Object.keys(retryInput).length === 0) return original;
+  if (attempts.exhausted || attempts.calls >= attempts.maxCalls) return original;
   try {
     const again = await requestChunk(code, englishName, retryInput, {
       mixed,
       skipProviders: first.provider ? [first.provider] : [],
-    });
+    }, attempts);
     if (!original) return again.output;
     const combined = { ...original };
     for (const key of Object.keys(retryInput)) {

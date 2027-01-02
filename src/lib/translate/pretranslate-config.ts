@@ -147,11 +147,15 @@ export function rtlRetryHint(targetLangs: readonly string[]): string {
 
 export const STRICT_JSON_RETRY = "Return exactly one valid JSON object in the requested shape. Do not use Markdown code fences, plain text, explanations, or any text before or after the JSON. Escape all quotation marks and line breaks inside JSON strings.";
 
-function balancedObjectEnd(text: string, start: number): number {
+function balancedObjectEnd(text: string, start: number, budget?: { remaining: number; exceeded: boolean }): number {
   let depth = 0;
   let quoted = false;
   let escaped = false;
   for (let i = start; i < text.length; i++) {
+    if (budget && budget.remaining-- <= 0) {
+      budget.exceeded = true;
+      return -1;
+    }
     const c = text[i];
     if (quoted) {
       if (escaped) escaped = false;
@@ -184,8 +188,13 @@ export function extractTranslationObject(rawText: string): Record<string, unknow
   try {
     const value: unknown = JSON.parse(text.slice(start, end + 1));
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    for (let i = text.indexOf("{", end + 1); i >= 0; i = text.indexOf("{", i + 1)) {
-      const nextEnd = balancedObjectEnd(text, i);
+    // Bound the total work while keeping each candidate's independent scan.
+    // Fail closed if unusually complex trailing text uses up this budget.
+    const budget: { remaining: number; exceeded: boolean } = { remaining: Math.max(4000, (text.length - end) * 8), exceeded: false };
+    const lastClose = text.lastIndexOf("}");
+    for (let i = text.indexOf("{", end + 1); i >= 0 && i < lastClose; i = text.indexOf("{", i + 1)) {
+      const nextEnd = balancedObjectEnd(text, i, budget);
+      if (budget.exceeded) return null;
       if (nextEnd < 0) continue;
       try {
         const other: unknown = JSON.parse(text.slice(i, nextEnd + 1));
@@ -215,6 +224,7 @@ const PLAIN_TITLE_SCRIPT: Record<string, RegExp> = {
 
 /** A plain-text answer is usable only for one title in one requested language. */
 export function plainTranslatedTitle(rawText: string, lang: string): string | null {
+  if (typeof rawText !== "string" || typeof lang !== "string") return null;
   let text = responseBody(rawText);
   if (!text || text.length > 1000) return null;
   if ([...text].some((c) => {
@@ -332,4 +342,16 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, opts: RetryOptio
     }
   }
   throw lastErr;
+}
+
+/** Shared by every attempt to translate one item field or one batch. */
+export interface TranslationAttempts {
+  providers: string[];
+  calls: number;
+  maxCalls: number;
+  exhausted: boolean;
+}
+
+export function newTranslationAttempts(): TranslationAttempts {
+  return { providers: [], calls: 0, maxCalls: 3, exhausted: false };
 }

@@ -11,7 +11,7 @@ import { englishNameOf } from "./languages";
 import { cachedSameIsTrustworthy, hasRtlScriptMix, isTranslationRefusal, judgeAiAnswer, translationCompletenessWarning, translationFailureDetail } from "./quality";
 import { KEY_HELP_ID, keyHelpId, keyHelpText, type KeyHelpRow } from "@/lib/ai/key-help-text";
 import { stripLeadingLinkLabel } from "@/lib/text/preview";
-import { extractTranslationObject, logTranslationWarning, plainTranslatedTitle, rtlRetryHint, STRICT_JSON_RETRY, TRANSLATION_GLOSSARY_RULES, translationGlossaryFor, type TranslationWarning } from "./pretranslate-config";
+import { extractTranslationObject, newTranslationAttempts, type TranslationAttempts, logTranslationWarning, plainTranslatedTitle, rtlRetryHint, STRICT_JSON_RETRY, TRANSLATION_GLOSSARY_RULES, translationGlossaryFor, type TranslationWarning } from "./pretranslate-config";
 
 // Translation of what members write (posts, file descriptions, comments,
 // reviewer notices, notifications). The text is always read from the database
@@ -211,7 +211,7 @@ async function aiTranslate(
   targetName: string,
   skipProviders: readonly string[] = [],
   targetLang = "",
-  options: { title?: boolean; retry?: boolean; mixed?: boolean } = {},
+  options: { title?: boolean; retry?: boolean; mixed?: boolean; attempts?: TranslationAttempts } = {},
 ): Promise<AiOutcome> {
   const input = pieces.map((p, i) => ({ id: String(i + 1), text: p.text }));
   const total = pieces.reduce((n, p) => n + p.text.length, 0);
@@ -242,17 +242,37 @@ async function aiTranslate(
     }
     return object;
   };
-  const call = (hint: string[], skip: readonly string[], retry: boolean) => hubChat(
-    [
-      { role: "system", content: [system, ...hint].join("\n") },
-      { role: "user", content: JSON.stringify({ items: input }) },
-    ],
-    {
-      maxTokens: Math.min(8192, Math.max(800, Math.round(total * (retry ? 2 : 1.3)) + (retry ? 600 : 400))),
-      temperature: 0.1,
-      skipProviders: skip,
+  const attempts = options.attempts ?? newTranslationAttempts();
+  const call = async (hint: string[], skip: readonly string[], retry: boolean) => {
+    if (attempts.exhausted || attempts.calls >= attempts.maxCalls) {
+      attempts.exhausted = true;
+      throw new Error("Translation attempts exhausted.");
     }
-  );
+    const before = attempts.calls;
+    try {
+      const reply = await hubChat(
+        [
+          { role: "system", content: [system, ...hint].join("\n") },
+          { role: "user", content: JSON.stringify({ items: input }) },
+        ],
+        {
+          maxTokens: Math.min(8192, Math.max(800, Math.round(total * (retry ? 2 : 1.3)) + (retry ? 600 : 400))),
+          temperature: 0.1,
+          skipProviders: [...new Set([...skip, ...attempts.providers])],
+          translationAttempts: attempts,
+        }
+      );
+      // Also account for implementations that only return the answering provider.
+      if (attempts.calls === before) {
+        attempts.calls++;
+        if (reply.provider && !attempts.providers.includes(reply.provider)) attempts.providers.push(reply.provider);
+      }
+      return reply;
+    } catch (err) {
+      if (attempts.calls === before && !attempts.exhausted) attempts.calls++;
+      throw err;
+    }
+  };
   const hints = [
     ...(options.retry ? [STRICT_JSON_RETRY] : []),
     ...(options.mixed && targetLang ? [rtlRetryHint([targetLang])] : []),
@@ -266,7 +286,7 @@ async function aiTranslate(
   });
   const firstObject = parseJson(reply.text) as ContentReply | null;
   const refused = isTranslationRefusal(reply.text) || Boolean(firstObject && (firstObject.refusal || firstObject.refused === true));
-  if ((mixed || !parsed || !Array.isArray(parsed.items)) && !refused) {
+  if ((mixed || !parsed || !Array.isArray(parsed.items)) && !refused && !options.retry && !attempts.exhausted && attempts.calls < attempts.maxCalls) {
     // Try another provider once with a more precise instruction.
     const retryHints = [...new Set([...hints, STRICT_JSON_RETRY, ...(mixed && targetLang ? [rtlRetryHint([targetLang])] : [])])];
     try {
@@ -307,8 +327,8 @@ async function aiTranslate(
 const ITEM_RETRIES = 2;
 
 /**
- * One text on its own, up to ITEM_RETRIES more tries. Each try skips the providers that
- * already answered this text badly, so the next AI company in the failover line is used.
+ * One text on its own. Initial and later attempts share a limit of three calls,
+ * and each provider is tried only once.
  * Failures are logged with metadata only (never the member's text).
  */
 async function retryItem(
@@ -316,25 +336,30 @@ async function retryItem(
   lang: string,
   targetName: string,
   firstReason: string,
-  tried: (string | null)[]
+  attempts: TranslationAttempts,
+  initialBusy = false
 ): Promise<{ verdict: ReturnType<typeof judgeAiAnswer>; answer?: { source: string | null; text: string }; reason: string; busy: boolean }> {
   let reason = firstReason;
-  let busy = false;
+  let busy = initialBusy;
   for (let attempt = 1; attempt <= ITEM_RETRIES; attempt++) {
-    const skip = [...new Set(tried.filter((p): p is string => Boolean(p)))];
+    if (attempts.exhausted || attempts.calls >= attempts.maxCalls) break;
+    const skip = [...attempts.providers];
     let provider: string | null = null;
+    const before = attempts.calls;
     try {
-      const got = await aiTranslate([{ key: keyOf(b.req), text: b.text }], targetName, skip, lang, { title: b.req.field === "title", retry: true, mixed: reason === "rtl-script-mix" });
+      const got = await aiTranslate([{ key: keyOf(b.req), text: b.text }], targetName, skip, lang, { title: b.req.field === "title", retry: true, mixed: reason === "rtl-script-mix", attempts });
       provider = got.provider;
       const answer = got.answers.get(keyOf(b.req));
       const verdict = judgeAiAnswer(b.text, answer, lang);
       if (verdict.kind !== "fail") return { verdict, answer, reason, busy: false };
       reason = verdict.reason;
     } catch (err) {
-      reason = "provider-error";
-      busy = err instanceof AIProviderError && (err.status === 429 || err.status === undefined || err.status >= 500);
+      if (!attempts.exhausted || attempts.calls > before) {
+        reason = "provider-error";
+        busy = err instanceof AIProviderError && (err.status === 429 || err.status === undefined || err.status >= 500);
+      }
+      provider = attempts.providers.findLast((p) => !skip.includes(p)) ?? null;
     }
-    tried.push(provider);
     console.warn("Content translation retry failed:", JSON.stringify({ type: b.req.type, field: b.req.field, lang, attempt, reason, provider }));
   }
   return { verdict: { kind: "fail", reason: "missing" }, reason, busy };
@@ -456,9 +481,11 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
           const idx = nextBatch++;
           if (idx >= batches.length) return;
           const batch = batches[idx];
-          const retry: { b: (typeof batch)[number]; reason: string; tried: (string | null)[] }[] = [];
+          const attempts = newTranslationAttempts();
+          const copyAttempts = (): TranslationAttempts => ({ ...attempts, providers: [...attempts.providers] });
+          const retry: { b: (typeof batch)[number]; reason: string; tried: TranslationAttempts }[] = [];
           try {
-            const got = await aiTranslate(batch.map((b) => ({ key: keyOf(b.req), text: b.text })), targetName, [], lang, { title: batch.length === 1 && batch[0].req.field === "title" });
+            const got = await aiTranslate(batch.map((b) => ({ key: keyOf(b.req), text: b.text })), targetName, [], lang, { title: batch.length === 1 && batch[0].req.field === "title", attempts });
             for (const b of batch) {
               const key = keyOf(b.req);
               const r = got.answers.get(key);
@@ -466,7 +493,7 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
               if (verdict.kind === "fail") {
                 const detail = translationFailureDetail(b.text, r, lang, verdict.reason);
                 console.warn("Content translation failed:", JSON.stringify({ type: b.req.type, field: b.req.field, lang, reason: verdict.reason, detail, provider: got.provider }));
-                retry.push({ b, reason: verdict.reason, tried: [got.provider] });
+                retry.push({ b, reason: verdict.reason, tried: copyAttempts() });
                 continue;
               }
               accept(b, verdict.kind, r!);
@@ -475,13 +502,13 @@ export async function translateItems(viewer: SupabaseClient, rawReqs: ItemReques
             const busy = err instanceof AIProviderError && (err.status === 429 || err.status === undefined || err.status >= 500);
             for (const b of batch) {
               results[keyOf(b.req)] = { text: null, source: null, status: busy ? "paused" : "error" };
-              retry.push({ b, reason: "provider-error", tried: [] });
+              retry.push({ b, reason: "provider-error", tried: copyAttempts() });
             }
             if (!(err instanceof AIProviderError)) console.error("Content translation failed:", err instanceof Error ? err.message : err);
           }
           for (const { b, reason, tried } of retry) {
             const key = keyOf(b.req);
-            const again = await retryItem(b, lang, targetName, reason, tried);
+            const again = await retryItem(b, lang, targetName, reason, tried, results[keyOf(b.req)]?.status === "paused");
             if (again.verdict.kind !== "fail" && again.answer) {
               accept(b, again.verdict.kind, again.answer);
             } else {
