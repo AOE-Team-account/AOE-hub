@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -93,6 +93,142 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
     }
   }
 
+  const id = useId();
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [active, setActive] = useState(0);
+  const [above, setAbove] = useState(false);
+  const typed = useRef({ text: "", time: 0 });
+
+  const options = [
+    ...languages.map((l) => ({ value: l.code, label: l.label + (l.source === "ai" ? " " + t("lang.aiMark") : "") })),
+    { value: ADD, label: t("lang.add") },
+  ];
+  const selectedIndex = Math.max(0, options.findIndex((o) => o.value === lang));
+  const currentLabel = options.find((o) => o.value === lang)?.label ?? lang;
+  const activeIndex = Math.min(active, options.length - 1);
+  const optionId = (index: number) => id + "-option-" + index;
+
+  useEffect(() => {
+    if (!expanded) return;
+    const outside = (event: PointerEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) setExpanded(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const list = listRef.current;
+    const option = list?.children[activeIndex] as HTMLElement | undefined;
+    if (!list || !option) return;
+    const top = option.offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  }, [expanded, activeIndex]);
+
+  function openList(index = selectedIndex) {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const below = window.innerHeight - rect.bottom;
+      setAbove(below < 240 && rect.top > below);
+    }
+    setActive(index);
+    setExpanded(true);
+  }
+
+  function closeList() {
+    setExpanded(false);
+    typed.current = { text: "", time: 0 };
+    buttonRef.current?.focus();
+  }
+
+  function choose(index: number) {
+    const option = options[index];
+    if (!option) return;
+    closeList();
+    if (option.value === ADD) setOpen(true);
+    else if (languages.some((language) => language.code === option.value)) setLang(option.value);
+  }
+
+  function onMenuKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const key = event.key;
+    if (event.ctrlKey || event.metaKey || (event.altKey && key !== "ArrowUp" && key !== "ArrowDown")) return;
+    const last = options.length - 1;
+
+    if (key === "Tab") {
+      if (expanded) setExpanded(false);
+      typed.current = { text: "", time: 0 };
+      return;
+    }
+    if (key === "Escape") {
+      if (expanded) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeList();
+      }
+      return;
+    }
+    if (key === "Enter" || key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (expanded) choose(activeIndex);
+      else {
+        typed.current = { text: "", time: 0 };
+        openList();
+      }
+      return;
+    }
+
+    const base = expanded ? activeIndex : selectedIndex;
+    let next: number | null = null;
+    if (key === "ArrowDown") next = event.altKey ? base : expanded ? Math.min(base + 1, last) : base;
+    else if (key === "ArrowUp") {
+      if (event.altKey) {
+        event.preventDefault();
+        if (expanded) closeList();
+        return;
+      }
+      next = expanded ? Math.max(base - 1, 0) : base;
+    } else if (key === "Home") next = 0;
+    else if (key === "End") next = last;
+    else if (key === "PageDown") next = Math.min(base + 10, last);
+    else if (key === "PageUp") next = Math.max(base - 1, 0);
+
+    if (next !== null) {
+      event.preventDefault();
+      typed.current = { text: "", time: 0 };
+      if (expanded) setActive(next);
+      else openList(next);
+      return;
+    }
+
+    if (key.length === 1 && !event.altKey) {
+      event.preventDefault();
+      const now = Date.now();
+      const previous = now - typed.current.time < 700 ? typed.current.text : "";
+      const char = key.toLocaleLowerCase();
+      const text = previous + char;
+      typed.current = { text, time: now };
+      const repeated = [...text].every((c) => c === char);
+      const query = repeated ? char : text;
+      const start = repeated ? base + 1 : base;
+      for (let offset = 0; offset < options.length; offset++) {
+        const index = (start + offset) % options.length;
+        if (options[index].label.toLocaleLowerCase().startsWith(query)) {
+          if (expanded) setActive(index);
+          else openList(index);
+          break;
+        }
+      }
+    }
+  }
+
   function close() {
     setOpen(false);
     setName("");
@@ -101,30 +237,62 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
 
   return (
     <>
-      <select
-        value={lang}
-        onChange={(e) => {
-          const next = e.currentTarget.value;
-          if (next === ADD) {
-            setOpen(true);
-          } else if (languages.some((language) => language.code === next)) {
-            setLang(next);
-          }
-          // The select continues to show the active language until the switch completes.
-          e.currentTarget.value = lang;
+      <div
+        className="language-select"
+        ref={wrapperRef}
+        onBlur={(event) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setExpanded(false);
         }}
-        aria-label={t("common.language")}
-        style={style}
       >
-        {languages.map((l) => (
-          <option key={l.code} value={l.code}>{l.label}{l.source === "ai" ? ` ${t("lang.aiMark")}` : ""}</option>
-        ))}
-        <option value={ADD}>{t("lang.add")}</option>
-      </select>
-      <Modal open={open} onClose={() => !busy && close()}>
-        <p role="heading" aria-level={2} className="title">{t("lang.addTitle")}</p>
+        <button
+          ref={buttonRef}
+          type="button"
+          role="combobox"
+          className="language-select-button"
+          aria-label={t("common.language") + " — " + currentLabel}
+          aria-haspopup="listbox"
+          aria-expanded={expanded}
+          aria-controls={id + "-listbox"}
+          aria-activedescendant={expanded ? optionId(activeIndex) : undefined}
+          onClick={() => {
+            if (expanded) closeList();
+            else openList();
+          }}
+          onKeyDown={onMenuKeyDown}
+          style={style}
+        >
+          <span className="language-select-value">{currentLabel}</span>
+          <span className="language-select-caret" aria-hidden="true" />
+        </button>
+        <ul
+          ref={listRef}
+          id={id + "-listbox"}
+          role="listbox"
+          aria-label={t("common.language")}
+          className="language-select-list"
+          data-above={above ? "true" : undefined}
+          hidden={!expanded}
+        >
+          {options.map((option, index) => (
+            <li
+              key={option.value}
+              id={optionId(index)}
+              role="option"
+              aria-selected={option.value === lang}
+              data-active={expanded && index === activeIndex ? "true" : undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(index)}
+            >
+              {option.label}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Modal open={open} onClose={() => !busy && close()} ariaLabelledBy={id + "-add-title"}>
+        <p id={id + "-add-title"} role="heading" aria-level={2} className="title">{t("lang.addTitle")}</p>
         <p className="muted" style={{ marginBottom: 10 }}>{t("lang.addHelp")}</p>
         <input
+          aria-label={t("lang.addPlaceholder")}
           value={name}
           placeholder={t("lang.addPlaceholder")}
           disabled={busy}

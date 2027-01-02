@@ -70,10 +70,11 @@ async function resetMock() { await fetch(`${MOCK_URL}/__reset`, { method: "POST"
 
 async function languageTest(page, name, mode) {
   await test(name, mode, async () => {
-    const sel = page.locator('.topbar select[aria-label]').first();
+    const sel = page.locator('.topbar [role="combobox"][aria-haspopup="listbox"]').first();
     if (!(await visible(sel))) return missing("language select in header");
     const before = await bodyText(page);
-    await sel.selectOption("zh-CN");
+    await sel.click();
+    await page.getByRole("listbox").getByRole("option", { name: /^中文（简体）/ }).click();
     const changed = await waitFor(async () => {
       const t = await bodyText(page);
       const han = (t.match(/[\u4e00-\u9fff]/g) || []).length;
@@ -81,7 +82,10 @@ async function languageTest(page, name, mode) {
     });
     const after = await bodyText(page);
     const han = (after.match(/[\u4e00-\u9fff]/g) || []).length;
-    await sel.selectOption("en").catch(() => {});
+    await (async () => {
+      await sel.click();
+      await page.getByRole("listbox").getByRole("option", { name: /^English/ }).click();
+    })().catch(() => {});
     await page.waitForTimeout(400);
     return { ok: changed, detail: changed ? `header/board text switched to Chinese (${han} Chinese characters)` : `text did not switch to Chinese (${han} Chinese characters)` };
   });

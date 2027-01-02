@@ -18,46 +18,53 @@ const FOCUSABLE_SELECTOR =
 export function Modal({ open, onClose, children, boxClass, ariaLabelledBy, ariaLabel }: ModalProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const overlayDown = useRef(false);
+  const overlayUp = useRef(false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
 
+    overlayDown.current = false;
+    overlayUp.current = false;
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const getFocusable = () =>
+      Array.from(boxRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []).filter(
+        (el) => !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"
+      );
 
     // Move focus into the modal on open.
     const box = boxRef.current;
-    if (box) {
-      const first = box.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      (first ?? box).focus();
-    }
+    const first = getFocusable()[0];
+    (first ?? box)?.focus();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
-      if (e.key !== "Tab" || !boxRef.current) return;
-      const focusables = Array.from(boxRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (el) => el.offsetParent !== null
-      );
-      if (focusables.length === 0) {
+      if (e.key !== "Tab") return;
+      const focusable = getFocusable();
+      const firstEl = focusable[0];
+      const lastEl = focusable[focusable.length - 1];
+      if (!firstEl || !lastEl) {
         e.preventDefault();
-        boxRef.current.focus();
+        boxRef.current?.focus();
         return;
       }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey) {
-        if (document.activeElement === first || !boxRef.current.contains(document.activeElement)) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else {
-        if (document.activeElement === last || !boxRef.current.contains(document.activeElement)) {
-          e.preventDefault();
-          first.focus();
-        }
+      const active = document.activeElement;
+      if (e.shiftKey && (active === firstEl || !boxRef.current?.contains(active))) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && (active === lastEl || !boxRef.current?.contains(active))) {
+        e.preventDefault();
+        firstEl.focus();
       }
     };
 
@@ -69,13 +76,27 @@ export function Modal({ open, onClose, children, boxClass, ariaLabelledBy, ariaL
         prev.focus();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <div
-      className={`modal-overlay${open ? " open" : ""}`}
+      className={"modal-overlay" + (open ? " open" : "")}
+      onPointerDown={(e) => {
+        overlayDown.current = open && e.target === e.currentTarget && e.button === 0;
+        overlayUp.current = false;
+      }}
+      onPointerUp={(e) => {
+        overlayUp.current = open && e.target === e.currentTarget;
+      }}
+      onPointerCancel={() => {
+        overlayDown.current = false;
+        overlayUp.current = false;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        const dismiss = open && overlayDown.current && overlayUp.current && e.target === e.currentTarget;
+        overlayDown.current = false;
+        overlayUp.current = false;
+        if (dismiss) onClose();
       }}
     >
       <div

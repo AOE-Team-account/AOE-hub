@@ -1956,3 +1956,18 @@ html .site-header .header-controls > .header-login {
     grid-row: 2;
   }
 }
+
+/* Keep account labels on one line; whole controls wrap when the header needs it. */
+html .site-header .header-controls > a.header-login,
+html .site-header .header-controls > a[data-copy="signup"],
+html .site-header .header-controls > a[data-copy="signup"] * {
+  white-space: nowrap !important;
+}
+html .site-header .header-controls > a {
+  flex-shrink: 0;
+}
+@media (min-width: 961px) {
+  html .site-header .header-inner {
+    grid-template-columns: auto 1fr auto;
+  }
+}

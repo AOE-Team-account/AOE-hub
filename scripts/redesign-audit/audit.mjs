@@ -389,14 +389,14 @@ async function runRealInteractions(browser) {
     const isActive = await chip.evaluate((el) => el.classList.contains("active"));
     record("Experience category chip filter", "logged-out", isActive, `clicked "${chipText}"`);
 
-    // Language switch (header <select>)
-    const langSel = page.locator('header select').first();
+    // Language switch (header language listbox)
+    const langSel = page.locator('header [role="combobox"][aria-haspopup="listbox"]').first();
     if (await langSel.count()) {
-      await langSel.selectOption("zh-CN");
+      { await langSel.click(); await page.getByRole("listbox").getByRole("option", { name: /^中文（简体）/ }).click(); }
       await page.waitForTimeout(300);
       const bodyText = await page.evaluate(() => document.body.innerText.slice(0, 400));
       record("Language switch (EN -> 简体中文)", "logged-out", /[\u4e00-\u9fff]/.test(bodyText), "Chinese UI rendered");
-      await langSel.selectOption("en");
+      { await langSel.click(); await page.getByRole("listbox").getByRole("option", { name: /^English/ }).click(); }
       await page.waitForTimeout(200);
     }
 

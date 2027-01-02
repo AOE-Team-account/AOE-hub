@@ -26,6 +26,8 @@ function setup(initial = "en") {
       if (!(i in states)) states[i] = value;
       return [states[i], (next) => { states[i] = typeof next === "function" ? next(states[i]) : next; }];
     },
+    useEffect() {},
+    useId: () => "test-language",
     useRef(value) {
       const i = cursor++;
       if (!(i in states)) states[i] = { current: value };
@@ -72,20 +74,33 @@ function setup(initial = "en") {
     if (predicate(node)) return node;
     return find(node.props?.children, predicate);
   }
-  function render() {
+function render() {
     cursor = 0;
     const tree = mod.exports.LanguageSelect({});
     return {
-      select: find(tree, (n) => n.type === "select"),
+      select: find(tree, (n) => n.type === "button" && n.props.role === "combobox"),
+      options: find(tree, (n) => n.type === "ul")?.props.children ?? [],
+      heading: find(tree, (n) => n.props?.role === "heading"),
       modal: find(tree, (n) => n.type === Modal),
     };
   }
-  function choose(value) {
-    const element = { value };
-    render().select.props.onChange({ target: element, currentTarget: element });
-    return element;
+  function press(key) {
+    render().select.props.onKeyDown({ key, preventDefault() {}, stopPropagation() {} });
   }
-  return { render, choose, changes, calls, languages };
+  function choose(value) {
+    const index = value === "__add__" ? languages.length : languages.findIndex((l) => l.code === value);
+    if (index >= 0) render().options[index].props.onClick();
+    else {
+      press(value || "Unidentified");
+      press("Escape");
+    }
+    return { value: lang };
+  }
+  return { render, choose, press, changes, calls, languages };
+}
+
+function selected(app) {
+  return app.render().options.find((o) => o.props["aria-selected"])?.props.children;
 }
 
 test("choosing Finnish or any other existing language never opens Add a language", () => {
@@ -94,23 +109,35 @@ test("choosing Finnish or any other existing language never opens Add a language
   for (const { code } of app.languages) {
     app.choose(code);
     const view = app.render();
-    assert.equal(view.select.props.value, code);
+    assert.equal(selected(app), code);
     assert.equal(view.modal.props.open, false, code);
   }
   app.choose("fi");
-  assert.equal(app.render().select.props.value, "fi");
+  assert.equal(selected(app), "fi");
   assert.equal(app.render().modal.props.open, false);
-  assert.deepEqual(app.changes, [...app.languages.map((l) => l.code), "fi"]);
+  const expected = [...app.languages.map((l) => l.code), "fi"];
+  assert.deepEqual(app.changes, expected);
+  assert.deepEqual(app.calls, []);
+});
+
+test("navigating the language menu never opens Add a language", () => {
+  const app = setup("sv");
+  for (const key of ["End", "ArrowDown", "PageDown", "+", "Escape", " ", "End", "Home", "End", "Escape"]) {
+    app.press(key);
+    assert.equal(app.render().modal.props.open, false, key);
+  }
+  assert.deepEqual(app.changes, []);
   assert.deepEqual(app.calls, []);
 });
 
 test("only the explicit Add another language option opens the dialog", () => {
   const app = setup("fi");
   const unchanged = app.changes.length;
-  const selected = app.choose("__add__");
+  const selectedLanguage = app.choose("__add__");
   assert.equal(app.render().modal.props.open, true);
-  assert.equal(selected.value, "fi");
+  assert.equal(selectedLanguage.value, "fi");
   assert.equal(app.changes.length, unchanged);
+  assert.equal(app.render().modal.props.ariaLabelledBy, app.render().heading.props.id);
   app.render().modal.props.onClose();
   assert.equal(app.render().modal.props.open, false);
 
@@ -121,6 +148,14 @@ test("only the explicit Add another language option opens the dialog", () => {
   }
   assert.equal(app.changes.length, unchanged);
   assert.deepEqual(app.calls, []);
+
+  for (const key of ["Enter", " "]) {
+    app.press("End");
+    assert.equal(app.render().modal.props.open, false);
+    app.press(key);
+    assert.equal(app.render().modal.props.open, true);
+    app.render().modal.props.onClose();
+  }
 });
 
 test("garden header keeps separated, wrapping language and account controls", () => {
