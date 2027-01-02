@@ -27,6 +27,7 @@ function setup(initial = "en") {
       return [states[i], (next) => { states[i] = typeof next === "function" ? next(states[i]) : next; }];
     },
     useEffect() {},
+    useLayoutEffect() {},
     useId: () => "test-language",
     useRef(value) {
       const i = cursor++;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -19,6 +19,97 @@ const ADD_FAIL_KEYS: Record<string, UiKey> = {
   daily: "lang.err.daily",
   failed: "lang.err.failed",
 };
+
+function keepActiveOptionVisible(list: HTMLUListElement, index: number) {
+  const option = list.children[index] as HTMLElement | undefined;
+  if (!option) return;
+  const l = list.getBoundingClientRect();
+  const o = option.getBoundingClientRect();
+  const top = l.top + list.clientTop;
+  const bottom = top + list.clientHeight;
+  if (o.top < top) list.scrollTop -= top - o.top;
+  else if (o.bottom > bottom) list.scrollTop += o.bottom - bottom;
+}
+
+function positionLanguageList(list: HTMLUListElement, button: HTMLButtonElement) {
+  const margin = 8;
+  const gap = 4;
+  const root = document.documentElement;
+  const width = root.clientWidth || window.innerWidth;
+  const height = root.clientHeight || window.innerHeight;
+  const right = width - margin;
+  const bottom = height - margin;
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, Math.max(min, max)));
+
+  for (const name of ["--language-menu-start", "--language-menu-end", "--language-menu-below", "--language-menu-above", "--language-menu-height"]) {
+    list.style.removeProperty(name);
+  }
+  const header = list.closest<HTMLElement>(".topbar");
+  const mobileHeader = !!header && window.matchMedia("(max-width: 760px)").matches;
+  list.dataset.above = "false";
+  list.dataset.align = header ? "end" : "start";
+
+  const b = button.getBoundingClientRect();
+  const anchor = mobileHeader && header ? header.getBoundingClientRect() : b;
+  const borders = Math.max(0, list.offsetHeight - list.clientHeight);
+  const desired = Math.min(list.scrollHeight + borders, 340, height * 0.6);
+  const below = Math.max(0, bottom - (anchor.bottom + gap));
+  const above = Math.max(0, anchor.top - gap - margin);
+  const openAbove = below < desired && (above >= desired || above > below);
+  let available = openAbove ? above : below;
+
+  // If the button itself has scrolled out of view, keep the open list on screen.
+  if (available < Math.min(desired, 80)) available = Math.max(0, bottom - margin);
+  list.dataset.above = openAbove ? "true" : "false";
+  list.style.setProperty("--language-menu-height", Math.floor(Math.min(desired, available)) + "px");
+
+  let l = list.getBoundingClientRect();
+  const rtl = getComputedStyle(list).direction === "rtl";
+  let targetLeft = l.left;
+  if (!mobileHeader) {
+    const aligned = (align: string) => {
+      const alignLeft = (align === "start") !== rtl;
+      return alignLeft ? b.left : b.right - l.width;
+    };
+    const fits = (x: number) => x >= margin - 0.5 && x + l.width <= right + 0.5;
+    let align = list.dataset.align;
+    targetLeft = aligned(align);
+    if (!fits(targetLeft)) {
+      const opposite = align === "start" ? "end" : "start";
+      if (fits(aligned(opposite))) {
+        align = opposite;
+        targetLeft = aligned(opposite);
+      }
+    }
+    targetLeft = clamp(targetLeft, margin, right - l.width);
+    list.dataset.align = align;
+    l = list.getBoundingClientRect();
+  } else {
+    targetLeft = clamp(l.left, margin, right - l.width);
+  }
+
+  const dx = targetLeft - l.left;
+  if (Math.abs(dx) > 0.5) {
+    // Inline offsets point in different physical directions in LTR and RTL.
+    const startDelta = rtl ? -dx : dx;
+    if (mobileHeader) {
+      list.style.setProperty("--language-menu-start", startDelta + "px");
+      list.style.setProperty("--language-menu-end", -startDelta + "px");
+    } else if (list.dataset.align === "end") {
+      list.style.setProperty("--language-menu-end", -startDelta + "px");
+    } else {
+      list.style.setProperty("--language-menu-start", startDelta + "px");
+    }
+  }
+
+  const currentTop = list.getBoundingClientRect().top;
+  const targetTop = clamp(currentTop, margin, bottom - l.height);
+  const dy = targetTop - currentTop;
+  if (Math.abs(dy) > 0.5) {
+    if (openAbove) list.style.setProperty("--language-menu-above", -dy + "px");
+    else list.style.setProperty("--language-menu-below", dy + "px");
+  }
+}
 
 /**
  * The language menu: the three written languages, any the AI has added, and
@@ -99,7 +190,6 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
   const listRef = useRef<HTMLUListElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [active, setActive] = useState(0);
-  const [above, setAbove] = useState(false);
   const typed = useRef({ text: "", time: 0 });
 
   const options = [
@@ -120,23 +210,47 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
     return () => document.removeEventListener("pointerdown", outside);
   }, [expanded]);
 
-  useEffect(() => {
-    if (!expanded) return;
+  const activeRef = useRef(activeIndex);
+
+  useLayoutEffect(() => {
+    activeRef.current = activeIndex;
     const list = listRef.current;
-    const option = list?.children[activeIndex] as HTMLElement | undefined;
-    if (!list || !option) return;
-    const top = option.offsetTop;
-    const bottom = top + option.offsetHeight;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    if (expanded && list) keepActiveOptionVisible(list, activeIndex);
   }, [expanded, activeIndex]);
 
+  useLayoutEffect(() => {
+    if (!expanded) return;
+    const update = () => {
+      const list = listRef.current;
+      const button = buttonRef.current;
+      if (!list || !button) return;
+      positionLanguageList(list, button);
+      keepActiveOptionVisible(list, activeRef.current);
+    };
+    const onScroll = (event: Event) => {
+      if (event.target === listRef.current) return;
+      update();
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", onScroll, true);
+    window.visualViewport?.addEventListener("resize", update);
+    window.visualViewport?.addEventListener("scroll", update);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (buttonRef.current) observer?.observe(buttonRef.current);
+    const directionObserver = new MutationObserver(update);
+    directionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["dir", "lang"] });
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", onScroll, true);
+      window.visualViewport?.removeEventListener("resize", update);
+      window.visualViewport?.removeEventListener("scroll", update);
+      observer?.disconnect();
+      directionObserver.disconnect();
+    };
+  }, [expanded, languages.length, lang]);
+
   function openList(index = selectedIndex) {
-    const rect = buttonRef.current?.getBoundingClientRect();
-    if (rect) {
-      const below = window.innerHeight - rect.bottom;
-      setAbove(below < 240 && rect.top > below);
-    }
     setActive(index);
     setExpanded(true);
   }
@@ -270,7 +384,6 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
           role="listbox"
           aria-label={t("common.language")}
           className="language-select-list"
-          data-above={above ? "true" : undefined}
           hidden={!expanded}
         >
           {options.map((option, index) => (
